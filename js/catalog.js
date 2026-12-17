@@ -239,7 +239,7 @@
       usePortrait: mode === 'portrait', showCover: true, autoSize: true,
       drawShadow: true, maxShadowOpacity: 0.5, flippingTime: reduce ? 250 : 900,
       mobileScrollSupport: false, clickEventForward: true, useMouseEvents: true,
-      swipeDistance: 30, showPageCorners: true, disableFlipByClick: false, startPage: start
+      swipeDistance: 30, showPageCorners: !matchMedia('(pointer: coarse)').matches, disableFlipByClick: false, startPage: start
     });
     pf.loadFromHTML(book.querySelectorAll('.page'));
     size(f.w);
@@ -529,7 +529,7 @@
      gestures that start on a button (the door photo covers most of a page), so swipes
      often did nothing. Here a swipe or drag anywhere turns the page, a tap on the page
      turns toward that side, and taps on photos and links still open them. A gesture
-     that starts on a corner is left to StPageFlip, which curls the page under the finger. */
+     that starts on a corner with the mouse is left to StPageFlip, which curls the page under it. */
   const G = { on: false, x: 0, y: 0, t: 0, ctl: false, touch: false, done: false, swiped: 0 };
   const flipArea = () => {
     const el = book.querySelector('.stf__block') || book, b = el.getBoundingClientRect(), r = pf.getBoundsRect();
@@ -551,7 +551,7 @@
   const gStart = (x, y, target, e, touch) => {
     if (!pf || zi > 0 || target.closest('.pan')) return;
     const ctl = !!target.closest('button,a,input');
-    if (!ctl && onCorner(x, y)) return; // corner: StPageFlip curls the page
+    if (!ctl && !touch && onCorner(x, y)) return; // mouse on a corner: StPageFlip curls the page
     e.stopPropagation(); // keep StPageFlip from starting its own gesture
     Object.assign(G, { on: true, x, y, t: Date.now(), ctl, touch, done: false });
   };
