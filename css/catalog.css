@@ -81,6 +81,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .side.l{left:12px}.side.r{right:12px}
 .side[disabled]{opacity:0;pointer-events:none}
 #stage.z .side{display:none}
+/* swipes on the book are handled in catalog.js; the browser may only pinch-zoom */
+#book{touch-action:pinch-zoom}
 
 #ld{position:absolute;inset:0;display:grid;place-items:center;background:#cfcfcf;z-index:80;transition:opacity .4s;color:#444}
 #ld.hide{opacity:0;pointer-events:none}
@@ -197,7 +199,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 /* ---------- phones: like the reference's mobile player ---------- */
 @media (max-width:760px){
   #stage{padding:10px}
-  .side,.hs,#bFirst,#bLast,#bPrev,#bNext,.gr .b-share,#bFull{display:none}
+  .hs,#bFirst,#bLast,#bPrev,#bNext,.gr .b-share,#bFull{display:none}
+  .side{width:40px;height:40px;border-radius:50%;background:rgba(30,30,30,.5);color:#fff;filter:none;-webkit-tap-highlight-color:transparent}
+  .side:hover{background:rgba(30,30,30,.5)}
+  .side:active{background:rgba(30,30,30,.75)}
+  .side svg{width:14px;height:24px;stroke-width:3}
+  .side.l{left:4px}.side.r{right:4px}
   .top .mob{display:inline-grid}
   .top .logo{height:30px}
   .tb{display:flex;justify-content:space-around}

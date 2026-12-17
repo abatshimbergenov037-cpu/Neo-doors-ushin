@@ -524,6 +524,72 @@
     clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600);
   };
 
+  /* ---- easy page turning ----
+     StPageFlip only turns a page when the gesture starts on a page corner, and ignores
+     gestures that start on a button (the door photo covers most of a page), so swipes
+     often did nothing. Here a swipe or drag anywhere turns the page, a tap on the page
+     turns toward that side, and taps on photos and links still open them. A gesture
+     that starts on a corner is left to StPageFlip, which curls the page under the finger. */
+  const G = { on: false, x: 0, y: 0, t: 0, ctl: false, touch: false, done: false, swiped: 0 };
+  const flipArea = () => {
+    const el = book.querySelector('.stf__block') || book, b = el.getBoundingClientRect(), r = pf.getBoundsRect();
+    return { l: b.left + r.left, t: b.top + r.top, w: r.width, h: r.height, pw: r.pageWidth };
+  };
+  const onCorner = (x, y) => {
+    try {
+      const a = flipArea(), s = Math.hypot(a.pw, a.h) / 5, px = x - a.l, py = y - a.t;
+      return px > 0 && py > 0 && px < a.w && py < a.h && (px < s || px > a.w - s) && (py < s || py > a.h - s);
+    } catch (e) { return false; }
+  };
+  const turn = (dir, y) => {
+    if (!pf) return;
+    if (auto) toggleAuto(false);
+    let c = 'bottom';
+    try { const a = flipArea(); if (y < a.t + a.h / 2) c = 'top'; } catch (e) { /* keep bottom */ }
+    if (dir > 0) pf.flipNext(c); else pf.flipPrev(c);
+  };
+  const gStart = (x, y, target, e, touch) => {
+    if (!pf || zi > 0 || target.closest('.pan')) return;
+    const ctl = !!target.closest('button,a,input');
+    if (!ctl && onCorner(x, y)) return; // corner: StPageFlip curls the page
+    e.stopPropagation(); // keep StPageFlip from starting its own gesture
+    Object.assign(G, { on: true, x, y, t: Date.now(), ctl, touch, done: false });
+  };
+  const gMove = (x, y, e) => {
+    if (!G.on || G.done) return;
+    const dx = x - G.x, dy = y - G.y;
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.2 * Math.abs(dy)) { G.done = true; G.swiped = Date.now(); turn(dx < 0 ? 1 : -1, G.y); }
+  };
+  const gEnd = (x, y) => {
+    if (!G.on) return;
+    G.on = false;
+    if (G.done) return;
+    const dx = x - G.x, dy = y - G.y;
+    if (Math.abs(dx) >= 25 && Math.abs(dx) > Math.abs(dy)) { G.swiped = Date.now(); turn(dx < 0 ? 1 : -1, G.y); return; }
+    // a click on the page itself (not on a photo or a link) turns toward that side;
+    // phones use swipes and the arrows instead, so reading taps never turn a page
+    if (!G.ctl && !G.touch && Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - G.t < 700) {
+      try { const a = flipArea(); G.swiped = Date.now(); turn(x < a.l + a.w / 2 ? -1 : 1, y); } catch (e) { /* not ready */ }
+    }
+  };
+  book.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (e.touches.length === 1 && t) gStart(t.clientX, t.clientY, e.target, e, true); else G.on = false; }, { capture: true, passive: true });
+  book.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (Date.now() - G.t < 800 && G.touch) { e.stopPropagation(); return; } // mouse events a phone emulates after a tap
+    gStart(e.clientX, e.clientY, e.target, e, false);
+    if (G.on && !e.target.closest('input')) e.preventDefault(); // no text selection while dragging
+  }, true);
+  addEventListener('touchmove', e => { const t = e.changedTouches[0]; if (t) gMove(t.clientX, t.clientY, e); }, { passive: false });
+  addEventListener('mousemove', e => gMove(e.clientX, e.clientY, e));
+  addEventListener('touchend', e => { const t = e.changedTouches[0]; if (t) gEnd(t.clientX, t.clientY); });
+  addEventListener('touchcancel', () => { G.on = false; });
+  addEventListener('mouseup', e => gEnd(e.clientX, e.clientY));
+  // a swipe that started on a photo must not also open it
+  book.addEventListener('click', e => {
+    if (Date.now() - G.swiped < 600) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
   /* ---------------- events ---------------- */
   book.addEventListener('click', e => {
     const c = e.target.closest('.pc');
@@ -643,6 +709,12 @@
     if (ld.classList.contains('hide')) return;
     ld.classList.add('hide');
     setTimeout(() => { ld.remove(); want.push(...IT.map(i => i.img), ...IT.map(th)); pump(); }, 450);
+    // on phones, say once how to turn the pages
+    if (matchMedia('(pointer: coarse)').matches) {
+      let seen = false;
+      try { seen = localStorage.getItem('neo-swipe') === '1'; localStorage.setItem('neo-swipe', '1'); } catch (e) { /* storage blocked */ }
+      if (!seen) setTimeout(() => toast('← Betti sıpırıp aylandırıń →'), 700);
+    }
   };
   const tick = () => {
     done++;
