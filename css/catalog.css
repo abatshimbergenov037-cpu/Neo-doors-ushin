@@ -68,6 +68,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 #stage.z{overflow:auto;padding:24px}
 #book{margin:auto;flex:none;position:relative}
 #book .page{background:#fff}
+/* phone page turn: a copy of the page swings about its left edge (see swing() in catalog.js) */
+#book .swing{position:absolute;display:block;z-index:50;transform-origin:0 50%;will-change:transform;backface-visibility:hidden;pointer-events:none;box-shadow:0 0 18px rgba(0,0,0,.25)}
+.swing-shade{position:absolute;inset:0;z-index:99;opacity:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.08),rgba(0,0,0,.45))}
 .bsh{position:absolute;top:0;height:100%;box-shadow:0 6px 22px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2);pointer-events:none;transition:left .3s,width .3s}
 .pan{position:absolute;inset:0;z-index:60;display:none;cursor:grab;touch-action:none}
 #stage.z .pan{display:block}

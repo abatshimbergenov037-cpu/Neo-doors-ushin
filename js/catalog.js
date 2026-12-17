@@ -294,15 +294,63 @@
     if (atEnd && auto) toggleAuto(false);
   };
 
+  /* ---- one-page (phone) turning ----
+     StPageFlip redraws the turning page's clip-path on every frame. On phones (the Instagram
+     browser included) painting could not keep up, so pieces of other pages flashed through and
+     the page seemed to shake. In one-page mode a copy of the page instead swings about its
+     left edge with a 3D transform, which the GPU animates without repainting anything. */
+  let turning = null;
+  const pageEl = i => { try { return pf.getPage(i).getElement(); } catch (e) { return null; } };
+  const swing = (n, abs) => {
+    if (turning) turning.done();
+    if (!pf) return;
+    const from = cur, to = Math.max(0, Math.min(N - 1, abs ? n : cur + n));
+    if (to === from) return;
+    const commit = () => { pf.turnToPage(to); cur = pf.getCurrentPageIndex(); sync(); };
+    const el = pageEl(from), tg = pageEl(to), br = book.getBoundingClientRect(), r = el ? el.getBoundingClientRect() : null;
+    if (reduce || zi > 0 || !tg || !r || !r.width) { commit(); return; }
+    const fwd = to > from;
+    // forward: the current page lifts away over the next one; back: the previous page swings in
+    const c = (fwd ? el : tg).cloneNode(true);
+    c.removeAttribute('style');
+    c.classList.remove('stf__item');
+    c.classList.add('swing');
+    Object.assign(c.style, { left: (r.left - br.left) + 'px', top: (r.top - br.top) + 'px', width: r.width + 'px', height: r.height + 'px' });
+    c.querySelectorAll('img').forEach(im => { im.loading = 'eager'; });
+    const shade = document.createElement('div');
+    shade.className = 'swing-shade';
+    c.appendChild(shade);
+    book.appendChild(c);
+    flipSound();
+    if (fwd) commit(); // hidden under the copy
+    const flat = 'perspective(1800px) rotateY(0deg)', up = 'perspective(1800px) rotateY(-90deg)';
+    const opt = { duration: 460, easing: fwd ? 'cubic-bezier(.4,0,.7,.7)' : 'cubic-bezier(.2,.5,.35,1)', fill: 'forwards' };
+    const anim = c.animate(fwd ? [{ transform: flat }, { transform: up }] : [{ transform: up }, { transform: flat }], opt);
+    shade.animate(fwd ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], opt);
+    let over = false;
+    const t = {
+      done: () => {
+        if (over) return;
+        over = true;
+        if (turning === t) turning = null;
+        if (!fwd) commit();
+        requestAnimationFrame(() => c.remove());
+      }
+    };
+    turning = t;
+    anim.onfinish = t.done;
+  };
+
   const go = p => {
     if (!pf) return;
     const i = Math.max(0, Math.min(N - 1, p - 1));
     if (spread(cur).includes(i + 1)) return;
-    if (zi > 0 || Math.abs(i - cur) > 6) { pf.turnToPage(i); cur = pf.getCurrentPageIndex(); sync(); }
+    if (mode === 'portrait' && zi === 0 && Math.abs(i - cur) <= 6) swing(i, true);
+    else if (zi > 0 || Math.abs(i - cur) > 6) { pf.turnToPage(i); cur = pf.getCurrentPageIndex(); sync(); }
     else pf.flip(i);
   };
-  const next = () => pf && pf.flipNext();
-  const prev = () => pf && pf.flipPrev();
+  const next = () => { if (!pf) return; if (mode === 'portrait') swing(1); else pf.flipNext(); };
+  const prev = () => { if (!pf) return; if (mode === 'portrait') swing(-1); else pf.flipPrev(); };
 
   /* ---- page sound (synthesised paper swish, no audio file) ---- */
   let ac = null;
@@ -544,6 +592,7 @@
   const turn = (dir, y) => {
     if (!pf) return;
     if (auto) toggleAuto(false);
+    if (mode === 'portrait') { swing(dir); return; }
     let c = 'bottom';
     try { const a = flipArea(); if (y < a.t + a.h / 2) c = 'top'; } catch (e) { /* keep bottom */ }
     if (dir > 0) pf.flipNext(c); else pf.flipPrev(c);
