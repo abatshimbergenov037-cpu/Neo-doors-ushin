@@ -4,6 +4,8 @@
 
 **Esik videoları (Reels / Stories):** https://neodoors-katalog.netlify.app/videolar/
 
+**PDF katalog:** https://neodoors-katalog.netlify.app/neo-doors-katalog.pdf
+
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
 - **Sirtqi esikler** — 20 model
@@ -42,10 +44,19 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
-- `tools/videos/` — hár bir esiktiń vertikal videosın jasaytuǵın skript (tómende qarań)
+- `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
+- `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
+
+## PDF katalog
+
+```bash
+node tools/pdf.js   # → neo-doors-katalog.pdf (84 bet, ~11 MB)
+```
+
+Onlayn katalogtıń betlerin birme-bir PDF betlerine saladı: tekst vektor (anıq hám izlewge boladı), telefon nomeri basılatuǵın silteme, mazmunı hám kórsetkish betlerindegi qatarlar PDF ishindegi betke alıp baradı. Telegram / WhatsApp arqalı jiberiw yamasa basıp shıǵarıw ushın. Fayl gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
 
 ## Esik videoları
 
@@ -62,9 +73,17 @@ node tools/videos/make.js          # 71 videonıń hámmesi
 node tools/videos/make.js 1 19 32  # tek usı modeller
 ```
 
-- `tools/videos/make.js` — qatlamlardı (tekst, lenta, sońǵı kadr) Playwright penen salıp, hár videonı jıynaydı
+**Barlıq esikler bir videoda** (shama menen 2 min 43 s): muqaba → hár seriyanıń bası (atı, model sanı, súwretler) → hár esik 2 sekundtan (kamera tutqaǵa qaray jaqınlasadı) → juwmaqlawshı kadr. Sahnalar muzıkanıń taktına (120 BPM) saylanǵan.
+
+```bash
+node tools/videos/katalog.js       # → videolar/neo-doors-katalog.mp4
+```
+
+- `tools/videos/make.js` — hár esiktiń óz videosı
+- `tools/videos/katalog.js` — tolıq katalog videosı
+- `tools/videos/lib.js` — ulıwma bólimler: qatlamlardıń HTML úlgileri (tekst, lenta, sońǵı kadr), Playwright, ffmpeg, júklep alıw beti
 - `tools/videos/compose.py` — hár kadrdı jıynaydı (kamera háreketi, sahna almasıwı)
-- `tools/videos/music.py` — 10 sekundlıq fon muzıkası (120 BPM)
+- `tools/videos/music.py` — fon muzıkası (120 BPM): 10 sekundlıq yamasa takt jobası boyınsha uzın
 - `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı; jańa model qosılsa, usı jerge de qosıń
 
-Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
+Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudnorm, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
