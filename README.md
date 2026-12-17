@@ -49,11 +49,22 @@ Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `i
 
 ## Esik videoları
 
-Hár bir modelge 7 sekundlıq vertikal video (1080×1920, 30 kadr/s, H.264): esik súwreti ásten jaqınlasadı, astında túri, kodı, seriyası, telefon hám «Tolıq katalog — profildegi siltemede» jazıwı. Videoda dawıs joq — muzıkanı Instagramda qosıń.
+Hár bir modelge 10 sekundlıq vertikal video (1080×1920, 30 kadr/s, H.264, muzıka menen):
+
+1. **Esik tolıq** — ashıq fon, artında jılısıp turǵan qızıl lenta, joqarıda «NEO DOORS / MODEL № NN», kursiv atama (kodı), astında sıpatlaması; súwret ásten jaqınlasadı.
+2. **Tutqası jaqınnan** — kamera esik tutqasına (qulıpqa) jaqınlasadı: «Zamanagóy tutqa» / «Sanlı qulıp».
+3. **Juwmaqlawshı kadr** — logotip, telefon, mánzil, @neo_doors hám «Tolıq katalog — profildegi siltemede».
+
+Sahnalar ońnan shepke jılısıp almasadı. Muzıka — óz muzıkamız (`music.py` jazadı, basqa birewdiń treki joq), ótiwlerde «whoosh» dawısı bar.
 
 ```bash
 node tools/videos/make.js          # 71 videonıń hámmesi
 node tools/videos/make.js 1 19 32  # tek usı modeller
 ```
 
-Kerek: Node + Playwright (Chromium), Python 3 + Pillow, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
+- `tools/videos/make.js` — qatlamlardı (tekst, lenta, sońǵı kadr) Playwright penen salıp, hár videonı jıynaydı
+- `tools/videos/compose.py` — hár kadrdı jıynaydı (kamera háreketi, sahna almasıwı)
+- `tools/videos/music.py` — 10 sekundlıq fon muzıkası (120 BPM)
+- `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı; jańa model qosılsa, usı jerge de qosıń
+
+Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
