@@ -40,3 +40,13 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
+
+## Instagram reklama súwretleri
+
+`reklama/` papkasında Instagram reklaması ushın tayar súwretler bar:
+
+- `1-lenta-sirtqi-esikler.jpg` — lenta ushın, 1080×1350 (sirtqi esikler)
+- `2-lenta-ishki-esikler.jpg` — lenta ushın, 1080×1350 (ishki esikler)
+- `3-story.jpg` — Stories hám Reels ushın, 1080×1920
+
+Tekstti ózgertiw ushın `reklama/ads.html` faylın dúzetip, `node reklama/render.js` buyrıǵın iske túsiriń — súwretler qaytadan jasaladı.
