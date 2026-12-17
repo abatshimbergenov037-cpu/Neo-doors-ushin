@@ -6,6 +6,7 @@ const OUT = [
   ['#p1', '1-lenta-sirtqi-esikler.jpg'],
   ['#p2', '2-lenta-ishki-esikler.jpg'],
   ['#s1', '3-story.jpg'],
+  ['#p3', '4-lenta-bir-esik.jpg'],
 ];
 
 (async () => {

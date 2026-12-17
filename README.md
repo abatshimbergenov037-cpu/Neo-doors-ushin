@@ -48,5 +48,6 @@ Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `i
 - `1-lenta-sirtqi-esikler.jpg` — lenta ushın, 1080×1350 (sirtqi esikler)
 - `2-lenta-ishki-esikler.jpg` — lenta ushın, 1080×1350 (ishki esikler)
 - `3-story.jpg` — Stories hám Reels ushın, 1080×1920
+- `4-lenta-bir-esik.jpg` — lenta ushın, 1080×1350 (bir esik: 17-model, sanlı qulıp)
 
 Tekstti ózgertiw ushın `reklama/ads.html` faylın dúzetip, `node reklama/render.js` buyrıǵın iske túsiriń — súwretler qaytadan jasaladı.
