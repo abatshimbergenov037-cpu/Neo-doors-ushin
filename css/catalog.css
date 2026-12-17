@@ -31,6 +31,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .hs svg{color:#f2f2f2;width:18px;height:18px}
 .hs:focus-within{background:#b9b9b9}
 .top .mob{display:none}
+.shopb{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;background:var(--red);color:#fff;text-decoration:none;font-size:14px;font-weight:700;border-radius:2px;white-space:nowrap}
+.shopb:hover{background:var(--red2)}
+.shopb svg{width:18px;height:18px}
 
 .tools{
   height:46px;flex:none;background:var(--bar);position:relative;z-index:30;
@@ -168,6 +171,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .lbprice a{color:#fff;font-weight:800;font-size:20px;text-decoration:none}
 .lbprice a:hover{color:var(--gold)}
 .lbprice span{color:#aaa;font-size:14px}
+.lbprice a.lbbuy{flex:none;display:flex;align-items:center;justify-content:center;margin-top:10px;font-size:15px;color:#fff}
+.lbprice a.lbbuy:hover{color:#fff}
 .lbnav{margin-top:auto;display:flex;gap:8px;align-items:center}
 .btn{flex:1;height:40px;border:0;border-radius:2px;background:var(--red);color:#fff;font-weight:700;cursor:pointer;padding:0 14px}
 .btn:hover{background:var(--red2)}
@@ -210,6 +215,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   .side.l{left:4px}.side.r{right:4px}
   .top .mob{display:inline-grid}
   .top .logo{height:30px}
+  .shopb{padding:0 10px;height:32px}
+  .shopb span{display:none}
   .tb{display:flex;justify-content:space-around}
   .g{display:contents}
   #pgi{order:3;width:70px}

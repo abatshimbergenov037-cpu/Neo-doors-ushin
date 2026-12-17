@@ -1,0 +1,6 @@
+# Netlify: sayt papkanıń ózi, buyırtpa funkciyası netlify/functions ishinde
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"

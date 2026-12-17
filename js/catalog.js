@@ -137,7 +137,7 @@
             <div><dt>Kodı</dt><dd>${esc(i.code)}</dd></div>
             <div><dt>Túri</dt><dd>${esc(typeT(i))}</dd></div>
             <div><dt>Seriya</dt><dd>${esc(serT(i))}</dd></div>
-            <div><dt>Baxası</dt><dd>soraw boyınsha</dd></div>
+            <div><dt>Baxası</dt><dd>${i.price > 0 ? String(i.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' swm' : 'soraw boyınsha'}</dd></div>
           </dl>
           <div class="tl">${PH[0][0]}<small>${HOURS}</small></div>
         </div>
@@ -538,6 +538,7 @@
     $('#lbName').textContent = i.code;
     $('#lbSer').textContent = typeT(i) + ' · ' + serT(i);
     $('#lbSpec').textContent = i.s === 'entrance' ? i.spec : '';
+    $('#lbBuy').href = 'dukan/#/p/' + i.n;
     $('#lbPrev').disabled = n <= 1;
     $('#lbNext').disabled = n >= IT.length;
   };

@@ -4,6 +4,8 @@
 
 **Esik videoları (Reels / Stories):** https://neodoors-katalog.netlify.app/videolar/
 
+**Onlayn dúkan (sebet hám buyırtpa):** https://neodoors-katalog.netlify.app/dukan/
+
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
 - **Sirtqi esikler** — 20 model
@@ -21,9 +23,36 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Esikti basqanda úlken súwret hám baylanıs telefonları
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
+## Onlayn dúkan (`dukan/`)
+
+Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı — buyırtpa **Telegramǵa** keledi: model atları, sanı, ólshemi, klient maǵlıwmatları hám esiklerdiń súwretleri menen.
+
+- `dukan/index.html`, `dukan/shop.css`, `dukan/shop.js` — dúkan beti
+- `dukan/config.js` — telefon, mánzil, jumıs waqtı, jetkizip beriw, Telegram atı
+- `netlify/functions/order.js` — buyırtpanı Telegram botı arqalı jiberetuǵın server funkciyası
+- Modeller `js/items.js` faylınan alınadı (katalog penen birdey). Baxa qoyıw ushın modeldiń qatarına `"price": 1250000` qosıń — dúkanda da, katalogta da kórinedi. Baxa joq bolsa «soraw boyınsha» jazıladı.
+
+### Telegram botın jalǵaw
+
+1. Telegramda **@BotFather** ashıp `/newbot` jazıń, botqa at beriń. BotFather **token** beredi (`123456789:AA...` sıyaqlı).
+2. Jańa botıńızdı ashıp **Start** basıń — bolmasa bot sizge jaza almaydı. (Buyırtpalar toparǵa kelsin deseńiz, botti toparǵa qosıń.)
+3. Óz **chat id** ıńızdı biliń: **@userinfobot** ashıp Start basıń — ol `Id: 123456789` dep jazadı. Topar ushın id `-100...` dep baslanadı.
+4. Netlify: **neodoors-katalog → Project configuration → Environment variables** bólimine eki ózgeriwshi qosıń:
+   - `TG_TOKEN` — bot tokeni
+   - `TG_CHAT` — chat id (bir neshe adamǵa barsın deseńiz útir menen: `111,222`)
+5. Saytqa qayta deploy etiń (ózgeriwshiler tek jańa deploydan keyin isleydi).
+
+Tekseriw: `https://neodoors-katalog.netlify.app/.netlify/functions/order` ashılǵanda `"telegram":"configured"` kórsetiwi kerek.
+
+Bot jalǵanbaǵan yamasa baylanıs úzilgen bolsa, klientke buyırtpanı telefon arqalı (yamasa `config.js` ishindegi `telegram` atına) jiberiw usılı kórsetiledi — sebeti óshpeydi.
+
 ## Islep shıǵarıw
 
-Bul statik sayt — server kerek emes. Netlify-ǵa jaylastırıw ushın papkanı [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslań.
+Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
+
+```bash
+npx netlify-cli deploy --prod --dir . --functions netlify/functions
+```
 
 Lokal kóriw ushın:
 
@@ -35,7 +64,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 
 ## Fayllar
 
-- `index.html` — kóriwshi (toolbar, panel, súwret aynası)
+- `index.html` — kóriwshi (toolbar, panel, súwret aynası); joqarıdaǵı «Onlayn buyırtpa» túymesi dúkanǵa aparadı
 - `css/catalog.css` — dizayn
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
 - `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
