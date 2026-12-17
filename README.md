@@ -5,15 +5,16 @@ Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.
 - **Sirtqi esikler** — 20 model
 - **Ishki esikler** — 51 model: Rossiya krashenye, Eko shpon, Mestnye krashenye, Bella, Skinovyy
 
-Katalog 32 betten turadı: muqaba, biz haqqımızda, mazmunı, bólimler, buyırtpa beriw, baylanıs hám artqı muqaba.
+Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınnan kórinisi, atı, seriyası, sıpatlaması hám kesteshe (Kodı / Túri / Seriya / Baxası). Sonday-aq muqaba, biz haqqımızda, mazmunı, hár seriyanıń kórsetkish beti, buyırtpa beriw, baylanıs hám artqı muqaba bar.
 
 ## Imkaniyatlar
 
 - Betti tıshqan menen tartıp yamasa telefonda sıpırıp aylandırıw (3D bet búkleniwi hám dawısı)
 - Kompyuterde eki bet (kitap), telefonda bir bet kórinisi
-- Mazmunı, kishi betler, model izlew (atı yamasa nomeri boyınsha)
+- Tómengi panel: úlkeytiw, kishi betler jolaǵı, mazmunı, avtomat aylandırıw, bet nomerin jazıp ótiw (`30-31/84`), dawıs, bólisiw, tolıq ekran
+- Izlew (joqarıdaǵı qutı): model atı yamasa nomeri boyınsha
+- Bólisiw aynası: QR kod, Telegram / WhatsApp / Facebook hám siltemeni kóshiriw
 - Esikti basqanda úlken súwret hám baylanıs telefonları
-- Úlkeytiw, avtomat aylandırıw, tolıq ekran, siltemeni kóshiriw
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
 ## Islep shıǵarıw
@@ -35,6 +36,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
 - `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
-- `img/doors/` — esik súwretleri, `img/logo.webp` — logotip
+- `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
+- `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
-Jańa model qosıw ushın súwretti `img/doors/` papkasına salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
+Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
