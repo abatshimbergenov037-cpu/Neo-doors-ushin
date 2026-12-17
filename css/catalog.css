@@ -397,9 +397,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .steps em{font-style:normal;width:8cqw;height:8cqw;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800;font-size:3.4cqw}
 .steps b{display:block;font-family:var(--serif);font-weight:600;font-size:4cqw;line-height:1.1}
 .steps span{display:block;margin-top:.6cqw;font-size:2.3cqw;line-height:1.45;color:var(--soft)}
-.note{background:var(--night);color:#e9e2da;border-radius:1.4cqw;padding:3.6cqw 4cqw;font-size:2.4cqw;line-height:1.5}
-.note b{color:#fff}
-.strip{margin:auto 6cqw 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:1.4cqw;height:24cqw;flex:none}
+.strip{margin:5cqw 6cqw 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:1.4cqw;flex:1 1 0;min-height:24cqw}
 .strip img{width:100%;height:100%;object-fit:cover;border-radius:1cqw;display:block}
 
 /* contact */
@@ -412,7 +410,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .ct dl{margin:0;display:grid;grid-template-columns:22cqw 1fr;gap:2cqw 3cqw;font-size:2.4cqw;line-height:1.4}
 .ct dt{color:var(--soft);font-weight:600}
 .ct dd{margin:0;font-weight:600}
-.ct-img{margin-top:auto;height:48cqw;flex:none;position:relative}
+.ct-img{margin-top:5cqw;flex:1 1 0;min-height:48cqw;position:relative}
 .ct-img img{width:100%;height:100%;object-fit:cover;object-position:50% 55%;display:block}
 
 /* back cover */

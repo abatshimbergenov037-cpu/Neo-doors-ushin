@@ -69,7 +69,7 @@
   const T = {
     cover: () => ({
       cls: 'dk cover', hard: 1,
-      html: `<div class="bg"><img src="${byN(12).img}" alt="" style="object-position:50% 40%"></div>
+      html: `<div class="bg"><img src="${byN(19).img}" alt="" style="object-position:50% 40%"></div>
       <div class="cv">
         <div class="row"><img src="img/logo.webp" alt="Neo Doors"><div class="yr"><b>2026</b>Katalog</div></div>
         <h1>Úyińiz ushın esikler</h1>
@@ -164,9 +164,8 @@
           <div><em>3</em><p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha 3–7 kún ishinde jetkizip beremiz.</span></p></div>
           <div><em>4</em><p style="margin:0"><b>Ornatıw hám kepillik</b><span>Esikti ornatamız, barlıq ónimge kepillik beriledi.</span></p></div>
         </div>
-        <div class="note"><b>Telegram arqalı jazıń:</b> oyıǵıńızdıń súwretin yaki ólshemlerin jiberiń — jumıs kúni ishinde juwap beremiz hám byudjetke say 2–3 variant usınamız.</div>
       </div>
-      <div class="strip">${[26, 44, 60].map(k => `<img src="${th(byN(k))}" alt="" loading="lazy">`).join('')}</div>${ft(n)}`
+      <div class="strip">${[26, 44, 60].map(k => `<img src="${byN(k).img}" alt="" loading="lazy">`).join('')}</div>${ft(n)}`
     }),
     contact: n => ({
       cls: '',
@@ -176,7 +175,6 @@
         <dl>
           <dt>Mánzil</dt><dd>Qaraqalpaqstan Respublikası, Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı</dd>
           <dt>Shou-rum</dt><dd>Kiriw aldında avtoturaq bar</dd>
-          <dt>E-pochta</dt><dd>hello@neodoors.uz</dd>
           <dt>Sayt</dt><dd>neodoorsl.netlify.app</dd>
         </dl>
       </div>
