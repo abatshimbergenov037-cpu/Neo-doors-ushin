@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="kaa-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo Doors katalogı</title>
+<meta name="claude:search" content="Neo Doors esikler katalogı: sirtqi hám ishki esiklerdiń 71 modeli bar, betleri kitaptaǵıday aylanatuǵın onlayn katalog (flipbook). Betlerdi sıpırıp yamasa túymeler menen aylandırasız, mazmunı, kishi betler, izlew, úlkeytiw hám avtomat aylandırıw bar. Qara fonda ortada ashılǵan kitap, ishinde esik súwretleri hám model atları.">
+<meta name="description" content="Neo Doors — sirtqi hám ishki esikler katalogı, Nókis. 71 model.">
+<meta name="theme-color" content="#121110">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/catalog.css">
+</head>
+<body>
+
+<header class="top">
+  <img class="logo" src="img/logo.webp" alt="Neo Doors" width="800" height="291">
+  <div class="ttl"><b>Esikler katalogı 2026</b><span>Sirtqi hám ishki esikler · 71 model</span></div>
+  <button class="ib" id="bLink" type="button" title="Siltemeni kóshiriw" aria-label="Siltemeni kóshiriw">
+    <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+  </button>
+</header>
+
+<main id="stage">
+  <div id="book" aria-live="polite"></div>
+  <button class="side l" id="sPrev" type="button" aria-label="Aldıńǵı bet"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="side r" id="sNext" type="button" aria-label="Keyingi bet"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div id="ld"><div class="ldbox"><img src="img/logo.webp" alt="" width="800" height="291"><p id="ldt">Katalog ashılıp atır…</p><div class="bar"><i id="ldb"></i></div></div></div>
+</main>
+
+<footer class="tools">
+  <input id="rng" type="range" min="1" max="32" value="1" aria-label="Betti saylaw">
+  <nav class="tb" aria-label="Katalog basqarıwı">
+    <button class="ib wide-only" id="bFirst" type="button" title="Birinshi bet" aria-label="Birinshi bet"><svg viewBox="0 0 24 24"><path d="M17 6l-6 6 6 6M7 6v12"/></svg></button>
+    <button class="ib" id="bPrev" type="button" title="Aldıńǵı bet" aria-label="Aldıńǵı bet"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="pgn" id="bPg" type="button" title="Kishi betler" aria-label="Bet nomeri"><b id="pgc">1</b><span id="pgt">/ 32</span></button>
+    <button class="ib" id="bNext" type="button" title="Keyingi bet" aria-label="Keyingi bet"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="ib wide-only" id="bLast" type="button" title="Sońǵı bet" aria-label="Sońǵı bet"><svg viewBox="0 0 24 24"><path d="M7 6l6 6-6 6M17 6v12"/></svg></button>
+    <span class="sep"></span>
+    <button class="ib" id="bToc" type="button" title="Mazmunı" aria-label="Mazmunı"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+    <button class="ib" id="bThumbs" type="button" title="Kishi betler" aria-label="Kishi betler"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button>
+    <button class="ib" id="bSearch" type="button" title="Model izlew" aria-label="Model izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+    <button class="ib" id="bZin" type="button" title="Úlkeytiw" aria-label="Úlkeytiw"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg></button>
+    <button class="ib" id="bZout" type="button" title="Kishireytiw" aria-label="Kishireytiw" disabled><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6"/></svg></button>
+    <button class="ib" id="bAuto" type="button" title="Avtomat aylandırıw" aria-label="Avtomat aylandırıw" aria-pressed="false"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button class="ib" id="bSound" type="button" title="Dawıs" aria-label="Bet dawısı" aria-pressed="true"><svg class="i-on" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button class="ib" id="bFull" type="button" title="Tolıq ekran" aria-label="Tolıq ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </nav>
+</footer>
+
+<aside id="panel" aria-hidden="true">
+  <div class="phd">
+    <div class="tabs" role="tablist">
+      <button type="button" data-view="toc" role="tab">Mazmunı</button>
+      <button type="button" data-view="thumbs" role="tab">Betler</button>
+      <button type="button" data-view="search" role="tab">Izlew</button>
+    </div>
+    <button class="ib" id="pClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="pv" data-pv="toc" id="vToc"></div>
+  <div class="pv" data-pv="thumbs" id="vThumbs"></div>
+  <div class="pv" data-pv="search">
+    <label class="sf"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="q" type="search" placeholder="Model atı yamasa nomeri" autocomplete="off" aria-label="Model izlew"></label>
+    <p class="hint" id="qn">71 model</p>
+    <div id="vRes"></div>
+  </div>
+</aside>
+
+<dialog id="lb" aria-label="Esik haqqında">
+  <div class="lbw">
+    <figure><img id="lbImg" src="" alt=""></figure>
+    <div class="lbt">
+      <button class="ib lbx" id="lbClose" type="button" aria-label="Jabıw"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <p class="lbno" id="lbNo"></p>
+      <h2 id="lbName"></h2>
+      <p class="lbser" id="lbSer"></p>
+      <p class="lbsp" id="lbSpec"></p>
+      <div class="lbprice">
+        <b>Baxasın biliw ushın qońırau etiń</b>
+        <a href="tel:+998907003377">+998 90 700 33 77</a>
+        <a href="tel:+998950293770">+998 95 029 37 70</a>
+        <span>Seysenbi–Jeksenbi: 09:00–18:00</span>
+      </div>
+      <div class="lbnav">
+        <button class="ib" id="lbPrev" type="button" aria-label="Aldıńǵı model"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="btn" id="lbGo" type="button">Katalogta kóriw</button>
+        <button class="ib" id="lbNext" type="button" aria-label="Keyingi model"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/vendor/page-flip.browser.js"></script>
+<script src="js/items.js"></script>
+<script src="js/catalog.js"></script>
+</body>
+</html>
