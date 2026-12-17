@@ -7,11 +7,12 @@ window.NEO_SHOP = {
   delivery: 'Nókis boyınsha 3–7 kún ishinde',
   instagram: 'neo_doors',
 
-  // Dúkannıń Telegram atı, @ belgisisiz (mısalı 'neo_doors_nukus').
-  // Bot buyırtpanı jibere almasa, klient buyırtpanı usı akkauntqa Telegram arqalı jiberedi.
-  // Bos qalsa, onıń ornına telefon nomeri kórsetiledi.
-  telegram: '',
+  // Buyırtpalar keletuǵın Telegram: telefon nomeri ('+998908973377') yamasa Telegram atı ('neo_doors').
+  // Klient «Telegram arqalı jiberiw» basqanda usı chat buyırtpa teksti jazılǵan halda ashıladı,
+  // klient tek «Jiberiw» túymesin basadı. Hesh qanday bot yamasa sazlaw kerek emes.
+  telegram: '+998908973377',
 
-  // Buyırtpalardı Telegramǵa jiberetuǵın server funkciyası (netlify/functions/order.js)
+  // Qálesez: avtomat bot (netlify/functions/order.js). Netlify-da TG_TOKEN hám TG_CHAT qoyılsa,
+  // buyırtpa klienttiń Telegramısız, tuwrıdan-tuwrı botqa keledi (README-ni qarań).
   endpoint: '/.netlify/functions/order'
 };

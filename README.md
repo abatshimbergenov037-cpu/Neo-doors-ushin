@@ -25,26 +25,26 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 
 ## Onlayn dúkan (`dukan/`)
 
-Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı — buyırtpa **Telegramǵa** keledi: model atları, sanı, ólshemi, klient maǵlıwmatları hám esiklerdiń súwretleri menen.
+Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı hám **«Telegram arqalı jiberiw»** túymesin basadı. Telegram dúkannıń akkauntı menen ashıladı, buyırtpa teksti (nomeri, esikler, siltemeleri, ólshemi, klient maǵlıwmatları) tayın jazılıp turadı — klient tek «Jiberiw» basadı.
+
+**Hesh qanday sazlaw kerek emes.** Buyırtpalar `dukan/config.js` ishindegi `telegram` nomerine keledi (házir `+998908973377`). Basqa akkauntqa kelsin deseńiz, onı ózgertiń: telefon nomeri (`'+998901234567'`) yamasa Telegram atı (`'neo_doors'`). Telegramda «Who can find me by my number» (Nomerim boyınsha kim taba aladı) — **Everybody** bolıwı kerek, bolmasa Telegram atın jazıń.
 
 - `dukan/index.html`, `dukan/shop.css`, `dukan/shop.js` — dúkan beti
-- `dukan/config.js` — telefon, mánzil, jumıs waqtı, jetkizip beriw, Telegram atı
-- `netlify/functions/order.js` — buyırtpanı Telegram botı arqalı jiberetuǵın server funkciyası
+- `dukan/config.js` — telefon, mánzil, jumıs waqtı, jetkizip beriw, buyırtpa keletuǵın Telegram
+- `netlify/functions/order.js` — qálesez: avtomat bot (tómende)
 - Modeller `js/items.js` faylınan alınadı (katalog penen birdey). Baxa qoyıw ushın modeldiń qatarına `"price": 1250000` qosıń — dúkanda da, katalogta da kórinedi. Baxa joq bolsa «soraw boyınsha» jazıladı.
 
-### Telegram botın jalǵaw
+### Qálesez: avtomat Telegram bot
 
-1. Telegramda **@BotFather** ashıp `/newbot` jazıń, botqa at beriń. BotFather **token** beredi (`123456789:AA...` sıyaqlı).
-2. Jańa botıńızdı ashıp **Start** basıń — bolmasa bot sizge jaza almaydı. (Buyırtpalar toparǵa kelsin deseńiz, botti toparǵa qosıń.)
-3. Óz **chat id** ıńızdı biliń: **@userinfobot** ashıp Start basıń — ol `Id: 123456789` dep jazadı. Topar ushın id `-100...` dep baslanadı.
-4. Netlify: **neodoors-katalog → Project configuration → Environment variables** bólimine eki ózgeriwshi qosıń:
-   - `TG_TOKEN` — bot tokeni
-   - `TG_CHAT` — chat id (bir neshe adamǵa barsın deseńiz útir menen: `111,222`)
-5. Saytqa qayta deploy etiń (ózgeriwshiler tek jańa deploydan keyin isleydi).
+Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda buyırtpa esiklerdiń súwretleri menen tuwrıdan-tuwrı sizdiń Telegramıńızǵa bot arqalı keledi.
 
-Tekseriw: `https://neodoors-katalog.netlify.app/.netlify/functions/order` ashılǵanda `"telegram":"configured"` kórsetiwi kerek.
+1. Telegramda **@BotFather** ashıp `/newbot` jazıń, botqa at beriń. BotFather **token** beredi.
+2. Jańa botıńızdı ashıp **Start** basıń.
+3. **@userinfobot** ashıp Start basıń — ol `Id: 123456789` dep jazadı.
+4. Netlify: **neodoors-katalog → Project configuration → Environment variables**: `TG_TOKEN` (token) hám `TG_CHAT` (Id) qosıń.
+5. Saytqa qayta deploy etiń. Tekseriw: `https://neodoors-katalog.netlify.app/.netlify/functions/order` → `"telegram":"configured"`.
 
-Bot jalǵanbaǵan yamasa baylanıs úzilgen bolsa, klientke buyırtpanı telefon arqalı (yamasa `config.js` ishindegi `telegram` atına) jiberiw usılı kórsetiledi — sebeti óshpeydi.
+Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 ## Islep shıǵarıw
 

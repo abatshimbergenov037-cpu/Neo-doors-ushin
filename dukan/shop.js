@@ -13,7 +13,15 @@
   const HOURS = C.hours || 'Seysenbi–Jeksenbi: 09:00–18:00';
   const DELIVERY = C.delivery || 'Nókis boyınsha 3–7 kún ishinde';
   const ADDRESS = C.address || 'Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı';
-  const TG = String(C.telegram || '').replace(/^@/, '').trim();
+  const TG = String(C.telegram || '').trim().replace(/^@/, '');
+  // t.me/+998901234567 or t.me/username; ?text= fills in the message, the customer only presses Send
+  const tgBase = () => /^\+?\d[\d\s-]{8,}$/.test(TG) ? 'https://t.me/+' + TG.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(TG);
+  const tgLink = txt => tgBase() + '?text=' + encodeURIComponent(txt);
+  const ENDPOINT = C.endpoint || '/.netlify/functions/order';
+  let bot = null; // true once the server says it sends orders to Telegram by itself (TG_TOKEN + TG_CHAT set)
+  const checkBot = () => bot !== null ? Promise.resolve(bot)
+    : fetch(ENDPOINT, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => (bot = !!(j && j.telegram === 'configured'))).catch(() => (bot = false));
+  const tgMode = () => bot !== true && !!TG;
 
   /* ---------------- icons ---------------- */
   const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -388,7 +396,7 @@
             <ul class="mini">${cart.map(l => { const i = byN(l.n); return `<li><img src="${i.th}" alt=""><span><b>${esc(i.name)}</b><small>${l.size ? esc(l.size) : 'Ólshewshi ólsheydi'} · ${l.q} dana</small></span></li>`; }).join('')}</ul>
             ${totals()}
             <button class="btn red" type="submit" form="coForm" id="coSend"><span>Buyırtpanı jiberiw</span></button>
-            <p class="note">Buyırtpa Neo Doors menedjerine Telegram arqalı jetkiziledi. Menedjer siz benen telefon arqalı baylanısadı. ${esc(HOURS)}.</p>
+            <p class="note" id="coNote"></p>
             <div id="coFail"></div>
           </aside>
         </div></div>`,
@@ -396,16 +404,32 @@
     };
   };
 
-  const orderText = o => [
-    'Neo Doors — jańa buyırtpa',
-    'Atı: ' + o.name,
-    'Telefon: ' + o.phone,
-    'Alıw: ' + (o.method === 'pickup' ? 'dúkannan alıp ketiw' : 'jetkizip beriw — ' + o.address),
-    'Ornatıw: ' + (o.install ? 'kerek' : 'kerek emes'),
-    '',
-    ...o.items.map((x, k) => `${k + 1}. ${x.name} (${x.type}, ${x.series}) × ${x.qty} — ${x.size || 'ólshewshi ólsheydi'}`),
-    ...(o.note ? ['', 'Pikir: ' + o.note] : [])
-  ].join('\n');
+  const shortId = () => pad(new Date().getDate()) + '-' + Math.floor(Math.random() * 36 ** 4).toString(36).toUpperCase().padStart(4, '0');
+  const phoneTxt = p => String(p).replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4');
+  const orderText = (o, id, links = true) => {
+    const site = location.origin + location.pathname.replace(/[^/]*$/, '');
+    const t = [
+      `Sálem! Neo Doors saytınan buyırtpa${id ? ' № ' + id : ''}`,
+      '',
+      ...o.items.flatMap((x, k) => [`${k + 1}. ${x.name} (${x.type}, ${x.series}) — ${x.qty} dana, ólshemi: ${x.size || 'ólshewshi ólshep beredi'}`, ...(links ? [`    ${site}#/p/${x.n}`] : [])]),
+      '',
+      'Atım: ' + o.name,
+      'Telefon: ' + phoneTxt(o.phone),
+      'Alıw: ' + (o.method === 'pickup' ? 'dúkannan alıp ketemen' : 'jetkizip beriw — ' + o.address),
+      'Ornatıw: ' + (o.install ? 'kerek' : 'kerek emes'),
+      ...(o.note ? ['Pikir: ' + o.note] : [])
+    ].join('\n');
+    return links && encodeURIComponent(t).length > 6000 ? orderText(o, id, false) : t;
+  };
+  const sendBtn = () => {
+    const b = $('#coSend'); if (!b) return;
+    const tg = tgMode();
+    b.className = 'btn ' + (tg ? 'tg' : 'red');
+    b.innerHTML = tg ? `${IC.tg}<span>Telegram arqalı jiberiw</span>` : '<span>Buyırtpanı jiberiw</span>';
+    $('#coNote').textContent = (tg
+      ? 'Túymeni basqanıńızda Telegram ashıladı — buyırtpa teksti tayın jazılıp turadı, tek «Jiberiw» túymesin basıń. Menedjer siz benen telefon arqalı baylanısadı. '
+      : 'Buyırtpa Neo Doors menedjerine Telegram arqalı jetkiziledi. Menedjer siz benen telefon arqalı baylanısadı. ') + HOURS + '.';
+  };
 
   const initCheckout = () => {
     const f = $('#coForm'); if (!f) return;
@@ -416,6 +440,8 @@
       if (e.target.name === 'method') $('#addrF').hidden = e.target.value === 'pickup';
     });
     f.addEventListener('submit', submit);
+    sendBtn();
+    checkBot().then(sendBtn);
   };
 
   let sending = false;
@@ -440,13 +466,22 @@
       items: cart.map(l => { const i = byN(l.n); return { n: i.n, code: i.code, name: i.name, type: typeT(i), series: serT(i), qty: l.q, size: l.size, price: priceOf(i), img: i.src }; })
     };
     store.set(K.me, { name, phone: d, method, address });
+    if (tgMode()) {
+      const id = shortId(), txt = orderText(order, id), url = tgLink(txt);
+      const w = window.open(url, '_blank'); // still inside the click, so it is not blocked
+      if (w) { try { w.opener = null; } catch (err) { /* ignore */ } } else location.href = url;
+      try { sessionStorage.setItem(K.last, JSON.stringify({ id, mode: 'tg', url, txt, phone: order.phone, items: order.items.map(x => x.n), method })); } catch (err) { /* ignore */ }
+      cart = []; saveCart();
+      location.hash = '#/raxmet/' + id;
+      return;
+    }
     const btn = $('#coSend');
     sending = true; btn.disabled = true; btn.classList.add('busy');
     $('#coFail').innerHTML = '';
     let res = null;
     try {
       const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
-      const r = await fetch(C.endpoint || '/.netlify/functions/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order), signal: ac.signal });
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order), signal: ac.signal });
       clearTimeout(to);
       res = await r.json().catch(() => null);
       if (!r.ok) res = null;
@@ -465,7 +500,7 @@
     const txt = orderText(order);
     $('#coFail').innerHTML = `<div class="fail" role="alert"><b>Buyırtpa avtomat túrde jiberilmedi</b>
         <p>Baylanısta qátelik boldı. Buyırtpanı tómendegi usıllardıń biri menen jiberiń — sebetińiz saqlanıp tur.</p>
-        ${TG ? `<a class="btn tg" href="https://t.me/${encodeURIComponent(TG)}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${IC.tg}Telegram arqalı jiberiw</a>` : ''}
+        ${TG ? `<a class="btn tg" href="${esc(tgLink(txt))}" target="_blank" rel="noopener">${IC.tg}Telegram arqalı jiberiw</a>` : ''}
         <a class="btn line" href="tel:${PHONE[1]}">${IC.phone}Qońırau etiw: ${esc(PHONE[0])}</a>
         <button class="btn line" type="button" data-act="copy-order">${IC.copy}Buyırtpa tekstin kóshiriw</button>
         <button class="btn ghost" type="submit" form="coForm">Qaytadan urınıp kóriw</button></div>`;
@@ -476,7 +511,21 @@
   V.thanks = id => {
     let last = null;
     try { last = JSON.parse(sessionStorage.getItem(K.last)); } catch (e) { /* ignore */ }
-    const ph = last && last.phone ? last.phone.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4') : '';
+    const ph = last && last.phone ? phoneTxt(last.phone) : '';
+    const more = `<section class="sec">${shead('Jáne qaraw múmkin')}${rail(IT.filter(x => !(last && last.items || []).includes(x.n)).filter((x, n) => n % 5 === 1))}</section>`;
+    if (last && last.mode === 'tg' && last.url) {
+      return {
+        t: 'Telegramda jiberiń — Neo Doors',
+        h: `<div class="wrap"><div class="done">
+            <span class="tgc">${IC.tg}</span>
+            <h1>Endi Telegramda «Jiberiw» túymesin basıń</h1>
+            <p class="oid">Buyırtpa nomeri: <b>№ ${esc(last.id)}</b></p>
+            <p>Telegram Neo Doors penen chatta ashıldı — buyırtpańız tayın jazılıp tur. Xabar jiberilgennen keyin menedjer ${ph ? `<b>${esc(ph)}</b> nomerine` : 'sizge'} qońırau etip, baxası, ólshew hám jetkizip beriwdi kelisedi.</p>
+            <div class="acts"><a class="btn tg" href="${esc(last.url)}" target="_blank" rel="noopener">${IC.tg}Telegramdı qayta ashıw</a><button class="btn line" type="button" data-act="copy-last">${IC.copy}Tekstti kóshiriw</button></div>
+            <p class="muted">Telegram ashılmadı ma? Qońırau etiń: <a href="tel:${PHONE[1]}"><b>${esc(PHONE[0])}</b></a> · ${esc(HOURS)}</p>
+          </div>${more}</div>`
+      };
+    }
     return {
       t: 'Raxmet! — Neo Doors',
       h: `<div class="wrap"><div class="done">
@@ -486,8 +535,7 @@
           <p>Menedjer jaqın arada ${ph ? `<b>${esc(ph)}</b> nomerine` : 'sizge'} qońırau etip, baxası, ólshew hám jetkizip beriwdi kelisedi.</p>
           <p class="muted">${esc(HOURS)}</p>
           <div class="acts"><a class="btn red" href="#/">Bas betke qaytıw</a><a class="btn line" href="tel:${PHONE[1]}">${IC.phone}Dúkanǵa qońırau etiw</a></div>
-        </div>
-        <section class="sec">${shead('Jáne qaraw múmkin')}${rail(IT.filter(x => !(last && last.items || []).includes(x.n)).filter((x, n) => n % 5 === 1))}</section></div>`
+        </div>${more}</div>`
     };
   };
 
@@ -666,8 +714,10 @@
         toast('Sebetke qosıldı', ['Sebetke ótiw', '#/sebet']);
         return;
       }
-      case 'copy-order': {
-        const txt = $('#coFail').dataset.txt || '';
+      case 'copy-order': case 'copy-last': {
+        let txt = '';
+        if (d.act === 'copy-order') txt = $('#coFail').dataset.txt || '';
+        else try { txt = (JSON.parse(sessionStorage.getItem(K.last)) || {}).txt || ''; } catch (err) { /* ignore */ }
         const ok = () => toast('Tekst kóshirildi');
         if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, () => prompt('Kóshiriń:', txt));
         else prompt('Kóshiriń:', txt);
@@ -694,7 +744,7 @@
   $('#fYear').textContent = new Date().getFullYear();
   $('#fCats').innerHTML = CATS.filter(c => !c.parent).concat(CATS.filter(c => c.parent)).map(c => `<a href="#/c/${c.k}">${esc(c.t)}</a>`).join('');
   if (C.instagram) $('#fIg').href = 'https://www.instagram.com/' + encodeURIComponent(C.instagram) + '/'; else $('#fIg').hidden = true;
-  if (TG) { $('#fTg').href = 'https://t.me/' + encodeURIComponent(TG); $('#fTg').hidden = false; }
+  if (TG) { $('#fTg').href = tgBase(); $('#fTg').hidden = false; }
 
   counts();
   render();
