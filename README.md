@@ -2,6 +2,8 @@
 
 **Onlayn katalog:** https://neodoors-katalog.netlify.app
 
+**Esik videoları (Reels / Stories):** https://neodoors-katalog.netlify.app/videolar/
+
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
 - **Sirtqi esikler** — 20 model
@@ -40,6 +42,18 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
+- `tools/videos/` — hár bir esiktiń vertikal videosın jasaytuǵın skript (tómende qarań)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
+
+## Esik videoları
+
+Hár bir modelge 7 sekundlıq vertikal video (1080×1920, 30 kadr/s, H.264): esik súwreti ásten jaqınlasadı, astında túri, kodı, seriyası, telefon hám «Tolıq katalog — profildegi siltemede» jazıwı. Videoda dawıs joq — muzıkanı Instagramda qosıń.
+
+```bash
+node tools/videos/make.js          # 71 videonıń hámmesi
+node tools/videos/make.js 1 19 32  # tek usı modeller
+```
+
+Kerek: Node + Playwright (Chromium), Python 3 + Pillow, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
