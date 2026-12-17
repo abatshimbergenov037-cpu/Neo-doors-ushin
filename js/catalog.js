@@ -556,9 +556,13 @@
     Object.assign(G, { on: true, x, y, t: Date.now(), ctl, touch, done: false });
   };
   const gMove = (x, y, e) => {
-    if (!G.on || G.done) return;
+    if (!G.on) return;
+    // a finger on the book never scrolls or bounces the page (on iPhones that made the
+    // whole catalog wobble while a page was turning)
+    if (G.touch && e.cancelable) e.preventDefault();
+    if (G.done) return;
     const dx = x - G.x, dy = y - G.y;
-    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+    if (!G.touch && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
     if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.2 * Math.abs(dy)) { G.done = true; G.swiped = Date.now(); turn(dx < 0 ? 1 : -1, G.y); }
   };
   const gEnd = (x, y) => {
