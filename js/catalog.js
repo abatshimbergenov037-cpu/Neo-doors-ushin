@@ -15,7 +15,7 @@
     { k: 'bella', t: 'Bella', d: 'Ishki esikler seriyası' },
     { k: 'skinovyy', t: 'Skinovyy', d: 'Ishki esikler seriyası' }
   ];
-  const PH = [['+998 90 897 33 77', '+998908973377'], ['+998 95 029 37 70', '+998950293770']];
+  const PH = [['+998 90 897 33 77', '+998908973377']];
   const HOURS = 'Seysenbi–Jeksenbi: 09:00–18:00';
   const byN = n => IT.find(i => i.n === n);
   const ent = IT.filter(i => i.s === 'entrance');
