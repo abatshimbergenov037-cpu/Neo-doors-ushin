@@ -396,8 +396,8 @@
   /* ---- panel: contents, thumbnails, search ---- */
   const panel = $('#panel');
   let thumbsDone = false;
-  const openPanel = view => {
-    if (panel.classList.contains('open') && panel.dataset.view === view) { closePanel(); return; }
+  const openPanel = (view, keep) => {
+    if (!keep && panel.classList.contains('open') && panel.dataset.view === view) { closePanel(); return; }
     panel.dataset.view = view;
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
@@ -416,7 +416,7 @@
       const c = $('#vThumbs .th.cur');
       if (c) c.scrollIntoView({ block: 'center' });
     }
-    if (view === 'search') setTimeout(() => $('#q').focus(), 50);
+    if (view === 'search' && !keep) setTimeout(() => $('#q').focus(), 50);
   };
   const closePanel = () => { panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true'); };
   const narrow = () => innerWidth < 900;
@@ -500,6 +500,16 @@
   });
   $('#pClose').onclick = closePanel;
   $('#q').addEventListener('input', search);
+  // header search box (desktop) shows its results in the side panel
+  $('#hq').addEventListener('input', () => {
+    $('#q').value = $('#hq').value;
+    search();
+    openPanel('search', true);
+  });
+  $('#hq').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const r = $('#vRes .res'); if (r) r.click(); }
+    if (e.key === 'Escape') closePanel();
+  });
 
   $('#bFirst').onclick = () => go(1);
   $('#bLast').onclick = () => go(N);

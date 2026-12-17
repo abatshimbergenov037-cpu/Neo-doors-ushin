@@ -17,9 +17,7 @@
 <header class="top">
   <img class="logo" src="img/logo.webp" alt="Neo Doors" width="800" height="291">
   <div class="ttl"><b>Esikler katalogı 2026</b><span>Sirtqi hám ishki esikler · 71 model</span></div>
-  <button class="ib" id="bLink" type="button" title="Siltemeni kóshiriw" aria-label="Siltemeni kóshiriw">
-    <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
-  </button>
+  <label class="hs"><input id="hq" type="search" placeholder="Model izlew" autocomplete="off" aria-label="Model izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></label>
 </header>
 
 <main id="stage">
@@ -32,20 +30,26 @@
 <footer class="tools">
   <input id="rng" type="range" min="1" max="32" value="1" aria-label="Betti saylaw">
   <nav class="tb" aria-label="Katalog basqarıwı">
+   <div class="g gl">
+    <button class="ib" id="bZin" type="button" title="Úlkeytiw" aria-label="Úlkeytiw"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg></button>
+    <button class="ib" id="bZout" type="button" title="Kishireytiw" aria-label="Kishireytiw" disabled><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6"/></svg></button>
+    <button class="ib" id="bThumbs" type="button" title="Kishi betler" aria-label="Kishi betler"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button>
+    <button class="ib" id="bToc" type="button" title="Mazmunı" aria-label="Mazmunı"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+    <button class="ib" id="bSearch" type="button" title="Model izlew" aria-label="Model izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
+    <button class="ib" id="bAuto" type="button" title="Avtomat aylandırıw" aria-label="Avtomat aylandırıw" aria-pressed="false"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+   </div>
+   <div class="g gc">
     <button class="ib wide-only" id="bFirst" type="button" title="Birinshi bet" aria-label="Birinshi bet"><svg viewBox="0 0 24 24"><path d="M17 6l-6 6 6 6M7 6v12"/></svg></button>
     <button class="ib" id="bPrev" type="button" title="Aldıńǵı bet" aria-label="Aldıńǵı bet"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <button class="pgn" id="bPg" type="button" title="Kishi betler" aria-label="Bet nomeri"><b id="pgc">1</b><span id="pgt">/ 32</span></button>
     <button class="ib" id="bNext" type="button" title="Keyingi bet" aria-label="Keyingi bet"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
     <button class="ib wide-only" id="bLast" type="button" title="Sońǵı bet" aria-label="Sońǵı bet"><svg viewBox="0 0 24 24"><path d="M7 6l6 6-6 6M17 6v12"/></svg></button>
-    <span class="sep"></span>
-    <button class="ib" id="bToc" type="button" title="Mazmunı" aria-label="Mazmunı"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
-    <button class="ib" id="bThumbs" type="button" title="Kishi betler" aria-label="Kishi betler"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button>
-    <button class="ib" id="bSearch" type="button" title="Model izlew" aria-label="Model izlew"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
-    <button class="ib" id="bZin" type="button" title="Úlkeytiw" aria-label="Úlkeytiw"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg></button>
-    <button class="ib" id="bZout" type="button" title="Kishireytiw" aria-label="Kishireytiw" disabled><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6"/></svg></button>
-    <button class="ib" id="bAuto" type="button" title="Avtomat aylandırıw" aria-label="Avtomat aylandırıw" aria-pressed="false"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+   </div>
+   <div class="g gr">
     <button class="ib" id="bSound" type="button" title="Dawıs" aria-label="Bet dawısı" aria-pressed="true"><svg class="i-on" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <button class="ib" id="bLink" type="button" title="Siltemeni kóshiriw" aria-label="Siltemeni kóshiriw"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button>
     <button class="ib" id="bFull" type="button" title="Tolıq ekran" aria-label="Tolıq ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+   </div>
   </nav>
 </footer>
 
