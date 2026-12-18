@@ -1,12 +1,14 @@
 # Neo Doors — esikler katalogı (flipbook)
 
-**Onlayn katalog:** https://neodoors-katalog.netlify.app
+**Onlayn katalog:** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/
 
-**Esik videoları (Reels / Stories):** https://neodoors-katalog.netlify.app/videolar/
+**Esik videoları (Reels / Stories):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/videolar/
 
-**Onlayn dúkan (sebet hám buyırtpa):** https://neodoors-katalog.netlify.app/dukan/
+**Onlayn dúkan (sebet hám buyırtpa):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dukan/
 
-**PDF katalog:** https://neodoors-katalog.netlify.app/neo-doors-katalog.pdf
+**PDF katalog:** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/neo-doors-katalog.pdf
+
+Sayt GitHub Pages'te turadı (`gh-pages` tarmaǵı). Burınǵı mánzil — https://neodoors-katalog.netlify.app (Netlify).
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
@@ -23,6 +25,8 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Izlew (joqarıdaǵı qutı): model atı yamasa nomeri boyınsha
 - Bólisiw aynası: QR kod, Telegram / WhatsApp / Facebook hám siltemeni kóshiriw
 - Esikti basqanda úlken súwret hám baylanıs telefonları
+- Hár esik betinde «▶ Video» túymesi: sol esiktiń 10 sekundlıq videosı ashıladı
+- Joqarıdaǵı «Videolar» hám «PDF júklep alıw» túymeleri
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
 ## Onlayn dúkan (`dukan/`)
@@ -42,7 +46,7 @@ Dúkan Telegram Mini App bolıp ta isleydi: bottıń tómengi shep múyeshinde �
 
 1. Telegramda **@BotFather** ashıp `/newbot` jazıń. Botqa at beriń (mısalı `Neo Doors`), keyin `bot` penen tawsılatuǵın username (mısalı `neodoors_dukan_bot`).
 2. `/mybots` → botıńızdı saylań → **Bot Settings** → **Menu Button** → **Configure menu button**.
-3. Siltemeni jiberiń: `https://neodoors-katalog.netlify.app/dukan/`
+3. Siltemeni jiberiń: `https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dukan/`
 4. Túyme atın jiberiń: `Dúkan`
 
 Bolǵanı. Bottıń siltemesin (`t.me/neodoors_dukan_bot`) kanal, Instagram profili yamasa storislerge qoyıń.
@@ -72,6 +76,24 @@ Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.
 npx netlify-cli deploy --prod --dir . --functions netlify/functions
 ```
 
+Saytqa shıǵarıw — GitHub Pages (tiykarǵı mánzil):
+
+```bash
+bash tools/pages.sh --dry-run   # ne ózgeretuǵının kóriw
+bash tools/pages.sh             # gh-pages tarmaǵına jiberiw, 1–2 minuttan keyin saytta
+```
+
+Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi):
+
+```bash
+python3 tools/deploy.py --dry-run          # tekseriw
+python3 tools/deploy.py                    # neodoors-katalog saytın jańalaw
+python3 tools/deploy.py --fetch-videos     # jańa sessiyada: videolar/ házirgi saytdan alınadı
+python3 tools/deploy.py --site ATÍ --create  # basqa akkauntta jańa sayt
+```
+
+`videolar/` hám `neo-doors-katalog.pdf` gitte joq (úlken fayllar). PDF'ti `node tools/pdf.js` jasaydı. Netlify'diń biypul tarifinde hár deploy 15 kredit aladı (ayına 300 kredit), sonlıqtan ózgerislerdi jıynap, bir ret shıǵarǵan maqul.
+
 Lokal kóriw ushın:
 
 ```bash
@@ -92,6 +114,8 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
+- `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, `gh-pages` tarmaǵı)
+- `tools/deploy.py` — saytqa shıǵarıw (Netlify)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.

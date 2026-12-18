@@ -35,7 +35,7 @@ const OUT = path.join(ROOT, 'neo-doors-katalog.pdf');
       html,body{all:unset;display:block;margin:0;padding:0;background:#fff}
       .pp{position:relative;width:600px;height:877px;overflow:hidden;break-after:page;page-break-after:always}
       .pp:last-child{break-after:auto;page-break-after:auto}
-      .pp .pg::after,.pp .zoom{display:none!important}
+      .pp .pg::after,.pp .zoom,.pp .vb{display:none!important}
       .pp a[data-go]{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
       .pp .ph{cursor:default}
       .pp .dt{filter:none}  /* a CSS filter would turn each close-up into a big raster image */`;
