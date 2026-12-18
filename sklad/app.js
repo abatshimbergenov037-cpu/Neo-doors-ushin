@@ -91,6 +91,15 @@
       ib_e_empty: 'iBox-тан бирде-бир товар келмеди.',
       ib_e_host: 'Адрес «атыңыз.ibox.io» түринде болыўы керек.',
       wh_all: 'Барлық складлар', wh_by: 'Складлар бойынша',
+      ph_btn: 'Телефонда', ph_title: 'Телефонда ашыў', ph_inst_t: 'Телефонға орнатыў',
+      ph_scan: 'Телефонның камерасын QR-кодқа тутың ҳәм шыққан сілтемени басың — программа телефонда ашылады.',
+      ph_link: 'Ямаса сілтемени телефонға жибериң (Telegram, SMS):', ph_copy: 'Сілтемени көшириў', ph_share: 'Жибериў', ph_copied: 'Сілтеме көширилди',
+      ph_then: 'Телефонда ашқаннан кейин оны орнатың — программа экранда белгише болып турады ҳәм қосымша сыяқлы ашылады.',
+      ph_inst: 'Орнатқаннан кейин программа телефон экранында белгише болып турады ҳәм қосымша сыяқлы ашылады.',
+      ph_android: '<b>Android:</b> «Орнатыў» түймесин басың. Түйме болмаса — Chrome-да жоқарыдағы <b>⋮</b> → «<b>Добавить на главный экран</b>» ямаса «<b>Установить приложение</b>».',
+      ph_ios: '<b>iPhone:</b> Safari-де төмендеги <b>Бөлисиў</b> белгисин (қутыдан жоқарыға стрелка) басың → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
+      ph_ios_safari: 'iPhone-да бул тек <b>Safari</b> браузеринде ислейди — сілтемени Safari-де ашың.',
+      ph_done: 'Программа телефонға орнатылған.', ph_sale: 'Сатыўшылар ушын «Баҳалар» бети', ph_open: 'Телефонда ашыў ҳәм орнатыў',
       app_sale: 'Баҳалар', e_title_sale: 'Товарлар ҳәм баҳалар', pr_title_sale: 'Товарлар ҳәм баҳалар',
       e_lead_sale: 'Складтағы товарлардың саны ҳәм сатыў баҳасы: излеў, категория ҳәм склад бойынша таңлаў.',
       sort_price_d: 'Баҳасы: қымбаттан', pr_price: 'Баҳа',
@@ -178,6 +187,15 @@
       ib_e_empty: 'Из iBox не пришло ни одного товара.',
       ib_e_host: 'Адрес должен быть вида «имя.ibox.io».',
       wh_all: 'Все склады', wh_by: 'По складам',
+      ph_btn: 'На телефон', ph_title: 'Открыть на телефоне', ph_inst_t: 'Установить на телефон',
+      ph_scan: 'Наведите камеру телефона на QR-код и нажмите на появившуюся ссылку — программа откроется на телефоне.',
+      ph_link: 'Или отправьте ссылку на телефон (Telegram, SMS):', ph_copy: 'Копировать ссылку', ph_share: 'Отправить', ph_copied: 'Ссылка скопирована',
+      ph_then: 'Открыв на телефоне, установите её — программа появится иконкой на экране и будет открываться как приложение.',
+      ph_inst: 'После установки программа будет иконкой на экране телефона и откроется как приложение.',
+      ph_android: '<b>Android:</b> нажмите «Установить». Если кнопки нет — в Chrome вверху <b>⋮</b> → «<b>Добавить на главный экран</b>» или «<b>Установить приложение</b>».',
+      ph_ios: '<b>iPhone:</b> в Safari внизу нажмите <b>Поделиться</b> (квадрат со стрелкой вверх) → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
+      ph_ios_safari: 'На iPhone это работает только в <b>Safari</b> — откройте ссылку в Safari.',
+      ph_done: 'Программа установлена на телефон.', ph_sale: 'Страница «Цены» для продавцов', ph_open: 'Открыть и установить на телефоне',
       app_sale: 'Цены', e_title_sale: 'Товары и цены', pr_title_sale: 'Товары и цены',
       e_lead_sale: 'Остатки товаров и цены продажи: поиск, выбор по категориям и складам.',
       sort_price_d: 'Цена: дороже', pr_price: 'Цена',
@@ -373,7 +391,10 @@
     $('#btnSet').innerHTML = ic('gear');
     $('#btnSet').setAttribute('aria-label', t('settings'));
     $('#btnSet').title = t('settings');
-    $('#btnInst').innerHTML = ic('phone') + `<span>${t('install')}</span>`;
+    const bi = $('#btnInst');
+    bi.hidden = FRAMED || STANDALONE;
+    bi.innerHTML = ic('phone') + `<span>${installEvt ? t('install') : MOBILE ? t('install') : t('ph_btn')}</span>`;
+    bi.title = MOBILE ? t('ph_inst_t') : t('ph_title');
     const tabs = $('#tabs');
     tabs.hidden = !d;
     if (d) {
@@ -656,6 +677,47 @@
         </div>`).join('') : `<div class="none">${t('ch_nochg')}</div>`}</div>`;
   }
 
+  /* ---------- телефон: QR-код ҳәм орнатыў ---------- */
+  const LIVE = 'https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/sklad/';
+  const UA = navigator.userAgent;
+  const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/.test(UA);
+  const MOBILE = IOS || ANDROID || /Mobile/.test(UA);
+  const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  let installEvt = null;
+  const pageUrl = sale => LIVE + (sale ? 'satiw.html' : '');
+  function qrBlock(sale, title) {
+    const url = pageUrl(sale);
+    return `<div class="qrb">${title ? `<h3>${title}</h3>` : ''}
+      <img class="qr" src="icons/${sale ? 'qr-satiw' : 'qr-sklad'}.png" width="172" height="172" alt="QR">
+      <a class="lnkbox" href="${url}" target="_blank" rel="noopener">${esc(url.replace(/^https:\/\//, ''))}</a>
+      <div class="acts"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button>
+      ${navigator.share ? `<button type="button" class="btn" data-shareurl="${esc(url)}">${ic('out')}<span>${t('ph_share')}</span></button>` : ''}</div></div>`;
+  }
+  function openPhone() {
+    if (MOBILE) {
+      const steps = IOS ? [t('ph_ios'), /CriOS|FxiOS|EdgiOS|YaBrowser/.test(UA) ? t('ph_ios_safari') : ''] : [t('ph_android')];
+      openDlg(t('ph_inst_t'), STANDALONE ? `<p>${t('ph_done')}</p>` : `<p class="soft">${t('ph_inst')}</p>
+        <ul class="phs">${steps.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>
+        ${!SALE ? qrBlock(true, t('ph_sale')) : ''}`,
+        `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('phone')}<span>${t('install')}</span></button>` : ''}
+         <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
+      return;
+    }
+    openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(SALE)}
+      <p class="soft">${t('ph_then')}</p>
+      <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
+      ${!SALE ? qrBlock(true, t('ph_sale')) : ''}`,
+      `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+  }
+  function doInstall() {
+    const e = installEvt;
+    if (!e) return;
+    e.prompt();
+    e.userChoice.finally(() => { installEvt = null; renderHead(); });
+    if (dlg.open) dlg.close();
+  }
+
   /* ---------- диалоглар ---------- */
   const dlg = $('#dlg');
   function openDlg(title, body, foot = '') {
@@ -715,7 +777,7 @@
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
       ${SALE || FRAMED ? '' : `<div class="fld"><span>${t('sale_link')}</span><small>${t('sale_link_h')}</small>
         <a class="lnkbox" href="satiw.html" target="_blank" rel="noopener">${esc(new URL('satiw.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
-      ${FRAMED ? '' : `<p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`}`,
+      ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), auto = $('#ibAuto'), pts = $('#ptSel');
     if (pts) pts.addEventListener('change', () => { ib.ptype = pts.value; ib.at = 0; saveIb(); dlg.close(); sync(true); });
@@ -1277,13 +1339,21 @@
     if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
     if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
     if (d.fil !== undefined) { setFilial(d.fil); return; }
+    if (d.copyurl) {
+      const ok = () => toast(esc(t('ph_copied')), 'ok', 1800);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(d.copyurl).then(ok, () => toast(esc(t('x_fail')), 'err'));
+      return;
+    }
+    if (d.shareurl) { navigator.share({ title: document.title, url: d.shareurl }).catch(() => {}); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
-    if (el.id === 'btnInst' && installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; el.hidden = true; }); return; }
+    if (el.id === 'btnInst') { if (installEvt) doInstall(); else openPhone(); return; }
     switch (d.act) {
       case 'pick': fileIn.click(); break;
+      case 'phone': openPhone(); break;
+      case 'inst': doInstall(); break;
       case 'ib': toastEl.className = ''; openConnect(); break;
       case 'sync': if (dlg.open) dlg.close(); sync(true); break;
       case 'ibout': logout(); break;
@@ -1340,9 +1410,8 @@
   }
 
   // телефонға орнатыў
-  let installEvt = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#btnInst').hidden = false; });
-  addEventListener('appinstalled', () => { $('#btnInst').hidden = true; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderHead(); });
+  addEventListener('appinstalled', () => { installEvt = null; $('#btnInst').hidden = true; toast(esc(t('ph_done')), 'ok'); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

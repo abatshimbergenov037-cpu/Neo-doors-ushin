@@ -281,6 +281,14 @@ details.alt[open]>summary{margin-bottom:16px}
 .whl b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .whl small{color:var(--soft);font-weight:400}
 [data-mode=sale] .row .mn .v{font-weight:700;color:var(--ink)}
+.qrb{margin:6px 0 16px;padding:14px;border:1px solid var(--line2);border-radius:14px;text-align:center}
+.qrb h3{margin:0 0 6px;font-size:15px}
+.qr{display:block;width:172px;height:172px;margin:4px auto 10px;image-rendering:pixelated}
+.qrb .lnkbox{text-align:center}
+.qrb .acts{justify-content:center;margin-top:10px}
+.qrb .acts .btn{height:38px;font-size:14px}
+.phs{margin:6px 0 16px;padding-left:18px;font-size:14px;display:grid;gap:8px}
+.btn.al{align-self:flex-start}
 .lnkbox{display:block;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--red2);font-weight:600;font-size:14px;overflow-wrap:anywhere;text-decoration:none}
 .lnkbox:hover{background:#fbf9f6}
 #toast.act{pointer-events:auto}
