@@ -135,7 +135,7 @@
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
-      lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
+      lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем', lm_all: 'Барлық моделлер', f_lm: 'Модель',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
       dl_bar: '«{a}» программасын телефонға жүклеп алың — экранда белгише болып турады ҳәм бирден ашылады.',
       dl_inapp: 'Бул бет <b>{b}</b> ишинде ашылған — бул жерде жүклеп алыў ислемейди. Алдын <b>Chrome</b>-да ашың: төмендеги түймени басың ямаса жоқарыдағы <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -265,7 +265,7 @@
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
-      lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
+      lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер', lm_all: 'Все модели', f_lm: 'Модель',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
       dl_bar: 'Скачайте программу «{a}» на телефон — она будет иконкой на экране и сразу открываться.',
       dl_inapp: 'Страница открыта внутри <b>{b}</b> — здесь скачать нельзя. Сначала откройте её в <b>Chrome</b>: нажмите кнопку ниже или вверху <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -342,7 +342,7 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '', lb: DOOR ? String(LS('lb' + PSUF, '')) : '', ls: DOOR ? String(LS('ls' + PSUF, '')) : '',
+    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '', lb: DOOR ? String(LS('lb' + PSUF, '')) : '', ls: DOOR ? String(LS('ls' + PSUF, '')) : '', lm: DOOR ? String(LS('lm' + PSUF, '')) : '',
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
@@ -435,7 +435,7 @@
   // ДВЕРИ НАРУЖНЫЕ (темир есик): толық өлшем, см, «40х200» сыяқлы — «86×205» («2050х860», «860×2050», «960/2050»,
   // «2,05×0,86» де); атында тек ени болса, бийиклиги 205 («860L» → «86×205»).
   // ДВЕРИ МЕЖ-КОМ: өлшем атында қалай жазылған болса, солай — «40х200» → «40×200», «2000х700» → «2000×700», «ПГ 80» → «80».
-  const dfCache = new Map();
+  const dfCache = new Map(), dsSpan = new Map();
   function doorFull(it) {
     const raw = String(it.name || ''), g = dgOf(it), key = g + '|' + raw;
     let v = dfCache.get(key);
@@ -452,15 +452,18 @@
       return `${cm(w)}×${cm(h)}`;
     };
     const asIs = x => x.replace(/^[^\d]+/, '').replace(/\s+/g, ' ').replace(/\s*×\s*/g, '×').trim(); // атында жазылғандай
+    let sp = null; // МЕЖ-КОМ: өлшемниң атындағы орны [басы, ақыры]
+    const at = x => [x.index + x[0].length - x[0].replace(/^[^\d]+/, '').length, x.index + x[0].length];
     v = '';
     const m = low.match(DW_PAIR);
-    if (m && pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]))) v = g === 1 ? asIs(m[0]) : pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]));
+    if (m && pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]))) { v = g === 1 ? asIs(m[0]) : pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2])); sp = at(m); }
     const mt = !v && low.match(DW_PAIR_M);
-    if (mt) { const pm = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000)); if (pm) v = g === 1 ? asIs(mt[0]) : pm; }
+    if (mt) { const pm = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000)); if (pm) { v = g === 1 ? asIs(mt[0]) : pm; sp = at(mt); } }
     if (!v && g === 1) { // МЕЖ-КОМ: тек ени — атындағы сан (ақырғысы), қалай жазылған болса
       const cmOf = (n, u) => (/^(мм|mm)$/.test(u || '') || (!u && n >= 400) ? n / 10 : n);
-      for (const x of low.matchAll(DW_ONE)) { const n = cmOf(+x[1], x[2]); if (n >= 40 && n <= 120) v = asIs(x[0]); }
+      for (const x of low.matchAll(DW_ONE)) { const n = cmOf(+x[1], x[2]); if (n >= 40 && n <= 120) { v = asIs(x[0]); sp = at(x); } }
     }
+    if (g === 1) dsSpan.set(key, sp);
     if (!v && g === 0) { const w = doorW(it, 80); if (w) v = `${w}×205`; }
     dfCache.set(key, v);
     return v;
@@ -469,7 +472,33 @@
   const OTHER_B = LAM ? String(LBS.length) : '-';
   const bOf = it => (LAM ? String(lamOf(it).b) : String(it.brand || '').trim() || OTHER_B);
   const sOf = it => (LAM ? lamOf(it).s : dgOf(it) === 0 || dgOf(it) === 1 ? doorFull(it) : '') || '-'; // «Есиклер»: тек есиклерде
-  const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
+  // ДВЕРИ МЕЖ-КОМ: модель — есиктиң аты, атында жазылғандай, тек өлшеми алынған («Дверь Классик ПГ 80» → «Дверь Классик ПГ»)
+  const mOn = () => DOOR && !LAM && S.dg === '1';
+  const dmCache = new Map(), lmLab = new Map();
+  function mKey(it) {
+    const raw = String(it.name || '');
+    let k = dmCache.get(raw);
+    if (k !== undefined) return k;
+    doorFull(it);
+    const sp = dsSpan.get(dgOf(it) + '|' + raw);
+    let m = sp ? raw.slice(0, sp[0]) + ' ' + raw.slice(sp[1]).replace(/^[lrлп](?![a-zа-яё])/i, '') : raw;
+    m = m.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/^[\s,.;:\-–—\/|]+|[\s,.;:\-–—\/|(]+$/g, '').trim() || raw.trim();
+    k = m.toLowerCase();
+    if (!lmLab.has(k)) lmLab.set(k, m);
+    dmCache.set(raw, k);
+    return k;
+  }
+  const lmLabel = k => lmLab.get(k) || k;
+  const lmOrder = keys => [...keys].sort((a, b) => coll.compare(lmLabel(a), lmLabel(b)));
+  // түймелерде ҳәммесиндеги бирдей басланыўы алынады («Дверь Классик ПГ», «Дверь Лайн» → «Классик ПГ», «Лайн»)
+  function lmShort(names) {
+    if (names.length < 2) return names;
+    const ws = names.map(n => n.split(' '));
+    let i = 0;
+    while (ws.every(w => w.length > i + 1 && w[i].toLowerCase() === ws[0][i].toLowerCase())) i++;
+    return ws.map(w => w.slice(i).join(' '));
+  }
+  const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (!mOn() || S.lm === '' || mKey(it) === S.lm) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   const lbOrder = keys => (LAM ? LBS.map((_, i) => String(i)) : [...keys].filter(k => k !== OTHER_B).sort(coll.compare)).concat(OTHER_B);
   // өлшемлер тәртиби: «Ламинат» — 7×31 … 8×33, кейин фаскалылары, кейин басқалары; «Есиклер» — ени өсиўи бойынша; ақырында «Басқа»
@@ -492,7 +521,8 @@
   }
   const lsName = k => k === '-' ? t('ls_other') : k;
   const lbName = k => (LAM ? LBS[+k] : k !== OTHER_B && k) || t('lb_other');
-  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); setBase(); }
+  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = S.lm = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); SS('lm' + PSUF, ''); setBase(); }
+  function setLm(k) { S.lm = k || ''; S.ls = ''; SS('lm' + PSUF, S.lm); SS('ls' + PSUF, ''); setBase(); }
   function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
 
   const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
@@ -535,10 +565,13 @@
         let k = lbOrder(c.keys()).find(x => c.get(x));
         if (k === undefined) { const ca = count(all.filter(inDg), bOf); k = lbOrder(ca.keys()).find(x => ca.get(x)); }
         if (k === undefined) k = LAM ? '0' : '';
-        if (k !== S.lb) { S.lb = k; S.ls = ''; }
+        if (k !== S.lb) { S.lb = k; S.ls = S.lm = ''; }
       }
     }
-    if (S.ls !== '' && cur.length && !cur.some(it => (S.lb === '' || bOf(it) === S.lb) && sOf(it) === S.ls)) S.ls = '';
+    const inLb = it => S.lb === '' || bOf(it) === S.lb;
+    if (!mOn()) S.lm = '';
+    else if (S.lm !== '' && cur.length && !cur.some(it => inLb(it) && mKey(it) === S.lm)) { S.lm = ''; S.ls = ''; }
+    if (S.ls !== '' && cur.length && !cur.some(it => inLb(it) && (S.lm === '' || mKey(it) === S.lm) && sOf(it) === S.ls)) S.ls = '';
   }
   function setBase() {
     if (DOOR) S.wh = mainWh();
@@ -549,7 +582,7 @@
   function setDg(g) {
     S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
     SS('dg' + PSUF, S.dg);
-    if (DOOR) { S.lb = S.ls = ''; SS('lb' + PSUF, ''); SS('ls' + PSUF, ''); }
+    if (DOOR) { S.lb = S.ls = S.lm = ''; SS('lb' + PSUF, ''); SS('ls' + PSUF, ''); SS('lm' + PSUF, ''); }
     setBase();
   }
   function setWh(w) {
@@ -745,7 +778,20 @@
       h += `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` +
         lbOrder(bc.keys()).map(k => (LAM && k !== OTHER_B) || bc.get(k) || S.lb === k ? btn('data-lb', k, S.lb === k, bc.get(k) || 0, lbName(k)) : '').join('') + '</div>';
     }
-    const sl = cur.filter(it => S.lb === '' || bOf(it) === S.lb);
+    let sl = cur.filter(it => S.lb === '' || bOf(it) === S.lb);
+    // ДВЕРИ МЕЖ-КОМ: модель түймелери; модель таңланса — астында оның өлшемлери
+    if (mOn()) {
+      const mc = new Map();
+      for (const it of sl) { const k = mKey(it); mc.set(k, (mc.get(k) || 0) + 1); }
+      if (S.lm !== '' && !mc.has(S.lm)) mc.set(S.lm, 0);
+      if (mc.size > 1 || S.lm !== '') {
+        const keys = lmOrder(mc.keys()), short = lmShort(keys.map(lmLabel));
+        h += `<div class="seg sub" role="group" aria-label="${esc(t('f_lm'))}">` + btn('data-lm', '', S.lm === '', sl.length, t('lm_all')) +
+          keys.map((k, i) => btn('data-lm', k, S.lm === k, mc.get(k) || 0, short[i])).join('') + '</div>';
+        if (S.lm === '') return h;
+        sl = sl.filter(it => mKey(it) === S.lm);
+      }
+    }
     // «Есиклер»: атында өлшем табылмаса (КОРОБКА, НАЛИЧНИК — ҳәмме ўақыт) — өлшем түймелери жоқ
     if (!LAM && !sl.some(it => sOf(it) !== '-') && S.ls === '') return h;
     const sc = new Map();
@@ -829,7 +875,10 @@
     // бөлимлер: фирма ишинде — өлшемлер (айтылған тәртипте)
     S.sec = null;
     if (DOOR && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
-    else if (subOn() && S.ls === '' && S.view.some(it => sOf(it) !== '-')) {
+    else if (mOn() && S.lm === '' && new Set(S.view.map(mKey)).size > 1) {
+      const ord = lmOrder(new Set(S.view.map(mKey)));
+      S.sec = { of: it => ord.indexOf(mKey(it)), name: i => lmLabel(ord[i]), attr: 'data-lm', val: i => ord[i] };
+    } else if (subOn() && S.ls === '' && S.view.some(it => sOf(it) !== '-')) {
       const ord = lsOrder(new Set(S.view.map(sOf)));
       S.sec = { of: it => ord.indexOf(sOf(it)), name: i => lsName(ord[i]), attr: 'data-ls', val: i => ord[i] };
     }
@@ -1775,7 +1824,7 @@
   }
 
   function printList() {
-    const f = [S.wh, DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && lbName(S.lb), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const f = [S.wh, DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && lbName(S.lb), mOn() && S.lm !== '' && lmLabel(S.lm), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
@@ -1841,6 +1890,7 @@
     if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
     if (d.lb !== undefined) { setLb(d.lb); render(); scrollTo(0, 0); return; }
     if (d.ls !== undefined) { setLs(d.ls); render(); scrollTo(0, 0); return; }
+    if (d.lm !== undefined) { setLm(d.lm); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
