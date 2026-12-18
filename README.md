@@ -6,6 +6,8 @@
 
 **PDF katalog:** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/neo-doors-katalog.pdf
 
+**Sklad programması (iBox qaldıqları):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/sklad/
+
 Sayt GitHub Pages'te turadı (`gh-pages` tarmaǵı). Burınǵı mánzil — https://neodoors-katalog.netlify.app (Netlify).
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
@@ -70,6 +72,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, `gh-pages` tarmaǵı)
 - `tools/deploy.py` — saytqa shıǵarıw (Netlify)
+- `sklad/` — iBox sklad qaldıqların kóriw programması (tómende qarań)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
@@ -111,3 +114,22 @@ node tools/videos/katalog.js       # → videolar/neo-doors-katalog.mp4
 - `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı; jańa model qosılsa, usı jerge de qosıń
 
 Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudnorm, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
+
+## Sklad programması (`sklad/`)
+
+iBox-taǵı «Отчеты → Анализ остатков» esabatın qolaylı kóriw ushın programma. iBox-tan Excel (.xlsx) yamasa CSV etip júklep alınǵan faylǵa (yamasa iBox betinen kóshirilgen kestege) isleydi:
+
+- Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri
+- Hálatı: bar / az qalǵan / joq (shegi sazlawlarda), tártiplew (atı, sanı, ózindik bahası, túsim)
+- Joqarıda jámi: pozitsiya, sanı, ózindik bahası (USD + UZS, dollar kursı menen bir valyutada), kútilgen túsim
+- «Kategoriyalar»: hár kategoriya / gruppa / brend boyınsha jámi
+- «Ózgerisler»: jańa fayl júklengende aldınǵısı menen salıstıradı — qaysı tovar kóbeydi, azaydı, jańa keldi, dizimnen shıqtı
+- Tovardı basqanda barlıq maǵlıwmatı; Excel (CSV) júklep alıw, basıp shıǵarıw (sanaw ushın bos baǵana menen)
+- Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha
+
+Maǵlıwmatlar tek brauzerdiń ózinde (IndexedDB) saqlanadı, hesh qanday serverge jiberilmeydi — sayt kodı ashıq bolsa da, sklad maǵlıwmatı tek telefonda/kompyuterde turadı. Baǵanalar atı boyınsha tanıladı (Товар, Артикул, На складе, Сумма себестоимости, Средняя себестоимость, Ожидаемая выручка, Категория товара, Группа товара, Бренд, Склад …); tanılmaǵan baǵanalar tovar aynasında «basqa» bolıp kórinedi.
+
+- `sklad/index.html`, `sklad/app.js`, `sklad/sklad.css` — interfeys
+- `sklad/parse.js` — xlsx / csv / html kesteni oqıw (sırtqı kitapxanasız) hám baǵanalardı tanıw
+- `sklad/sw.js`, `sklad/manifest.webmanifest`, `sklad/icons/` — ornatıw hám internetsiz islew
+- `tools/sklad-test.js` — `node tools/sklad-test.js` parserdi tekseredi

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Saytı GitHub Pages'ke shıǵarıw: gh-pages tarmaǵına tek sayt faylları salınadı
-# (index.html, css, js, img, videolar, PDF). Sayt: https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/
+# (index.html, css, js, img, sklad, videolar, PDF). Sayt: https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/
 #   bash tools/pages.sh            # ózgeris bolsa, commit hám push
 #   bash tools/pages.sh --dry-run  # tek ne ózgeretuǵının kórsetiw
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-FILES=(index.html css js img videolar neo-doors-katalog.pdf)
+FILES=(index.html css js img sklad videolar neo-doors-katalog.pdf)
 for f in "${FILES[@]}"; do
   [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
 done
