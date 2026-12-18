@@ -409,25 +409,30 @@
   // есиктиң ени (см) атынан: «2000×800», «200х80», «860*2050», «2000/800», «80», «800мм», «70 см». Табылмаса — ''.
   const dwCache = new Map();
   const DW_U = '(?:\\s*(мм|mm|см|cm|sm))?';
+  // сан кейин бир ҳәрип L / R / Л / П (шеп / оң) турса да — «860L», «960Л»
+  const DW_END = '(?=$|[^a-zа-яё]|[lrлп](?![a-zа-яё]))';
   const DW_PAIR = new RegExp(`(?:^|[^\\d.,])(\\d{2,4})${DW_U}\\s*×\\s*(\\d{2,4})${DW_U}(?!\\d)`);
-  const DW_ONE = new RegExp(`(?:^|[^\\d.,])(\\d{2,4})(?![\\d]|[.,]\\d)${DW_U}(?![a-zа-яё])`, 'g');
-  function doorW(it) {
-    const raw = String(it.name || '');
-    let v = dwCache.get(raw);
+  const DW_PAIR_M = /(?:^|[^\d])(\d)[.,](\d{1,3})\s*(?:м|m)?\s*×\s*(\d)[.,](\d{1,3})(?!\d)/; // метрде: «2,05×0,86»
+  const DW_ONE = new RegExp(`(?:^|[^\\d.,])(\\d{2,4})(?![\\d]|[.,]\\d)${DW_U}${DW_END}`, 'g');
+  // есиктиң ени (см) атынан; lo — ең киши ени (темир есик 80 см-ден кем болмайды)
+  function doorW(it, lo = 40) {
+    const raw = String(it.name || ''), key = lo + '|' + raw;
+    let v = dwCache.get(key);
     if (v !== undefined) return v;
     const low = raw.toLowerCase().replace(/[xх*×\/]/g, '×');
-    const ok = n => n >= 40 && n <= 120;
+    const ok = n => n >= lo && n <= 120;
     const cm = (n, u) => (/^(мм|mm)$/.test(u || '') || (!u && n >= 400) ? n / 10 : n); // мм → см
     let w = 0;
     const m = low.match(DW_PAIR);
     if (m) { const c = [cm(+m[1], m[2] || m[4]), cm(+m[3], m[4] || m[2])].filter(ok); if (c.length) w = Math.min(...c); }
     if (!w) for (const x of low.matchAll(DW_ONE)) { const n = cm(+x[1], x[2]); if (ok(n)) w = n; } // ақырғысы
     v = w ? String(Math.round(w * 10) / 10) : '';
-    dwCache.set(raw, v);
+    dwCache.set(key, v);
     return v;
   }
   // есиклер (ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ): толық өлшем, см, «40х200» сыяқлы — «86×205», «70×200»
-  // («2050х860», «860×2050», «960/2050», «2000х700» де). Атында тек ени болса: МЕЖ-КОМ — бийиклиги 200 деп («80» → «80×200»), НАРУЖНЫЕ — тек ени («96»).
+  // («2050х860», «860×2050», «960/2050», «2000х700», «2,05×0,86» де). Атында тек ени болса, бийиклиги қосылады:
+  // МЕЖ-КОМ — 200 («80» → «80×200»), НАРУЖНЫЕ (темир есик) — 205 («860L» → «86×205»).
   const dfCache = new Map();
   function doorFull(it) {
     const raw = String(it.name || ''), g = dgOf(it), key = g + '|' + raw;
@@ -436,14 +441,16 @@
     const low = raw.toLowerCase().replace(/[xх*×\/]/g, '×');
     const mm = (n, u) => (/^(см|cm|sm)$/.test(u || '') || (!u && n < 300) ? n * 10 : n); // см → мм
     const cm = n => String(Math.round(n) / 10); // мм → см
-    const m = low.match(DW_PAIR);
-    v = '';
-    if (m) {
-      const a = mm(+m[1], m[2] || m[4]), b = mm(+m[3], m[4] || m[2]);
+    const pair = (a, b) => {
       const w = Math.min(a, b), h = Math.max(a, b);
-      if (w >= 400 && w <= 1200 && h >= 1500 && h <= 2600) v = `${cm(w)}×${cm(h)}`;
-    }
-    if (!v) { const w = doorW(it); if (w) v = g === 1 ? `${w}×200` : w; }
+      return w >= 400 && w <= 1200 && h >= 1500 && h <= 2600 ? `${cm(w)}×${cm(h)}` : '';
+    };
+    v = '';
+    const m = low.match(DW_PAIR);
+    if (m) v = pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]));
+    const mt = !v && low.match(DW_PAIR_M);
+    if (mt) v = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000));
+    if (!v) { const w = doorW(it, g === 0 ? 80 : 40); if (w) v = `${w}×${g === 0 ? 205 : 200}`; }
     dfCache.set(key, v);
     return v;
   }
