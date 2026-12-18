@@ -594,7 +594,6 @@
   function render() {
     if (S.data) S.keys = new Set(S.data.items.map(i => i.k));
     if (!PV()) { if (S.tab === 'changes') S.tab = 'items'; if (S.st === 'chg') S.st = 'all'; if (S.sort === 'delta') S.sort = 'name'; }
-    if (DOOR) S.st = 'all'; // «Есиклер», «Ламинат»: «Ҳәммеси / Бар / Аз қалған / Жоқ» сүзгиси жоқ
     renderHead();
     const has = !!S.data;
     $('#empty').hidden = has;
@@ -696,8 +695,8 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
       </label>
       <div class="chips">
-        ${DOOR ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('') +
-          `<div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>`}
+        ${DOOR ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
+        <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
         ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>`}
