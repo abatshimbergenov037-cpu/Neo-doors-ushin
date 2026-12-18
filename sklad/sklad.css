@@ -162,6 +162,9 @@ button.h:hover{color:var(--ink)}
 .btn.big{height:50px;padding:0 22px;font-size:15.5px}
 .btn.ghost-red{color:var(--out);border-color:#f0c4bd;margin-top:12px;align-self:flex-start}
 .btn.ghost-red:hover{background:var(--outb)}
+.wipe{margin-top:12px;padding:12px;border-radius:10px;background:var(--outb)}
+.wipe p{margin:0 0 10px;color:var(--out);font-size:14px}
+.wipe .btn{margin:0 6px 0 0}
 .fmt{margin:12px 0 0;color:var(--soft);font-size:13px}
 .priv{display:flex;gap:8px;align-items:center;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line2);color:var(--soft);font-size:13px}
 .priv .i{width:17px;height:17px}

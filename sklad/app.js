@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const P = window.SkladParse;
+  // claude.ai ишинде (iframe) файл жүклеп алыў ҳәм басып шығарыў ислемейди
+  const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -59,6 +61,10 @@
       ch_all: 'Ҳәммеси', ch_in: 'Көбейди', ch_out: 'Азайды', ch_new: 'Жаңа', ch_gone: 'Шықты',
       ch_nochg: 'Еки жүклеў арасында өзгерис жоқ.', ch_items: '{n} позиция',
       pr_title: 'Склад қалдықлары', pr_count: 'Санаў', busy: 'Оқып атырман…',
+      x_title: 'Excel-ге шығарыў', x_hint: '{n} товар (ҳәзирги излеў ҳәм фильтр бойынша). Кестени көширип Excel-ге қойың (Ctrl+V) ямаса CSV файл етип жүклеп алың.',
+      x_copy: 'Кестени көширип алыў', x_file: 'CSV файл жүклеп алыў', x_copied: 'Кесте көширилди — Excel-ге қойың',
+      x_fail: 'Көширилмеди. Браузер рухсат бермеди.',
+      set_clear_ok: 'Аўа, өшириў', set_clear_no: 'Бийкар етиў',
     },
     ru: {
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -112,6 +118,10 @@
       ch_all: 'Все', ch_in: 'Прибавилось', ch_out: 'Убавилось', ch_new: 'Новые', ch_gone: 'Исчезли',
       ch_nochg: 'Между загрузками изменений нет.', ch_items: '{n} поз.',
       pr_title: 'Остатки на складе', pr_count: 'Пересчёт', busy: 'Читаю файл…',
+      x_title: 'Экспорт в Excel', x_hint: 'Товаров: {n} (по текущему поиску и фильтрам). Скопируйте таблицу и вставьте в Excel (Ctrl+V) или скачайте файл CSV.',
+      x_copy: 'Копировать таблицу', x_file: 'Скачать CSV', x_copied: 'Таблица скопирована — вставьте в Excel',
+      x_fail: 'Не удалось скопировать: браузер не разрешил.',
+      set_clear_ok: 'Да, удалить', set_clear_no: 'Отмена',
     },
   };
   const LS = (k, d) => { try { const v = localStorage.getItem('sklad.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -320,7 +330,7 @@
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
-        <button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>
+        ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>`}
       </div>`;
     if (!sorts.includes(S.sort)) S.sort = 'name';
     $('#sort').value = S.sort;
@@ -573,7 +583,7 @@
         <details><summary>${t('set_cols')} (${Object.keys(d.cols).length})</summary><ul class="cols">${colsList}</ul>
         ${d.extraCols && d.extraCols.length ? `<p class="soft">${t('set_extra')}: ${d.extraCols.map(esc).join(', ')}</p>` : ''}</details>
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
-      <p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`,
+      ${FRAMED ? '' : `<p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
     $('#sLow').addEventListener('input', e => { cfg.low = Math.max(0, +e.target.value || 0); SS('low', cfg.low); if (S.data) render(); });
@@ -650,15 +660,29 @@
   }
 
   /* ---------- экспорт ---------- */
-  function exportCsv() {
+  function exportRows() {
     const list = S.view;
     const mcur = S.money.map(f => [f, [...new Set(list.flatMap(it => curs(it[f])))]]);
+    const extra = S.data.extraCols || [];
     const head = [t('f_name'), t('f_sku'), t('f_qty'), t('f_unit')]
-      .concat(...mcur.map(([f, cs]) => cs.map(c => t('s_' + f) + (c ? ', ' + c : ''))), S.facets.map(f => t('f_' + f)), S.data.extraCols || []);
+      .concat(...mcur.map(([f, cs]) => cs.map(c => t('s_' + f) + (c ? ', ' + c : ''))), S.facets.map(f => t('f_' + f)), extra);
     const num = n => (n === undefined || n === null ? '' : String(r3(n)).replace('.', ','));
-    const lines = [head].concat(list.map(it => [it.name, it.sku, num(it.qty), it.unit]
-      .concat(...mcur.map(([f, cs]) => cs.map(c => num(it[f] && it[f][c]))), S.facets.map(f => it[f] || ''), (S.data.extraCols || []).map((h, i) => (it.x && it.x[i]) || ''))));
-    const csv = '\uFEFF' + lines.map(r => r.map(c => {
+    return [head].concat(list.map(it => [it.name, it.sku, num(it.qty), it.unit]
+      .concat(...mcur.map(([f, cs]) => cs.map(c => num(it[f] && it[f][c]))), S.facets.map(f => it[f] || ''), extra.map((h, i) => (it.x && it.x[i]) || ''))));
+  }
+  function openExport() {
+    openDlg(t('x_title'), `<p class="soft">${t('x_hint', { n: fmt(S.view.length, 0) })}</p>`,
+      `${FRAMED ? '' : `<button type="button" class="btn" data-act="csvfile">${ic('dl')}<span>${t('x_file')}</span></button>`}
+       <button type="button" class="btn red" data-act="tsv">${ic('copy')}<span>${t('x_copy')}</span></button>`);
+  }
+  function copyTsv() {
+    const tsv = exportRows().map(r => r.map(c => String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+    const done = () => { dlg.close(); toast(esc(t('x_copied')), 'ok'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tsv).then(done, () => toast(esc(t('x_fail')), 'err'));
+    else toast(esc(t('x_fail')), 'err');
+  }
+  function downloadCsv() {
+    const csv = '\uFEFF' + exportRows().map(r => r.map(c => {
       c = String(c == null ? '' : c);
       return /[;"\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
     }).join(';')).join('\r\n');
@@ -669,6 +693,7 @@
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    dlg.close();
   }
 
   function printList() {
@@ -732,18 +757,23 @@
       case 'pick': fileIn.click(); break;
       case 'paste': openPaste(); break;
       case 'close': dlg.close(); break;
-      case 'csv': exportCsv(); break;
+      case 'csv': openExport(); break;
+      case 'tsv': copyTsv(); break;
+      case 'csvfile': downloadCsv(); break;
       case 'print': printList(); break;
       case 'reset': S.q = ''; S.st = 'all'; for (const f of FACETS) S.f[f] = ''; S.barFor = ''; render(); break;
       case 'copy':
         if (navigator.clipboard) navigator.clipboard.writeText(dlg._copy || '').then(() => toast(esc(t('copied')), 'ok', 1500), () => {});
         break;
       case 'wipe':
-        if (confirm(t('set_clear_q'))) {
-          Promise.all([DB.del('cur'), DB.del('prev')]).catch(() => {});
-          S.data = S.prev = S.prevMap = null; S.tab = 'items';
-          dlg.close(); render();
-        }
+        el.outerHTML = `<div class="wipe"><p>${t('set_clear_q')}</p><button type="button" class="btn ghost-red" data-act="wipe2">${t('set_clear_ok')}</button>
+          <button type="button" class="btn" data-act="wipe0">${t('set_clear_no')}</button></div>`;
+        break;
+      case 'wipe0': openSettings(); break;
+      case 'wipe2':
+        Promise.all([DB.del('cur'), DB.del('prev')]).catch(() => {});
+        S.data = S.prev = S.prevMap = null; S.tab = 'items';
+        dlg.close(); render();
         break;
     }
   });
@@ -785,12 +815,30 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
+  addEventListener('claude:export', e => {
+    if (!S.data || !e.detail || !e.detail.setRows) return;
+    e.detail.setRows('#list', S.view.map(it => ({
+      [t('f_name')]: it.name, [t('f_sku')]: it.sku || '', [t('f_qty')]: `${fmt(it.qty, 3)} ${it.unit || ''}`.trim(),
+      [t('f_cat')]: it.cat || '', [t('f_group')]: it.group || '', [t('f_brand')]: it.brand || '',
+      [t('s_cost')]: it.cost ? moneyText(it.cost) : '', [t('s_revenue')]: it.revenue ? moneyText(it.revenue) : '',
+    })));
+  });
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ q: S.q, f: S.f, st: S.st, sort: S.sort, tab: S.tab, gby: S.gby }));
+  const restore = d => {
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.q === 'string') S.q = d.q;
+    if (d.f && typeof d.f === 'object') for (const f of FACETS) if (typeof d.f[f] === 'string') S.f[f] = d.f[f];
+    for (const k of ['st', 'sort', 'tab', 'gby']) if (typeof d[k] === 'string') S[k] = d[k];
+  };
+
   /* ---------- баслаў ---------- */
   (async () => {
     try {
       const [cur, prev] = await Promise.all([DB.get('cur'), DB.get('prev')]);
       if (cur && cur.items) { S.data = cur; S.prev = prev && prev.items ? prev : null; prepare(); }
     } catch (e) { console.warn('IndexedDB', e); }
+    if (S.data && hot) restore(hot.data);
     render();
   })();
 })();
