@@ -81,6 +81,7 @@ exports.handler = async event => {
   const address = str(o.address, 200);
   const note = str(o.note, 500);
   const install = !!o.install;
+  const pay = o.pay === 'nasiya' ? 'nasiya' : o.pay === 'naq' ? 'naq' : '';
   const items = (Array.isArray(o.items) ? o.items : []).slice(0, 40).map(x => ({
     n: Math.max(0, Math.min(999, parseInt(x && x.n, 10) || 0)),
     name: str(x && x.name, 80),
@@ -115,6 +116,7 @@ exports.handler = async event => {
     `📞 ${phone}`,
     method === 'pickup' ? '🏬 Dúkannan alıp ketedi' : `🚚 Jetkizip beriw: ${esc(address)}`,
     `🔧 Ornatıw: ${install ? 'kerek' : 'kerek emes'}`,
+    ...(pay ? [pay === 'nasiya' ? '💳 Tólew: <b>NASIYA</b>' : '💵 Tólew: tolıq tólew'] : []),
     '',
     `<b>Tovarlar (${count} dana):</b>`,
     ...lines,

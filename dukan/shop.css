@@ -37,6 +37,9 @@ svg.fillic{fill:currentColor;stroke:none}
 .btn.line:hover{border-color:var(--ink)}
 .btn.ghost{background:transparent;color:var(--soft);height:40px}
 .btn.tg{background:#229ED9;color:#fff}
+.btn.nas{background:var(--gold);color:var(--ink)}
+.btn.nas:hover{background:#ffd24a}
+.ntag{position:absolute;left:8px;top:8px;background:var(--gold);color:var(--ink);font-size:11px;font-weight:800;padding:3px 8px;border-radius:7px;letter-spacing:.02em}
 .btn.tg:hover{background:#1b8bc2}
 .btn.wide{width:100%;margin-top:24px}
 .btn[disabled]{opacity:.6;cursor:default}
@@ -130,6 +133,9 @@ svg.fillic{fill:currentColor;stroke:none}
 .b3{background:linear-gradient(120deg,#D93A2B 0%,#B32C20 100%);color:#fff}
 .b3::before{content:'';position:absolute;right:-6%;top:-20%;width:56%;height:140%;border-radius:50%;background:rgba(255,255,255,.1)}
 .b3 .sbtn{background:#fff;color:var(--red2)}
+.b4{background:linear-gradient(120deg,#f6cf45 0%,#f2c230 55%,#e9b417 100%);color:var(--ink)}
+.b4::before{content:'';position:absolute;right:-6%;top:-24%;width:56%;height:150%;border-radius:50%;background:rgba(255,255,255,.22)}
+.b4 .sbtn{background:var(--ink);color:#fff}
 .bnav{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.9);display:grid;place-items:center;box-shadow:var(--sh);opacity:0;transition:opacity .2s}
 .banners:hover .bnav{opacity:1}
 .bnav.l{left:32px}.bnav.r{right:32px}
@@ -442,7 +448,8 @@ svg.fillic{fill:currentColor;stroke:none}
   }
   .mbar>span{font-size:12.5px;line-height:1.25;color:var(--soft);font-weight:600}
   .mbar>b{font-size:18px;font-weight:800;white-space:nowrap}
-  .mbar .btn{flex:1}
+  .mbar .btn{flex:1;padding:0 12px}
+  .mbar .btn.nas{flex:none;padding:0 14px}
   body.on-prod .tabbar{display:none}
   .cline{grid-template-columns:72px minmax(0,1fr);gap:12px}
   .limg img{width:72px;height:102px}
@@ -468,4 +475,9 @@ svg.fillic{fill:currentColor;stroke:none}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.001ms !important;animation-duration:.001ms !important;scroll-behavior:auto !important}
+}
+@media (max-width:380px){
+  .mbar{gap:8px}
+  .mbar>span{font-size:12px}
+  .mbar .btn{font-size:14px}
 }

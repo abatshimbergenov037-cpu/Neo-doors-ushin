@@ -7,6 +7,10 @@ window.NEO_SHOP = {
   delivery: 'Nókis boyınsha 1–2 kún ishinde',
   instagram: 'neo_doors',
 
+  // Nasiya: dúkanda «Nasiyaǵa alıw» túymesi, buyırtpada «Tólew: nasiya» tańlawı.
+  // Bul tekst nasiya túymesi qasında kórinedi: shártlerin usı jerde jazıń. Nasiya kerek bolmasa: nasiya: false
+  nasiya: 'Múddeti hám shártlerin menedjer aytadı',
+
   // Buyırtpalar keletuǵın Telegram: telefon nomeri ('+998908973377') yamasa Telegram atı ('neo_doors').
   // Klient «Telegram arqalı jiberiw» basqanda usı chat buyırtpa teksti jazılǵan halda ashıladı,
   // klient tek «Jiberiw» túymesin basadı. Hesh qanday bot yamasa sazlaw kerek emes.

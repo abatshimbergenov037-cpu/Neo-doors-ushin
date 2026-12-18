@@ -13,6 +13,7 @@
   const HOURS = C.hours || 'Seysenbi–Jeksenbi: 09:00–18:00';
   const DELIVERY = C.delivery || 'Nókis boyınsha 1–2 kún ishinde';
   const ADDRESS = C.address || 'Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı';
+  const NASIYA = C.nasiya === false ? '' : String(C.nasiya || 'Múddeti hám shártlerin menedjer aytadı');
   const TG = String(C.telegram || '').trim().replace(/^@/, '');
   // t.me/+998901234567 or t.me/username; ?text= fills in the message, the customer only presses Send
   const tgBase = () => /^\+?\d[\d\s-]{8,}$/.test(TG) ? 'https://t.me/+' + TG.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(TG);
@@ -47,6 +48,8 @@
     bag: sv('<path d="M5 8h14l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>'),
     heart: sv('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>'),
     check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    nas: sv('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h2M8 17h2M12 17h2"/>'),
+    cash: sv('<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'),
     ruler: sv('<path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11.5l2 2M10 8.5l2 2M13 5.5l2 2"/>'),
     truck: sv('<rect x="2.5" y="7" width="12.5" height="10" rx="1.5"/><path d="M15 10h3.5l3 3.5V17H15z"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>'),
     tool: sv('<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4 17l3 3 5.5-5.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.5-.4-.4-2.5z"/>'),
@@ -168,6 +171,7 @@
       <a class="cimg" href="#/p/${i.n}" aria-label="${esc(i.name)}">
         <img src="${i.th}" srcset="${i.th} 240w, ${i.img} 650w" sizes="(max-width: 760px) 46vw, 230px" alt="" loading="lazy" decoding="async">
         <span class="tag">${esc(i.s === 'entrance' ? 'Sirtqi esik' : serT(i))}</span>
+        ${NASIYA ? '<span class="ntag">Nasiya</span>' : ''}
       </a>
       <button class="fav" type="button" data-fav="${i.n}" aria-pressed="${fav.has(i.n)}" aria-label="Saylanǵanlarǵa qosıw">${IC.heart}</button>
       <a class="cbody" href="#/p/${i.n}">
@@ -184,6 +188,7 @@
 
   /* ---------------- views ---------------- */
   const BANNERS = [
+    ...(NASIYA ? [{ cls: 'b4', k: 'Nasiya', h: 'Esikti nasiyaǵa alıń', p: `Unaǵan esikti saylap, «Nasiyaǵa alıw» túymesin basıń. ${NASIYA}.`, btn: 'Esik saylaw', href: '#/katalog', imgs: [12, 3, 50] }] : []),
     { cls: 'b1', k: 'Sirtqi esikler · 20 model', h: 'Úyińiz ushın bekkem esik', p: 'Sanlı qulıplı, klassikalıq hám zamanagóy dizayndaǵı sirtqi esikler.', btn: 'Saylaw', href: '#/c/sirtqi', imgs: [1, 4, 8] },
     { cls: 'b2', k: 'Ishki esikler · 51 model', h: 'Hár bólmege say esik', p: 'Boyalǵan, eko shpon, Bella hám Skinovyy — 5 seriya, hár qıylı reńler.', btn: 'Saylaw', href: '#/c/ishki', imgs: [26, 31, 44] },
     { cls: 'b3', k: 'Onlayn buyırtpa', h: 'Buyırtpa — 1 minutta', p: 'Esikti sebetke salıń hám nomerińizdi qaldırıń. Menedjer ózi qońırau etedi.', btn: 'Qalay isleydi?', href: '#/qalay', imgs: [60, 5, 21] }
@@ -283,15 +288,18 @@
       </div>
       <div class="acts">
         ${added(i) ? `<a class="btn red" href="#/sebet">${IC.check}Sebette · ${qtyOf(i.n)} — ótiw</a>` : `<button class="btn red" type="button" data-act="buy-add">${IC.bag}Sebetke qosıw</button>`}
+        ${NASIYA ? `<button class="btn nas" type="button" data-act="buy-nasiya">${IC.nas}Nasiyaǵa alıw</button>` : ''}
         <button class="btn line" type="button" data-act="buy-now">Házir buyırtpa beriw</button>
       </div>
       <ul class="perks">
         <li>${IC.ruler}<span>Spesialist úyińizge kelip, esik ornın dál ólshep beredi</span></li>
         <li>${IC.truck}<span>Jetkizip beriw: ${esc(DELIVERY)}</span></li>
         <li>${IC.tool}<span>Ornatıp beremiz, barlıq ónimge kepillik</span></li>
+        ${NASIYA ? `<li>${IC.nas}<span>Nasiyaǵa alıw múmkin. ${esc(NASIYA)}</span></li>` : ''}
         <li>${IC.shop}<span>${esc(ADDRESS)}<br><a href="tel:${PHONE[1]}">${esc(PHONE[0])}</a></span></li>
       </ul>`;
   const mbar = i => `<div class="mbar">${priceOf(i) ? `<b>${money(priceOf(i))}</b>` : '<span>Baxası<br>soraw boyınsha</span>'}
+      ${NASIYA ? '<button class="btn nas" type="button" data-act="buy-nasiya">Nasiya</button>' : ''}
       ${added(i) ? `<a class="btn red" href="#/sebet">Sebette · ${qtyOf(i.n)}</a>` : `<button class="btn red" type="button" data-act="buy-add">Sebetke qosıw</button>`}</div>`;
   const redrawBuy = () => {
     const i = byN(P.n); if (!i) return;
@@ -380,11 +388,12 @@
   /* ---------------- checkout ---------------- */
   const digits = v => String(v || '').replace(/\D/g, '').replace(/^998(?=\d{9})/, '').slice(0, 9);
   const fmtPhone = v => { const d = digits(v); return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' '); };
-  let formT0 = 0;
+  let formT0 = 0, wantPay = '';
 
   V.checkout = () => {
     if (!cart.length) return V.cart();
     const me = store.get(K.me, {}) || {};
+    const pay = wantPay || me.pay || 'naq';
     formT0 = Date.now();
     return {
       t: 'Buyırtpa — Neo Doors',
@@ -404,6 +413,12 @@
               <label class="fld" id="addrF" ${me.method === 'pickup' ? 'hidden' : ''}><span>Mánzil</span><textarea name="address" rows="2" maxlength="200" placeholder="Rayon, kóshe, úy hám xana nomeri">${esc(me.address || '')}</textarea><em class="err">Mánzildi jazıń</em></label>
               <label class="chk"><input type="checkbox" name="install" checked><span>Ornatıp beriw kerek</span></label>
             </fieldset>
+            ${NASIYA ? `<fieldset class="box"><legend>Tólew</legend>
+              <div class="ways">
+                <label class="way"><input type="radio" name="pay" value="naq" ${pay !== 'nasiya' ? 'checked' : ''}><span><b>${IC.cash}Tolıq tólew</b><small>Esik ushın bir ret tóleysiz</small></span></label>
+                <label class="way"><input type="radio" name="pay" value="nasiya" ${pay === 'nasiya' ? 'checked' : ''}><span><b>${IC.nas}Nasiya</b><small>${esc(NASIYA)}</small></span></label>
+              </div>
+            </fieldset>` : ''}
             <fieldset class="box"><legend>Qosımsha</legend>
               <label class="fld"><span>Pikir yamasa soraw (ıqtıyarlı)</span><textarea name="note" rows="3" maxlength="500" placeholder="Mısalı: qońırau etiwge qolaylı waqıt, esiktiń reńi yamasa ashılıw tárepi"></textarea></label>
             </fieldset>
@@ -435,6 +450,7 @@
       'Telefon: ' + phoneTxt(o.phone),
       'Alıw: ' + (o.method === 'pickup' ? 'dúkannan alıp ketemen' : 'jetkizip beriw — ' + o.address),
       'Ornatıw: ' + (o.install ? 'kerek' : 'kerek emes'),
+      ...(o.pay ? ['Tólew: ' + (o.pay === 'nasiya' ? 'NASIYA' : 'tolıq tólew')] : []),
       ...(o.note ? ['Pikir: ' + o.note] : [])
     ].join('\n');
     return links && encodeURIComponent(t).length > 6000 ? orderText(o, id, false) : t;
@@ -468,6 +484,7 @@
     if (sending) return;
     const f = e.target, F = f.elements; // F.name — the input, not the form's own name
     const name = F.name.value.trim(), d = digits(F.phone.value), method = F.method.value, address = F.address.value.trim();
+    const pay = F.pay ? F.pay.value : '';
     const bad = [];
     if (name.length < 2) bad.push(F.name);
     if (d.length !== 9) bad.push(F.phone);
@@ -479,11 +496,12 @@
       return;
     }
     const order = {
-      name, phone: '+998' + d, method, address: method === 'pickup' ? '' : address,
+      name, phone: '+998' + d, method, address: method === 'pickup' ? '' : address, pay,
       install: F.install.checked, note: F.note.value.trim(), website: F.website.value, t: Date.now() - formT0,
       items: cart.map(l => { const i = byN(l.n); return { n: i.n, code: i.code, name: i.name, type: typeT(i), series: serT(i), qty: l.q, size: l.size, price: priceOf(i), img: i.src }; })
     };
-    store.set(K.me, { name, phone: d, method, address });
+    store.set(K.me, { name, phone: d, method, address, pay });
+    wantPay = '';
     if (tgMode()) {
       const id = shortId(), txt = orderText(order, id), url = tgLink(txt);
       try { sessionStorage.setItem(K.last, JSON.stringify({ id, mode: 'tg', url, txt, phone: order.phone, items: order.items.map(x => x.n), method })); } catch (err) { /* ignore */ }
@@ -743,14 +761,18 @@
     if (d.ban) { const tr = $('#btrack'); if (tr && tr._show) tr._show(+d.ban); return; }
     switch (d.act) {
       case 'ban-prev': case 'ban-next': { const tr = $('#btrack'); if (tr && tr._show) tr._show(tr._k() + (d.act === 'ban-next' ? 1 : -1)); return; }
-      case 'buy-add': case 'buy-now': {
+      case 'buy-add': case 'buy-now': case 'buy-nasiya': {
         if (!sizeOk()) {
           toast('Ólshemdi millimetrde jazıń: eni 300–3000, biyikligi 1000–3500');
           const bad = !(+P.w >= 300 && +P.w <= 3000) ? '#dw' : '#dh';
           const el = $(bad); if (el) { el.closest('label').classList.add('bad'); el.focus(); }
           return;
         }
-        if (d.act === 'buy-now') { if (!P.added) addLine(P.n, P.q, sizeOf()); location.hash = '#/buyirtpa'; return; }
+        if (d.act !== 'buy-add') { // straight to the order form; Nasiya preselects that payment
+          if (!P.added) addLine(P.n, P.q, sizeOf());
+          wantPay = d.act === 'buy-nasiya' ? 'nasiya' : '';
+          location.hash = '#/buyirtpa'; return;
+        }
         addLine(P.n, P.q, sizeOf());
         P.added = true; redrawBuy();
         toast('Sebetke qosıldı', ['Sebetke ótiw', '#/sebet']);
