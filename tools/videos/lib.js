@@ -192,7 +192,10 @@ h2{font-size:17px;margin:22px 16px 10px;color:#f2c230}
 .pdf i{margin-left:auto;font-style:normal;background:#D93A2B;padding:9px 14px;border-radius:8px;font-weight:800;font-size:13px}
 .v a{display:block;margin:8px;text-align:center;background:#D93A2B;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:9px;border-radius:8px}
 footer{text-align:center;color:#8f8780;font-size:12px;padding:28px 12px 40px}
+.back{position:absolute;left:12px;top:12px;color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:#2a2827;border-radius:20px;padding:7px 13px}
+@media (max-width:520px){header{padding-top:52px}}
 </style></head><body>
+<a class="back" href="../">← Katalog</a>
 <header><img src="../img/logo.webp" alt="Neo Doors"><h1>Hár bir esiktiń videosı</h1>
 <p>${items.length} video · 1080×1920 · 10 sekund · muzıka menen. Reels hám Stories ushın: esik tolıq, keyin tutqası jaqınnan, aqırında telefon hám katalog.</p>
 <p>Júklew: «Júklep alıw» túymesin basıń (betti Chrome yamasa Safari'de ashıń). iPhone'da: «Файлы» → videonı ashıp → «Сохранить видео».</p></header>
