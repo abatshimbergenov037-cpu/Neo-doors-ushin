@@ -696,6 +696,7 @@
     else document.documentElement.requestFullscreen().catch(() => toast('Tolıq ekran bul jerde islemeydi'));
   };
   $$('.b-share').forEach(b => { b.onclick = () => { fillShare(); openDlg(sh); }; });
+  $('#bPdf').addEventListener('click', () => toast('PDF katalog júklenip atır (~11 MB)…'));
   $('#shPage').addEventListener('change', fillShare);
   $('#shClose').onclick = () => closeDlg(sh);
   sh.addEventListener('click', e => { if (e.target === sh) closeDlg(sh); });
