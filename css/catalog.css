@@ -41,6 +41,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .dl.vd{background:#2b2b2b}
 .dl.vd:hover{background:#222}
 .dl.vd svg{color:var(--gold);fill:var(--gold);width:16px;height:16px}
+.dl.sh{background:var(--gold);color:#1c1714}
+.dl.sh:hover{background:#ffd24a}
 
 .tools{
   height:46px;flex:none;background:var(--bar);position:relative;z-index:30;
@@ -178,6 +180,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .lbprice a{color:#fff;font-weight:800;font-size:20px;text-decoration:none}
 .lbprice a:hover{color:var(--gold)}
 .lbprice span{color:#aaa;font-size:14px}
+.lbprice a.lbbuy{flex:none;display:flex;align-items:center;justify-content:center;margin-top:10px;font-size:15px;color:#fff}
+.lbprice a.lbbuy:hover{color:#fff}
 .lbnav{margin-top:auto;display:flex;gap:8px;align-items:center}
 .btn{flex:1;height:40px;border:0;border-radius:2px;background:var(--red);color:#fff;font-weight:700;cursor:pointer;padding:0 14px}
 .btn:hover{background:var(--red2)}
@@ -247,8 +251,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   .lbw figure img{max-height:46dvh}
   .lbt{padding:20px;overflow:visible}
 }
-@media (max-width:345px){
+@media (max-width:420px){
   .dl.vd{padding:0 9px}.dl.vd .lb{display:none}
+}
+@media (max-width:380px){
+  .top{gap:3px}.top .mob{width:34px}
+  .dl{padding:0 8px 0 6px}.dl.vd{padding:0 8px}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.001ms !important;animation-duration:.001ms !important}

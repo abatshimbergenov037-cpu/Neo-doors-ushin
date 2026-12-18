@@ -94,7 +94,7 @@
         <div class="ey">Neo Doors · Nókis</div>
         <h2>Esik – úyińizdiń birinshi tásiri</h2>
         <p>Biz siz ushın isenimli, sapalı hám kórkem esiklerdi usınamız. Bul katalogta bar bolǵan modellerdiń bir bólimi — tolıq katalogtı shou-rumda kóriwińiz múmkin.</p>
-        <div class="facts"><div><b>150+</b><span>katalogta model</span></div><div><b>3–7</b><span>kúnde jetkiziw</span></div><div><b>Kepillik</b><span>barlıq ónimge</span></div></div>
+        <div class="facts"><div><b>150+</b><span>katalogta model</span></div><div><b>1–2</b><span>kúnde jetkiziw</span></div><div><b>Kepillik</b><span>barlıq ónimge</span></div></div>
         <div class="svc">
           <div>${IC.ok}<p style="margin:0"><b>Kepillik</b><span>barlıq ónimge</span></p></div>
           <div>${IC.truck}<p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha</span></p></div>
@@ -148,7 +148,7 @@
             <div><dt>Kodı</dt><dd>${esc(i.code)}</dd></div>
             <div><dt>Túri</dt><dd>${esc(typeT(i))}</dd></div>
             <div><dt>Seriya</dt><dd>${esc(serT(i))}</dd></div>
-            <div><dt>Baxası</dt><dd>soraw boyınsha</dd></div>
+            <div><dt>Baxası</dt><dd>${i.price > 0 ? String(i.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' swm' : 'soraw boyınsha'}</dd></div>
           </dl>
           <div class="tl">${PH[0][0]}<small>${HOURS}</small></div>
         </div>
@@ -172,7 +172,7 @@
         <div class="steps">
           <div><em>1</em><p style="margin:0"><b>Modeldi saylań</b><span>Usı katalogtan esikti saylań yamasa shou-rumǵa kelip tiri kóriń.</span></p></div>
           <div><em>2</em><p style="margin:0"><b>Ólshew</b><span>Spesialist úyińizge kelip, esik ornın dál ólshep beredi.</span></p></div>
-          <div><em>3</em><p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha 3–7 kún ishinde jetkizip beremiz.</span></p></div>
+          <div><em>3</em><p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha 1–2 kún ishinde jetkizip beremiz.</span></p></div>
           <div><em>4</em><p style="margin:0"><b>Ornatıw hám kepillik</b><span>Esikti ornatamız, barlıq ónimge kepillik beriledi.</span></p></div>
         </div>
       </div>
@@ -549,6 +549,7 @@
     $('#lbName').textContent = i.code;
     $('#lbSer').textContent = typeT(i) + ' · ' + serT(i);
     $('#lbSpec').textContent = i.s === 'entrance' ? i.spec : '';
+    $('#lbBuy').href = 'dukan/#/p/' + i.n;
     $('#lbPrev').disabled = n <= 1;
     $('#lbNext').disabled = n >= IT.length;
   };

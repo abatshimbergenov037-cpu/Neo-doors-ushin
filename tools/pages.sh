@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Saytı GitHub Pages'ke shıǵarıw: tek sayt faylları (index.html, css, js, img, videolar, PDF)
+# Saytı GitHub Pages'ke shıǵarıw: sayt faylları (index.html, css, js, img, dukan, videolar, PDF)
 # kórsetilgen repozitoriy hám tarmaqqa salınadı. Sayt: https://neodoors-uz.github.io/
+# Tarmaqta bul dizimde joq basqa nárse bolsa (mısalı sklad/), ol óshirilmeydi.
 #   bash tools/pages.sh            # ózgeris bolsa, commit hám push
 #   bash tools/pages.sh --dry-run  # tek ne ózgeretuǵının kórsetiw
 # Basqa orınǵa: PAGES_REPO=https://github.com/IYESI/ATI PAGES_BRANCH=main PAGES_URL=https://... bash tools/pages.sh
@@ -9,7 +10,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REPO=${PAGES_REPO:-https://github.com/neodoors-uz/neodoors-uz.github.io}
 BRANCH=${PAGES_BRANCH:-main}
 URL=${PAGES_URL:-https://neodoors-uz.github.io/}
-FILES=(index.html css js img videolar neo-doors-katalog.pdf)
+FILES=(index.html css js img dukan videolar neo-doors-katalog.pdf)
 for f in "${FILES[@]}"; do
   [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
 done
@@ -29,8 +30,8 @@ else
   echo "jańa tarmaq: $BRANCH"
   git checkout -q --orphan site
 fi
-git rm -rq --ignore-unmatch . >/dev/null
-for f in "${FILES[@]}"; do cp -r "$ROOT/$f" .; done
+# replace only the site's own paths: whatever else the branch holds stays
+for f in "${FILES[@]}"; do git rm -rq --ignore-unmatch -- "$f" >/dev/null; rm -rf -- "./$f"; cp -r "$ROOT/$f" .; done
 touch .nojekyll  # serve files as they are, no Jekyll build
 git add -A
 if git diff --cached --quiet; then echo "ózgeris joq — sayt jańa ($URL)"; exit 0; fi
