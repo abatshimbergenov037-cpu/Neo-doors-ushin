@@ -55,7 +55,8 @@
     truck: '<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="12.5" height="10" rx="1.5"/><path d="M15 10h3.5l3 3.5V17H15z"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>',
     ruler: '<svg viewBox="0 0 24 24"><path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11.5l2 2M10 8.5l2 2M13 5.5l2 2"/></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M4 20.5V9.5l8-6 8 6v11"/><path d="M9.5 20.5V14h5v6.5"/></svg>',
-    zoom: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg>'
+    zoom: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>'
   };
   const wm = '<span class="wm"><b>NEO</b>DOORS</span>';
   const ft = n => `<div class="ft"><b>${n}</b><span>Neo Doors · Esikler katalogı 2026</span></div>`;
@@ -64,7 +65,16 @@
     const nt = note ? `<small>${esc(note)}</small>` : '';
     return `<button class="tr${sub ? ' sub' : ''}" type="button" data-go="${page}"><b>${esc(title)}</b>${sub ? nt + `<i>${page}</i>` : `<i>${page}</i>` + nt}</button>`;
   };
-  const titleSize = s => s.length <= 5 ? '' : s.length <= 8 ? 'm' : s.length <= 14 ? 's' : 'xs';
+  // size by length, then one step smaller while the widest word would not fit the text column,
+  // so a code never breaks inside a word (MMA27 has wide capitals, "коричневый" is long)
+  const wordW = w => [...w].reduce((a, c) => a + (/[MWМШЩЖЮ]/.test(c) ? 1.3 : 1), 0);
+  const titleSize = s => {
+    const fits = [5.2, 6.5, 9, 12]; // widest word, in letters, that '', m, s and xs hold
+    const widest = Math.max(...s.split(/\s+/).map(wordW));
+    let k = s.length <= 5 ? 0 : s.length <= 8 ? 1 : s.length <= 14 ? 2 : 3;
+    while (k < 3 && widest > fits[k]) k++;
+    return ['', 'm', 's', 'xs'][k];
+  };
 
   const T = {
     cover: () => ({
@@ -127,6 +137,7 @@
         html: `<div class="dt" style="background-image:url('${esc(i.img)}')"></div>
         ${wm}
         <button class="ph pc" type="button" data-n="${i.n}" aria-label="${esc(i.name)} — úlken súwret"><img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async"><span class="zoom">${IC.zoom}</span></button>
+        <button class="vb" type="button" data-v="${i.n}" aria-label="${esc(i.code)} — videosı">${IC.play}<span>Video</span></button>
         <div class="tx">
           <span class="rb"><span>${esc(typeT(i))}</span></span>
           <span class="mk">Model · № ${pad(i.n)}</span>
@@ -545,6 +556,26 @@
   const closeDlg = d => { try { d.close(); } catch (e) { d.removeAttribute('open'); } };
   const openItem = n => { showItem(n); if (auto) toggleAuto(false); openDlg(lb); };
 
+  /* ---- a door's video (videolar/neo-doors-NN.mp4: full door, handle close-up, contacts) ---- */
+  const vd = $('#vd'), vdV = $('#vdV');
+  const openVideo = n => {
+    const i = byN(n); if (!i) return;
+    if (auto) toggleAuto(false);
+    closeDlg(lb);
+    const f = 'videolar/neo-doors-' + pad(i.n);
+    $('#vdT').textContent = i.code + ' · № ' + pad(i.n);
+    $('#vdDl').href = f + '.mp4';
+    $('#vdDl').setAttribute('download', 'Neo-Doors-' + pad(i.n) + '.mp4');
+    vdV.poster = 'videolar/p/' + pad(i.n) + '.jpg';
+    vdV.src = f + '.mp4';
+    openDlg(vd);
+    const pl = vdV.play();
+    if (pl && pl.catch) pl.catch(() => { /* the browser wants a tap on play first */ });
+  };
+  // stop the video and its download when the window closes (✕, Escape or a tap outside)
+  vd.addEventListener('close', () => { vdV.pause(); vdV.removeAttribute('src'); vdV.load(); });
+  vdV.addEventListener('error', () => { if (vd.open && vdV.getAttribute('src')) toast('Videonı ashıp bolmadı'); });
+
   /* ---- share: link, QR code, messengers ---- */
   const sh = $('#sh');
   const shareUrl = () => {
@@ -645,6 +676,8 @@
 
   /* ---------------- events ---------------- */
   book.addEventListener('click', e => {
+    const v = e.target.closest('.vb');
+    if (v) { openVideo(+v.dataset.v); return; }
     const c = e.target.closest('.pc');
     if (c) { openItem(+c.dataset.n); return; }
     const g = e.target.closest('[data-go]');
@@ -723,6 +756,9 @@
   $('#lbNext').onclick = () => showItem(lbN + 1);
   $('#lbGo').onclick = () => { const it = byN(lbN); closeDlg(lb); go(it.p); };
   lb.addEventListener('click', e => { if (e.target === lb) closeDlg(lb); });
+  $('#lbVid').onclick = () => openVideo(lbN);
+  $('#vdClose').onclick = () => closeDlg(vd);
+  vd.addEventListener('click', e => { if (e.target === vd) closeDlg(vd); });
 
   document.addEventListener('keydown', e => {
     if (lb.open) {
@@ -730,7 +766,7 @@
       if (e.key === 'ArrowRight' && lbN < IT.length) showItem(lbN + 1);
       return;
     }
-    if (sh.open || e.target.closest('input,textarea')) return;
+    if (sh.open || vd.open || e.target.closest('input,textarea')) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
     else if (e.key === 'Home') go(1);
