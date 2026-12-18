@@ -135,7 +135,7 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 - ólshem: `8х32`, `8x32`, `8*32`, `8/32` yamasa bólek `8мм` hám `32кл` / `32 класс` / `класс 32`;
 - fáska: `фаска`, `с фаской`, `4V`; `без фаски` — fáskasız.
 
-Dizimde tovarlar firma, keyin ólshem boyınsha toparlanadı; topar atı basılsa, sol túyme tańlanadı. Tańlaw qayta ashqanda saqlanadı, basqa kategoriyaǵa ótkende tazalanadı. QR: `sklad/icons/qr-laminat.png`.
+«Laminat» betinde «Hámmesi» hám «Barlıq firmalar» túymeleri joq: hámme waqıt bir kategoriya hám (ЛАМИНАТ-ta) bir firma tańlanǵan boladı. Bet birinshi ret ashılǵanda tovarı bar birinshi kategoriya (ádette ЛАМИНАТ) hám birinshi firma (ádette Kronostar) óz-ózinen tańlanadı. Dizimde tovarlar ólshem boyınsha toparlanadı; topar atı basılsa, sol ólshem tańlanadı. Tańlaw qayta ashqanda saqlanadı; basqa kategoriyaǵa ótip qaytqanda firma qaytadan tovarı bar birinshisine ótedi. QR: `sklad/icons/qr-laminat.png`.
 
 «Esikler» hám «Laminat» betlerinde «Poziciya / Jámi sanı / Az qalǵan / Joq» kartochkaları hám «Kategoriya / Topar / Brend» saylawları menen «Hámmesi / Bar / Az qalǵan / Joq» qatarı joq: joqarıdaǵı túymeler, izlew hám tártiplew qaldı. «Kategoriyalar» betinen topar tańlansa, dizim ústinde «Kategoriya: … ×» túymesi shıǵadı, onı basıw menen saylaw alınadı.
 

@@ -433,9 +433,26 @@
     const m = whs.filter(w => MAIN_RE.test(lo(w))), n = whs.filter(w => NUK_RE.test(lo(w)));
     return m.find(w => NUK_RE.test(lo(w))) || (m.length === 1 ? m[0] : '') || (n.length === 1 ? n[0] : '');
   }
+  // «Ламинат»: «Ҳәммеси» ҳәм «Барлық фирмалар» түймелери жоқ — таңланбаған болса, товары бар биринши категория / фирма алынады
+  function lamPick() {
+    if (!LAM || !S.data) return;
+    const all = S.data.items, here = all.filter(whOk);
+    const pick = (n, of) => {
+      for (const list of [here, all]) {
+        const c = new Array(n).fill(0);
+        for (const it of list) { const v = of(it); if (v >= 0) c[v]++; }
+        const i = c.findIndex(x => x > 0);
+        if (i >= 0) return String(i);
+      }
+      return '0';
+    };
+    if (S.dg === '') S.dg = pick(DOORS.length, dgOf);
+    if (S.dg === '0' && S.lb === '') S.lb = pick(LBS.length + 1, it => (dgOf(it) === 0 ? lamOf(it).b : -1));
+  }
   function setBase() {
     if (DOOR) S.wh = mainWh();
     if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
+    lamPick();
     S.base = whMode() || DOOR ? S.data.items.filter(inScope) : S.data.items;
   }
   function setDg(g) {
@@ -623,7 +640,7 @@
     let all = 0;
     for (const it of S.data.items) { if (!whOk(it)) continue; const g = dgOf(it); if (g >= 0) { cnt[g]++; all++; } }
     el.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_cat'))}">` +
-      `<button type="button" data-dg="" aria-pressed="${S.dg === ''}">${esc(t('dg_all'))}<i>${fmt(all, 0)}</i></button>` +
+      (LAM ? '' : `<button type="button" data-dg="" aria-pressed="${S.dg === ''}">${esc(t('dg_all'))}<i>${fmt(all, 0)}</i></button>`) +
       DOORS.map((n, i) => `<button type="button" data-dg="${i}" aria-pressed="${S.dg === String(i)}" ${cnt[i] || S.dg === String(i) ? '' : 'disabled'}>${esc(n)}<i>${fmt(cnt[i], 0)}</i></button>`).join('') +
       '</div>' + (lamOn() ? lamBars() : '');
   }
@@ -633,7 +650,7 @@
     const bc = LBS.map(() => 0).concat(0);
     for (const it of lams) bc[lamOf(it).b]++;
     const btn = (attr, v, on, n, label) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${on}" ${n || on ? '' : 'disabled'}>${esc(label)}<i>${fmt(n, 0)}</i></button>`;
-    let h = `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` + btn('data-lb', '', S.lb === '', lams.length, t('lb_all')) +
+    let h = `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` + // «Барлық фирмалар» жоқ — ҳәмме ўақыт бир фирма таңланған
       bc.map((n, b) => b < LBS.length || n ? btn('data-lb', b, S.lb === String(b), n, lbName(b)) : '').join('') + '</div>';
     if (S.lb === '') return h;
     const sc = new Map();
