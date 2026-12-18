@@ -697,6 +697,12 @@
     else document.documentElement.requestFullscreen().catch(() => toast('Tolıq ekran bul jerde islemeydi'));
   };
   $$('.b-share').forEach(b => { b.onclick = () => { fillShare(); openDlg(sh); }; });
+  // The videos and the PDF are built files kept only on the Netlify site; a copy served elsewhere
+  // (GitHub Pages) links to them there.
+  if (!/netlify\.app$|^localhost$|^127\./.test(location.hostname)) {
+    $('#bVid').href = 'https://neodoors-katalog.netlify.app/videolar/';
+    $('#bPdf').href = 'https://neodoors-katalog.netlify.app/neo-doors-katalog.pdf';
+  }
   $('#bPdf').addEventListener('click', () => toast('PDF katalog júklenip atır (~11 MB)…'));
   $('#shPage').addEventListener('change', fillShare);
   $('#shClose').onclick = () => closeDlg(sh);
