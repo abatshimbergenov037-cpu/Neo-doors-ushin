@@ -45,6 +45,11 @@ Dúkan Telegram Mini App bolıp ta isleydi: bottıń tómengi shep múyeshinde �
 
 Bolǵanı. Bottıń siltemesin (`t.me/neodoors_dukan_bot`) kanal, Instagram profili yamasa storislerge qoyıń.
 
+Qálesez, botqa súwret hám jazıw:
+- `/setuserpic` → botıńızdı saylań → `telegram/bot-avatar.jpg` súwretin jiberiń
+- `/setdescription` → «Neo Doors — Nókistegi esikler dúkanı. Sirtqi hám ishki esiklerdiń 71 modeli. Tómendegi «Dúkan» túymesin basıp, esikti saylań hám buyırtpa beriń.»
+- `/setabouttext` → «Neo Doors esikler dúkanı, Nókis. +998 90 897 33 77»
+
 ### Qálesez: avtomat Telegram bot
 
 Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda buyırtpa esiklerdiń súwretleri menen tuwrıdan-tuwrı sizdiń Telegramıńızǵa bot arqalı keledi.
@@ -82,6 +87,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
+- `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
 - `tools/videos/` — hár bir esiktiń vertikal videosın jasaytuǵın skript (tómende qarań)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
