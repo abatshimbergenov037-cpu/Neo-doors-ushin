@@ -117,7 +117,12 @@ Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudn
 
 ## Sklad programması (`sklad/`)
 
-iBox-taǵı «Отчеты → Анализ остатков» esabatın qolaylı kóriw ushın programma. iBox-tan Excel (.xlsx) yamasa CSV etip júklep alınǵan faylǵa (yamasa iBox betinen kóshirilgen kestege) isleydi:
+iBox-taǵı «Отчеты → Анализ остатков» esabatın qolaylı kóriw ushın programma. Maǵlıwmattı eki jol menen aladı:
+
+- **iBox-qa jalǵaw** — iBox logini hám parolı menen bir ret kiriledi, sońınan tovarlar iBox-tan ózi alınadı: programma ashılǵanda hám ashıq turǵanda hár 5 minutta jańalanadı (sazlawlarda óshiriw múmkin). Parol saqlanbaydı, brauzerde tek kiriw belgisi (token) saqlanadı; birneshe filial bolsa, filial tańlanadı. «Ózgerisler» bul jaǵdayda búgingi qaldıqtı aldınǵı kúnniń aqırǵı jańalawı menen salıstıradı.
+- **Fayl** — iBox-tan Excel (.xlsx) yamasa CSV etip júklep alınǵan fayl (yamasa iBox betinen kóshirilgen keste).
+
+Imkaniyatları:
 
 - Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri
 - Hálatı: bar / az qalǵan / joq (shegi sazlawlarda), tártiplew (atı, sanı, ózindik bahası, túsim)
@@ -127,7 +132,7 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 - Tovardı basqanda barlıq maǵlıwmatı; Excel (CSV) júklep alıw, basıp shıǵarıw (sanaw ushın bos baǵana menen)
 - Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha
 
-Maǵlıwmatlar tek brauzerdiń ózinde (IndexedDB) saqlanadı, hesh qanday serverge jiberilmeydi — sayt kodı ashıq bolsa da, sklad maǵlıwmatı tek telefonda/kompyuterde turadı. Baǵanalar atı boyınsha tanıladı (Товар, Артикул, На складе, Сумма себестоимости, Средняя себестоимость, Ожидаемая выручка, Категория товара, Группа товара, Бренд, Склад …); tanılmaǵan baǵanalar tovar aynasında «basqa» bolıp kórinedi.
+Maǵlıwmatlar tek brauzerdiń ózinde (IndexedDB) saqlanadı, iBox-tan basqa hesh qanday serverge jiberilmeydi (programma tikkeley `https://neodoors.ibox.io/api/` penen baylanısadı: `user/login`, `user/info`, `report/days-in-stock/by-product`) — sayt kodı ashıq bolsa da, sklad maǵlıwmatı tek telefonda/kompyuterde turadı. Baǵanalar atı boyınsha tanıladı (Товар, Артикул, На складе, Сумма себестоимости, Средняя себестоимость, Ожидаемая выручка, Категория товара, Группа товара, Бренд, Склад …); tanılmaǵan baǵanalar tovar aynasında «basqa» bolıp kórinedi.
 
 - `sklad/index.html`, `sklad/app.js`, `sklad/sklad.css` — interfeys
 - `sklad/parse.js` — xlsx / csv / html kesteni oqıw (sırtqı kitapxanasız) hám baǵanalardı tanıw

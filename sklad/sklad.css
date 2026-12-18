@@ -171,6 +171,8 @@ button.h:hover{color:var(--ink)}
 
 /* ---------- категориялар ---------- */
 .gbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.gbar .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.gbar .seg::-webkit-scrollbar{display:none}
 .gl{color:var(--soft);font-size:14px}
 .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .gc{
@@ -242,6 +244,32 @@ summary{cursor:pointer;color:var(--soft)}
 .cols{margin:6px 0;padding-left:18px}
 textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px;resize:vertical;margin:4px 0 12px}
 textarea:focus{outline:none;border-color:var(--ink)}
+
+/* ---------- iBox ---------- */
+.hb:disabled{cursor:default;opacity:.9}
+.hb.busy .i{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ibl{margin:12px 0 0}
+.note{margin:0 0 4px;padding:10px 12px;border-radius:10px;background:var(--lowb);color:var(--low);font-size:14px}
+details.alt{margin:22px 0 0;padding-top:16px;border-top:1px solid var(--line2);font-size:inherit}
+details.alt>summary{font-weight:600;color:var(--ink);font-size:14.5px}
+details.alt[open]>summary{margin-bottom:16px}
+.ibf>.soft{margin:0 0 16px}
+.ibf .inp{max-width:none}
+.ibf details{margin:0 0 16px}
+.ibf details .inp{margin-top:8px}
+.ibf .priv{margin:0 0 6px}
+.ferr{margin:0 0 14px;padding:9px 12px;border-radius:10px;background:var(--outb);color:var(--out);font-size:14px}
+.fld .ferr{margin:8px 0 4px}
+.fils{display:grid;gap:8px;padding-bottom:14px}
+.fils .btn{justify-content:flex-start;height:48px}
+.chk{display:flex;gap:10px;align-items:center;margin:10px 0 10px;font-size:14.5px;cursor:pointer}
+.chk input{width:18px;height:18px;margin:0;accent-color:var(--red)}
+.fld .acts{margin-top:4px;gap:8px}
+.fld .acts .btn{height:38px;font-size:14px;padding:0 13px}
+.kv dd select{max-width:100%}
+#toast.act{pointer-events:auto}
+#toast .tl{border:0;border-radius:8px;background:#fff;color:var(--out);font-weight:700;padding:5px 11px;margin:4px 0 0 8px}
 
 /* ---------- хабарлар, таслаў ---------- */
 #toast{

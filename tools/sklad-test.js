@@ -37,5 +37,28 @@ assert.deepEqual(Object.keys(en.cols).sort(), ['avg', 'brand', 'cat', 'cost', 'g
 const uz = P.toItems([['Mahsulot', 'Omborda', "O'rtacha tannarx", 'Jami tannarx', 'Kutilayotgan tushum', 'Brend', 'Kategoriya', 'Guruh'], ['Eshik', 3, 1, 3, 5, 'B', 'C', 'G']]);
 assert.deepEqual(Object.keys(uz.cols).sort(), ['avg', 'brand', 'cat', 'cost', 'group', 'name', 'qty', 'revenue']);
 
+// iBox API жуўабы
+const ib = P.fromIbox([
+  { id: 1, name: 'Есик A', sku: 'A1', quantity: 131, unit_short_name: 'шт', avg_cost: 96.38, total_cost: [{ total: 12625.355, currency_code: 'USD' }],
+    expected_income: { income: 12117.5, currency_code: 'USD' }, product_brand_name: 'Мар', product_category_name: 'ДВЕРИ', product_group_name: 'Классика' },
+  { id: 2, name: 'Наличник B', sku: 'B2', quantity: '744.05', unit_short_name: 'шт', avg_cost: '35328.27',
+    total_cost: [{ total: 130000, currency_code: 'UZS' }, { total: '2142.7529', currency_code: 'USD' }], expected_income: null },
+  { id: 3, name: '' },
+], 'USD');
+assert.equal(ib.items.length, 2);
+assert.deepEqual(ib.items[0].cost, { USD: 12625.355 }); assert.deepEqual(ib.items[0].revenue, { USD: 12117.5 }); assert.deepEqual(ib.items[0].avg, { USD: 96.38 });
+assert.deepEqual(ib.items[1].cost, { UZS: 130000, USD: 2142.7529 }); assert.equal(ib.items[1].qty, 744.05); assert.equal(ib.items[1].revenue, undefined);
+assert.equal(ib.items[0].k, P.toItems([['Товар', 'Артикул', 'На складе'], ['Есик A', 'A1', 1]]).items[0].k); // файл менен бирдей ачқыч
+assert.equal(P.curOf({ code: 'сум' }), 'UZS'); assert.equal(P.curOf(3), ''); assert.equal(P.curOf('1'), ''); assert.equal(P.curOf('kzt'), 'KZT');
+// валюта бойынша ишки қатарлар ҳәм бир товардың еки қатары
+const ib2 = P.fromIbox([
+  { id: 7, name: 'Есик C', quantity: 2, avg_cost: 10, data: [{ currency_code: 'USD', total: 20, income: 30 }, { currency_code: 'UZS', total: 1000, income: 1500 }] },
+  { id: 8, name: 'Есик D', quantity: 1, total_cost: { total: 5, currency_code: 'USD' } },
+  { id: 8, name: 'Есик D', quantity: 1, total_cost: { total: 60000, currency_code: 'UZS' } },
+], 'USD');
+assert.equal(ib2.items.length, 2);
+assert.deepEqual(ib2.items[0].cost, { USD: 20, UZS: 1000 }); assert.deepEqual(ib2.items[0].revenue, { USD: 30, UZS: 1500 });
+assert.deepEqual(ib2.items[1].cost, { USD: 5, UZS: 60000 }); assert.equal(ib2.items[1].qty, 1);
+
 assert.throws(() => P.toItems([['a', 'b'], ['1', '2']]), { code: 'no-header' });
 console.log('sklad parse: OK');

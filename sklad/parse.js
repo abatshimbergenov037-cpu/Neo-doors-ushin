@@ -393,5 +393,95 @@
     return { items, cols, extraCols, reportDate };
   }
 
-  return { readFile, readPaste, toItems, parseMoney, parseQty, parseNum, parseCSV, fold, _unzip: unzip, _sheetRows: sheetRows };
+  /* ---------- iBox API жуўабы (report/days-in-stock/by-product) → товарлар ---------- */
+  // валюта коды: 'USD', 'сум', {code:'USD'} → 'USD'; басқасы (id саны) → ''
+  const curOf = x => {
+    if (!x) return '';
+    if (typeof x === 'string') { const s = x.trim(); return curCode(s) || (/^[a-z]{3}$/i.test(s) ? s.toUpperCase() : ''); }
+    if (typeof x !== 'object') return '';
+    return curOf(x.code || x.short_name || x.name || '');
+  };
+  // пул: сан, «12 625 USD» тексти, {total|income|amount, currency_code|code} ямаса солардың дизими
+  function moneyFrom(v, cur) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? { [cur || '']: v } : null;
+    if (typeof v === 'string') { const m = parseMoney(v, cur); return Object.keys(m).length ? m : null; }
+    if (Array.isArray(v)) {
+      const out = {};
+      for (const x of v) { const m = moneyFrom(x, cur); if (m) for (const c in m) out[c] = (out[c] || 0) + m[c]; }
+      return Object.keys(out).length ? out : null;
+    }
+    if (typeof v === 'object') {
+      const c = curOf(v.currency_code || v.code || v.currency) || cur || '';
+      for (const k of ['total', 'income', 'amount', 'value', 'sum', 'price']) {
+        if (v[k] === null || v[k] === undefined || v[k] === '') continue;
+        const n = typeof v[k] === 'number' ? v[k] : parseNum(v[k]);
+        if (n !== null) return { [c]: n };
+      }
+    }
+    return null;
+  }
+  // валюта бойынша ишки қатарлар: [{currency_code, total, income}, …]
+  const subRows = r => {
+    for (const k of ['data', 'children', 'currencies', 'values', 'items']) {
+      const a = r[k];
+      if (Array.isArray(a) && a.length && a.every(x => x && typeof x === 'object' && (x.currency_code || x.code))) return a;
+    }
+    return null;
+  };
+  function fromIbox(rows, cur) {
+    const items = [], seen = new Map(), byId = new Map();
+    const cols = { name: 'name', qty: 'quantity' };
+    for (const r of rows || []) {
+      if (!r || typeof r !== 'object') continue;
+      const p = r.product && typeof r.product === 'object' ? r.product : {};
+      const name = str(r.name ?? r.product_name ?? p.name ?? '').replace(/\s*\n\s*/g, ' ');
+      if (!name) continue;
+      const it = { name, sku: str(r.sku ?? p.sku ?? r.vendor_code ?? '') };
+      const q = typeof r.quantity === 'number' ? r.quantity : parseNum(r.quantity ?? '');
+      it.qty = q === null ? 0 : q;
+      it.unit = str(r.unit_short_name ?? (r.unit && (r.unit.short_name || r.unit.name)) ?? p.unit_short_name ?? '');
+      const rc = curOf(r.currency_code) || cur || '';
+      for (const [f, k] of [['avg', 'avg_cost'], ['cost', 'total_cost'], ['revenue', 'expected_income']]) {
+        const m = moneyFrom(r[k], f === 'avg' ? cur || rc : rc);
+        if (m) { it[f] = m; cols[f] = k; }
+      }
+      const sub = subRows(r);
+      if (sub) {
+        const cost = {}, rev = {};
+        for (const x of sub) {
+          const c = curOf(x.currency_code || x.code);
+          const tc = typeof x.total === 'number' ? x.total : parseNum(x.total ?? '');
+          const ti = typeof x.income === 'number' ? x.income : parseNum(x.income ?? '');
+          if (tc !== null) cost[c] = (cost[c] || 0) + tc;
+          if (ti !== null) rev[c] = (rev[c] || 0) + ti;
+        }
+        if (!it.cost && Object.keys(cost).length) { it.cost = cost; cols.cost = 'total_cost'; }
+        if (!it.revenue && Object.keys(rev).length) { it.revenue = rev; cols.revenue = 'expected_income'; }
+      }
+      for (const [f, k] of [['brand', 'product_brand_name'], ['cat', 'product_category_name'], ['group', 'product_group_name']]) {
+        const v = str(r[k] ?? '');
+        if (v) { it[f] = v; cols[f] = k; }
+      }
+      const bc = str(r.bar_code ?? r.barcode ?? '');
+      if (bc) it.barcode = bc;
+      // бир товар бир неше қатарда келсе (ҳәр валюта ушын) — бириктиремиз
+      const id = r.id ?? r.product_id;
+      if (id !== undefined && id !== null && byId.has(id)) {
+        const o = byId.get(id);
+        for (const f of ['cost', 'revenue']) if (it[f]) { o[f] = o[f] || {}; for (const c in it[f]) if (!(c in o[f])) o[f][c] = it[f][c]; }
+        continue;
+      }
+      let k = fold(it.sku) + '|' + fold(it.name) + '|';
+      const dup = seen.get(k) || 0;
+      seen.set(k, dup + 1);
+      if (dup) k += '#' + (dup + 1);
+      it.k = k;
+      if (id !== undefined && id !== null) byId.set(id, it);
+      items.push(it);
+    }
+    return { items, cols, extraCols: [], reportDate: '' };
+  }
+
+  return { readFile, readPaste, toItems, fromIbox, moneyFrom, curOf, parseMoney, parseQty, parseNum, parseCSV, fold, _unzip: unzip, _sheetRows: sheetRows };
 });
