@@ -426,29 +426,31 @@
     dwCache.set(raw, v);
     return v;
   }
-  // есиклер (ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ): толық өлшем, мм — «860×2050» («2050х860», «86×205», «960/2050» де). Бийиклиги жоқ болса — тек ени, мм («960»).
+  // есиклер (ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ): толық өлшем, см, «40х200» сыяқлы — «86×205», «70×200»
+  // («2050х860», «860×2050», «960/2050», «2000х700» де). Атында тек ени болса: МЕЖ-КОМ — бийиклиги 200 деп («80» → «80×200»), НАРУЖНЫЕ — тек ени («96»).
   const dfCache = new Map();
   function doorFull(it) {
-    const raw = String(it.name || '');
-    let v = dfCache.get(raw);
+    const raw = String(it.name || ''), g = dgOf(it), key = g + '|' + raw;
+    let v = dfCache.get(key);
     if (v !== undefined) return v;
     const low = raw.toLowerCase().replace(/[xх*×\/]/g, '×');
     const mm = (n, u) => (/^(см|cm|sm)$/.test(u || '') || (!u && n < 300) ? n * 10 : n); // см → мм
+    const cm = n => String(Math.round(n) / 10); // мм → см
     const m = low.match(DW_PAIR);
     v = '';
     if (m) {
       const a = mm(+m[1], m[2] || m[4]), b = mm(+m[3], m[4] || m[2]);
       const w = Math.min(a, b), h = Math.max(a, b);
-      if (w >= 400 && w <= 1200 && h >= 1500 && h <= 2600) v = `${w}×${h}`;
+      if (w >= 400 && w <= 1200 && h >= 1500 && h <= 2600) v = `${cm(w)}×${cm(h)}`;
     }
-    if (!v) { const w = doorW(it); if (w) v = String(Math.round(+w * 10)); }
-    dfCache.set(raw, v);
+    if (!v) { const w = doorW(it); if (w) v = g === 1 ? `${w}×200` : w; }
+    dfCache.set(key, v);
     return v;
   }
   // фирма: «Ламинат» — атынан (Kronostar, Egger, Eurohome, PRO26+), «Есиклер» — iBox-тағы «Бренд»; жоқ болса — «Басқа фирма»
   const OTHER_B = LAM ? String(LBS.length) : '-';
   const bOf = it => (LAM ? String(lamOf(it).b) : String(it.brand || '').trim() || OTHER_B);
-  const sOf = it => (LAM ? lamOf(it).s : doorFull(it)) || '-'; // «Есиклер»: толық өлшем, мм (ени × бийиклиги)
+  const sOf = it => (LAM ? lamOf(it).s : doorFull(it)) || '-'; // «Есиклер»: толық өлшем, см (ени × бийиклиги)
   const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   const lbOrder = keys => (LAM ? LBS.map((_, i) => String(i)) : [...keys].filter(k => k !== OTHER_B).sort(coll.compare)).concat(OTHER_B);
