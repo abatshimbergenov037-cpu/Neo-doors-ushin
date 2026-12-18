@@ -126,6 +126,8 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 
 **Tek kóriw** — «Bahalar» betine tek kóriw ruxsatı bar iBox akkauntı menen kiriledi. Kiriwde hám hár jańalawda programma `user/info` → `access` ruxsatların tekseredi: `list`, `view`, `report.*` sıyaqlı kóriw ruxsatlarınan basqa birewi bolsa (`create`, `edit`, `delete`, `set-status…`) yamasa akkaunt superadmin bolsa, kiriw qabıl etilmeydi, token iBox-ta da óshiriledi (`user/logout`). Akkauntqa keyin jazıw ruxsatı berilse, keyingi jańalawda bet jabıladı. Satıwshıǵa iBox-ta bólek paydalanıwshı ashıp, oǵan tek «Просмотр» belgilengen rol beriń («Анализ остатков» esabatı jetkilikli). Bul bette fayl júklew hám kesteni qoyıw joq — maǵlıwmat tek iBox-tan.
 
+**Esikler** — `sklad/esik.html` («Есиклер»): «Bahalar» betiniń tek esikler bólimi. Tek mına kategoriyalar kórinedi, hár biri bólek (joqarıda túymeler, dizimde bólimler, usı tártipte): ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, ЗАМОК, ПЕТЛЯ, КОРОБКА, НАЛИЧНИК, ПЛАНКА, ДОБОР, ПЕНА. Kategoriya atı bóleklep tanıladı (`ЗАМКИ`, `ПЕНА МОНТАЖНАЯ`, `КОРОБКА МЕЖ-КОМ` → korobka hám t.b.; kategoriya bos bolsa — tovar toparı boyınsha). Basqa tovarlar bul bette joq. Tek sanı hám satıw bahası; kiriwi hám maǵlıwmatı «Bahalar» beti menen bir (`satiw.` / `neo-satiw`), sonlıqtan tek kóriw ruxsatı bar akkaunt kerek. iBox-ta bul kategoriyalar tabılmasa, bet iBox-taǵı kategoriyalar dizimin kórsetedi.
+
 Imkaniyatları:
 
 - Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri
@@ -134,7 +136,7 @@ Imkaniyatları:
 - «Kategoriyalar»: hár kategoriya / gruppa / brend boyınsha jámi
 - «Ózgerisler»: jańa fayl júklengende aldınǵısı menen salıstıradı — qaysı tovar kóbeydi, azaydı, jańa keldi, dizimnen shıqtı
 - Tovardı basqanda barlıq maǵlıwmatı; Excel (CSV) júklep alıw, basıp shıǵarıw (sanaw ushın bos baǵana menen)
-- Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha. Joqarıdaǵı «Telefonda» túymesi kompyuterde QR-kod kórsetedi (`sklad/icons/qr-sklad.png`, `qr-satiw.png`), telefonda ornatıw jolın túsindiredi (Android — «Ornatıw» túymesi, iPhone — Safari → «На экран «Домой»»)
+- Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha. Joqarıdaǵı «Telefonda» túymesi kompyuterde QR-kod kórsetedi (`sklad/icons/qr-sklad.png`, `qr-satiw.png`, `qr-esik.png`), telefonda ornatıw jolın túsindiredi (Android — «Ornatıw» túymesi, iPhone — Safari → «На экран «Домой»»)
 
 Maǵlıwmatlar tek brauzerdiń ózinde (IndexedDB) saqlanadı, iBox-tan basqa hesh qanday serverge jiberilmeydi (programma tikkeley `https://neodoors.ibox.io/api/` penen baylanısadı: `user/login`, `user/info`, `core/directory?data=core_warehouse`, `report/days-in-stock/by-product`). Programma iBox-qa hesh nárse jazbaydı: `POST user/login`-nan basqa hámme sorawlar tek `GET`, hám usı dizimnen basqa mánzilge soraw jiberiw kodta qadaǵan etilgen. Sayt kodı ashıq bolsa da, sklad maǵlıwmatı tek telefonda/kompyuterde turadı. Baǵanalar atı boyınsha tanıladı (Товар, Артикул, На складе, Сумма себестоимости, Средняя себестоимость, Ожидаемая выручка, Категория товара, Группа товара, Бренд, Склад …); tanılmaǵan baǵanalar tovar aynasında «basqa» bolıp kórinedi.
 

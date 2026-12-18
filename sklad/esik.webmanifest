@@ -1,0 +1,30 @@
+{
+  "id": "esik.html",
+  "name": "Neo Doors — Есиклер",
+  "short_name": "Есиклер",
+  "description": "Есиклер ҳәм оларға керекли товарлар: саны ҳәм сатыў баҳасы (iBox).",
+  "lang": "kk",
+  "start_url": "esik.html",
+  "scope": "esik.html",
+  "display": "standalone",
+  "background_color": "#f4f1ec",
+  "theme_color": "#1c1714",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
