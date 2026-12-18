@@ -79,7 +79,9 @@
       ib_priv: 'Парол сақланбайды. Усы қурылмада тек кириў белгиси (токен) сақланады, товарлар тиккелей iBox-тан алынады.',
       ib_ok: 'iBox-тан {n} товар алынды', ib_fil_t: 'Филиалды таңлаң',
       ib_user: 'Пайдаланыўшы', ib_fil: 'Филиал', ib_last: 'Ақырғы жаңалаў',
-      ib_auto: 'Ашқанда өзи жаңалансын', ib_sync: 'Ҳәзир жаңалаў', ib_out: 'Шығыў', ib_file: 'Файлдан жүклеў',
+      ib_auto: 'Ашқанда өзи жаңалансын', ib_every: 'Өзи жаңалаў', ib_every_h: 'Программа ашылғанда ҳәм ашық турғанда iBox-тан өзи жаңаланады.',
+      ev_0: 'Өширилген — тек «Жаңалаў» түймеси', ev_1: 'Ҳәр минутта', ev_2: 'Ҳәр 2 минутта', ev_5: 'Ҳәр 5 минутта', ev_15: 'Ҳәр 15 минутта',
+      ib_sync: 'Ҳәзир жаңалаў', ib_out: 'Шығыў', ib_file: 'Файлдан жүклеў',
       ib_off: 'Жалғанбаған. Жалғасаңыз, товарлар iBox-тан өзи алынады.',
       ib_framed: 'iBox-қа жалғаў бул жерде ислемейди — программаның сайттағы нусқасын ашың.',
       ib_relogin: 'Қайта кириў', ib_upd: 'iBox-тан жаңалаў', ib_now: 'iBox · {d}',
@@ -189,7 +191,9 @@
       ib_priv: 'Пароль не сохраняется. На устройстве хранится только ключ входа (токен), товары берутся напрямую из iBox.',
       ib_ok: 'Из iBox получено товаров: {n}', ib_fil_t: 'Выберите филиал',
       ib_user: 'Пользователь', ib_fil: 'Филиал', ib_last: 'Последнее обновление',
-      ib_auto: 'Обновлять при открытии', ib_sync: 'Обновить сейчас', ib_out: 'Выйти', ib_file: 'Загрузить файл',
+      ib_auto: 'Обновлять при открытии', ib_every: 'Автообновление', ib_every_h: 'Программа сама обновляется из iBox при открытии и пока открыта.',
+      ev_0: 'Выключено — только кнопкой «Обновить»', ev_1: 'Каждую минуту', ev_2: 'Каждые 2 минуты', ev_5: 'Каждые 5 минут', ev_15: 'Каждые 15 минут',
+      ib_sync: 'Обновить сейчас', ib_out: 'Выйти', ib_file: 'Загрузить файл',
       ib_off: 'Не подключено. После подключения товары будут загружаться из iBox сами.',
       ib_framed: 'Подключение к iBox здесь не работает — откройте версию программы на сайте.',
       ib_relogin: 'Войти снова', ib_upd: 'Обновить из iBox', ib_now: 'iBox · {d}',
@@ -240,7 +244,7 @@
   if (DOOR) for (const l of Object.values(L)) Object.assign(l, { app: l.app_door, e_title: l.e_title_door, e_lead: l.e_lead_door, pr_title: l.pr_title_door });
   const LS = (k, d) => { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
-  const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3) };
+  const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3), every: LS('every', null) };
   const t = (k, v) => {
     let s = L[cfg.lang][k] !== undefined ? L[cfg.lang][k] : (L.kk[k] !== undefined ? L.kk[k] : k);
     if (v) s = s.replace(/\{(\w+)\}/g, (m, n) => (v[n] !== undefined ? v[n] : ''));
@@ -883,10 +887,10 @@
         <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
-    const fil = $('#ibFil'), auto = $('#ibAuto'), pts = $('#ptSel');
+    const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel');
     if (pts) pts.addEventListener('change', () => { ib.ptype = pts.value; ib.at = 0; saveIb(); dlg.close(); sync(true); });
     if (fil) fil.addEventListener('change', () => setFilial(fil.value));
-    if (auto) auto.addEventListener('change', () => { ib.auto = auto.checked; saveIb(); });
+    if (every) every.addEventListener('change', () => { cfg.every = +every.value; SS('every', cfg.every); ib.auto = cfg.every > 0; saveIb(); autoSync(); });
     if ($('#sRate')) $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
     $('#sLow').addEventListener('input', e => { cfg.low = Math.max(0, +e.target.value || 0); SS('low', cfg.low); if (S.data) render(); });
   }
@@ -916,7 +920,8 @@
         <dt>${t('ib_last')}</dt><dd>${ib.at ? dt(ib.at) : '—'}</dd></dl>
       ${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
       <p class="priv ro">${ic('eye')}<span>${t(SALE && ib.own && ib.token ? 'ib_own' : SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
-      ${ib.token ? `<label class="chk"><input type="checkbox" id="ibAuto" ${ib.auto !== false ? 'checked' : ''}><span>${t('ib_auto')}</span></label>` : ''}
+      ${ib.token ? `<label class="fld ev"><span>${t('ib_every')}</span><select id="ibEvery" class="chip">${EVERY.map(m =>
+        `<option value="${m}" ${m === cfg.every ? 'selected' : ''}>${t('ev_' + m)}</option>`).join('')}</select><small>${t('ib_every_h')}</small></label>` : ''}
       <div class="acts">${ib.token
         ? `<button type="button" class="btn red" data-act="sync">${ic('sync')}<span>${t('ib_sync')}</span></button>`
         : `<button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_relogin')}</span></button>`}
@@ -1030,7 +1035,7 @@
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
   const REPORT = 'report/days-in-stock/by-product';
-  const AUTO_MS = 5 * 60 * 1000;
+  const EVERY = [1, 2, 5, 15, 0]; // минут; 0 — өширилген
   let ib = LS('ibox', null) || {};
   const saveIb = () => SS('ibox', ib);
   // Ийесиниң өз қурылмасы: усы браузерде «Склад» бетине кирилген болса, «Баҳалар» ҳәм «Есиклер» сол кириўди қолланады.
@@ -1293,6 +1298,7 @@
           if (whs && !whs.length) whs = null;
         }
         let noPrice = false;
+        const hadNoPrice = !!ib.noPrice;
         if (SALE) {
           // price_type: null — iBox «ақырғы келиў баҳасы» бойынша санаған (бул өзиндик баҳа), оны көрсетпеймиз
           noPrice = pt === null;
@@ -1308,7 +1314,7 @@
         ib.at = Date.now(); ib.err = '';
         saveIb();
         await applyIbox(r, whs);
-        if (noPrice) { toast(esc(t('pt_none')), 'err', 8000); manual = false; }
+        if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
         if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => !it.store && dgOf(it) >= 0).length : n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
@@ -1417,15 +1423,19 @@
     scrollTo(0, y);
   }
 
-  function autoSync() {
-    const now = Date.now();
-    if (ibOn() && ib.auto !== false && navigator.onLine && document.visibilityState === 'visible' && !syncing &&
-      now - lastTry > AUTO_MS && (!ib.at || now - ib.at > AUTO_MS || !S.data)) sync(false);
+  // Өзи жаңалаў: ашылғанда ҳәм бетке қайтқанда (ақырғысы 1 минуттан ески болса), ашық турғанда — таңланған аралықта.
+  // Бет көринбей турғанда (басқа бетте, экран өшик) iBox-қа сораў жиберилмейди.
+  if (!EVERY.includes(cfg.every)) cfg.every = ib.auto === false ? 0 : 2;
+  function autoSync(e) {
+    const now = Date.now(), ms = cfg.every * 60000;
+    const gap = e && e.type === 'tick' ? ms - 2500 : Math.min(ms, 60000);
+    if (ibOn() && ms > 0 && navigator.onLine && document.visibilityState === 'visible' && !syncing &&
+      now - lastTry > gap && (!ib.at || now - ib.at > gap || !S.data)) sync(false);
   }
   document.addEventListener('visibilitychange', autoSync);
   if (SALE) addEventListener('storage', e => { if (e.key === 'sklad.ibox' && !ib.token && adoptOwner()) { render(); sync(false); } });
   addEventListener('online', autoSync);
-  setInterval(autoSync, 60 * 1000);
+  setInterval(() => autoSync({ type: 'tick' }), 5000);
 
   /* ---------- экспорт ---------- */
   function exportRows() {

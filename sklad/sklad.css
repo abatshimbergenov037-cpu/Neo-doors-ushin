@@ -268,6 +268,9 @@ details.alt[open]>summary{margin-bottom:16px}
 .fils{display:grid;gap:8px;padding-bottom:14px}
 .fils .btn{justify-content:flex-start;height:48px}
 .chk{display:flex;gap:10px;align-items:center;margin:10px 0 10px;font-size:14.5px;cursor:pointer}
+.fld .fld.ev{margin:12px 0 12px;gap:5px}
+.fld.ev>span:first-child{font-weight:500;font-size:14.5px}
+.fld.ev select{align-self:flex-start;max-width:100%}
 .chk input{width:18px;height:18px;margin:0;accent-color:var(--red)}
 .fld .acts{margin-top:4px;gap:8px}
 .fld .acts .btn{height:38px;font-size:14px;padding:0 13px}
