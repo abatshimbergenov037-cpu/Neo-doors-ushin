@@ -127,6 +127,17 @@
       door_link: '«Есиклер» бети',
       door_link_h: 'Тек главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замок, петля, коробка, наличник, планка, добор ҳәм пена — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       ph_door: '«Есиклер» бети',
+      dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
+      dl_bar: '«{a}» программасын телефонға жүклеп алың — экранда белгише болып турады ҳәм бирден ашылады.',
+      dl_inapp: 'Бул бет <b>{b}</b> ишинде ашылған — бул жерде жүклеп алыў ислемейди. Алдын <b>Chrome</b>-да ашың: төмендеги түймени басың ямаса жоқарыдағы <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
+      dl_chrome: 'Chrome-да ашыў', dl_link: 'Болмаса сілтемени көширип, Chrome-ға қойың:',
+      dl_inapp_ios: 'Бул бет <b>{b}</b> ишинде ашылған. <b>⋯</b> ямаса {s} белгисин басып, «<b>Открыть в Safari</b>» таңлаң, кейин Safari-де:',
+      dl_and: 'Chrome-да жоқарыдағы <b>⋮</b> менюди басың → «<b>Установить приложение</b>» ямаса «<b>Добавить на главный экран</b>» → «<b>Установить</b>».',
+      dl_sam: 'Samsung Internet-те төмендеги <b>≡</b> менюди басың → «<b>Добавить страницу на</b>» → «<b>Главный экран</b>».',
+      dl_ios: 'Safari-де төменде {s} белгисин басың (қутыдан жоқарыға стрелка) → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
+      dl_after: 'Кейин программаны телефон экранындағы «<b>{a}</b>» белгисинен ашың. Интернет болмаса да ақырғы мағлыўматлар көринеди.',
+      dl_ios_login: 'iPhone-да белгиден биринши рет ашқанда iBox-қа бир рет қайта кириў керек болыўы мүмкин.',
+      dl_ok: 'Жүклеп алынды — программа экранда «{a}» белгиси болып тур.', dl_app: 'басқа қосымша',
     },
     ru: {
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -240,6 +251,17 @@
       door_link: 'Страница «Двери»',
       door_link_h: 'Только главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замки, петли, коробки, наличники, планки, доборы и пена — каждая отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       ph_door: 'Страница «Двери»',
+      dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
+      dl_bar: 'Скачайте программу «{a}» на телефон — она будет иконкой на экране и сразу открываться.',
+      dl_inapp: 'Страница открыта внутри <b>{b}</b> — здесь скачать нельзя. Сначала откройте её в <b>Chrome</b>: нажмите кнопку ниже или вверху <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
+      dl_chrome: 'Открыть в Chrome', dl_link: 'Или скопируйте ссылку и вставьте в Chrome:',
+      dl_inapp_ios: 'Страница открыта внутри <b>{b}</b>. Нажмите <b>⋯</b> или {s} и выберите «<b>Открыть в Safari</b>», затем в Safari:',
+      dl_and: 'В Chrome вверху нажмите <b>⋮</b> → «<b>Установить приложение</b>» или «<b>Добавить на главный экран</b>» → «<b>Установить</b>».',
+      dl_sam: 'В Samsung Internet внизу нажмите <b>≡</b> → «<b>Добавить страницу на</b>» → «<b>Главный экран</b>».',
+      dl_ios: 'В Safari внизу нажмите {s} (квадрат со стрелкой вверх) → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
+      dl_after: 'Потом открывайте программу иконкой «<b>{a}</b>» на экране телефона. Без интернета будут видны последние данные.',
+      dl_ios_login: 'На iPhone при первом открытии с иконки может понадобиться один раз заново войти в iBox.',
+      dl_ok: 'Скачано — программа на экране, иконка «{a}».', dl_app: 'другого приложения',
     },
   };
   if (SALE) for (const l of Object.values(L)) Object.assign(l, { app: l.app_sale, e_title: l.e_title_sale, e_lead: l.e_lead_sale, pr_title: l.pr_title_sale });
@@ -271,6 +293,7 @@
     plug: '<path d="M9 7V3m6 4V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
     out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    share: '<path d="M12 3v12M8 7l4-4 4 4M7 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/>',
   };
   const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -332,7 +355,8 @@
   const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg));
   const whOk = it => !whMode() || (it.store || '') === S.wh;
   const inScope = it => whOk(it) && dgOk(it);
-  const prevOk = () => !!S.prev && (!whMode() || !S.wh || !!S.prev.whs);
+  const PV = () => (DOOR ? null : S.prev); // «Есиклер» бетинде өзгерислер көрсетилмейди
+  const prevOk = () => !!PV() && (!whMode() || !S.wh || !!S.prev.whs);
   const baseKey = it => P.fold(it.sku) + '|' + P.fold(it.name);
   // «Есиклер»: тек главный склад («Нукус главный склад»). Аты бойынша табылады, болмаса сазлаўлардан таңланады.
   const MAIN_RE = /глав|glav|основ|osnov|асос|asos|bosh|main/, NUK_RE = /нукус|нөкис|nukus|nokis|nókis/;
@@ -408,8 +432,8 @@
   /* ---------- мағлыўматты таярлаў ---------- */
   function prepare() {
     const items = S.data.items;
-    S.prevMap = S.prev ? new Map(S.prev.items.map(p => [p.k, p])) : null;
-    const wm = whMode(), prevWh = !!(S.prev && S.prev.whs);
+    S.prevMap = PV() ? new Map(S.prev.items.map(p => [p.k, p])) : null;
+    const wm = whMode(), prevWh = !!(PV() && S.prev.whs);
     S.whMap = new Map();
     S.whCount = new Map();
     for (const it of items) {
@@ -470,20 +494,23 @@
     $('#btnSet').setAttribute('aria-label', t('settings'));
     $('#btnSet').title = t('settings');
     const bi = $('#btnInst');
-    bi.hidden = FRAMED || STANDALONE;
-    bi.innerHTML = ic('phone') + `<span>${installEvt ? t('install') : MOBILE ? t('install') : t('ph_btn')}</span>`;
-    bi.title = MOBILE ? t('ph_inst_t') : t('ph_title');
+    bi.hidden = FRAMED || STANDALONE || installed;
+    bi.innerHTML = MOBILE ? ic('dl') + `<span>${t('dl_btn')}</span>` : ic('phone') + `<span>${t('ph_btn')}</span>`;
+    bi.title = MOBILE ? t('dl_title') : t('ph_title');
+    bi.setAttribute('aria-label', bi.title);
+    renderDl();
     const tabs = $('#tabs');
     tabs.hidden = !d;
     if (d) {
       const chg = prevOk() ? changeRows().length : 0;
-      tabs.innerHTML = ['items', 'groups', 'changes'].map(k =>
+      tabs.innerHTML = (DOOR ? ['items', 'groups'] : ['items', 'groups', 'changes']).map(k =>
         `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'changes' && chg ? ` <i class="bd">${fmt(chg, 0)}</i>` : ''}</button>`).join('');
     }
   }
 
   function render() {
     if (S.data) S.keys = new Set(S.data.items.map(i => i.k));
+    if (!PV()) { if (S.tab === 'changes') S.tab = 'items'; if (S.st === 'chg') S.st = 'all'; if (S.sort === 'delta') S.sort = 'name'; }
     renderHead();
     const has = !!S.data;
     $('#empty').hidden = has;
@@ -560,8 +587,8 @@
 
   /* ---------- товарлар ---------- */
   function buildBar() {
-    const st = ['all', 'ok', 'low', 'out'].concat(S.prev ? ['chg'] : []);
-    const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? (SALE ? ['price_d'] : ['cost', 'rev']) : [], S.prev ? ['delta'] : []);
+    const st = ['all', 'ok', 'low', 'out'].concat(PV() ? ['chg'] : []);
+    const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? (SALE ? ['price_d'] : ['cost', 'rev']) : [], PV() ? ['delta'] : []);
     $('#bar').innerHTML = `
       <label class="srch">${ic('search')}
         <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
@@ -578,7 +605,7 @@
     $('#sort').value = S.sort;
     S.barFor = barKey();
   }
-  const barKey = () => [cfg.lang, S.facets.join(), S.money.length, !!S.prev].join('|');
+  const barKey = () => [cfg.lang, S.facets.join(), S.money.length, !!PV()].join('|');
 
   function updateBar() {
     for (const sel of document.querySelectorAll('#bar select[data-f]')) {
@@ -803,7 +830,10 @@
   const ANDROID = /Android/.test(UA);
   const MOBILE = IOS || ANDROID || /Mobile/.test(UA);
   const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-  let installEvt = null;
+  let installEvt = null, installed = false;
+  // Telegram, Instagram ҳ.т.б. ишиндеги браузерден программаны орнатыўға болмайды — Chrome / Safari-де ашыў керек
+  const INAPP = /Telegram/i.test(UA) ? 'Telegram' : /Instagram/.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(UA) ? 'Facebook'
+    : (ANDROID && /; wv\)/.test(UA)) || (IOS && !/Safari\//.test(UA)) ? '-' : '';
   // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер»
   const PAGE = DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
   const pageUrl = pg => LIVE + (pg === 'sklad' ? '' : pg + '.html');
@@ -815,16 +845,49 @@
       <div class="acts"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button>
       ${navigator.share ? `<button type="button" class="btn" data-shareurl="${esc(url)}">${ic('out')}<span>${t('ph_share')}</span></button>` : ''}</div></div>`;
   }
+  // телефонда: жоқарыда «Жүклеп алыў» жолағы (жасырылса — 3 күннен кейин қайта шығады)
+  const DLKEY = 'neo.dlhide.' + PAGE;
+  const dlHidden = () => { try { return Date.now() - (+localStorage.getItem(DLKEY) || 0) < 3 * 864e5; } catch (e) { return false; } };
+  function renderDl() {
+    let el = $('#dlbar');
+    if (!MOBILE || FRAMED || STANDALONE || installed || dlHidden()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'dlbar'; $('main').prepend(el); }
+    el.innerHTML = `<img src="icons/icon-192.png" width="44" height="44" alt=""><p>${esc(t('dl_bar', { a: t('app') }))}</p>
+      <div class="acts"><button type="button" class="btn red" data-act="dl">${ic('dl')}<span>${t('dl_btn')}</span></button>
+      <button type="button" class="btn" data-act="dlhide">${t('dl_hide')}</button></div>`;
+  }
+  function doDl() { if (installEvt) doInstall(); else openDl(); }
+  function linkBox(url) {
+    return `<a class="lnkbox" href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>
+      <div class="acts dlc"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button></div>`;
+  }
+  function openDl() {
+    const url = location.href.replace(/#.*$/, '');
+    const s = `<b class="ishare">${ic('share')}</b>`;
+    let body;
+    if (STANDALONE) body = `<p>${t('ph_done')}</p>`;
+    else if (ANDROID && INAPP) {
+      const intent = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+      body = `<p class="dlw">${t('dl_inapp', { b: esc(INAPP === '-' ? t('dl_app') : INAPP) })}</p>
+        <div class="acts"><a class="btn red" href="${esc(intent)}">${ic('out')}<span>${t('dl_chrome')}</span></a></div>
+        <p class="soft">${t('dl_link')}</p>${linkBox(url)}
+        <ul class="phs"><li>${t('dl_and')}</li></ul>`;
+    } else if (ANDROID) {
+      body = `<ul class="phs"><li>${/SamsungBrowser/.test(UA) ? t('dl_sam') : t('dl_and')}</li></ul>`;
+    } else if (IOS) {
+      const other = !INAPP && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(UA);
+      body = `${INAPP ? `<p class="dlw">${t('dl_inapp_ios', { b: esc(INAPP === '-' ? t('dl_app') : INAPP), s })}</p>`
+        : other ? `<p class="dlw">${t('ph_ios_safari')}</p>${linkBox(url)}` : ''}
+        <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>`;
+    } else body = `<ul class="phs"><li>${t('dl_and')}</li><li>${t('dl_ios', { s })}</li></ul>`;
+    if (!STANDALONE) body += `<p class="soft">${t('dl_after', { a: esc(t('app')) })}${IOS ? ' ' + t('dl_ios_login') : ''}</p>`;
+    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door'));
+    openDlg(t('dl_title'), body,
+      `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('dl')}<span>${t('dl_btn')}</span></button>` : ''}
+       <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
+  }
   function openPhone() {
-    if (MOBILE) {
-      const steps = IOS ? [t('ph_ios'), /CriOS|FxiOS|EdgiOS|YaBrowser/.test(UA) ? t('ph_ios_safari') : ''] : [t('ph_android')];
-      openDlg(t('ph_inst_t'), STANDALONE ? `<p>${t('ph_done')}</p>` : `<p class="soft">${t('ph_inst')}</p>
-        <ul class="phs">${steps.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>
-        ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) : ''}`,
-        `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('phone')}<span>${t('install')}</span></button>` : ''}
-         <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
-      return;
-    }
+    if (MOBILE) return openDl();
     openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(PAGE)}
       <p class="soft">${t('ph_then')}</p>
       <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
@@ -894,7 +957,7 @@
         <button type="button" data-lang="ru" aria-pressed="${cfg.lang === 'ru'}">Русский</button></div></div>
       ${d ? `<div class="fld"><span>${t('set_data')}</span>
         <dl class="kv sm"><dt>${t('set_file')}</dt><dd>${esc(d.src)}</dd><dt>${t('set_at')}</dt><dd>${dt(d.at)}${d.reportDate ? ' · ' + t('rep', { d: esc(d.reportDate) }) : ''}</dd>
-        <dt>${t('set_prev')}</dt><dd>${S.prev ? `${esc(S.prev.src)} · ${dt(S.prev.at)}` : t('set_none')}</dd></dl>
+        ${PV() ? `<dt>${t('set_prev')}</dt><dd>${esc(S.prev.src)} · ${dt(S.prev.at)}</dd>` : DOOR ? '' : `<dt>${t('set_prev')}</dt><dd>${t('set_none')}</dd>`}</dl>
         <details><summary>${t('set_cols')} (${Object.keys(d.cols).length})</summary><ul class="cols">${colsList}</ul>
         ${d.extraCols && d.extraCols.length ? `<p class="soft">${t('set_extra')}: ${d.extraCols.map(esc).join(', ')}</p>` : ''}</details>
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
@@ -1333,7 +1396,7 @@
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
-        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && dgOf(it) >= 0).length : n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && dgOf(it) >= 0).length : n, 0) })) + (PV() ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
@@ -1559,11 +1622,13 @@
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
-    if (el.id === 'btnInst') { if (installEvt) doInstall(); else openPhone(); return; }
+    if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
       case 'pick': if (fileIn) fileIn.click(); break;
       case 'phone': openPhone(); break;
       case 'inst': doInstall(); break;
+      case 'dl': doDl(); break;
+      case 'dlhide': try { localStorage.setItem(DLKEY, String(Date.now())); } catch (e) { /* жеке режим */ } renderDl(); break;
       case 'ib': toastEl.className = ''; openConnect(); break;
       case 'sync': if (dlg.open) dlg.close(); sync(true); break;
       case 'ibout': logout(); break;
@@ -1621,7 +1686,7 @@
 
   // телефонға орнатыў
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderHead(); });
-  addEventListener('appinstalled', () => { installEvt = null; $('#btnInst').hidden = true; toast(esc(t('ph_done')), 'ok'); });
+  addEventListener('appinstalled', () => { installEvt = null; installed = true; if (dlg.open) dlg.close(); renderHead(); toast(esc(t('dl_ok', { a: t('app') })), 'ok', 6000); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
