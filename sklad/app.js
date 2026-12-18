@@ -5,7 +5,10 @@
   // claude.ai ишинде (iframe) файл жүклеп алыў ҳәм басып шығарыў ислемейди
   const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   // satiw.html: сатыўшылар ушын нусқа — тек саны ҳәм сатыў баҳасы; кириўи ҳәм мағлыўматы бөлек сақланады
-  const SALE = document.documentElement.dataset.mode === 'sale';
+  // esik.html: сол нусқаның тек есиклер бөлими — кириўи ҳәм мағлыўматы «Баҳалар» менен бир
+  const MODE = document.documentElement.dataset.mode || '';
+  const DOOR = MODE === 'door';
+  const SALE = MODE === 'sale' || DOOR;
   const NS = SALE ? 'satiw.' : 'sklad.';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -109,9 +112,15 @@
       ch_none_ib: 'Программа ҳәр күнниң ақырғы жаңалаўын есте сақлайды. Ертеңнен баслап бул жерде кеше менен салыстырғанда не келгени ҳәм не сатылғаны көринеди.',
       ib_ro: 'Программа iBox-қа ҳеш нәрсе жазбайды ҳәм өзгертпейди — тек оқыйды.',
       ib_ro_sale: 'Бул бетке тек көриў рухсаты бар iBox аккаунты менен кириледи. Сатыўшы бул жерде де, iBox-та да ҳеш нәрсе өзгерте алмайды.',
-      ib_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады (сатыў, өшириў, баҳа өзгертиў). «Баҳалар» бетине тек көриў рухсаты бар аккаунт пенен кириледи.',
+      ib_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады (сатыў, өшириў, баҳа өзгертиў). «{p}» бетине тек көриў рухсаты бар аккаунт пенен кириледи.',
       ro_how: 'Сатыўшыға iBox-та бөлек пайдаланыўшы ашың ҳәм оған тек «Просмотр» белгиленген роль бериң («Анализ остатков» есабатын көриў жеткиликли).',
       ro_unk: 'рухсатлар белгисиз',
+      app_door: 'Есиклер', e_title_door: 'Есиклер', pr_title_door: 'Есиклер',
+      e_lead_door: 'Тек есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек: саны ҳәм сатыў баҳасы.',
+      dg_all: 'Ҳәммеси', dg_none: 'Бул категориялар iBox-та табылмады: {c}.', dg_have: 'iBox-тағы категориялар: {c}.',
+      door_link: '«Есиклер» бети',
+      door_link_h: 'Тек ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замок, петля, коробка, наличник, планка, добор ҳәм пена — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      ph_door: '«Есиклер» бети',
     },
     ru: {
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -210,12 +219,19 @@
       ch_none_ib: 'Программа запоминает последнее обновление каждого дня. Начиная с завтра здесь будет видно, что пришло и что продано по сравнению со вчера.',
       ib_ro: 'Программа ничего не записывает и не меняет в iBox — только читает.',
       ib_ro_sale: 'Вход только аккаунтом iBox с правом просмотра. Продавец ничего не может изменить ни здесь, ни в iBox.',
-      ib_e_ro: 'Этот аккаунт может вносить изменения в iBox (продажи, удаление, цены). В «Цены» можно войти только аккаунтом с правом просмотра.',
+      ib_e_ro: 'Этот аккаунт может вносить изменения в iBox (продажи, удаление, цены). В «{p}» можно войти только аккаунтом с правом просмотра.',
       ro_how: 'Создайте продавцу отдельного пользователя в iBox с ролью, где отмечен только «Просмотр» (достаточно отчёта «Анализ остатков»).',
       ro_unk: 'права не определены',
+      app_door: 'Двери', e_title_door: 'Двери', pr_title_door: 'Двери',
+      e_lead_door: 'Только двери и всё для них, каждая категория отдельно: остатки и цены продажи.',
+      dg_all: 'Все', dg_none: 'Эти категории не найдены в iBox: {c}.', dg_have: 'Категории в iBox: {c}.',
+      door_link: 'Страница «Двери»',
+      door_link_h: 'Только ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замки, петли, коробки, наличники, планки, доборы и пена — каждая отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
+      ph_door: 'Страница «Двери»',
     },
   };
   if (SALE) for (const l of Object.values(L)) Object.assign(l, { app: l.app_sale, e_title: l.e_title_sale, e_lead: l.e_lead_sale, pr_title: l.pr_title_sale });
+  if (DOOR) for (const l of Object.values(L)) Object.assign(l, { app: l.app_door, e_title: l.e_title_door, e_lead: l.e_lead_door, pr_title: l.pr_title_door });
   const LS = (k, d) => { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
   const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3) };
@@ -276,16 +292,44 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(),
+    wh: LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg', '')) : '',
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
-  const inScope = it => !whMode() || (it.store || '') === S.wh;
+
+  /* ---------- есиклер (esik.html): тек усы категориялар, ҳәр бири бөлек ---------- */
+  const DOORS = ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
+  // Алдын бөлшеклер тексериледи («КОРОБКА МЕЖ-КОМ» — коробка), кейин есиклер. Атлар P.fold арқалы киши ҳәриплерге келтириледи.
+  const DOOR_RE = [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
+    [8, /(^|[^а-я])пен[аыу]?([^а-я]|$)/], [0, /наруж|входн/], [1, /меж/]];
+  const dgCache = new Map();
+  function dgOf(it) {
+    const key = (it.cat || '') + '\u0001' + (it.group || '');
+    let v = dgCache.get(key);
+    if (v === undefined) {
+      v = -1;
+      for (const x of [it.cat, it.group]) { // категория, болмаса топар
+        const f = P.fold(x);
+        const hit = f && DOOR_RE.find(([, re]) => re.test(f));
+        if (hit) { v = hit[0]; break; }
+      }
+      dgCache.set(key, v);
+    }
+    return v;
+  }
+  const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg));
+  const whOk = it => !whMode() || (it.store || '') === S.wh;
+  const inScope = it => whOk(it) && dgOk(it);
   const prevOk = () => !!S.prev && (!whMode() || !S.wh || !!S.prev.whs);
   const baseKey = it => P.fold(it.sku) + '|' + P.fold(it.name);
   function setBase() {
     if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
-    S.base = whMode() ? S.data.items.filter(inScope) : S.data.items;
+    S.base = whMode() || DOOR ? S.data.items.filter(inScope) : S.data.items;
+  }
+  function setDg(g) {
+    S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
+    SS('dg', S.dg);
+    setBase();
   }
   function setWh(w) {
     S.wh = w;
@@ -422,6 +466,7 @@
     $('#empty').hidden = has;
     for (const v of ['items', 'groups', 'changes']) $('#v-' + v).hidden = !has || S.tab !== v;
     renderWh();
+    renderDg();
     if (!has) return renderEmpty();
     if (S.tab === 'items') renderItems();
     else if (S.tab === 'groups') renderGroups();
@@ -434,14 +479,34 @@
     // «Склад бойынша» топарлағанда барлық складлар бирден көринеди — таңлаў керек емес
     wb.hidden = !whMode() || (S.tab === 'groups' && S.gby === 'store');
     if (wb.hidden) { wb.innerHTML = ''; return; }
+    let cnt = S.whCount;
+    if (DOOR) { // тек есиклер бөлими саналады
+      cnt = new Map();
+      for (const it of S.data.items) if (dgOk(it)) { const w = it.store || ''; cnt.set(w, (cnt.get(w) || 0) + 1); }
+    }
     wb.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${[''].concat(S.data.whs).map(w =>
-      `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}">${esc(w || t('wh_all'))}<i>${fmt(S.whCount.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
+      `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}">${esc(w || t('wh_all'))}<i>${fmt(cnt.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
     // таңланған склад телефонда көринип турсын
     const seg = wb.firstElementChild, on = seg.querySelector('[aria-pressed=true]');
     if (on && seg.scrollWidth > seg.clientWidth) {
       const sr = seg.getBoundingClientRect(), br = on.getBoundingClientRect();
       seg.scrollLeft += br.left - sr.left - (sr.width - br.width) / 2;
     }
+  }
+
+  // есиклер бети: ҳәр категория — бөлек түйме
+  function renderDg() {
+    const el = $('#dgbar');
+    if (!el) return;
+    el.hidden = !DOOR || !S.data;
+    if (el.hidden) { el.innerHTML = ''; return; }
+    const cnt = DOORS.map(() => 0);
+    let all = 0;
+    for (const it of S.data.items) { if (!whOk(it)) continue; const g = dgOf(it); if (g >= 0) { cnt[g]++; all++; } }
+    el.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_cat'))}">` +
+      `<button type="button" data-dg="" aria-pressed="${S.dg === ''}">${esc(t('dg_all'))}<i>${fmt(all, 0)}</i></button>` +
+      DOORS.map((n, i) => `<button type="button" data-dg="${i}" aria-pressed="${S.dg === String(i)}" ${cnt[i] || S.dg === String(i) ? '' : 'disabled'}>${esc(n)}<i>${fmt(cnt[i], 0)}</i></button>`).join('') +
+      '</div>';
   }
 
   /* ---------- бос бет (жүклеў) ---------- */
@@ -510,6 +575,12 @@
     if (S.barFor !== barKey()) buildBar();
     updateBar();
     S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
+    S.secs = null;
+    if (DOOR && S.dg === '') { // «Ҳәммеси» — ҳәр категория өз бөлиминде, айтылған тәртипте
+      S.view.sort((a, b) => dgOf(a) - dgOf(b));
+      S.secs = DOORS.map(() => 0);
+      for (const it of S.view) S.secs[dgOf(it)]++;
+    }
     renderKpis(S.view);
     renderList();
   }
@@ -587,7 +658,13 @@
   }
   function more() {
     const end = Math.min(S.view.length, S.shown + 150);
-    $('#rows').insertAdjacentHTML('beforeend', S.view.slice(S.shown, end).map((it, j) => rowHtml(it, S.shown + j)).join(''));
+    const v = S.view;
+    $('#rows').insertAdjacentHTML('beforeend', v.slice(S.shown, end).map((it, j) => {
+      const i = S.shown + j, g = S.secs ? dgOf(it) : -1;
+      const sec = g >= 0 && (i === 0 || dgOf(v[i - 1]) !== g)
+        ? `<button type="button" class="sec" data-dg="${g}"><b>${esc(DOORS[g])}</b><i>${fmt(S.secs[g], 0)}</i></button>` : '';
+      return sec + rowHtml(it, i);
+    }).join(''));
     S.shown = end;
   }
   function renderList() {
@@ -596,6 +673,11 @@
     S.shown = 0;
     list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
     if (!S.view.length) {
+      if (DOOR && !S.data.items.some(it => dgOf(it) >= 0)) { // категория атлары басқаша болса — не бар екенин көрсетемиз
+        const have = [...new Set(S.data.items.map(it => it.cat || it.group).filter(Boolean))].sort(coll.compare);
+        $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: DOORS.join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
+        return;
+      }
       $('#rows').innerHTML = `<div class="none">${t('nothing')} ${anyFilter() ? `<button type="button" class="lnk" data-act="reset">${t('reset')}</button>` : ''}</div>`;
       return;
     }
@@ -612,7 +694,7 @@
     const gb = S.gby;
     const groups = new Map();
     // склад бойынша топарлағанда — ҳәр складтың өз қатарлары
-    const src = whMode() && gb === 'store' ? S.data.items.filter(it => it.store) : S.base;
+    const src = whMode() && gb === 'store' ? S.data.items.filter(it => it.store && dgOk(it)) : S.base;
     for (const it of filtered(gb, src)) {
       const k = it[gb] || NONE;
       let g = groups.get(k);
@@ -677,7 +759,7 @@
       `<button type="button" class="kpi k-${k} ${S.chf === k ? 'on' : ''}" data-chf="${k}"><span class="kl">${t('ch_' + k)}</span><b>${t('ch_items', { n: fmt(by[k].length, 0) })}</b><small>${by[k].length ? sumU(by[k], sign) : '&nbsp;'}</small></button>`).join('');
     const rows = S.chf === 'all' ? all : by[S.chf] || all;
     el.innerHTML = `
-      <p class="chfrom">${S.wh ? `<b>${esc(S.wh)}</b> · ` : ''}${esc(S.prev.src || '')} <span>${dt(S.prev.at)}</span> → ${esc(S.data.src || '')} <span>${dt(S.data.at)}</span></p>
+      <p class="chfrom">${S.wh ? `<b>${esc(S.wh)}</b> · ` : ''}${DOOR && S.dg !== '' ? `<b>${esc(DOORS[+S.dg])}</b> · ` : ''}${esc(S.prev.src || '')} <span>${dt(S.prev.at)}</span> → ${esc(S.data.src || '')} <span>${dt(S.data.at)}</span></p>
       <div class="kpis">${tiles}</div>
       <div class="gbar"><div class="seg">${['all', 'in', 'out', 'new', 'gone'].map(k =>
         `<button type="button" data-chf="${k}" aria-pressed="${S.chf === k}">${t('ch_' + k)}${k === 'all' ? '' : ` (${by[k].length})`}</button>`).join('')}</div></div>
@@ -697,11 +779,13 @@
   const MOBILE = IOS || ANDROID || /Mobile/.test(UA);
   const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   let installEvt = null;
-  const pageUrl = sale => LIVE + (sale ? 'satiw.html' : '');
-  function qrBlock(sale, title) {
-    const url = pageUrl(sale);
+  // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер»
+  const PAGE = DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
+  const pageUrl = pg => LIVE + (pg === 'sklad' ? '' : pg + '.html');
+  function qrBlock(pg, title) {
+    const url = pageUrl(pg);
     return `<div class="qrb">${title ? `<h3>${title}</h3>` : ''}
-      <img class="qr" src="icons/${sale ? 'qr-satiw' : 'qr-sklad'}.png" width="172" height="172" alt="QR">
+      <img class="qr" src="icons/qr-${pg}.png" width="172" height="172" alt="QR">
       <a class="lnkbox" href="${url}" target="_blank" rel="noopener">${esc(url.replace(/^https:\/\//, ''))}</a>
       <div class="acts"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button>
       ${navigator.share ? `<button type="button" class="btn" data-shareurl="${esc(url)}">${ic('out')}<span>${t('ph_share')}</span></button>` : ''}</div></div>`;
@@ -711,15 +795,15 @@
       const steps = IOS ? [t('ph_ios'), /CriOS|FxiOS|EdgiOS|YaBrowser/.test(UA) ? t('ph_ios_safari') : ''] : [t('ph_android')];
       openDlg(t('ph_inst_t'), STANDALONE ? `<p>${t('ph_done')}</p>` : `<p class="soft">${t('ph_inst')}</p>
         <ul class="phs">${steps.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>
-        ${!SALE ? qrBlock(true, t('ph_sale')) : ''}`,
+        ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) : ''}`,
         `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('phone')}<span>${t('install')}</span></button>` : ''}
          <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
       return;
     }
-    openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(SALE)}
+    openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(PAGE)}
       <p class="soft">${t('ph_then')}</p>
       <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
-      ${!SALE ? qrBlock(true, t('ph_sale')) : ''}`,
+      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
   }
   function doInstall() {
@@ -788,7 +872,9 @@
         ${d.extraCols && d.extraCols.length ? `<p class="soft">${t('set_extra')}: ${d.extraCols.map(esc).join(', ')}</p>` : ''}</details>
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
       ${SALE || FRAMED ? '' : `<div class="fld"><span>${t('sale_link')}</span><small>${t('sale_link_h')}</small>
-        <a class="lnkbox" href="satiw.html" target="_blank" rel="noopener">${esc(new URL('satiw.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
+        <a class="lnkbox" href="satiw.html" target="_blank" rel="noopener">${esc(new URL('satiw.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="fld"><span>${t('door_link')}</span><small>${t('door_link_h')}</small>
+        <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), auto = $('#ibAuto'), pts = $('#ptSel');
@@ -985,7 +1071,7 @@
   function ibMsg(e) {
     const c = e && e.ib;
     if (!c) return t('ib_e_shape');
-    if (c === 'ro') return `${t('ib_e_ro')} ${t('ro_how')} (${e.info})`;
+    if (c === 'ro') return `${t('ib_e_ro', { p: t('app') })} ${t('ro_how')} (${e.info})`;
     let m = t('ib_e_' + c, { s: e.status || '' });
     if (e.info && (c === 'http' || c === 'shape' || (c === 'login' && !/incorrect login/i.test(e.info)))) m += ' ' + e.info;
     return m;
@@ -1192,7 +1278,7 @@
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { toast(esc(t('pt_none')), 'err', 8000); manual = false; }
-        if (manual) toast(esc(t('ib_ok', { n: fmt(n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => !it.store && dgOf(it) >= 0).length : n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
@@ -1257,7 +1343,7 @@
       ib.err = ib.ro = ibMsg(e);
       saveIb();
       if (tok) api('user/logout', { token: tok }).catch(() => {});
-      toast(`${esc(t('ib_e_ro'))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
+      toast(`${esc(t('ib_e_ro', { p: t('app') }))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
       return;
     }
     if (!manual && e && (e.ib === 'net' || e.ib === 'timeout') && !navigator.onLine) return;
@@ -1408,6 +1494,7 @@
     }
     if (d.shareurl) { navigator.share({ title: document.title, url: d.shareurl }).catch(() => {}); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
+    if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
