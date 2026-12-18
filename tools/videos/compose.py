@@ -11,7 +11,11 @@ JOB.json (written by make.js or katalog.js):
   scenes                    in time order, each with "start" (when its slide begins) and "kind":
     door    a photo in a rounded card on the light background; the camera moves from
             cam.from to cam.to ([centre x, centre y, window width], fractions of the photo)
-            over cam.len seconds; "over" = header, title, caption and card shadow; "mask"
+            over cam.len seconds; "over" = header, title, caption and card shadow; "mask".
+            Two more numbers, [.., yaw, pitch] in degrees, turn the wall and the door around
+            the window's centre, as if the camera walked around the door: a planar door seen
+            from the side is exactly such a perspective transform. cam.f is the focal length
+            (photo widths); the window shrinks when the turned view would need pixels the photo lacks
     title   a still layer ("over") on the light background
     end     the dark end card: logo, then the text, then the catalog button fade in
 A red ribbon drifts behind every scene; a red bar runs along the seam of each slide.
@@ -77,6 +81,43 @@ def camera(photo, card, cx, cy, ww, sharpen):
     return fr.filter(ImageFilter.UnsharpMask(1.6, 45, 2)) if sharpen else fr
 
 
+def turned(photo, card, cx, cy, ww, yaw, pitch, f, sharpen):
+    """The photo's plane turned by yaw and pitch (degrees) around the point (cx, cy), seen by a camera
+    with focal length f (pixels); a window ww pixels wide around that point fills the card."""
+    PW, PH = photo.size
+    cw, ch = card[2], card[3]
+    ry, rx = math.radians(yaw), math.radians(pitch)
+    Ry = np.array([[math.cos(ry), 0, math.sin(ry)], [0, 1, 0], [-math.sin(ry), 0, math.cos(ry)]])
+    Rx = np.array([[1, 0, 0], [0, math.cos(rx), -math.sin(rx)], [0, math.sin(rx), math.cos(rx)]])
+    R = Ry @ Rx
+    # plane point (X, Y) → image: K [r1 r2 t], the plane at distance f so that no turn = the photo itself
+    to_img = np.diag([f, f, 1.0]) @ np.column_stack([R[:, 0], R[:, 1], [0, 0, f]])
+    back = np.array([[1, 0, cx], [0, 1, cy], [0, 0, 1.0]]) @ np.linalg.inv(to_img)
+
+    def card_to_photo(s):
+        a = ww * s / cw
+        m = back @ np.array([[a, 0, -cw / 2 * a], [0, a, -ch / 2 * a], [0, 0, 1.0]])
+        return m / m[2, 2]
+
+    def fits(m):
+        for ox, oy in ((0, 0), (cw, 0), (0, ch), (cw, ch)):
+            x, y, w = m @ (ox, oy, 1)
+            if w <= 0 or not (0 <= x / w <= PW and 0 <= y / w <= PH):
+                return False
+        return True  # a straight-edged window maps to a straight-edged area: the corners decide
+
+    m = card_to_photo(1.0)
+    if not fits(m):  # zoom in just enough; bisection keeps the zoom smooth from frame to frame
+        lo, hi = 0.05, 1.0
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if fits(card_to_photo(mid)) else (lo, mid)
+        m = card_to_photo(lo)
+    fr = photo.transform((cw, ch), Image.Transform.PERSPECTIVE, tuple(m.flatten()[:8]),
+                         resample=Image.Resampling.BICUBIC)
+    return fr.filter(ImageFilter.UnsharpMask(1.6, 45, 2)) if sharpen else fr
+
+
 def with_ribbon(bg, t, phase, dy):
     fr = bg.copy()
     x = -int(round(phase + 60 * t)) % 1200  # the ribbon repeats every 1200 px
@@ -112,10 +153,14 @@ def draw(i, t):
     if s['kind'] == 'door':
         cam = s['cam']
         u = ease(t / cam['len'])
-        (x0, y0, w0), (x1, y1, w1) = cam['from'], cam['to']
+        a, b = cam['from'] + [0, 0], cam['to'] + [0, 0]
+        cx, cy, ww, yaw, pitch = (a[k] + (b[k] - a[k]) * u for k in range(5))
         PW, PH = r['photo'].size
-        card = camera(r['photo'], s['card'], (x0 + (x1 - x0) * u) * PW, (y0 + (y1 - y0) * u) * PH,
-                      (w0 + (w1 - w0) * u) * PW, s.get('sharpen', False))
+        if a[3] or a[4] or b[3] or b[4]:
+            card = turned(r['photo'], s['card'], cx * PW, cy * PH, ww * PW, yaw, pitch,
+                          cam['f'] * PW, s.get('sharpen', False))
+        else:
+            card = camera(r['photo'], s['card'], cx * PW, cy * PH, ww * PW, s.get('sharpen', False))
         fr.paste(card, (s['card'][0], s['card'][1]), r['mask'])
     return fr
 

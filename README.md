@@ -23,7 +23,7 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Izlew (joqarıdaǵı qutı): model atı yamasa nomeri boyınsha
 - Bólisiw aynası: QR kod, Telegram / WhatsApp / Facebook hám siltemeni kóshiriw
 - Esikti basqanda úlken súwret hám baylanıs telefonları
-- Hár esik betinde «▶ Video» túymesi: sol esiktiń 10 sekundlıq videosı ashıladı
+- Hár esik betinde «▶ Video» túymesi: sol esiktiń 16 sekundlıq videosı ashıladı (esik 5 rakursta)
 - Joqarıdaǵı «Videolar» hám «PDF júklep alıw» túymeleri
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
@@ -84,11 +84,16 @@ Onlayn katalogtıń betlerin birme-bir PDF betlerine saladı: tekst vektor (anı
 
 ## Esik videoları
 
-Hár bir modelge 10 sekundlıq vertikal video (1080×1920, 30 kadr/s, H.264, muzıka menen):
+Hár bir modelge 16 sekundlıq vertikal video (1080×1920, 30 kadr/s, H.264, muzıka menen), esik 5 rakursta. Kartochka ústindegi 5 noqat qaysı rakurs ekenin kórsetedi.
 
 1. **Esik tolıq** — ashıq fon, artında jılısıp turǵan qızıl lenta, joqarıda «NEO DOORS / MODEL № NN», kursiv atama (kodı), astında sıpatlaması; súwret ásten jaqınlasadı.
-2. **Tutqası jaqınnan** — kamera esik tutqasına (qulıpqa) jaqınlasadı: «Zamanagóy tutqa» / «Sanlı qulıp».
-3. **Juwmaqlawshı kadr** — logotip, telefon, mánzil, @neo_doors hám «Tolıq katalog — profildegi siltemede».
+2. **Qaptaldan kórinis** — kamera esikti oń tárepten aylanıp, aldına qaray ótedi.
+3. **Dekor hám reń** — esiktiń joqarı bólimi, tómennen joqarıǵa qaraǵanday; kamera ásten tómen túsedi.
+4. **Tutqası jaqınnan** — kamera esik tutqasına (qulıpqa) jaqınlasadı: «Zamanagóy tutqa» / «Sanlı qulıp».
+5. **Interyerde** — shep tárepten, kamera keńeyip bólmeni kórsetedi.
+6. **Juwmaqlawshı kadr** — logotip, telefon, mánzil, @neo_doors hám «Tolıq katalog — profildegi siltemede».
+
+Hár esiktiń bir ǵana súwreti bar, rakurslar sol súwretten alınadı. Esik tegis bolǵanı ushın onı qaptaldan kóriw — súwrettiń perspektiva túrlendiriwi (`compose.py`, `yaw` / `pitch`), sonlıqtan kórinis tábiyiy shıǵadı; biraq artqı tárepi yamasa qalıńlıǵı kórinbeydi. Haqıyqıy basqa rakurslar ushın hár esiktiń 4–5 súwreti kerek.
 
 Sahnalar ońnan shepke jılısıp almasadı. Muzıka — óz muzıkamız (`music.py` jazadı, basqa birewdiń treki joq), ótiwlerde «whoosh» dawısı bar.
 
@@ -106,8 +111,9 @@ node tools/videos/katalog.js       # → videolar/neo-doors-katalog.mp4
 - `tools/videos/make.js` — hár esiktiń óz videosı
 - `tools/videos/katalog.js` — tolıq katalog videosı
 - `tools/videos/lib.js` — ulıwma bólimler: qatlamlardıń HTML úlgileri (tekst, lenta, sońǵı kadr), Playwright, ffmpeg, júklep alıw beti
-- `tools/videos/compose.py` — hár kadrdı jıynaydı (kamera háreketi, sahna almasıwı)
-- `tools/videos/music.py` — fon muzıkası (120 BPM): 10 sekundlıq yamasa takt jobası boyınsha uzın
-- `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı; jańa model qosılsa, usı jerge de qosıń
+- `tools/videos/compose.py` — hár kadrdı jıynaydı (kamera háreketi, qaptaldan kórinis, sahna almasıwı)
+- `tools/videos/music.py` — fon muzıkası (120 BPM), takt jobası boyınsha (`make.js` 16 sekundlıǵın jazadı)
+- `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı
+- `tools/videos/boxes.json` — hár súwrette esiktiń (ramkası menen) ornı; jańa model qosılsa, ekewine de qosıń
 
 Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudnorm, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.

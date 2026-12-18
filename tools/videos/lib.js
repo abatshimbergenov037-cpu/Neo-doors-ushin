@@ -16,16 +16,22 @@ global.window = {};
 require(path.join(ROOT, 'js/items.js'));
 const IT = window.NEO_ITEMS;
 const HANDLES = JSON.parse(fs.readFileSync(path.join(__dirname, 'handles.json'), 'utf8'));
+const BOXES = JSON.parse(fs.readFileSync(path.join(__dirname, 'boxes.json'), 'utf8'));
 const SER = { 'rossiya-krashenye': 'Rossiya krashenye', 'eko-shpon': 'Eko shpon', 'mestnye-krashenye': 'Mestnye krashenye', bella: 'Bella', skinovyy: 'Skinovyy' };
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const typeT = i => i.s === 'entrance' ? 'Sirtqi esik' : 'Ishki esik';
 const fileUrl = p => 'file://' + path.join(ROOT, p);
 
-// texts of the two door scenes
+// texts of the door scenes: the door, its handle, and the other angles of a door's own video
 const cap1 = i => i.s === 'entrance' ? i.spec : `${SER[i.s]} seriyası · ishki esik`;
 const title2 = i => i.s !== 'entrance' ? 'Zamanagóy tutqa' : /sanlı qulıp/.test(i.spec) ? 'Sanlı qulıp' : 'Bekkem qulıp hám tutqa';
 const CAP2 = 'Jaqınnan qarań — hár detalda sapa';
+const ANGLES = {
+  side: ['Qaptaldan kórinis', 'Esik hár tárepten kórkem kórinedi'],
+  top: ['Dekor hám reń', 'Hár bir sızıq anıq hám tegis'],
+  room: ['Interyerde', i => `Neo Doors · ${i.code} — úyińizdiń kórki`]
+};
 
 const FONTS = '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500;1,600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">';
 const BASE = `*{box-sizing:border-box;margin:0}html,body{width:${W}px;height:${H}px;overflow:hidden;background:transparent}
@@ -53,12 +59,16 @@ const ribbon = (() => {
 
 const mask = (w, h) => page('<div></div>', `body{background:#000}div{width:${w}px;height:${h}px;border-radius:${RADIUS}px;background:#fff}`, w, h);
 
-// header, title, caption and the card's shadow, over the light background
-const over = (i, card, title, caption) => page(`
+// header, title, caption and the card's shadow, over the light background;
+// dot = [k, n]: a row of n dots above the card, the k-th one lit (which angle of the door this is)
+const over = (i, card, title, caption, dot) => page(`
 <div class="hd">NEO DOORS<i>/</i>MODEL № ${pad(i.n)}</div>
 <h1 id="t">${esc(title)}</h1>
+${dot ? `<div class="dt">${Array.from({ length: dot[1] }, (_, k) => `<b${k + 1 === dot[0] ? ' class="on"' : ''}></b>`).join('')}</div>` : ''}
 <div class="sh"></div>
 <p>${esc(caption)}</p>`, `
+.dt{position:absolute;top:${card[1] - 34}px;left:0;right:0;display:flex;justify-content:center;gap:12px}
+.dt b{width:12px;height:12px;border-radius:6px;background:#d5cabd}.dt b.on{width:44px;background:#D93A2B}
 .hd{position:absolute;top:168px;left:0;right:0;text-align:center;font-weight:800;font-size:25px;letter-spacing:.22em;color:#C4362A}
 .hd i{font-style:normal;color:#c9b9ab;margin:0 .8em}
 h1{position:absolute;top:212px;left:50px;right:50px;text-align:center;font-family:'Playfair Display',serif;font-style:italic;font-weight:500;font-size:80px;line-height:1.12;color:#2a2420;white-space:nowrap;font-variant-numeric:lining-nums}
@@ -197,7 +207,7 @@ footer{text-align:center;color:#8f8780;font-size:12px;padding:28px 12px 40px}
 </style></head><body>
 <a class="back" href="../">← Katalog</a>
 <header><img src="../img/logo.webp" alt="Neo Doors"><h1>Hár bir esiktiń videosı</h1>
-<p>${items.length} video · 1080×1920 · 10 sekund · muzıka menen. Reels hám Stories ushın: esik tolıq, keyin tutqası jaqınnan, aqırında telefon hám katalog.</p>
+<p>${items.length} video · 1080×1920 · 16 sekund · muzıka menen. Reels hám Stories ushın: hár esik 5 rakursta — tolıq, qaptaldan, dekorı, tutqası jaqınnan, interyerde; aqırında telefon hám katalog.</p>
 <p>Júklew: «Júklep alıw» túymesin basıń (betti Chrome yamasa Safari'de ashıń). iPhone'da: «Файлы» → videonı ashıp → «Сохранить видео».</p></header>
 ${extra || ''}
 <nav>${groups(items).map(([k, t]) => `<a href="#${k}">${esc(t)}</a>`).join('')}</nav>
@@ -232,7 +242,7 @@ function probeDur(f) {
 
 module.exports = {
   writePage,
-  ROOT, W, H, FPS, CARD_Y, CARD_H, CARD2_W, RADIUS, PHONE, INSTA, SITE, IT, HANDLES, SER,
-  pad, esc, typeT, fileUrl, cap1, title2, CAP2, page, mask, over, jpegSize, shot, run, encode, poster, groups,
+  ROOT, W, H, FPS, CARD_Y, CARD_H, CARD2_W, RADIUS, PHONE, INSTA, SITE, IT, HANDLES, BOXES, SER,
+  pad, esc, typeT, fileUrl, cap1, title2, CAP2, ANGLES, page, mask, over, jpegSize, shot, run, encode, poster, groups,
   commonLayers, card1Of, chromium, fs, path
 };
