@@ -87,6 +87,7 @@
       ib_e_shape: 'iBox жуўабы танылмады. Әзирше Excel файл арқалы жүклең.',
       ib_e_empty: 'iBox-тан бирде-бир товар келмеди.',
       ib_e_host: 'Адрес «атыңыз.ibox.io» түринде болыўы керек.',
+      wh_all: 'Барлық складлар', wh_by: 'Складлар бойынша',
       ch_none_ib: 'Программа ҳәр күнниң ақырғы жаңалаўын есте сақлайды. Ертеңнен баслап бул жерде кеше менен салыстырғанда не келгени ҳәм не сатылғаны көринеди.',
     },
     ru: {
@@ -167,6 +168,7 @@
       ib_e_shape: 'Ответ iBox не распознан. Пока загрузите файл Excel.',
       ib_e_empty: 'Из iBox не пришло ни одного товара.',
       ib_e_host: 'Адрес должен быть вида «имя.ibox.io».',
+      wh_all: 'Все склады', wh_by: 'По складам',
       ch_none_ib: 'Программа запоминает последнее обновление каждого дня. Начиная с завтра здесь будет видно, что пришло и что продано по сравнению со вчера.',
     },
   };
@@ -229,7 +231,22 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
+    wh: LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(),
   };
+  // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
+  const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
+  const inScope = it => !whMode() || (it.store || '') === S.wh;
+  const prevOk = () => !!S.prev && (!whMode() || !S.wh || !!S.prev.whs);
+  const baseKey = it => P.fold(it.sku) + '|' + P.fold(it.name);
+  function setBase() {
+    if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
+    S.base = whMode() ? S.data.items.filter(inScope) : S.data.items;
+  }
+  function setWh(w) {
+    S.wh = w;
+    SS('wh', w);
+    setBase();
+  }
 
   /* ---------- форматлаў ---------- */
   function fmt(n, d = 2) {
@@ -280,19 +297,30 @@
   function prepare() {
     const items = S.data.items;
     S.prevMap = S.prev ? new Map(S.prev.items.map(p => [p.k, p])) : null;
+    const wm = whMode(), prevWh = !!(S.prev && S.prev.whs);
+    S.whMap = new Map();
+    S.whCount = new Map();
     for (const it of items) {
       it._s = P.fold([it.name, it.sku, it.barcode, it.cat, it.group, it.brand, it.store].filter(Boolean).join(' '));
-      const p = S.prevMap && S.prevMap.get(it.k);
-      it._new = !!S.prevMap && !p;
+      // склад қатарларын тек алдыңғысында да склад қатарлары болса салыстырамыз
+      const cmp = !!S.prevMap && (!wm || !it.store || prevWh);
+      const p = cmp && S.prevMap.get(it.k);
+      it._new = cmp && !p;
       it._d = p ? r3(it.qty - p.qty) : null;
+      if (wm) {
+        const w = it.store || '';
+        S.whCount.set(w, (S.whCount.get(w) || 0) + 1);
+        if (w) { const b = baseKey(it); if (!S.whMap.has(b)) S.whMap.set(b, []); S.whMap.get(b).push(it); }
+      }
     }
-    S.facets = FACETS.filter(f => items.some(i => i[f]));
+    S.facets = FACETS.filter(f => !(f === 'store' && wm) && items.some(i => i[f]));
     S.money = MONEYF.filter(f => items.some(i => i[f]));
+    setBase();
   }
 
-  function filtered(except) {
+  function filtered(except, list = S.base) {
     const toks = P.fold(S.q).split(' ').filter(Boolean);
-    return S.data.items.filter(it => {
+    return list.filter(it => {
       for (const tk of toks) if (!it._s.includes(tk)) return false;
       for (const f of S.facets) if (f !== except && S.f[f] && (it[f] || NONE) !== S.f[f]) return false;
       if (except !== 'st' && S.st !== 'all') {
@@ -318,7 +346,7 @@
     $('#appName').textContent = t('app');
     const d = S.data;
     const when = d && (d.reportDate ? t('rep', { d: d.reportDate }) : d.src === 'iBox' ? t('ib_now', { d: sameDay(d.at, Date.now()) ? hm(d.at) : dt(d.at) }) : dt(d.at));
-    $('#sub').textContent = d ? t('sub', { n: fmt(d.items.length, 0), d: when }) : '';
+    $('#sub').textContent = d ? t('sub', { n: fmt(S.base.length, 0), d: when }) : '';
     const bl = $('#btnLoad');
     const mode = ibOn() ? 'sync' : ibWas() ? 'ib' : 'pick';
     bl.hidden = !d && mode !== 'ib';
@@ -332,7 +360,7 @@
     const tabs = $('#tabs');
     tabs.hidden = !d;
     if (d) {
-      const chg = S.prev ? S.data.items.filter(i => i._new || i._d).length + S.prev.items.filter(p => !S.keys.has(p.k)).length : 0;
+      const chg = prevOk() ? changeRows().length : 0;
       tabs.innerHTML = ['items', 'groups', 'changes'].map(k =>
         `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'changes' && chg ? ` <i class="bd">${fmt(chg, 0)}</i>` : ''}</button>`).join('');
     }
@@ -344,10 +372,27 @@
     const has = !!S.data;
     $('#empty').hidden = has;
     for (const v of ['items', 'groups', 'changes']) $('#v-' + v).hidden = !has || S.tab !== v;
+    renderWh();
     if (!has) return renderEmpty();
     if (S.tab === 'items') renderItems();
     else if (S.tab === 'groups') renderGroups();
     else renderChanges();
+  }
+
+  /* ---------- склад таңлаў ---------- */
+  function renderWh() {
+    const wb = $('#whbar');
+    // «Склад бойынша» топарлағанда барлық складлар бирден көринеди — таңлаў керек емес
+    wb.hidden = !whMode() || (S.tab === 'groups' && S.gby === 'store');
+    if (wb.hidden) { wb.innerHTML = ''; return; }
+    wb.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${[''].concat(S.data.whs).map(w =>
+      `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}">${esc(w || t('wh_all'))}<i>${fmt(S.whCount.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
+    // таңланған склад телефонда көринип турсын
+    const seg = wb.firstElementChild, on = seg.querySelector('[aria-pressed=true]');
+    if (on && seg.scrollWidth > seg.clientWidth) {
+      const sr = seg.getBoundingClientRect(), br = on.getBoundingClientRect();
+      seg.scrollLeft += br.left - sr.left - (sr.width - br.width) / 2;
+    }
   }
 
   /* ---------- бос бет (жүклеў) ---------- */
@@ -432,7 +477,7 @@
     return kpi(label, main, sub);
   }
   function renderKpis(list) {
-    const total = S.data.items.length;
+    const total = S.base.length;
     const us = unitsOf(list);
     const ut = unitsText(us);
     const cost = {}, rev = {};
@@ -511,11 +556,14 @@
   /* ---------- категориялар ---------- */
   function renderGroups() {
     const el = $('#v-groups');
-    if (!S.facets.length) { el.innerHTML = `<div class="info">${t('g_nofacet')}</div>`; return; }
-    if (!S.facets.includes(S.gby)) S.gby = S.facets[0];
+    const opts = whMode() ? S.facets.concat('store') : S.facets;
+    if (!opts.length) { el.innerHTML = `<div class="info">${t('g_nofacet')}</div>`; return; }
+    if (!opts.includes(S.gby)) S.gby = opts[0];
     const gb = S.gby;
     const groups = new Map();
-    for (const it of filtered(gb)) {
+    // склад бойынша топарлағанда — ҳәр складтың өз қатарлары
+    const src = whMode() && gb === 'store' ? S.data.items.filter(it => it.store) : S.base;
+    for (const it of filtered(gb, src)) {
       const k = it[gb] || NONE;
       let g = groups.get(k);
       if (!g) groups.set(k, g = { k, items: [], cost: {}, rev: {}, low: 0, out: 0 });
@@ -527,11 +575,12 @@
     }
     const arr = [...groups.values()];
     for (const g of arr) g.val = toUSD(g.cost);
-    arr.sort((a, b) => b.val - a.val || b.items.length - a.items.length || coll.compare(a.k, b.k));
+    if (whMode() && gb === 'store') arr.sort((a, b) => S.data.whs.indexOf(a.k) - S.data.whs.indexOf(b.k));
+    else arr.sort((a, b) => b.val - a.val || b.items.length - a.items.length || coll.compare(a.k, b.k));
     const max = Math.max(...arr.map(g => g.val), 0);
     const sum = arr.reduce((a, g) => a + g.val, 0);
     el.innerHTML = `
-      <div class="gbar"><span class="gl">${t('g_by')}:</span><div class="seg">${S.facets.map(f =>
+      <div class="gbar"><span class="gl">${t('g_by')}:</span><div class="seg">${opts.map(f =>
         `<button type="button" data-gby="${f}" aria-pressed="${f === gb}">${t('f_' + f)}</button>`).join('')}</div>
         ${anyFilter() ? `<button type="button" class="lnk" data-act="reset">${t('reset')}</button>` : ''}</div>
       <div class="ggrid">${arr.map(g => {
@@ -551,18 +600,18 @@
   /* ---------- өзгерислер ---------- */
   function changeRows() {
     const rows = [];
-    for (const it of S.data.items) {
+    for (const it of S.base) {
       if (it._new) rows.push({ it, type: 'new', d: it.qty, a: 0, b: it.qty });
       else if (it._d) rows.push({ it, type: it._d > 0 ? 'in' : 'out', d: it._d, a: r3(it.qty - it._d), b: it.qty });
     }
-    for (const p of S.prev.items) if (!S.keys.has(p.k)) rows.push({ it: p, type: 'gone', d: -p.qty, a: p.qty, b: 0, gone: true });
+    for (const p of S.prev.items) if (inScope(p) && !S.keys.has(p.k)) rows.push({ it: p, type: 'gone', d: -p.qty, a: p.qty, b: 0, gone: true });
     rows.sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || coll.compare(x.it.name, y.it.name));
     rows.forEach((r, i) => { r.idx = i; });
     return rows;
   }
   function renderChanges() {
     const el = $('#v-changes');
-    if (!S.prev) {
+    if (!prevOk()) {
       el.innerHTML = ibOn() && S.data.src === 'iBox' ? `<div class="info big">${ic('box')}<p>${t('ch_none_ib')}</p></div>`
         : `<div class="info big">${ic('box')}<h2>${t('ch_none_t')}</h2><p>${t('ch_none')}</p>
         <button type="button" class="btn red" data-act="pick">${ic('up')}<span>${t('load')}</span></button></div>`;
@@ -578,7 +627,7 @@
       `<button type="button" class="kpi k-${k} ${S.chf === k ? 'on' : ''}" data-chf="${k}"><span class="kl">${t('ch_' + k)}</span><b>${t('ch_items', { n: fmt(by[k].length, 0) })}</b><small>${by[k].length ? sumU(by[k], sign) : '&nbsp;'}</small></button>`).join('');
     const rows = S.chf === 'all' ? all : by[S.chf] || all;
     el.innerHTML = `
-      <p class="chfrom">${esc(S.prev.src || '')} <span>${dt(S.prev.at)}</span> → ${esc(S.data.src || '')} <span>${dt(S.data.at)}</span></p>
+      <p class="chfrom">${S.wh ? `<b>${esc(S.wh)}</b> · ` : ''}${esc(S.prev.src || '')} <span>${dt(S.prev.at)}</span> → ${esc(S.data.src || '')} <span>${dt(S.data.at)}</span></p>
       <div class="kpis">${tiles}</div>
       <div class="gbar"><div class="seg">${['all', 'in', 'out', 'new', 'gone'].map(k =>
         `<button type="button" data-chf="${k}" aria-pressed="${S.chf === k}">${t('ch_' + k)}${k === 'all' ? '' : ` (${by[k].length})`}</button>`).join('')}</div></div>
@@ -618,9 +667,13 @@
         : `<p class="dl up">${t('d_new')}</p>`;
     }
     const qty = gone ? 0 : it.qty;
+    const per = whMode() ? S.whMap.get(baseKey(it)) || [] : [];
+    const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
+      `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
     openDlg(esc(it.name), `
       <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
-      ${delta}
+      ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
+      ${delta}${whl}
       <dl class="kv">${rows.join('')}</dl>`,
       `<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
@@ -719,7 +772,7 @@
     } catch (e) { fail(e); }
   }
   const compact = d => ({
-    at: d.at, src: d.src, filial: d.filial, reportDate: d.reportDate,
+    at: d.at, src: d.src, filial: d.filial, reportDate: d.reportDate, whs: d.whs,
     items: d.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
   });
   function resetView() {
@@ -915,21 +968,7 @@
             if (inf.filials.length) ib.filials = inf.filials;
           } catch (e) { if (e.ib === 'auth') throw e; }
         }
-        const params = { desc: 1, filters: {} };
-        const res = await api(REPORT, { params });
-        if (res && res.error) throw ibErr('http', 0, typeof res.error === 'string' ? res.error : '');
-        const pick = x => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : x && x.data && Array.isArray(x.data.data) ? x.data.data : null);
-        let rows = pick(res);
-        if (!rows) throw ibErr('shape', 0, res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res);
-        // бетлерге бөлинген болса (ҳәзир iBox ҳәммесин бирден береди)
-        const total = res && +res.total;
-        if (total > rows.length && (res.last_page || res.current_page || res.per_page)) {
-          for (let pg = 2; rows.length < total && pg <= 200; pg++) {
-            const more = pick(await api(REPORT, { params: { ...params, page: pg } })) || [];
-            if (!more.length || (more[0] && rows[0] && more[0].id !== undefined && more[0].id === rows[0].id)) break;
-            rows = rows.concat(more);
-          }
-        }
+        const rows = await fetchReport({});
         if (!rows.length) throw ibErr('empty');
         let cur = ib.cur || '';
         let r = P.fromIbox(rows, cur);
@@ -940,10 +979,30 @@
           if (cur) r = P.fromIbox(rows, cur);
         }
         if (!r.items.length) throw ibErr('shape', 0, Object.keys(rows[0] || {}).join(', '));
+        const n = r.items.length;
+        // ҳәр склад бөлек
+        if (manual || !ib.whs || Date.now() - (ib.whsAt || 0) > 6 * 3600 * 1000) {
+          try { ib.whs = await loadWarehouses(); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
+        }
+        let whs = null;
+        if (ib.whs && ib.whs.length > 1) {
+          const per = [];
+          try {
+            whs = [];
+            for (const w of ib.whs) {
+              const x = P.fromIbox(await fetchReport({ warehouse_ids: [w.id] }), cur, w.name);
+              if (!x.items.length) continue;
+              whs.push(w.name);
+              for (const it of x.items) per.push(it);
+            }
+            r.items = r.items.concat(per);
+          } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox склад есабаты', e); whs = null; }
+          if (whs && !whs.length) whs = null;
+        }
         ib.at = Date.now(); ib.err = '';
         saveIb();
-        await applyIbox(r);
-        if (manual) toast(esc(t('ib_ok', { n: fmt(r.items.length, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        await applyIbox(r, whs);
+        if (manual) toast(esc(t('ib_ok', { n: fmt(n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
@@ -951,6 +1010,39 @@
       }
     })();
     return syncing;
+  }
+
+  const pickRows = x => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : x && x.data && Array.isArray(x.data.data) ? x.data.data : null);
+  async function fetchReport(filters) {
+    const params = { desc: 1, filters };
+    const res = await api(REPORT, { params });
+    if (res && res.error) throw ibErr('http', 0, typeof res.error === 'string' ? res.error : '');
+    let rows = pickRows(res);
+    if (!rows) throw ibErr('shape', 0, res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res);
+    // бетлерге бөлинген болса (ҳәзир iBox ҳәммесин бирден береди)
+    const total = res && +res.total;
+    if (total > rows.length && (res.last_page || res.current_page || res.per_page)) {
+      for (let pg = 2; rows.length < total && pg <= 200; pg++) {
+        const more = pickRows(await api(REPORT, { params: { ...params, page: pg } })) || [];
+        if (!more.length || (more[0] && rows[0] && more[0].id !== undefined && more[0].id === rows[0].id)) break;
+        rows = rows.concat(more);
+      }
+    }
+    return rows;
+  }
+  // складлар дизими — iBox-тағы склад таңлаў қутысы сыяқлы
+  async function loadWarehouses() {
+    const out = [];
+    for (let pg = 1; pg <= 20; pg++) {
+      const res = await api('core/directory', { params: { data: 'core_warehouse', per_page: 100, page: pg } });
+      const list = pickRows(res) || [];
+      for (const w of list) if (w && w.id != null) out.push({ id: w.id, name: String(w.name || w.id).trim() });
+      if (!list.length || !res || !(+res.last_page > pg)) break;
+    }
+    const cnt = {};
+    for (const w of out) cnt[w.name] = (cnt[w.name] || 0) + 1;
+    for (const w of out) if (cnt[w.name] > 1) w.name += ' #' + w.id;
+    return out;
   }
 
   function ibFail(e, manual) {
@@ -968,9 +1060,10 @@
   }
 
   // iBox-тан келген мағлыўматты қойыў. Салыстырыў ушын «алдыңғы» — алдыңғы күнниң ақырғы ҳалаты
-  async function applyIbox(r) {
+  async function applyIbox(r, whs) {
     const now = Date.now();
     const snap = { items: r.items, cols: r.cols, extraCols: [], reportDate: '', src: 'iBox', filial: ib.filial, at: now };
+    if (whs) snap.whs = whs;
     const old = S.data;
     let prev = S.prev;
     if (old) {
@@ -1046,7 +1139,7 @@
   }
 
   function printList() {
-    const f = [S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const f = [S.wh, S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th><th>${t('pr_count')}</th></tr></thead>
@@ -1091,14 +1184,17 @@
       renderItems();
       return;
     }
-    if (d.gby) { S.gby = d.gby; renderGroups(); return; }
+    if (d.gby) { S.gby = d.gby; renderWh(); renderGroups(); return; }
     if (d.gk !== undefined) {
-      S.f[S.gby] = d.gk; S.tab = 'items'; render(); scrollTo(0, 0); return;
+      if (S.gby === 'store' && whMode()) setWh(d.gk); else S.f[S.gby] = d.gk;
+      S.tab = 'items'; render(); scrollTo(0, 0); return;
     }
     if (d.chf) { S.chf = S.chf === d.chf && d.chf !== 'all' ? 'all' : d.chf; renderChanges(); return; }
     if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
     if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
     if (d.fil !== undefined) { setFilial(d.fil); return; }
+    if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
+    if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
     if (el.id === 'btnInst' && installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; el.hidden = true; }); return; }
@@ -1176,12 +1272,13 @@
     })));
   });
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => ({ q: S.q, f: S.f, st: S.st, sort: S.sort, tab: S.tab, gby: S.gby }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ q: S.q, f: S.f, st: S.st, sort: S.sort, tab: S.tab, gby: S.gby, wh: S.wh }));
   const restore = d => {
     if (!d || typeof d !== 'object') return;
     if (typeof d.q === 'string') S.q = d.q;
     if (d.f && typeof d.f === 'object') for (const f of FACETS) if (typeof d.f[f] === 'string') S.f[f] = d.f[f];
-    for (const k of ['st', 'sort', 'tab', 'gby']) if (typeof d[k] === 'string') S[k] = d[k];
+    for (const k of ['st', 'sort', 'tab', 'gby', 'wh']) if (typeof d[k] === 'string') S[k] = d[k];
+    setBase();
   };
 
   /* ---------- баслаў ---------- */

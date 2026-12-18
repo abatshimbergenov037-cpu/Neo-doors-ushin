@@ -268,6 +268,18 @@ details.alt[open]>summary{margin-bottom:16px}
 .fld .acts{margin-top:4px;gap:8px}
 .fld .acts .btn{height:38px;font-size:14px;padding:0 13px}
 .kv dd select{max-width:100%}
+#whbar{margin:0 0 12px}
+#whbar .seg{display:flex;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;background:#e3dcd2}
+#whbar .seg::-webkit-scrollbar{display:none}
+#whbar .seg button{height:34px;font-size:14.5px;padding:0 14px;flex:none}
+#whbar .seg i{font-style:normal;font-size:12px;color:var(--faint);margin-left:6px;font-variant-numeric:tabular-nums}
+.whl{margin:0 0 14px;border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.whl h3{margin:0;padding:8px 12px;font-size:13px;color:var(--soft);background:#f8f5f1}
+.whl button{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:10px;border:0;border-top:1px solid var(--line2);background:#fff;padding:9px 12px;text-align:left}
+.whl button:hover{background:#fbf9f6}
+.whl button.on{background:var(--newb)}
+.whl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.whl small{color:var(--soft);font-weight:400}
 #toast.act{pointer-events:auto}
 #toast .tl{border:0;border-radius:8px;background:#fff;color:var(--out);font-weight:700;padding:5px 11px;margin:4px 0 0 8px}
 
