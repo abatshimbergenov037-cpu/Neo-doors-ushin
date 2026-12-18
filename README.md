@@ -137,6 +137,8 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 
 Dizimde tovarlar firma, keyin ólshem boyınsha toparlanadı; topar atı basılsa, sol túyme tańlanadı. Tańlaw qayta ashqanda saqlanadı, basqa kategoriyaǵa ótkende tazalanadı. QR: `sklad/icons/qr-laminat.png`.
 
+«Esikler» hám «Laminat» betlerinde «Poziciya / Jámi sanı / Az qalǵan / Joq» kartochkaları hám «Kategoriya / Topar / Brend» saylawları menen «Hámmesi / Bar / Az qalǵan / Joq» qatarı joq: joqarıdaǵı túymeler, izlew hám tártiplew qaldı. «Kategoriyalar» betinen topar tańlansa, dizim ústinde «Kategoriya: … ×» túymesi shıǵadı, onı basıw menen saylaw alınadı.
+
 Imkaniyatları:
 
 - Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri
