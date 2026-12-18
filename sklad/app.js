@@ -1,0 +1,844 @@
+/* Neo Doors — Склад: iBox «Анализ остатков» есабатын көриў программасы */
+(() => {
+  'use strict';
+  const P = window.SkladParse;
+  // claude.ai ишинде (iframe) файл жүклеп алыў ҳәм басып шығарыў ислемейди
+  const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- тиллер ---------- */
+  const L = {
+    kk: {
+      app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
+      tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
+      search: 'Товар, артикул, категория излеў…', clear: 'Тазалаў',
+      all_f: '{f}: ҳәммеси', none_v: '— бос —',
+      st_all: 'Ҳәммеси', st_ok: 'Бар', st_low: 'Аз қалған', st_out: 'Жоқ', st_chg: 'Өзгергенлер',
+      sort: 'Тәртип', sort_name: 'Аты бойынша', sort_qty_d: 'Саны: көптен', sort_qty_a: 'Саны: азынан',
+      sort_cost: 'Өзиндик баҳасы', sort_rev: 'Түсим', sort_delta: 'Өзгерис',
+      csv: 'Excel', print: 'Басып шығарыў',
+      f_name: 'Товар', f_qty: 'Складта', f_sku: 'Артикул', f_barcode: 'Штрихкод', f_unit: 'Бирлик',
+      f_cat: 'Категория', f_group: 'Топар', f_brand: 'Бренд', f_store: 'Склад',
+      s_cost: 'Өзиндик баҳасы', s_avg: 'Орташа өзиндик баҳа', s_revenue: 'Күтилген түсим', s_price: 'Сатыў баҳасы',
+      sh_cost: 'Өзиндик', sh_avg: 'Орташа', sh_revenue: 'Түсим', sh_price: 'Баҳа',
+      k_pos: 'Позиция', k_pos_s: 'товар түри', k_of: '{n} ишинен', k_qty: 'Жәми саны', k_cost: 'Өзиндик баҳасы',
+      k_rev: 'Күтилген түсим', k_low: 'Аз қалған', k_out: 'Жоқ (0)', k_usd: '≈ {v} USD барлығы', k_show: 'көрсетиў',
+      nothing: 'Ҳеш нәрсе табылмады.', reset: 'Фильтрди алып таслаў',
+      new: 'жаңа', sub: '{n} товар · {d}', rep: 'есабат {d}',
+      e_title: 'iBox складын қолайлы көриў',
+      e_lead: 'iBox-тағы «Анализ остатков» есабатын жүклең — товарлар усы жерде көринеди: излеў, фильтр, категориялар бойынша жәми, не келди ҳәм не кетти.',
+      e_s1: 'iBox-та <b>Отчеты → Анализ остатков</b> бетин ашың.',
+      e_s2: 'Керек болса <b>Склад</b> ямаса <b>Категория</b> фильтрин қойың.',
+      e_s3: 'Оң жақ жоқарыдағы <b>⋮</b> түймесин басып, есабатты <b>Excel</b> етип жүклеп алың.',
+      e_s4: 'Сол файлды усы жерге таслаң ямаса <b>Файл таңлаў</b> түймесин басың.',
+      e_pick: 'Файл таңлаў', e_paste: 'Кестени қойыў',
+      e_formats: 'Excel (.xlsx), CSV ямаса iBox-тан көширилген кесте',
+      e_priv: 'Мағлыўматлар тек усы қурылмада сақланады, ҳеш жерге жиберилмейди.',
+      drop: 'Файлды усы жерге таслаң',
+      p_title: 'Кестени қойыў',
+      p_hint: 'iBox-тағы кестени тышқан менен белгилеп көшириң (Ctrl+C), кейин усы қутыға қойың (Ctrl+V). Тек экранда көринген қатарлар көширилиўи мүмкин — толық дизим ушын Excel файл жақсырақ.',
+      p_ph: 'Усы жерге қойың…', pasted: 'көширилген кесте',
+      ok_import: '{n} товар жүкленди', ok_cmp: 'алдыңғы жүклеў менен салыстырылды',
+      warn_qty: '«На складе» бағанасы табылмады — санлар 0 болып көринеди',
+      err_format: 'Файлды оқый алмадым. iBox-тан Excel (.xlsx) ямаса CSV етип жүклеп алың.',
+      err_xls: 'Бул ески .xls формат. Файлды Excel-де ашып, .xlsx етип сақлаң.',
+      'err_no-header': 'Кесте баслығы табылмады (Товар, На складе…). Бул «Анализ остатков» есабатыма?',
+      err_empty: 'Файлда товар табылмады.',
+      'err_old-browser': 'Браузер ески. Chrome ямаса Safari-диң жаңа нусқасын қолланың.',
+      set_rate: 'Доллар курсы', set_rate_h: '1 USD неше UZS. Жәми баҳаны бир валютада көрсетиў ушын.',
+      set_low: '«Аз қалған» шеги', set_low_h: 'Саны усы саннан аз ямаса тең болса, товар «аз қалған» болып белгиленеди.',
+      set_lang: 'Тил', set_data: 'Мағлыўмат', set_file: 'Файл', set_at: 'Жүкленди', set_cols: 'Танылған бағаналар',
+      set_extra: 'Басқа бағаналар', set_prev: 'Алдыңғы жүклеў', set_none: 'жоқ',
+      set_clear: 'Мағлыўматты өшириў', set_clear_q: 'Жүкленген мағлыўматлар бул қурылмадан өшириледи. Даўам етесизбе?',
+      set_ios: 'iPhone: Safari-де «Бөлисиў» → «На экран Домой» басың — программа телефонда белгише болып турады.',
+      close: 'Жабыў', copy: 'Көширип алыў', copied: 'Көширилди',
+      d_prev: 'Алдыңғы жүклеўде ({d}): {v}', d_new: 'Жаңа товар — алдыңғы жүклеўде жоқ еди.',
+      d_gone: 'Бул товар жаңа есабатта жоқ (таўсылған ямаса өширилген).',
+      g_by: 'Топарлаў', g_pos: '{n} позиция', g_nofacet: 'Файлда категория, топар ямаса бренд бағанасы жоқ.',
+      ch_none_t: 'Өзгерислерди көриў ушын еки жүклеў керек',
+      ch_none: 'Келеси сапары iBox-тан жаңа есабат жүклегениңизде, программа оны ҳәзиргиси менен салыстырып, қайсы товар келгенин, қайсысы сатылғанын (азайғанын) көрсетеди.',
+      ch_all: 'Ҳәммеси', ch_in: 'Көбейди', ch_out: 'Азайды', ch_new: 'Жаңа', ch_gone: 'Шықты',
+      ch_nochg: 'Еки жүклеў арасында өзгерис жоқ.', ch_items: '{n} позиция',
+      pr_title: 'Склад қалдықлары', pr_count: 'Санаў', busy: 'Оқып атырман…',
+      x_title: 'Excel-ге шығарыў', x_hint: '{n} товар (ҳәзирги излеў ҳәм фильтр бойынша). Кестени көширип Excel-ге қойың (Ctrl+V) ямаса CSV файл етип жүклеп алың.',
+      x_copy: 'Кестени көширип алыў', x_file: 'CSV файл жүклеп алыў', x_copied: 'Кесте көширилди — Excel-ге қойың',
+      x_fail: 'Көширилмеди. Браузер рухсат бермеди.',
+      set_clear_ok: 'Аўа, өшириў', set_clear_no: 'Бийкар етиў',
+    },
+    ru: {
+      app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
+      tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
+      search: 'Поиск: товар, артикул, категория…', clear: 'Очистить',
+      all_f: '{f}: все', none_v: '— пусто —',
+      st_all: 'Все', st_ok: 'Есть', st_low: 'Мало', st_out: 'Нет', st_chg: 'Изменились',
+      sort: 'Сортировка', sort_name: 'По названию', sort_qty_d: 'Кол-во: больше', sort_qty_a: 'Кол-во: меньше',
+      sort_cost: 'Себестоимость', sort_rev: 'Выручка', sort_delta: 'Изменение',
+      csv: 'Excel', print: 'Печать',
+      f_name: 'Товар', f_qty: 'На складе', f_sku: 'Артикул', f_barcode: 'Штрихкод', f_unit: 'Ед.',
+      f_cat: 'Категория', f_group: 'Группа', f_brand: 'Бренд', f_store: 'Склад',
+      s_cost: 'Сумма себестоимости', s_avg: 'Средняя себестоимость', s_revenue: 'Ожидаемая выручка', s_price: 'Цена продажи',
+      sh_cost: 'Себест.', sh_avg: 'Сред.', sh_revenue: 'Выручка', sh_price: 'Цена',
+      k_pos: 'Позиций', k_pos_s: 'видов товара', k_of: 'из {n}', k_qty: 'Всего штук', k_cost: 'Себестоимость',
+      k_rev: 'Ожидаемая выручка', k_low: 'Мало осталось', k_out: 'Нет (0)', k_usd: '≈ {v} USD всего', k_show: 'показать',
+      nothing: 'Ничего не найдено.', reset: 'Сбросить фильтры',
+      new: 'новый', sub: '{n} товаров · {d}', rep: 'отчёт {d}',
+      e_title: 'Удобный просмотр склада iBox',
+      e_lead: 'Загрузите отчёт «Анализ остатков» из iBox — товары появятся здесь: поиск, фильтры, итоги по категориям, что пришло и что ушло.',
+      e_s1: 'Откройте в iBox <b>Отчеты → Анализ остатков</b>.',
+      e_s2: 'При необходимости выберите <b>Склад</b> или <b>Категорию</b>.',
+      e_s3: 'Нажмите <b>⋮</b> справа вверху и скачайте отчёт в <b>Excel</b>.',
+      e_s4: 'Перетащите файл сюда или нажмите <b>Выбрать файл</b>.',
+      e_pick: 'Выбрать файл', e_paste: 'Вставить таблицу',
+      e_formats: 'Excel (.xlsx), CSV или таблица, скопированная из iBox',
+      e_priv: 'Данные хранятся только на этом устройстве и никуда не отправляются.',
+      drop: 'Отпустите файл здесь',
+      p_title: 'Вставить таблицу',
+      p_hint: 'Выделите таблицу в iBox и скопируйте (Ctrl+C), затем вставьте сюда (Ctrl+V). Копируются только видимые строки — для полного списка лучше файл Excel.',
+      p_ph: 'Вставьте сюда…', pasted: 'скопированная таблица',
+      ok_import: 'Загружено товаров: {n}', ok_cmp: 'сравнено с прошлой загрузкой',
+      warn_qty: 'Колонка «На складе» не найдена — количество будет 0',
+      err_format: 'Не удалось прочитать файл. Скачайте из iBox в Excel (.xlsx) или CSV.',
+      err_xls: 'Это старый формат .xls. Откройте файл в Excel и сохраните как .xlsx.',
+      'err_no-header': 'Не найдена шапка таблицы (Товар, На складе…). Это отчёт «Анализ остатков»?',
+      err_empty: 'В файле не найдено товаров.',
+      'err_old-browser': 'Браузер устарел. Используйте свежий Chrome или Safari.',
+      set_rate: 'Курс доллара', set_rate_h: 'Сколько UZS за 1 USD. Для итогов в одной валюте.',
+      set_low: 'Порог «мало»', set_low_h: 'Товар помечается «мало», если количество меньше или равно этому числу.',
+      set_lang: 'Язык', set_data: 'Данные', set_file: 'Файл', set_at: 'Загружено', set_cols: 'Распознанные колонки',
+      set_extra: 'Другие колонки', set_prev: 'Прошлая загрузка', set_none: 'нет',
+      set_clear: 'Удалить данные', set_clear_q: 'Загруженные данные будут удалены с этого устройства. Продолжить?',
+      set_ios: 'iPhone: в Safari нажмите «Поделиться» → «На экран Домой» — программа появится иконкой.',
+      close: 'Закрыть', copy: 'Копировать', copied: 'Скопировано',
+      d_prev: 'В прошлой загрузке ({d}): {v}', d_new: 'Новый товар — в прошлой загрузке его не было.',
+      d_gone: 'Этого товара нет в новом отчёте (закончился или удалён).',
+      g_by: 'Группировать', g_pos: '{n} поз.', g_nofacet: 'В файле нет колонок категории, группы или бренда.',
+      ch_none_t: 'Для изменений нужны две загрузки',
+      ch_none: 'Когда в следующий раз загрузите свежий отчёт из iBox, программа сравнит его с текущим и покажет, что пришло, а что продано (уменьшилось).',
+      ch_all: 'Все', ch_in: 'Прибавилось', ch_out: 'Убавилось', ch_new: 'Новые', ch_gone: 'Исчезли',
+      ch_nochg: 'Между загрузками изменений нет.', ch_items: '{n} поз.',
+      pr_title: 'Остатки на складе', pr_count: 'Пересчёт', busy: 'Читаю файл…',
+      x_title: 'Экспорт в Excel', x_hint: 'Товаров: {n} (по текущему поиску и фильтрам). Скопируйте таблицу и вставьте в Excel (Ctrl+V) или скачайте файл CSV.',
+      x_copy: 'Копировать таблицу', x_file: 'Скачать CSV', x_copied: 'Таблица скопирована — вставьте в Excel',
+      x_fail: 'Не удалось скопировать: браузер не разрешил.',
+      set_clear_ok: 'Да, удалить', set_clear_no: 'Отмена',
+    },
+  };
+  const LS = (k, d) => { try { const v = localStorage.getItem('sklad.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const SS = (k, v) => { try { localStorage.setItem('sklad.' + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
+  const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3) };
+  const t = (k, v) => {
+    let s = L[cfg.lang][k] !== undefined ? L[cfg.lang][k] : (L.kk[k] !== undefined ? L.kk[k] : k);
+    if (v) s = s.replace(/\{(\w+)\}/g, (m, n) => (v[n] !== undefined ? v[n] : ''));
+    return s;
+  };
+
+  /* ---------- белгишелер ---------- */
+  const I = {
+    search: '<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    up: '<path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    dl: '<path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/>',
+    print: '<path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
+    paste: '<path d="M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/>',
+    file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M8 13l2.5 3.5M10.5 13 8 16.5M13 13h3m-3 3.5h3"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+  };
+  const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+  /* ---------- сақлаў (IndexedDB) ---------- */
+  const DB = (() => {
+    let p;
+    const open = () => p || (p = new Promise((ok, no) => {
+      const r = indexedDB.open('neo-sklad', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    }));
+    const run = (mode, fn) => open().then(db => new Promise((ok, no) => {
+      const tx = db.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => ok(req.result);
+      tx.onerror = tx.onabort = () => no(tx.error);
+    }));
+    return {
+      get: k => run('readonly', s => s.get(k)),
+      put: (k, v) => run('readwrite', s => s.put(v, k)),
+      del: k => run('readwrite', s => s.delete(k)),
+    };
+  })();
+
+  /* ---------- ҳалат ---------- */
+  const FACETS = ['cat', 'group', 'brand', 'store'];
+  const MONEYF = ['cost', 'avg', 'revenue', 'price'];
+  const NONE = '\u2205';
+  const S = {
+    data: null, prev: null, prevMap: null, facets: [], money: [],
+    tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
+    gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
+  };
+
+  /* ---------- форматлаў ---------- */
+  function fmt(n, d = 2) {
+    if (n === null || n === undefined || Number.isNaN(n)) return '';
+    let s = Math.abs(n).toFixed(d);
+    if (d) s = s.replace(/\.?0+$/, '');
+    const [i, f] = s.split('.');
+    const neg = n < 0 && /[1-9]/.test(s);
+    return (neg ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + (f ? '.' + f : '');
+  }
+  const CUR_ORDER = ['USD', 'UZS', 'RUB', 'EUR', ''];
+  const curs = m => Object.keys(m || {}).sort((a, b) => CUR_ORDER.indexOf(a) - CUR_ORDER.indexOf(b));
+  const money1 = (v, c, full) => {
+    const a = Math.abs(v);
+    const d = a > 0 && a < 1 ? 4 : c === 'UZS' && !full ? 0 : 2; // 0.0012 USD «0» болып көринбесин
+    return fmt(v, d) + (c ? '\u00a0' + c : '');
+  };
+  const moneyHtml = (m, full) => curs(m).map(c => `<span class="v">${money1(m[c], c, full)}</span>`).join('');
+  const moneyText = m => curs(m).map(c => money1(m[c], c, true)).join(' + ');
+  const rate = () => (cfg.rate > 0 ? cfg.rate : 0);
+  const toUSD = m => {
+    let s = 0;
+    for (const c in m || {}) s += c === 'UZS' ? (rate() ? m[c] / rate() : 0) : (c === 'USD' || c === '' ? m[c] : 0);
+    return s;
+  };
+  const addM = (acc, m, k = 1) => { for (const c in m || {}) acc[c] = (acc[c] || 0) + m[c] * k; return acc; };
+  const costOf = it => it.cost || (it.avg && addM({}, it.avg, it.qty)) || null;
+  const revOf = it => it.revenue || (it.price && addM({}, it.price, it.qty)) || null;
+  const r3 = x => Math.round(x * 1000) / 1000;
+  const pad = n => String(n).padStart(2, '0');
+  const dt = ms => { const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const status = it => (it.qty <= 0 ? 'out' : it.qty <= cfg.low ? 'low' : 'ok');
+  const unitKey = u => (u || '').toLowerCase().replace(/\.$/, '');
+  function unitsOf(list, qf = it => it.qty) {
+    const m = new Map();
+    for (const it of list) {
+      const k = unitKey(it.unit);
+      const u = m.get(k) || { u: it.unit || '', n: 0, c: 0 };
+      u.n += qf(it); u.c++;
+      m.set(k, u);
+    }
+    return [...m.values()].sort((a, b) => b.c - a.c);
+  }
+  const unitsText = us => us.map(u => `${fmt(r3(u.n), 3)}${u.u ? '\u00a0' + esc(u.u) : ''}`);
+  const coll = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+
+  /* ---------- мағлыўматты таярлаў ---------- */
+  function prepare() {
+    const items = S.data.items;
+    S.prevMap = S.prev ? new Map(S.prev.items.map(p => [p.k, p])) : null;
+    for (const it of items) {
+      it._s = P.fold([it.name, it.sku, it.barcode, it.cat, it.group, it.brand, it.store].filter(Boolean).join(' '));
+      const p = S.prevMap && S.prevMap.get(it.k);
+      it._new = !!S.prevMap && !p;
+      it._d = p ? r3(it.qty - p.qty) : null;
+    }
+    S.facets = FACETS.filter(f => items.some(i => i[f]));
+    S.money = MONEYF.filter(f => items.some(i => i[f]));
+    S.barFor = '';
+  }
+
+  function filtered(except) {
+    const toks = P.fold(S.q).split(' ').filter(Boolean);
+    return S.data.items.filter(it => {
+      for (const tk of toks) if (!it._s.includes(tk)) return false;
+      for (const f of S.facets) if (f !== except && S.f[f] && (it[f] || NONE) !== S.f[f]) return false;
+      if (except !== 'st' && S.st !== 'all') {
+        if (S.st === 'chg') { if (!it._new && !it._d) return false; } else if (status(it) !== S.st) return false;
+      }
+      return true;
+    });
+  }
+  const SORTS = {
+    name: (a, b) => coll.compare(a.name, b.name),
+    qty_d: (a, b) => b.qty - a.qty || coll.compare(a.name, b.name),
+    qty_a: (a, b) => a.qty - b.qty || coll.compare(a.name, b.name),
+    cost: (a, b) => toUSD(costOf(b)) - toUSD(costOf(a)),
+    rev: (a, b) => toUSD(revOf(b)) - toUSD(revOf(a)),
+    delta: (a, b) => Math.abs(b._new ? b.qty : b._d || 0) - Math.abs(a._new ? a.qty : a._d || 0) || coll.compare(a.name, b.name),
+  };
+  const anyFilter = () => !!(S.q.trim() || S.st !== 'all' || S.facets.some(f => S.f[f]));
+
+  /* ---------- жоқарғы бөлим ---------- */
+  function renderHead() {
+    document.documentElement.lang = cfg.lang === 'ru' ? 'ru' : 'kk';
+    document.title = 'Neo Doors — ' + t('app');
+    $('#appName').textContent = t('app');
+    const d = S.data;
+    $('#sub').textContent = d ? t('sub', { n: fmt(d.items.length, 0), d: d.reportDate ? t('rep', { d: d.reportDate }) : dt(d.at) }) : '';
+    const bl = $('#btnLoad');
+    bl.hidden = !d;
+    bl.innerHTML = ic('up') + `<span>${t('load')}</span>`;
+    bl.title = t('e_pick');
+    $('#btnSet').innerHTML = ic('gear');
+    $('#btnSet').setAttribute('aria-label', t('settings'));
+    $('#btnSet').title = t('settings');
+    $('#btnInst').innerHTML = ic('phone') + `<span>${t('install')}</span>`;
+    const tabs = $('#tabs');
+    tabs.hidden = !d;
+    if (d) {
+      const chg = S.prev ? S.data.items.filter(i => i._new || i._d).length + S.prev.items.filter(p => !S.keys.has(p.k)).length : 0;
+      tabs.innerHTML = ['items', 'groups', 'changes'].map(k =>
+        `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'changes' && chg ? ` <i class="bd">${fmt(chg, 0)}</i>` : ''}</button>`).join('');
+    }
+  }
+
+  function render() {
+    if (S.data) S.keys = new Set(S.data.items.map(i => i.k));
+    renderHead();
+    const has = !!S.data;
+    $('#empty').hidden = has;
+    for (const v of ['items', 'groups', 'changes']) $('#v-' + v).hidden = !has || S.tab !== v;
+    if (!has) return renderEmpty();
+    if (S.tab === 'items') renderItems();
+    else if (S.tab === 'groups') renderGroups();
+    else renderChanges();
+  }
+
+  /* ---------- бос бет (жүклеў) ---------- */
+  function renderEmpty() {
+    $('#empty').innerHTML = `
+      <div class="hero">
+        <div class="hico">${ic('box')}</div>
+        <h1>${t('e_title')}</h1>
+        <p class="lead">${t('e_lead')}</p>
+        <ol class="steps">${[1, 2, 3, 4].map(i => `<li>${t('e_s' + i)}</li>`).join('')}</ol>
+        <div class="acts">
+          <button class="btn red big" data-act="pick">${ic('file')}<span>${t('e_pick')}</span></button>
+          <button class="btn big" data-act="paste">${ic('paste')}<span>${t('e_paste')}</span></button>
+        </div>
+        <p class="fmt">${t('e_formats')}</p>
+        <p class="priv">${ic('lock')}<span>${t('e_priv')}</span></p>
+      </div>`;
+  }
+
+  /* ---------- товарлар ---------- */
+  function buildBar() {
+    const st = ['all', 'ok', 'low', 'out'].concat(S.prev ? ['chg'] : []);
+    const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? ['cost', 'rev'] : [], S.prev ? ['delta'] : []);
+    $('#bar').innerHTML = `
+      <label class="srch">${ic('search')}
+        <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
+        <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
+      </label>
+      <div class="chips">
+        ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
+        <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
+        <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
+        <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
+        ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>`}
+      </div>`;
+    if (!sorts.includes(S.sort)) S.sort = 'name';
+    $('#sort').value = S.sort;
+    S.barFor = cfg.lang + '|' + S.data.at;
+  }
+
+  function updateBar() {
+    for (const sel of document.querySelectorAll('#bar select[data-f]')) {
+      const f = sel.dataset.f;
+      const cnt = new Map();
+      for (const it of filtered(f)) { const v = it[f] || NONE; cnt.set(v, (cnt.get(v) || 0) + 1); }
+      if (S.f[f] && !cnt.has(S.f[f])) cnt.set(S.f[f], 0);
+      const vals = [...cnt.keys()].sort((a, b) => (a === NONE) - (b === NONE) || coll.compare(a, b));
+      sel.innerHTML = `<option value="">${esc(t('all_f', { f: t('f_' + f) }))}</option>` +
+        vals.map(v => `<option value="${esc(v)}">${esc(v === NONE ? t('none_v') : v)} (${cnt.get(v)})</option>`).join('');
+      sel.value = S.f[f];
+      sel.classList.toggle('on', !!S.f[f]);
+    }
+    for (const b of document.querySelectorAll('#bar [data-st]')) b.setAttribute('aria-pressed', String(b.dataset.st === S.st));
+    $('#qx').hidden = !S.q;
+  }
+
+  function renderItems() {
+    if (S.barFor !== cfg.lang + '|' + S.data.at) buildBar();
+    updateBar();
+    S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
+    renderKpis(S.view);
+    renderList();
+  }
+
+  function kpi(label, main, sub, cls = '', act = '') {
+    const tag = act ? 'button' : 'div';
+    return `<${tag} class="kpi ${cls}" ${act ? `type="button" data-st-go="${act}"` : ''}><span class="kl">${label}</span><b>${main}</b><small>${sub || '&nbsp;'}</small></${tag}>`;
+  }
+  function moneyKpi(label, m) {
+    const cs = curs(m);
+    if (!cs.length) return '';
+    const main = money1(m[cs[0]], cs[0]);
+    let sub = cs.slice(1).map(c => '+ ' + money1(m[c], c)).join(' ');
+    if (cs.length > 1 && rate() && cs.every(c => ['USD', 'UZS', ''].includes(c))) sub += `<br>${t('k_usd', { v: fmt(toUSD(m), 0) })}`;
+    return kpi(label, main, sub);
+  }
+  function renderKpis(list) {
+    const total = S.data.items.length;
+    const us = unitsOf(list);
+    const ut = unitsText(us);
+    const cost = {}, rev = {};
+    let low = 0, out = 0, hasCost = false, hasRev = false;
+    for (const it of list) {
+      const c = costOf(it), r = revOf(it);
+      if (c) { addM(cost, c); hasCost = true; }
+      if (r) { addM(rev, r); hasRev = true; }
+      const s = status(it);
+      if (s === 'low') low++; else if (s === 'out') out++;
+    }
+    $('#kpis').innerHTML =
+      kpi(t('k_pos'), fmt(list.length, 0), anyFilter() ? t('k_of', { n: fmt(total, 0) }) : t('k_pos_s')) +
+      kpi(t('k_qty'), ut[0] || '0', ut.slice(1, 3).join(' · ')) +
+      (hasCost ? moneyKpi(t('k_cost'), cost) : '') +
+      (hasRev ? moneyKpi(t('k_rev'), rev) : '') +
+      kpi(t('k_low'), fmt(low, 0), `≤ ${fmt(cfg.low, 3)}`, 'k-low' + (S.st === 'low' ? ' on' : ''), 'low') +
+      kpi(t('k_out'), fmt(out, 0), t('k_show'), 'k-out' + (S.st === 'out' ? ' on' : ''), 'out');
+  }
+
+  function colsTemplate() {
+    return ['minmax(220px,2.4fr)', '120px']
+      .concat(S.money.map(() => 'minmax(118px,1fr)'), S.facets.map(() => 'minmax(100px,1fr)')).join(' ');
+  }
+  function headRow() {
+    const sh = (key, label, cls = '') => {
+      const cur = S.sort === key || (key === 'qty_d' && S.sort === 'qty_a');
+      return `<button type="button" class="h ${cls} ${cur ? 'cur' : ''}" data-sort="${key}">${label}${cur ? (S.sort === 'qty_a' ? ' ↑' : ' ↓') : ''}</button>`;
+    };
+    const sortKey = { cost: 'cost', revenue: 'rev' };
+    return `<div class="lh">${sh('name', t('f_name'))}${sh('qty_d', t('f_qty'), 'r')}` +
+      S.money.map(f => (sortKey[f] ? sh(sortKey[f], t('s_' + f), 'r') : `<span class="h r">${t('s_' + f)}</span>`)).join('') +
+      S.facets.map(f => `<span class="h">${t('f_' + f)}</span>`).join('') + '</div>';
+  }
+  function deltaHtml(it) {
+    if (it._new) return `<i class="d new">${t('new')}</i>`;
+    if (it._d) return `<i class="d ${it._d > 0 ? 'up' : 'dn'}">${it._d > 0 ? '+' : ''}${fmt(it._d, 3)}</i>`;
+    return '';
+  }
+  function rowHtml(it, i) {
+    const meta = S.facets.map(f => (it[f] ? `<span class="mt" title="${esc(t('f_' + f))}">${esc(it[f])}</span>` : '<span class="mt nil"></span>')).join('');
+    const money = S.money.map(f => `<span class="mn" data-l="${esc(t('sh_' + f))}">${it[f] ? moneyHtml(it[f]) : ''}</span>`).join('');
+    return `<div class="row" data-i="${i}" tabindex="0" role="button">` +
+      `<div class="c-name"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</div>` +
+      `<div class="c-qty ${status(it)}"><span class="q">${fmt(it.qty, 3)}</span><small>${esc(it.unit)}</small>${deltaHtml(it)}</div>` +
+      `<div class="c-money">${money}</div><div class="c-meta">${meta}</div></div>`;
+  }
+
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) fill(); }, { rootMargin: '1500px 0px' }) : null;
+  function fill() {
+    const sent = $('#sent');
+    let guard = 0;
+    while (sent && S.shown < S.view.length && guard++ < 40) {
+      more();
+      if (sent.getBoundingClientRect().top > innerHeight + 1500) break;
+    }
+  }
+  function more() {
+    const end = Math.min(S.view.length, S.shown + 150);
+    $('#rows').insertAdjacentHTML('beforeend', S.view.slice(S.shown, end).map((it, j) => rowHtml(it, S.shown + j)).join(''));
+    S.shown = end;
+  }
+  function renderList() {
+    const list = $('#list');
+    list.style.setProperty('--cols', colsTemplate());
+    S.shown = 0;
+    list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
+    if (!S.view.length) {
+      $('#rows').innerHTML = `<div class="none">${t('nothing')} ${anyFilter() ? `<button type="button" class="lnk" data-act="reset">${t('reset')}</button>` : ''}</div>`;
+      return;
+    }
+    more();
+    if (io) { io.disconnect(); io.observe($('#sent')); fill(); } else while (S.shown < S.view.length) more();
+  }
+
+  /* ---------- категориялар ---------- */
+  function renderGroups() {
+    const el = $('#v-groups');
+    if (!S.facets.length) { el.innerHTML = `<div class="info">${t('g_nofacet')}</div>`; return; }
+    if (!S.facets.includes(S.gby)) S.gby = S.facets[0];
+    const gb = S.gby;
+    const groups = new Map();
+    for (const it of filtered(gb)) {
+      const k = it[gb] || NONE;
+      let g = groups.get(k);
+      if (!g) groups.set(k, g = { k, items: [], cost: {}, rev: {}, low: 0, out: 0 });
+      g.items.push(it);
+      addM(g.cost, costOf(it));
+      addM(g.rev, revOf(it));
+      const s = status(it);
+      if (s === 'low') g.low++; else if (s === 'out') g.out++;
+    }
+    const arr = [...groups.values()];
+    for (const g of arr) g.val = toUSD(g.cost);
+    arr.sort((a, b) => b.val - a.val || b.items.length - a.items.length || coll.compare(a.k, b.k));
+    const max = Math.max(...arr.map(g => g.val), 0);
+    const sum = arr.reduce((a, g) => a + g.val, 0);
+    el.innerHTML = `
+      <div class="gbar"><span class="gl">${t('g_by')}:</span><div class="seg">${S.facets.map(f =>
+        `<button type="button" data-gby="${f}" aria-pressed="${f === gb}">${t('f_' + f)}</button>`).join('')}</div>
+        ${anyFilter() ? `<button type="button" class="lnk" data-act="reset">${t('reset')}</button>` : ''}</div>
+      <div class="ggrid">${arr.map(g => {
+        const us = unitsText(unitsOf(g.items));
+        const pct = sum ? Math.round(g.val / sum * 100) : 0;
+        return `<button type="button" class="gc" data-gk="${esc(g.k)}">
+          <span class="gt"><b>${esc(g.k === NONE ? t('none_v') : g.k)}</b><small>${t('g_pos', { n: fmt(g.items.length, 0) })}</small></span>
+          ${max ? `<span class="gb"><i style="width:${(g.val / max * 100).toFixed(1)}%"></i></span><span class="gp">${pct}%</span>` : ''}
+          <span class="gs"><span>${t('k_qty')}: <b>${us.slice(0, 2).join(' · ') || 0}</b></span>
+          ${curs(g.cost).length ? `<span>${t('sh_cost')}: <b>${moneyText(g.cost)}</b></span>` : ''}
+          ${curs(g.rev).length ? `<span>${t('sh_revenue')}: <b>${moneyText(g.rev)}</b></span>` : ''}</span>
+          ${g.low || g.out ? `<span class="gw">${g.low ? `<i class="d lowb">${t('st_low')}: ${g.low}</i>` : ''}${g.out ? `<i class="d dn">${t('st_out')}: ${g.out}</i>` : ''}</span>` : ''}
+        </button>`;
+      }).join('')}</div>`;
+  }
+
+  /* ---------- өзгерислер ---------- */
+  function changeRows() {
+    const rows = [];
+    for (const it of S.data.items) {
+      if (it._new) rows.push({ it, type: 'new', d: it.qty, a: 0, b: it.qty });
+      else if (it._d) rows.push({ it, type: it._d > 0 ? 'in' : 'out', d: it._d, a: r3(it.qty - it._d), b: it.qty });
+    }
+    for (const p of S.prev.items) if (!S.keys.has(p.k)) rows.push({ it: p, type: 'gone', d: -p.qty, a: p.qty, b: 0, gone: true });
+    rows.sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || coll.compare(x.it.name, y.it.name));
+    rows.forEach((r, i) => { r.idx = i; });
+    return rows;
+  }
+  function renderChanges() {
+    const el = $('#v-changes');
+    if (!S.prev) {
+      el.innerHTML = `<div class="info big">${ic('box')}<h2>${t('ch_none_t')}</h2><p>${t('ch_none')}</p>
+        <button type="button" class="btn red" data-act="pick">${ic('up')}<span>${t('load')}</span></button></div>`;
+      return;
+    }
+    const all = changeRows();
+    S.chRows = all;
+    const by = { in: [], out: [], new: [], gone: [] };
+    for (const r of all) by[r.type].push(r);
+    const sumU = (rs, sign) => unitsOf(rs.map(r => ({ unit: r.it.unit, qty: Math.abs(r.d) }))).slice(0, 2)
+      .map(u => `${sign}${fmt(r3(u.n), 3)}${u.u ? '\u00a0' + esc(u.u) : ''}`).join(' · ');
+    const tiles = [['in', '+'], ['out', '−'], ['new', '+'], ['gone', '−']].map(([k, sign]) =>
+      `<button type="button" class="kpi k-${k} ${S.chf === k ? 'on' : ''}" data-chf="${k}"><span class="kl">${t('ch_' + k)}</span><b>${t('ch_items', { n: fmt(by[k].length, 0) })}</b><small>${by[k].length ? sumU(by[k], sign) : '&nbsp;'}</small></button>`).join('');
+    const rows = S.chf === 'all' ? all : by[S.chf] || all;
+    el.innerHTML = `
+      <p class="chfrom">${esc(S.prev.src || '')} <span>${dt(S.prev.at)}</span> → ${esc(S.data.src || '')} <span>${dt(S.data.at)}</span></p>
+      <div class="kpis">${tiles}</div>
+      <div class="gbar"><div class="seg">${['all', 'in', 'out', 'new', 'gone'].map(k =>
+        `<button type="button" data-chf="${k}" aria-pressed="${S.chf === k}">${t('ch_' + k)}${k === 'all' ? '' : ` (${by[k].length})`}</button>`).join('')}</div></div>
+      <div class="list chl">${rows.length ? rows.slice(0, 2000).map(r => `
+        <div class="row ch" data-ch="${r.idx}" tabindex="0" role="button">
+          <div class="c-name"><b>${esc(r.it.name)}</b><small>${[r.it.sku && t('f_sku') + ': ' + esc(r.it.sku), r.it.cat && esc(r.it.cat)].filter(Boolean).join(' · ')}</small></div>
+          <div class="c-ch"><span class="ab">${fmt(r.a, 3)} → <b>${fmt(r.b, 3)}</b> ${esc(r.it.unit || '')}</span>
+          <i class="d ${r.type === 'new' ? 'new' : r.d > 0 ? 'up' : 'dn'}">${r.type === 'new' ? t('new') : r.type === 'gone' ? t('ch_gone').toLowerCase() : (r.d > 0 ? '+' : '') + fmt(r.d, 3)}</i></div>
+        </div>`).join('') : `<div class="none">${t('ch_nochg')}</div>`}</div>`;
+  }
+
+  /* ---------- диалоглар ---------- */
+  const dlg = $('#dlg');
+  function openDlg(title, body, foot = '') {
+    dlg.innerHTML = `<div class="dh"><h2>${title}</h2><button type="button" class="qx" data-act="close" aria-label="${esc(t('close'))}">${ic('x')}</button></div>
+      <div class="db">${body}</div>${foot ? `<div class="df">${foot}</div>` : ''}`;
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  function openItem(it, gone) {
+    const st = gone ? 'out' : status(it);
+    const rows = [];
+    const add = (k, v) => { if (v !== undefined && v !== null && v !== '') rows.push(`<dt>${k}</dt><dd>${v}</dd>`); };
+    add(t('f_sku'), esc(it.sku));
+    add(t('f_barcode'), esc(it.barcode));
+    for (const f of FACETS) add(t('f_' + f), esc(it[f]));
+    for (const f of MONEYF) if (it[f]) add(t('s_' + f), moneyHtml(it[f], true));
+    if (!it.cost && it.avg) add(t('s_cost') + ' ≈', moneyHtml(costOf(it), true));
+    if (it.x && S.data.extraCols) S.data.extraCols.forEach((h, i) => add(esc(h), esc(it.x[i])));
+    let delta = '';
+    if (gone) delta = `<p class="dl dn">${t('d_gone')}<br>${t('d_prev', { d: dt(S.prev.at), v: `${fmt(it.qty, 3)} ${esc(it.unit || '')}` })}</p>`;
+    else if (S.prevMap) {
+      const p = S.prevMap.get(it.k);
+      delta = p ? `<p class="dl">${t('d_prev', { d: dt(S.prev.at), v: `${fmt(p.qty, 3)} ${esc(p.unit || '')}` })} ${deltaHtml(it)}</p>`
+        : `<p class="dl up">${t('d_new')}</p>`;
+    }
+    const qty = gone ? 0 : it.qty;
+    openDlg(esc(it.name), `
+      <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
+      ${delta}
+      <dl class="kv">${rows.join('')}</dl>`,
+      `<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
+       <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+    dlg._copy = `${it.name}${it.sku ? ` (${t('f_sku')}: ${it.sku})` : ''} — ${fmt(qty, 3).replace(/\u00a0/g, ' ')} ${it.unit || ''}`.trim();
+  }
+
+  function openSettings() {
+    const d = S.data;
+    const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
+    openDlg(t('settings'), `
+      <label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>
+      <label class="fld"><span>${t('set_low')}</span><span class="inp"><em>≤</em><input type="number" inputmode="decimal" min="0" step="any" id="sLow" value="${cfg.low}"></span><small>${t('set_low_h')}</small></label>
+      <div class="fld"><span>${t('set_lang')}</span><div class="seg">
+        <button type="button" data-lang="kk" aria-pressed="${cfg.lang === 'kk'}">Қарақалпақша</button>
+        <button type="button" data-lang="ru" aria-pressed="${cfg.lang === 'ru'}">Русский</button></div></div>
+      ${d ? `<div class="fld"><span>${t('set_data')}</span>
+        <dl class="kv sm"><dt>${t('set_file')}</dt><dd>${esc(d.src)}</dd><dt>${t('set_at')}</dt><dd>${dt(d.at)}${d.reportDate ? ' · ' + t('rep', { d: esc(d.reportDate) }) : ''}</dd>
+        <dt>${t('set_prev')}</dt><dd>${S.prev ? `${esc(S.prev.src)} · ${dt(S.prev.at)}` : t('set_none')}</dd></dl>
+        <details><summary>${t('set_cols')} (${Object.keys(d.cols).length})</summary><ul class="cols">${colsList}</ul>
+        ${d.extraCols && d.extraCols.length ? `<p class="soft">${t('set_extra')}: ${d.extraCols.map(esc).join(', ')}</p>` : ''}</details>
+        <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
+      ${FRAMED ? '' : `<p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`}`,
+      `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+    $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
+    $('#sLow').addEventListener('input', e => { cfg.low = Math.max(0, +e.target.value || 0); SS('low', cfg.low); if (S.data) render(); });
+  }
+
+  function openPaste() {
+    openDlg(t('p_title'), `<p class="soft">${t('p_hint')}</p><textarea id="pasteBox" rows="6" placeholder="${esc(t('p_ph'))}"></textarea>`,
+      `<button type="button" class="btn" data-act="close">${t('close')}</button>`);
+    const box = $('#pasteBox');
+    box.addEventListener('paste', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      handlePaste(e.clipboardData);
+    });
+    box.addEventListener('input', () => { if (box.value.includes('\n')) { const v = box.value; box.value = ''; handlePaste(null, v); } });
+    box.focus();
+  }
+
+  /* ---------- импорт ---------- */
+  const toastEl = $('#toast');
+  let toastT;
+  function toast(msg, kind = '', ms = 3800) {
+    toastEl.innerHTML = msg;
+    toastEl.className = 'show ' + kind;
+    clearTimeout(toastT);
+    if (ms) toastT = setTimeout(() => { toastEl.className = ''; }, ms);
+  }
+  function fail(e) {
+    console.warn(e);
+    const k = 'err_' + (e && e.code ? e.code : 'format');
+    toast(esc(L[cfg.lang][k] ? t(k) : t('err_format')), 'err', 7000);
+  }
+
+  async function importFile(file) {
+    if (!file) return;
+    toast(t('busy'), '', 0);
+    try {
+      const u8 = new Uint8Array(await file.arrayBuffer());
+      await accept(await P.readFile(file.name, u8), file.name);
+    } catch (e) { fail(e); }
+  }
+  async function handlePaste(cd, plain) {
+    try {
+      const html = cd ? cd.getData('text/html') : '';
+      const text = cd ? cd.getData('text/plain') : plain;
+      if (!html && !(text || '').trim()) return;
+      await accept(P.readPaste(html, text), t('pasted'));
+    } catch (e) { fail(e); }
+  }
+  async function accept(rows, src) {
+    const r = P.toItems(rows);
+    const snap = { items: r.items, cols: r.cols, extraCols: r.extraCols, reportDate: r.reportDate, src, at: Date.now() };
+    let prev = null;
+    if (S.data) {
+      prev = {
+        at: S.data.at, src: S.data.src, reportDate: S.data.reportDate,
+        items: S.data.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
+      };
+    }
+    try {
+      await DB.put('cur', snap);
+      if (prev) await DB.put('prev', prev);
+    } catch (e) { console.warn('IndexedDB', e); }
+    if (prev) S.prev = prev;
+    S.data = snap;
+    S.q = ''; S.st = 'all'; S.chf = 'all';
+    for (const f of FACETS) S.f[f] = '';
+    S.tab = 'items';
+    prepare();
+    if (dlg.open) dlg.close();
+    render();
+    scrollTo(0, 0);
+    toast(esc(t('ok_import', { n: fmt(r.items.length, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : '') + (!r.cols.qty ? '<br>' + esc(t('warn_qty')) : ''), 'ok');
+  }
+
+  /* ---------- экспорт ---------- */
+  function exportRows() {
+    const list = S.view;
+    const mcur = S.money.map(f => [f, [...new Set(list.flatMap(it => curs(it[f])))]]);
+    const extra = S.data.extraCols || [];
+    const head = [t('f_name'), t('f_sku'), t('f_qty'), t('f_unit')]
+      .concat(...mcur.map(([f, cs]) => cs.map(c => t('s_' + f) + (c ? ', ' + c : ''))), S.facets.map(f => t('f_' + f)), extra);
+    const num = n => (n === undefined || n === null ? '' : String(r3(n)).replace('.', ','));
+    return [head].concat(list.map(it => [it.name, it.sku, num(it.qty), it.unit]
+      .concat(...mcur.map(([f, cs]) => cs.map(c => num(it[f] && it[f][c]))), S.facets.map(f => it[f] || ''), extra.map((h, i) => (it.x && it.x[i]) || ''))));
+  }
+  function openExport() {
+    openDlg(t('x_title'), `<p class="soft">${t('x_hint', { n: fmt(S.view.length, 0) })}</p>`,
+      `${FRAMED ? '' : `<button type="button" class="btn" data-act="csvfile">${ic('dl')}<span>${t('x_file')}</span></button>`}
+       <button type="button" class="btn red" data-act="tsv">${ic('copy')}<span>${t('x_copy')}</span></button>`);
+  }
+  function copyTsv() {
+    const tsv = exportRows().map(r => r.map(c => String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+    const done = () => { dlg.close(); toast(esc(t('x_copied')), 'ok'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tsv).then(done, () => toast(esc(t('x_fail')), 'err'));
+    else toast(esc(t('x_fail')), 'err');
+  }
+  function downloadCsv() {
+    const csv = '\uFEFF' + exportRows().map(r => r.map(c => {
+      c = String(c == null ? '' : c);
+      return /[;"\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+    }).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const d = new Date();
+    a.download = `sklad-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.csv`;
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    dlg.close();
+  }
+
+  function printList() {
+    const f = [S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
+      <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
+      <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th><th>${t('pr_count')}</th></tr></thead>
+      <tbody>${S.view.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.sku)}</td>${S.facets.includes('cat') ? `<td>${esc(it.cat)}</td>` : ''}<td class="r">${fmt(it.qty, 3)} ${esc(it.unit)}</td><td></td></tr>`).join('')}</tbody></table>`;
+    window.print();
+  }
+
+  /* ---------- ўақыялар ---------- */
+  const fileIn = $('#file');
+  fileIn.addEventListener('change', () => { const f = fileIn.files[0]; fileIn.value = ''; importFile(f); });
+  $('#btnLoad').addEventListener('click', () => fileIn.click());
+  $('#btnSet').addEventListener('click', openSettings);
+
+  let qT;
+  document.addEventListener('input', e => {
+    if (e.target.id === 'q') {
+      S.q = e.target.value;
+      clearTimeout(qT);
+      qT = setTimeout(() => { if (S.tab === 'items') { updateBar(); S.view = filtered().sort(SORTS[S.sort]); renderKpis(S.view); renderList(); } }, 120);
+    }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('#bar select[data-f]')) { S.f[el.dataset.f] = el.value; renderItems(); }
+    else if (el.id === 'sort') { S.sort = el.value; renderItems(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('#q') && !dlg.open) { e.preventDefault(); $('#q').focus(); }
+    if (e.key === 'Escape' && e.target.id === 'q' && S.q) { e.preventDefault(); e.target.value = ''; S.q = ''; renderItems(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.row[role=button]')) { e.preventDefault(); e.target.click(); }
+  });
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('button, .row, [data-act]');
+    if (!el) return;
+    const d = el.dataset;
+    if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
+    if (d.st !== undefined) { S.st = d.st; renderItems(); return; }
+    if (d.stGo) { S.st = S.st === d.stGo ? 'all' : d.stGo; renderItems(); return; }
+    if (d.sort) {
+      S.sort = d.sort === 'qty_d' && S.sort === 'qty_d' ? 'qty_a' : d.sort;
+      if ($('#sort') && [...$('#sort').options].some(o => o.value === S.sort)) $('#sort').value = S.sort;
+      renderItems();
+      return;
+    }
+    if (d.gby) { S.gby = d.gby; renderGroups(); return; }
+    if (d.gk !== undefined) {
+      S.f[S.gby] = d.gk; S.tab = 'items'; render(); scrollTo(0, 0); return;
+    }
+    if (d.chf) { S.chf = S.chf === d.chf && d.chf !== 'all' ? 'all' : d.chf; renderChanges(); return; }
+    if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
+    if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
+    if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
+    if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
+    if (el.id === 'btnInst' && installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; el.hidden = true; }); return; }
+    switch (d.act) {
+      case 'pick': fileIn.click(); break;
+      case 'paste': openPaste(); break;
+      case 'close': dlg.close(); break;
+      case 'csv': openExport(); break;
+      case 'tsv': copyTsv(); break;
+      case 'csvfile': downloadCsv(); break;
+      case 'print': printList(); break;
+      case 'reset': S.q = ''; S.st = 'all'; for (const f of FACETS) S.f[f] = ''; S.barFor = ''; render(); break;
+      case 'copy':
+        if (navigator.clipboard) navigator.clipboard.writeText(dlg._copy || '').then(() => toast(esc(t('copied')), 'ok', 1500), () => {});
+        break;
+      case 'wipe':
+        el.outerHTML = `<div class="wipe"><p>${t('set_clear_q')}</p><button type="button" class="btn ghost-red" data-act="wipe2">${t('set_clear_ok')}</button>
+          <button type="button" class="btn" data-act="wipe0">${t('set_clear_no')}</button></div>`;
+        break;
+      case 'wipe0': openSettings(); break;
+      case 'wipe2':
+        Promise.all([DB.del('cur'), DB.del('prev')]).catch(() => {});
+        S.data = S.prev = S.prevMap = null; S.tab = 'items';
+        dlg.close(); render();
+        break;
+    }
+  });
+
+  // iBox-тан көширилген кестени бетке тиккелей қойыў
+  document.addEventListener('paste', e => {
+    if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.target.isContentEditable) return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+    if (cd.files && cd.files.length) { e.preventDefault(); importFile(cd.files[0]); return; }
+    const html = cd.getData('text/html'), text = cd.getData('text/plain');
+    if (/<t[dh][\s>]/i.test(html) || (text.match(/\t/g) || []).length > 3) { e.preventDefault(); handlePaste(cd); }
+  });
+
+  // файлды таслаў
+  const drop = $('#drop');
+  let dragN = 0;
+  const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragN++; drop.firstElementChild.innerHTML = ic('up') + `<span>${t('drop')}</span>`; drop.hidden = false; });
+  addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; drop.hidden = true; } });
+  addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  addEventListener('drop', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragN = 0; drop.hidden = true;
+    importFile(e.dataTransfer.files[0]);
+  });
+
+  // жабысқақ панельдиң бийиклиги (кесте баслығы соның астында турады)
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+  }
+
+  // телефонға орнатыў
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#btnInst').hidden = false; });
+  addEventListener('appinstalled', () => { $('#btnInst').hidden = true; });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  addEventListener('claude:export', e => {
+    if (!S.data || !e.detail || !e.detail.setRows) return;
+    e.detail.setRows('#list', S.view.map(it => ({
+      [t('f_name')]: it.name, [t('f_sku')]: it.sku || '', [t('f_qty')]: `${fmt(it.qty, 3)} ${it.unit || ''}`.trim(),
+      [t('f_cat')]: it.cat || '', [t('f_group')]: it.group || '', [t('f_brand')]: it.brand || '',
+      [t('s_cost')]: it.cost ? moneyText(it.cost) : '', [t('s_revenue')]: it.revenue ? moneyText(it.revenue) : '',
+    })));
+  });
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ q: S.q, f: S.f, st: S.st, sort: S.sort, tab: S.tab, gby: S.gby }));
+  const restore = d => {
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.q === 'string') S.q = d.q;
+    if (d.f && typeof d.f === 'object') for (const f of FACETS) if (typeof d.f[f] === 'string') S.f[f] = d.f[f];
+    for (const k of ['st', 'sort', 'tab', 'gby']) if (typeof d[k] === 'string') S[k] = d[k];
+  };
+
+  /* ---------- баслаў ---------- */
+  (async () => {
+    try {
+      const [cur, prev] = await Promise.all([DB.get('cur'), DB.get('prev')]);
+      if (cur && cur.items) { S.data = cur; S.prev = prev && prev.items ? prev : null; prepare(); }
+    } catch (e) { console.warn('IndexedDB', e); }
+    if (S.data && hot) restore(hot.data);
+    render();
+  })();
+})();
