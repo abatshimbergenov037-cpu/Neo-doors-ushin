@@ -281,6 +281,9 @@ details.alt[open]>summary{margin-bottom:16px}
 #whbar .seg button{height:34px;font-size:14.5px;padding:0 14px;flex:none}
 #whbar .seg i{font-style:normal;font-size:12px;color:var(--faint);margin-left:6px;font-variant-numeric:tabular-nums}
 /* есиклер бети: категориялар бөлек түймелер, дизимде бөлимлер */
+#whbar .mwl{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+#whbar .mwl svg{width:18px;height:18px;color:var(--red);flex:none}
+#whbar .mwl.err{color:var(--red);font-weight:500;margin-bottom:8px}
 #dgbar{margin:0 0 12px}
 #dgbar .seg{display:flex;flex-wrap:wrap;gap:6px;background:none;padding:0;border-radius:0}
 #dgbar .seg button{height:34px;font-size:14px;padding:0 13px;background:#fff;border:1px solid var(--line);border-radius:17px;flex:none}

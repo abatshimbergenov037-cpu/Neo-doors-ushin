@@ -121,10 +121,11 @@
       ro_owner_l: 'Ийеси болсаңыз — өз аккаунтыңыз бенен <a href="./">«Склад» бетине</a> кириң: усы қурылмада бул бет сол кириўди өзи алады.',
       ib_own: 'Усы қурылмадағы «Склад» бетиниң кириўи қолланылды (ийесиниң қурылмасы). Сатыўшылардың телефонында бөлек тек көриў аккаунты керек.',
       app_door: 'Есиклер', e_title_door: 'Есиклер', pr_title_door: 'Есиклер',
-      e_lead_door: 'Тек есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек: саны ҳәм сатыў баҳасы.',
+      e_lead_door: 'Тек главный склад: есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
+      mw: 'Склад', mw_h: 'Бул бетте тек усы склад көринеди.', mw_none: 'Главный склад табылмады — складты таңлаң:',
       dg_all: 'Ҳәммеси', dg_none: 'Бул категориялар iBox-та табылмады: {c}.', dg_have: 'iBox-тағы категориялар: {c}.',
       door_link: '«Есиклер» бети',
-      door_link_h: 'Тек ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замок, петля, коробка, наличник, планка, добор ҳәм пена — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      door_link_h: 'Тек главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замок, петля, коробка, наличник, планка, добор ҳәм пена — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       ph_door: '«Есиклер» бети',
     },
     ru: {
@@ -233,10 +234,11 @@
       ro_owner_l: 'Если вы владелец — войдите своим аккаунтом в <a href="./">«Склад»</a>: на этом устройстве эта страница возьмёт тот же вход.',
       ib_own: 'Использован вход страницы «Склад» на этом устройстве (устройство владельца). На телефонах продавцов нужен отдельный аккаунт только с просмотром.',
       app_door: 'Двери', e_title_door: 'Двери', pr_title_door: 'Двери',
-      e_lead_door: 'Только двери и всё для них, каждая категория отдельно: остатки и цены продажи.',
+      e_lead_door: 'Только главный склад: двери и всё для них, каждая категория отдельно — остатки и цены продажи.',
+      mw: 'Склад', mw_h: 'На этой странице виден только этот склад.', mw_none: 'Главный склад не найден — выберите склад:',
       dg_all: 'Все', dg_none: 'Эти категории не найдены в iBox: {c}.', dg_have: 'Категории в iBox: {c}.',
       door_link: 'Страница «Двери»',
-      door_link_h: 'Только ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замки, петли, коробки, наличники, планки, доборы и пена — каждая отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
+      door_link_h: 'Только главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замки, петли, коробки, наличники, планки, доборы и пена — каждая отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       ph_door: 'Страница «Двери»',
     },
   };
@@ -302,7 +304,7 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg', '')) : '',
+    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg', '')) : '',
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
@@ -332,7 +334,18 @@
   const inScope = it => whOk(it) && dgOk(it);
   const prevOk = () => !!S.prev && (!whMode() || !S.wh || !!S.prev.whs);
   const baseKey = it => P.fold(it.sku) + '|' + P.fold(it.name);
+  // «Есиклер»: тек главный склад («Нукус главный склад»). Аты бойынша табылады, болмаса сазлаўлардан таңланады.
+  const MAIN_RE = /глав|glav|основ|osnov|асос|asos|bosh|main/, NUK_RE = /нукус|нөкис|nukus|nokis|nókis/;
+  function mainWh() {
+    const whs = (S.data && S.data.whs) || [];
+    const saved = LS('mainWh', '');
+    if (saved && whs.includes(saved)) return saved;
+    const lo = w => String(w).toLowerCase();
+    const m = whs.filter(w => MAIN_RE.test(lo(w))), n = whs.filter(w => NUK_RE.test(lo(w)));
+    return m.find(w => NUK_RE.test(lo(w))) || (m.length === 1 ? m[0] : '') || (n.length === 1 ? n[0] : '');
+  }
   function setBase() {
+    if (DOOR) S.wh = mainWh();
     if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
     S.base = whMode() || DOOR ? S.data.items.filter(inScope) : S.data.items;
   }
@@ -343,7 +356,7 @@
   }
   function setWh(w) {
     S.wh = w;
-    SS('wh', w);
+    SS(DOOR ? 'mainWh' : 'wh', w);
     setBase();
   }
 
@@ -489,11 +502,13 @@
     // «Склад бойынша» топарлағанда барлық складлар бирден көринеди — таңлаў керек емес
     wb.hidden = !whMode() || (S.tab === 'groups' && S.gby === 'store');
     if (wb.hidden) { wb.innerHTML = ''; return; }
-    let cnt = S.whCount;
-    if (DOOR) { // тек есиклер бөлими саналады
-      cnt = new Map();
-      for (const it of S.data.items) if (dgOk(it)) { const w = it.store || ''; cnt.set(w, (cnt.get(w) || 0) + 1); }
+    if (DOOR) { // тек главный склад: аты көринеди; табылмаса — таңлаў
+      wb.innerHTML = S.wh ? `<p class="mwl">${ic('box')}<span>${esc(S.wh)}</span></p>`
+        : `<p class="mwl err">${esc(t('mw_none'))}</p><div class="seg" role="group">${S.data.whs.map(w =>
+          `<button type="button" data-wh="${esc(w)}" aria-pressed="false">${esc(w)}<i>${fmt(S.data.items.filter(it => it.store === w && dgOf(it) >= 0).length, 0)}</i></button>`).join('')}</div>`;
+      return;
     }
+    const cnt = S.whCount;
     wb.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${[''].concat(S.data.whs).map(w =>
       `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}">${esc(w || t('wh_all'))}<i>${fmt(cnt.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
     // таңланған склад телефонда көринип турсын
@@ -698,7 +713,7 @@
   /* ---------- категориялар ---------- */
   function renderGroups() {
     const el = $('#v-groups');
-    const opts = whMode() ? S.facets.concat('store') : S.facets;
+    const opts = whMode() && !DOOR ? S.facets.concat('store') : S.facets;
     if (!opts.length) { el.innerHTML = `<div class="info">${t('g_nofacet')}</div>`; return; }
     if (!opts.includes(S.gby)) S.gby = opts[0];
     const gb = S.gby;
@@ -852,7 +867,7 @@
         : `<p class="dl up">${t('d_new')}</p>`;
     }
     const qty = gone ? 0 : it.qty;
-    const per = whMode() ? S.whMap.get(baseKey(it)) || [] : [];
+    const per = whMode() && !DOOR ? S.whMap.get(baseKey(it)) || [] : [];
     const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
       `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
     openDlg(esc(it.name), `
@@ -870,6 +885,8 @@
     const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
     openDlg(t('settings'), `
       ${ibSection()}
+      ${DOOR && whMode() ? `<label class="fld"><span>${t('mw')}</span><select id="mwSel" class="chip">${S.wh ? '' : '<option value="" selected>—</option>'}${S.data.whs.map(w =>
+        `<option value="${esc(w)}" ${w === S.wh ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><small>${t('mw_h')}</small></label>` : ''}
       ${SALE ? ptSection() : `<label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>`}
       <label class="fld"><span>${t('set_low')}</span><span class="inp"><em>≤</em><input type="number" inputmode="decimal" min="0" step="any" id="sLow" value="${cfg.low}"></span><small>${t('set_low_h')}</small></label>
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
@@ -887,7 +904,8 @@
         <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
-    const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel');
+    const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
+    if (mw) mw.addEventListener('change', () => { if (mw.value) { setWh(mw.value); render(); } });
     if (pts) pts.addEventListener('change', () => { ib.ptype = pts.value; ib.at = 0; saveIb(); dlg.close(); sync(true); });
     if (fil) fil.addEventListener('change', () => setFilial(fil.value));
     if (every) every.addEventListener('change', () => { cfg.every = +every.value; SS('every', cfg.every); ib.auto = cfg.every > 0; saveIb(); autoSync(); });
@@ -1315,7 +1333,7 @@
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
-        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => !it.store && dgOf(it) >= 0).length : n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && dgOf(it) >= 0).length : n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
