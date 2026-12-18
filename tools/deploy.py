@@ -5,19 +5,21 @@ ol qaysı fayllar jańa ekenin aytadı, tek solar júklenedi.
   python3 tools/deploy.py --site ATÍ --create  # bul akkauntta sayt joq bolsa, jańasın ashıw
   python3 tools/deploy.py --fetch-videos       # videolar/ joq bolsa, házirgi saytdan júklep alıw
   python3 tools/deploy.py --dry-run            # hesh nárse jibermey, tek tekseriw
+  python3 tools/deploy.py --redirect https://neodoors-uz.github.io/
+                                               # saytta tek jańa mánzilge bagdarlaw qaladı (kredit únemlenedi)
 
 Token: NETLIFY_AUTH_TOKEN ortalıq ózgeriwshisi. Claude bulıt sessiyasında token kerek emes:
 proxy Netlify connector'ınıń tokenin ózi qosadı.
 videolar/ hám neo-doors-katalog.pdf gitte joq: videolardı tools/videos/ skriptleri jasaydı
 (yamasa --fetch-videos), PDF'ti `node tools/pdf.js`.
 """
-import argparse, hashlib, json, os, re, subprocess, sys, time
+import argparse, hashlib, json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'https://api.netlify.com/api/v1'
 INCLUDE = ['index.html', 'css', 'js', 'img', 'videolar', 'neo-doors-katalog.pdf']
-LIVE = 'https://neodoors-katalog.netlify.app'
+LIVE = 'https://neodoors-uz.github.io'
 TOKEN = os.environ.get('NETLIFY_AUTH_TOKEN') or 'x'  # 'x': the cloud proxy swaps in the real token
 
 
@@ -97,22 +99,54 @@ def collect():
     return files
 
 
+def prepare(a):
+    """the catalog's own files, fetching the videos first when asked"""
+    if a.fetch_videos and not os.path.exists(os.path.join(ROOT, 'videolar', 'index.html')):
+        fetch_videos()
+    missing = [x for x in ('videolar', 'neo-doors-katalog.pdf') if not os.path.exists(os.path.join(ROOT, x))]
+    if missing:
+        print('ESKERTIW: joq:', ', '.join(missing), '— olar saytta bolmaydı (videolar: --fetch-videos, PDF: node tools/pdf.js)')
+    files = collect()
+    print('fayllar:', len(files), '·', round(sum(os.path.getsize(v[0]) for v in files.values()) / 1048576, 1), 'MB')
+    return files
+
+
+def redirect_files(url, d):
+    """a site that only forwards every address to url (path and #bet-N kept)"""
+    url = url.rstrip('/') + '/'
+    body = {
+        '_redirects': f'/*  {url}:splat  301!\n',
+        'index.html': ('<!DOCTYPE html><html lang="kaa"><meta charset="utf-8"><title>Neo Doors katalogı</title>'
+                       f'<meta http-equiv="refresh" content="0; url={url}"><link rel="canonical" href="{url}">'
+                       f'<p>Katalog jańa mánzilde: <a href="{url}">{url}</a></p></html>\n'),
+    }
+    files = {}
+    for name, text in body.items():
+        path = os.path.join(d, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        files['/' + name] = (path, hashlib.sha1(text.encode('utf-8')).hexdigest())
+    return files
+
+
 def main():
     ap = argparse.ArgumentParser(description='Katalogtı Netlify\'ge shıǵarıw')
     ap.add_argument('--site', default='neodoors-katalog', help='Netlify saytınıń atı (default: neodoors-katalog)')
     ap.add_argument('--create', action='store_true', help='sayt bul akkauntta joq bolsa, usı at penen jańasın ashıw')
     ap.add_argument('--fetch-videos', action='store_true', help=f'videolar/ joq bolsa, {LIVE} saytınan júklep alıw')
     ap.add_argument('--dry-run', action='store_true', help='hesh nárse jibermey, tek tekseriw')
+    ap.add_argument('--redirect', metavar='URL', help='saytta tek usı mánzilge baǵdarlaw qaldırıw (barlıq betler 301 penen)')
     a = ap.parse_args()
 
-    if a.fetch_videos and not os.path.exists(os.path.join(ROOT, 'videolar', 'index.html')):
-        fetch_videos()
-    missing = [x for x in ('videolar', 'neo-doors-katalog.pdf') if not os.path.exists(os.path.join(ROOT, x))]
-    if missing:
-        print('ESKERTIW: joq:', ', '.join(missing), '— olar saytta bolmaydı (videolar: --fetch-videos, PDF: node tools/pdf.js)')
-
-    files = collect()
-    print('fayllar:', len(files), '·', round(sum(os.path.getsize(v[0]) for v in files.values()) / 1048576, 1), 'MB')
+    tmp = None
+    if a.redirect:
+        if not a.redirect.startswith('https://'):
+            raise SystemExit('--redirect https:// penen baslanıwı kerek')
+        tmp = tempfile.TemporaryDirectory()
+        files = redirect_files(a.redirect, tmp.name)
+        print('baǵdarlaw:', a.redirect, '·', ', '.join(files))
+    else:
+        files = prepare(a)
 
     site = find_site(a.site)
     if not site:
