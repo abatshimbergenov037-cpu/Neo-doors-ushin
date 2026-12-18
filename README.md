@@ -111,3 +111,21 @@ node tools/videos/katalog.js       # → videolar/neo-doors-katalog.mp4
 - `tools/videos/handles.json` — hár súwrette esik tutqasınıń ornı; jańa model qosılsa, usı jerge de qosıń
 
 Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudnorm, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
+
+## Reklama videosı (telefon videosınan)
+
+Telefonda túsirilgen qısqa videodan Reels / Stories ushın reklama jasaydı (1080×1920, 30 kadr/s):
+
+- videodaǵı adamnıń sózleri alıp taslanadı, ornına `script.json` degi tekst oqıladı; dawıs — Microsoft-tıń qazaq neyron dawısı (`kk-KZ-AigulNeural`), qaraqalpaqsha tekst onıń durıs oqıwı ushın qazaq jazıwına kóshirilgen;
+- subtitr qaraqalpaqsha (kirill): sóz aytılǵan waqıtta sarı reńge kirip sekiredi; sózlerge qarap shıǵatuǵın belgiler (MDF, ólshemler, komplekt, biypul jetkeriw) hám juwmaqlawshı kadr;
+- súwret AI menen 4 ese úlkeytiledi (Real-ESRGAN, ONNX, CPU), jarıǵı hám reńi dúzetiledi, ásten qozǵalıs optical flow menen; astında óz muzıkamız (`music.py`).
+
+```bash
+bash tools/videos/reklama/make.sh VIDEO.mp4   # → videolar/neo-doors-esik-reklama.mp4
+```
+
+- `script.json` — hár sóz jubı: `[subtitrdegi jazılıwı, dawıs qalay oqıydı]`
+- `plan.py` — qaysı kadr, qaysı sahnada, kamera qalay qozǵaladı (usı videoǵa arnalǵan, jańa videoda ózgertiledi)
+- `overlay.js` — subtitr hám animaciyalar, `bg.py` — fon kadrları, `mix.py` — dawıs + muzıka (−14 LUFS)
+
+Dawıs ushın `speech.platform.bing.com` saytına ruqsat kerek. Kerek: ffmpeg, Node + Playwright, Python 3 + numpy, scipy, pyloudnorm, opencv-python-headless, onnx, onnxruntime, edge-tts.
