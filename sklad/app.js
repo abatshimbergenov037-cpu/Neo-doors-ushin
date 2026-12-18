@@ -105,8 +105,13 @@
       sort_price_d: 'Баҳасы: қымбаттан', pr_price: 'Баҳа',
       pt: 'Баҳа түри', pt_h: 'Сатыў баҳасы усы баҳа түри бойынша көрсетиледи.',
       pt_none: 'iBox сатыў баҳа түрин бермеди — сазлаўлардан баҳа түрин таңлаң.',
-      sale_link: 'Сатыўшылар ушын нусқа', sale_link_h: 'Тек товар саны ҳәм сатыў баҳасы көринеди, өзиндик баҳа ҳәм жәми суммалар көринбейди. Бул нусқаға бөлек кириледи.',
+      sale_link: 'Сатыўшылар ушын нусқа', sale_link_h: 'Тек товар саны ҳәм сатыў баҳасы көринеди, өзиндик баҳа ҳәм жәми суммалар көринбейди. Сатыўшы ҳеш нәрсе өзгерте алмайды: бул бетке тек көриў рухсаты бар бөлек iBox аккаунты менен кириледи.',
       ch_none_ib: 'Программа ҳәр күнниң ақырғы жаңалаўын есте сақлайды. Ертеңнен баслап бул жерде кеше менен салыстырғанда не келгени ҳәм не сатылғаны көринеди.',
+      ib_ro: 'Программа iBox-қа ҳеш нәрсе жазбайды ҳәм өзгертпейди — тек оқыйды.',
+      ib_ro_sale: 'Бул бетке тек көриў рухсаты бар iBox аккаунты менен кириледи. Сатыўшы бул жерде де, iBox-та да ҳеш нәрсе өзгерте алмайды.',
+      ib_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады (сатыў, өшириў, баҳа өзгертиў). «Баҳалар» бетине тек көриў рухсаты бар аккаунт пенен кириледи.',
+      ro_how: 'Сатыўшыға iBox-та бөлек пайдаланыўшы ашың ҳәм оған тек «Просмотр» белгиленген роль бериң («Анализ остатков» есабатын көриў жеткиликли).',
+      ro_unk: 'рухсатлар белгисиз',
     },
     ru: {
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -201,8 +206,13 @@
       sort_price_d: 'Цена: дороже', pr_price: 'Цена',
       pt: 'Тип цены', pt_h: 'Цена продажи показывается по этому типу цены.',
       pt_none: 'iBox не вернул тип цены продажи — выберите тип цены в настройках.',
-      sale_link: 'Версия для продавцов', sale_link_h: 'Видны только остатки и цены продажи, себестоимость и суммы скрыты. Вход в эту версию отдельный.',
+      sale_link: 'Версия для продавцов', sale_link_h: 'Видны только остатки и цены продажи, себестоимость и суммы скрыты. Продавец ничего не может изменить: вход только отдельным аккаунтом iBox с правом просмотра.',
       ch_none_ib: 'Программа запоминает последнее обновление каждого дня. Начиная с завтра здесь будет видно, что пришло и что продано по сравнению со вчера.',
+      ib_ro: 'Программа ничего не записывает и не меняет в iBox — только читает.',
+      ib_ro_sale: 'Вход только аккаунтом iBox с правом просмотра. Продавец ничего не может изменить ни здесь, ни в iBox.',
+      ib_e_ro: 'Этот аккаунт может вносить изменения в iBox (продажи, удаление, цены). В «Цены» можно войти только аккаунтом с правом просмотра.',
+      ro_how: 'Создайте продавцу отдельного пользователя в iBox с ролью, где отмечен только «Просмотр» (достаточно отчёта «Анализ остатков»).',
+      ro_unk: 'права не определены',
     },
   };
   if (SALE) for (const l of Object.values(L)) Object.assign(l, { app: l.app_sale, e_title: l.e_title_sale, e_lead: l.e_lead_sale, pr_title: l.pr_title_sale });
@@ -232,6 +242,7 @@
     sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16m0 5v-5h-5"/>',
     plug: '<path d="M9 7V3m6 4V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
     out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   };
   const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -383,11 +394,11 @@
     const when = d && (d.reportDate ? t('rep', { d: d.reportDate }) : d.src === 'iBox' ? t('ib_now', { d: sameDay(d.at, Date.now()) ? hm(d.at) : dt(d.at) }) : dt(d.at));
     $('#sub').textContent = d ? t('sub', { n: fmt(S.base.length, 0), d: when }) : '';
     const bl = $('#btnLoad');
-    const mode = ibOn() ? 'sync' : ibWas() ? 'ib' : 'pick';
-    bl.hidden = !d && mode !== 'ib';
+    const mode = ibOn() ? 'sync' : ibWas() || SALE ? 'ib' : 'pick';
+    bl.hidden = !d && !ibWas();
     bl.dataset.act = mode;
-    bl.innerHTML = mode === 'sync' ? ic('sync') + `<span>${t('load')}</span>` : mode === 'ib' ? ic('plug') + `<span>${t('ib_relogin')}</span>` : ic('up') + `<span>${t('load')}</span>`;
-    bl.title = mode === 'sync' ? t('ib_upd') : mode === 'ib' ? t('ib_e_auth') : t('e_pick');
+    bl.innerHTML = mode === 'sync' ? ic('sync') + `<span>${t('load')}</span>` : mode === 'ib' ? ic('plug') + `<span>${t(ibWas() ? 'ib_relogin' : 'ib_enter')}</span>` : ic('up') + `<span>${t('load')}</span>`;
+    bl.title = mode === 'sync' ? t('ib_upd') : mode === 'ib' ? (ib.err || t(ibWas() ? 'ib_e_auth' : 'ib_connect')) : t('e_pick');
     $('#btnSet').innerHTML = ic('gear');
     $('#btnSet').setAttribute('aria-label', t('settings'));
     $('#btnSet').title = t('settings');
@@ -445,14 +456,15 @@
           ? `<button class="btn red big" data-act="sync">${ic('sync')}<span>${t('ib_upd')}</span></button>`
           : `<button class="btn red big" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button>`}</div>
         <p class="soft ibl">${t('ib_lead')}</p>`}
-        <details class="alt" ${FRAMED ? 'open' : ''}><summary>${t('ib_or')}</summary>
+        ${SALE ? '' : `<details class="alt" ${FRAMED ? 'open' : ''}><summary>${t('ib_or')}</summary>
         <ol class="steps">${[1, 2, 3, 4].map(i => `<li>${t('e_s' + i)}</li>`).join('')}</ol>
         <div class="acts">
           <button class="btn ${FRAMED ? 'red ' : ''}big" data-act="pick">${ic('file')}<span>${t('e_pick')}</span></button>
           <button class="btn big" data-act="paste">${ic('paste')}<span>${t('e_paste')}</span></button>
         </div>
-        <p class="fmt">${t('e_formats')}</p></details>
+        <p class="fmt">${t('e_formats')}</p></details>`}
         <p class="priv">${ic('lock')}<span>${t('e_priv')}</span></p>
+        ${FRAMED ? '' : `<p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>`}
       </div>`;
   }
 
@@ -800,7 +812,7 @@
   function ibSection() {
     if (FRAMED) return `<div class="fld"><span>iBox</span><small>${t('ib_framed')}</small></div>`;
     if (!ib.token && !ib.user) {
-      return `<div class="fld"><span>iBox</span><small>${t('ib_off')}</small>
+      return `<div class="fld"><span>iBox</span><small>${t('ib_off')}</small>${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
         <div class="acts"><button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button></div></div>`;
     }
     const fils = ib.filials || [];
@@ -811,11 +823,12 @@
       <dl class="kv sm"><dt>${t('ib_user')}</dt><dd>${esc(ib.user || ib.login || '')}</dd>${filRow}
         <dt>${t('ib_last')}</dt><dd>${ib.at ? dt(ib.at) : '—'}</dd></dl>
       ${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
+      <p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
       ${ib.token ? `<label class="chk"><input type="checkbox" id="ibAuto" ${ib.auto !== false ? 'checked' : ''}><span>${t('ib_auto')}</span></label>` : ''}
       <div class="acts">${ib.token
         ? `<button type="button" class="btn red" data-act="sync">${ic('sync')}<span>${t('ib_sync')}</span></button>`
         : `<button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_relogin')}</span></button>`}
-        <button type="button" class="btn" data-act="pick">${ic('file')}<span>${t('ib_file')}</span></button>
+        ${SALE ? '' : `<button type="button" class="btn" data-act="pick">${ic('file')}<span>${t('ib_file')}</span></button>`}
         <button type="button" class="btn" data-act="ibout">${ic('out')}<span>${t('ib_out')}</span></button></div></div>`;
   }
 
@@ -848,7 +861,7 @@
   }
 
   async function importFile(file) {
-    if (!file) return;
+    if (!file || SALE) return;
     toast(t('busy'), '', 0);
     try {
       const u8 = new Uint8Array(await file.arrayBuffer());
@@ -856,6 +869,7 @@
     } catch (e) { fail(e); }
   }
   async function handlePaste(cd, plain) {
+    if (SALE) return;
     try {
       const html = cd ? cd.getData('text/html') : '';
       const text = cd ? cd.getData('text/plain') : plain;
@@ -933,13 +947,17 @@
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   const hm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
+  // Программа iBox-қа ҳеш нәрсе жазбайды: тек кириў (POST user/login) ҳәм усы оқыў сораўлары (GET)
+  const IB_READ = new Set(['user/info', 'user/logout', REPORT, 'core/directory']);
   async function api(path, o = {}) {
+    const post = path === 'user/login';
+    if (!post && (o.body || !IB_READ.has(path))) throw new Error('iBox: тек оқыў — ' + path);
     const url = new URL(`https://${o.host || ib.host || DEF_HOST}/api/${path}`);
     for (const [k, v] of Object.entries(o.params || {})) {
       if (v !== undefined && v !== null) url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
     }
     const headers = { Accept: 'application/json' };
-    if (o.body) headers['Content-Type'] = 'application/json';
+    if (post) headers['Content-Type'] = 'application/json';
     const tok = o.token !== undefined ? o.token : ib.token;
     if (tok) headers.Authorization = 'Bearer ' + tok;
     const fil = o.filial !== undefined ? o.filial : ib.filial;
@@ -949,7 +967,7 @@
     let res, data = null;
     try {
       res = await fetch(url, {
-        method: o.body ? 'POST' : 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined,
+        method: post ? 'POST' : 'GET', headers, body: post ? JSON.stringify(o.body || {}) : undefined,
         signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
       });
       data = await res.json().catch(() => null);
@@ -967,6 +985,7 @@
   function ibMsg(e) {
     const c = e && e.ib;
     if (!c) return t('ib_e_shape');
+    if (c === 'ro') return `${t('ib_e_ro')} ${t('ro_how')} (${e.info})`;
     let m = t('ib_e_' + c, { s: e.status || '' });
     if (e.info && (c === 'http' || c === 'shape' || (c === 'login' && !/incorrect login/i.test(e.info)))) m += ' ' + e.info;
     return m;
@@ -983,15 +1002,37 @@
       def: info.default_filial_id,
       cur: P.curOf(g.base_currency) || P.curOf(g.main_currency) || P.curOf(c.default_currency) || '',
       spt: c.default_sale_price_type && typeof c.default_sale_price_type === 'object' ? c.default_sale_price_type.id : c.default_sale_price_type,
+      w: writePerms(info),
     };
   }
 
-  function openConnect(msg) {
+  // «Баҳалар» бети тек көриў рухсаты бар аккаунтты қабыл етеди.
+  // iBox рухсатлары user/info → access ичинде: {"document.order.list": 1, "document.order.create": 1, "report.days-in-stock": 1, ...}
+  // Тек көриўге тийисли атлардан басқа ҳәр бир рухсат (create, edit, delete, set-status…) — жазыў деп есапланады.
+  const RO_LAST = new Set(['list', 'view', 'index', 'show', 'detail', 'details', 'info', 'get', 'history', 'price-history',
+    'product-movement', 'average-cost', 'deleted', 'download', 'debtors', 'by-month', 'creditors', 'act', 'with-bar-code',
+    'price', 'export', 'print', 'stock', 'dont-use-custom-price']);
+  const RO_KEYS = new Set(['home', 'dashboard', 'profile.list']);
+  function writePerms(info) {
+    const u = info.user || {};
+    if (u.is_superadmin && u.is_superadmin !== '0') return ['superadmin'];
+    const a = info.access;
+    let names;
+    if (Array.isArray(a)) names = a.map(x => (typeof x === 'string' ? x : x && (x.name || x.key || x.slug))).filter(x => typeof x === 'string');
+    else if (a && typeof a === 'object') names = Object.keys(a).filter(k => a[k] && a[k] !== '0' && a[k] !== 'false');
+    else return null; // белгисиз — қабыл етпеймиз
+    return names.filter(n => !RO_KEYS.has(n) && !/^report\./.test(n) && !RO_LAST.has(n.split('.').pop()));
+  }
+  const roErr = w => ibErr('ro', 0, w === null ? t('ro_unk') : w.slice(0, 4).join(', ') + (w.length > 4 ? ` +${w.length - 4}` : ''));
+  const roOk = w => Array.isArray(w) && !w.length;
+
+  function openConnect(msg = (!ib.token && ib.ro) || '') {
     if (FRAMED) return;
     const host = ib.host || DEF_HOST;
     openDlg(t('ib_connect'), `
       <form id="ibf" class="ibf" autocomplete="on" novalidate>
         <p class="soft">${t('ib_lead')}</p>
+        <p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
         <label class="fld"><span>${t('ib_login')}</span><span class="inp"><input id="ibLogin" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}" value="${esc(ib.login || '')}"></span></label>
         <label class="fld"><span>${t('ib_pass')}</span><span class="inp"><input id="ibPass" name="password" type="password" autocomplete="current-password"></span></label>
         <details ${host !== DEF_HOST ? 'open' : ''}><summary>${t('ib_host')}: ${esc(host)}</summary>
@@ -1028,6 +1069,10 @@
       const token = r && (r.token || (r.data && r.data.token));
       if (!token || typeof token !== 'string') throw ibErr('login');
       const inf = await loadInfo({ host, token, filial: '' });
+      if (SALE && !roOk(inf.w)) {
+        api('user/logout', { host, token, filial: '' }).catch(() => {});
+        throw roErr(inf.w);
+      }
       const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
       ib = {
         host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
@@ -1082,7 +1127,14 @@
     if (manual) toast(esc(t('ib_busy')), '', 0);
     syncing = (async () => {
       try {
-        if (!ib.cur && !infoTried) {
+        if (SALE) {
+          // ҳәр жаңалаўда тексеремиз: аккаунтқа кейин жазыў рухсаты берилсе де бет жабылады
+          const inf = await loadInfo();
+          if (!roOk(inf.w)) throw roErr(inf.w);
+          if (inf.cur) ib.cur = inf.cur;
+          if (inf.user) ib.user = inf.user;
+          if (inf.filials.length) ib.filials = inf.filials;
+        } else if (!ib.cur && !infoTried) {
           infoTried = true;
           try {
             const inf = await loadInfo();
@@ -1199,6 +1251,15 @@
       toast(`${esc(t('ib_e_auth'))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
       return;
     }
+    if (e && e.ib === 'ro') { // жазыў рухсаты бар аккаунт — шығарамыз
+      const tok = ib.token;
+      ib.token = '';
+      ib.err = ib.ro = ibMsg(e);
+      saveIb();
+      if (tok) api('user/logout', { token: tok }).catch(() => {});
+      toast(`${esc(t('ib_e_ro'))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
+      return;
+    }
     if (!manual && e && (e.ib === 'net' || e.ib === 'timeout') && !navigator.onLine) return;
     ib.err = ibMsg(e);
     saveIb();
@@ -1294,8 +1355,9 @@
   }
 
   /* ---------- ўақыялар ---------- */
-  const fileIn = $('#file');
-  fileIn.addEventListener('change', () => { const f = fileIn.files[0]; fileIn.value = ''; importFile(f); });
+  // «Баҳалар» бетинде файл жүклеў жоқ — мағлыўмат тек iBox-тан
+  const fileIn = SALE ? null : $('#file');
+  if (fileIn) fileIn.addEventListener('change', () => { const f = fileIn.files[0]; fileIn.value = ''; importFile(f); });
   $('#btnSet').addEventListener('click', openSettings);
 
   let qT;
@@ -1351,13 +1413,13 @@
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
     if (el.id === 'btnInst') { if (installEvt) doInstall(); else openPhone(); return; }
     switch (d.act) {
-      case 'pick': fileIn.click(); break;
+      case 'pick': if (fileIn) fileIn.click(); break;
       case 'phone': openPhone(); break;
       case 'inst': doInstall(); break;
       case 'ib': toastEl.className = ''; openConnect(); break;
       case 'sync': if (dlg.open) dlg.close(); sync(true); break;
       case 'ibout': logout(); break;
-      case 'paste': openPaste(); break;
+      case 'paste': if (!SALE) openPaste(); break;
       case 'close': dlg.close(); break;
       case 'csv': openExport(); break;
       case 'tsv': copyTsv(); break;
@@ -1381,7 +1443,7 @@
   });
 
   // iBox-тан көширилген кестени бетке тиккелей қойыў
-  document.addEventListener('paste', e => {
+  if (!SALE) document.addEventListener('paste', e => {
     if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.target.isContentEditable) return;
     const cd = e.clipboardData;
     if (!cd) return;
@@ -1394,10 +1456,10 @@
   const drop = $('#drop');
   let dragN = 0;
   const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-  addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragN++; drop.firstElementChild.innerHTML = ic('up') + `<span>${t('drop')}</span>`; drop.hidden = false; });
-  addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; drop.hidden = true; } });
-  addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-  addEventListener('drop', e => {
+  if (!SALE) addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragN++; drop.firstElementChild.innerHTML = ic('up') + `<span>${t('drop')}</span>`; drop.hidden = false; });
+  if (!SALE) addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; drop.hidden = true; } });
+  if (!SALE) addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  if (!SALE) addEventListener('drop', e => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     dragN = 0; drop.hidden = true;
