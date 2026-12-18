@@ -134,6 +134,8 @@ button.h:hover{color:var(--ink)}
 .d.lowb{background:var(--lowb);color:var(--low)}
 .c-qty .d{display:block;width:max-content;margin:3px 0 0 auto}
 .none{padding:36px 16px;text-align:center;color:var(--soft)}
+.none .whpick{justify-content:center;margin-top:12px}
+.none .whpick i{font-style:normal;color:var(--faint);font-size:12.5px;margin-left:4px}
 .lnk{border:0;background:none;color:var(--red);font-weight:600;padding:4px;text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- бос бет ---------- */
