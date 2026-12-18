@@ -122,6 +122,8 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 - **iBox-qa jalǵaw** — iBox logini hám parolı menen bir ret kiriledi, sońınan tovarlar iBox-tan ózi alınadı: programma ashılǵanda hám ashıq turǵanda hár 5 minutta jańalanadı (sazlawlarda óshiriw múmkin). Parol saqlanbaydı, brauzerde tek kiriw belgisi (token) saqlanadı; birneshe filial bolsa, filial tańlanadı. «Ózgerisler» bul jaǵdayda búgingi qaldıqtı aldınǵı kúnniń aqırǵı jańalawı menen salıstıradı. Birneshe sklad bolsa, esabat hár sklad ushın da bólek alınadı: joqarıda «Barlıq skladlar / Sklad 1 / Sklad 2 …» tańlawı shıǵadı, tovar aynasında «Skladlar boyınsha» bólistiriw kórinedi, «Kategoriyalar» betinde «Sklad» boyınsha toparlawǵa boladı.
 - **Fayl** — iBox-tan Excel (.xlsx) yamasa CSV etip júklep alınǵan fayl (yamasa iBox betinen kóshirilgen keste).
 
+**Satıwshılar ushın nusqa** — `sklad/satiw.html` («Bahalar»): tek tovar sanı hám satıw bahası kórinedi, ózindik baha hám jámi summalar joq. Satıw bahası iBox «Ожидаемая выручка» baǵanasınan alınadı (filial sazlawındaǵı `default_sale_price_type` baha túri boyınsha; sazlawlarda basqa baha túrin tańlawǵa boladı), sanına bólinedi. Bul nusqaǵa bólek kiriledi, maǵlıwmatı bólek saqlanadı (`satiw.` / `neo-satiw`), telefonda ózindik baha saqlanbaydı.
+
 Imkaniyatları:
 
 - Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri

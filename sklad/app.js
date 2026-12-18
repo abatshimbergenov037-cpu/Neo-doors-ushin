@@ -4,6 +4,9 @@
   const P = window.SkladParse;
   // claude.ai ишинде (iframe) файл жүклеп алыў ҳәм басып шығарыў ислемейди
   const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  // satiw.html: сатыўшылар ушын нусқа — тек саны ҳәм сатыў баҳасы; кириўи ҳәм мағлыўматы бөлек сақланады
+  const SALE = document.documentElement.dataset.mode === 'sale';
+  const NS = SALE ? 'satiw.' : 'sklad.';
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -88,6 +91,12 @@
       ib_e_empty: 'iBox-тан бирде-бир товар келмеди.',
       ib_e_host: 'Адрес «атыңыз.ibox.io» түринде болыўы керек.',
       wh_all: 'Барлық складлар', wh_by: 'Складлар бойынша',
+      app_sale: 'Баҳалар', e_title_sale: 'Товарлар ҳәм баҳалар', pr_title_sale: 'Товарлар ҳәм баҳалар',
+      e_lead_sale: 'Складтағы товарлардың саны ҳәм сатыў баҳасы: излеў, категория ҳәм склад бойынша таңлаў.',
+      sort_price_d: 'Баҳасы: қымбаттан', pr_price: 'Баҳа',
+      pt: 'Баҳа түри', pt_h: 'Сатыў баҳасы усы баҳа түри бойынша көрсетиледи.',
+      pt_none: 'iBox сатыў баҳа түрин бермеди — сазлаўлардан баҳа түрин таңлаң.',
+      sale_link: 'Сатыўшылар ушын нусқа', sale_link_h: 'Тек товар саны ҳәм сатыў баҳасы көринеди, өзиндик баҳа ҳәм жәми суммалар көринбейди. Бул нусқаға бөлек кириледи.',
       ch_none_ib: 'Программа ҳәр күнниң ақырғы жаңалаўын есте сақлайды. Ертеңнен баслап бул жерде кеше менен салыстырғанда не келгени ҳәм не сатылғаны көринеди.',
     },
     ru: {
@@ -169,11 +178,18 @@
       ib_e_empty: 'Из iBox не пришло ни одного товара.',
       ib_e_host: 'Адрес должен быть вида «имя.ibox.io».',
       wh_all: 'Все склады', wh_by: 'По складам',
+      app_sale: 'Цены', e_title_sale: 'Товары и цены', pr_title_sale: 'Товары и цены',
+      e_lead_sale: 'Остатки товаров и цены продажи: поиск, выбор по категориям и складам.',
+      sort_price_d: 'Цена: дороже', pr_price: 'Цена',
+      pt: 'Тип цены', pt_h: 'Цена продажи показывается по этому типу цены.',
+      pt_none: 'iBox не вернул тип цены продажи — выберите тип цены в настройках.',
+      sale_link: 'Версия для продавцов', sale_link_h: 'Видны только остатки и цены продажи, себестоимость и суммы скрыты. Вход в эту версию отдельный.',
       ch_none_ib: 'Программа запоминает последнее обновление каждого дня. Начиная с завтра здесь будет видно, что пришло и что продано по сравнению со вчера.',
     },
   };
-  const LS = (k, d) => { try { const v = localStorage.getItem('sklad.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
-  const SS = (k, v) => { try { localStorage.setItem('sklad.' + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
+  if (SALE) for (const l of Object.values(L)) Object.assign(l, { app: l.app_sale, e_title: l.e_title_sale, e_lead: l.e_lead_sale, pr_title: l.pr_title_sale });
+  const LS = (k, d) => { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const SS = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
   const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3) };
   const t = (k, v) => {
     let s = L[cfg.lang][k] !== undefined ? L[cfg.lang][k] : (L.kk[k] !== undefined ? L.kk[k] : k);
@@ -205,7 +221,7 @@
   const DB = (() => {
     let p;
     const open = () => p || (p = new Promise((ok, no) => {
-      const r = indexedDB.open('neo-sklad', 1);
+      const r = indexedDB.open(SALE ? 'neo-satiw' : 'neo-sklad', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
       r.onsuccess = () => ok(r.result);
       r.onerror = () => no(r.error);
@@ -225,7 +241,7 @@
 
   /* ---------- ҳалат ---------- */
   const FACETS = ['cat', 'group', 'brand', 'store'];
-  const MONEYF = ['cost', 'avg', 'revenue', 'price'];
+  const MONEYF = SALE ? ['price'] : ['cost', 'avg', 'revenue', 'price'];
   const NONE = '\u2205';
   const S = {
     data: null, prev: null, prevMap: null, facets: [], money: [],
@@ -273,8 +289,8 @@
     return s;
   };
   const addM = (acc, m, k = 1) => { for (const c in m || {}) acc[c] = (acc[c] || 0) + m[c] * k; return acc; };
-  const costOf = it => it.cost || (it.avg && addM({}, it.avg, it.qty)) || null;
-  const revOf = it => it.revenue || (it.price && addM({}, it.price, it.qty)) || null;
+  const costOf = it => (SALE ? null : it.cost || (it.avg && addM({}, it.avg, it.qty)) || null);
+  const revOf = it => (SALE ? null : it.revenue || (it.price && addM({}, it.price, it.qty)) || null);
   const r3 = x => Math.round(x * 1000) / 1000;
   const pad = n => String(n).padStart(2, '0');
   const dt = ms => { const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -335,6 +351,7 @@
     qty_a: (a, b) => a.qty - b.qty || coll.compare(a.name, b.name),
     cost: (a, b) => toUSD(costOf(b)) - toUSD(costOf(a)),
     rev: (a, b) => toUSD(revOf(b)) - toUSD(revOf(a)),
+    price_d: (a, b) => toUSD(b.price) - toUSD(a.price) || coll.compare(a.name, b.name),
     delta: (a, b) => Math.abs(b._new ? b.qty : b._d || 0) - Math.abs(a._new ? a.qty : a._d || 0) || coll.compare(a.name, b.name),
   };
   const anyFilter = () => !!(S.q.trim() || S.st !== 'all' || S.facets.some(f => S.f[f]));
@@ -421,7 +438,7 @@
   /* ---------- товарлар ---------- */
   function buildBar() {
     const st = ['all', 'ok', 'low', 'out'].concat(S.prev ? ['chg'] : []);
-    const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? ['cost', 'rev'] : [], S.prev ? ['delta'] : []);
+    const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? (SALE ? ['price_d'] : ['cost', 'rev']) : [], S.prev ? ['delta'] : []);
     $('#bar').innerHTML = `
       <label class="srch">${ic('search')}
         <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
@@ -507,7 +524,7 @@
       const cur = S.sort === key || (key === 'qty_d' && S.sort === 'qty_a');
       return `<button type="button" class="h ${cls} ${cur ? 'cur' : ''}" data-sort="${key}">${label}${cur ? (S.sort === 'qty_a' ? ' ↑' : ' ↓') : ''}</button>`;
     };
-    const sortKey = { cost: 'cost', revenue: 'rev' };
+    const sortKey = SALE ? { price: 'price_d' } : { cost: 'cost', revenue: 'rev' };
     return `<div class="lh">${sh('name', t('f_name'))}${sh('qty_d', t('f_qty'), 'r')}` +
       S.money.map(f => (sortKey[f] ? sh(sortKey[f], t('s_' + f), 'r') : `<span class="h r">${t('s_' + f)}</span>`)).join('') +
       S.facets.map(f => `<span class="h">${t('f_' + f)}</span>`).join('') + '</div>';
@@ -685,7 +702,7 @@
     const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
     openDlg(t('settings'), `
       ${ibSection()}
-      <label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>
+      ${SALE ? ptSection() : `<label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>`}
       <label class="fld"><span>${t('set_low')}</span><span class="inp"><em>≤</em><input type="number" inputmode="decimal" min="0" step="any" id="sLow" value="${cfg.low}"></span><small>${t('set_low_h')}</small></label>
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
         <button type="button" data-lang="kk" aria-pressed="${cfg.lang === 'kk'}">Қарақалпақша</button>
@@ -696,13 +713,26 @@
         <details><summary>${t('set_cols')} (${Object.keys(d.cols).length})</summary><ul class="cols">${colsList}</ul>
         ${d.extraCols && d.extraCols.length ? `<p class="soft">${t('set_extra')}: ${d.extraCols.map(esc).join(', ')}</p>` : ''}</details>
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
+      ${SALE || FRAMED ? '' : `<div class="fld"><span>${t('sale_link')}</span><small>${t('sale_link_h')}</small>
+        <a class="lnkbox" href="satiw.html" target="_blank" rel="noopener">${esc(new URL('satiw.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
-    const fil = $('#ibFil'), auto = $('#ibAuto');
+    const fil = $('#ibFil'), auto = $('#ibAuto'), pts = $('#ptSel');
+    if (pts) pts.addEventListener('change', () => { ib.ptype = pts.value; ib.at = 0; saveIb(); dlg.close(); sync(true); });
     if (fil) fil.addEventListener('change', () => setFilial(fil.value));
     if (auto) auto.addEventListener('change', () => { ib.auto = auto.checked; saveIb(); });
-    $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
+    if ($('#sRate')) $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
     $('#sLow').addEventListener('input', e => { cfg.low = Math.max(0, +e.target.value || 0); SS('low', cfg.low); if (S.data) render(); });
+  }
+
+  function ptSection() {
+    const list = ib.ptypes || [];
+    if (!ibOn() || (!list.length && !ib.noPrice)) return '';
+    const cur = String(ib.ptype ?? '');
+    return `<div class="fld"><span>${t('pt')}</span>
+      ${list.length ? `<select id="ptSel" class="chip">${cur && list.some(x => String(x.id) === cur) ? '' : '<option value="" selected>—</option>'}${list.map(x =>
+        `<option value="${esc(x.id)}" ${String(x.id) === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+      ${ib.noPrice ? `<p class="ferr">${t('pt_none')}</p>` : `<small>${t('pt_h')}${ib.ptName ? ` (${esc(ib.ptName)})` : ''}</small>`}</div>`;
   }
 
   function ibSection() {
@@ -775,6 +805,29 @@
     at: d.at, src: d.src, filial: d.filial, reportDate: d.reportDate, whs: d.whs,
     items: d.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
   });
+  // сатыў нусқасы: өзиндик баҳа сақланбайды. Сатыў баҳасы = «Ожидаемая выручка» (сатыў баҳа түри бойынша) / саны
+  function toSale(items, derive = true) {
+    const pm = new Map();
+    if (derive) {
+      for (const it of items) {
+        if (!it.revenue || !(it.qty > 0)) continue;
+        const b = baseKey(it);
+        if (pm.has(b)) continue;
+        const p = {};
+        for (const c in it.revenue) p[c] = Math.round(it.revenue[c] / it.qty * 10000) / 10000;
+        pm.set(b, p);
+      }
+    }
+    return items.map(it => {
+      const o = { k: it.k, name: it.name, qty: it.qty };
+      for (const f of ['sku', 'barcode', 'unit', 'cat', 'group', 'brand', 'store']) if (it[f]) o[f] = it[f];
+      const p = it.price || pm.get(baseKey(it));
+      if (p) o.price = p;
+      return o;
+    });
+  }
+  const saleCols = cols => Object.fromEntries(Object.entries(cols || {}).filter(([f]) => !['cost', 'avg', 'revenue'].includes(f)));
+
   function resetView() {
     S.q = ''; S.st = 'all'; S.chf = 'all'; S.barFor = '';
     for (const f of FACETS) S.f[f] = '';
@@ -782,7 +835,13 @@
   }
   async function accept(rows, src) {
     const r = P.toItems(rows);
-    const snap = { items: r.items, cols: r.cols, extraCols: r.extraCols, reportDate: r.reportDate, src, at: Date.now() };
+    if (SALE) {
+      const rc = r.cols;
+      r.items = toSale(r.items);
+      r.cols = saleCols(rc);
+      if (!r.cols.price && r.items.some(i => i.price)) r.cols.price = rc.revenue || 'price';
+    }
+    const snap = { items: r.items, cols: r.cols, extraCols: SALE ? [] : r.extraCols, reportDate: r.reportDate, src, at: Date.now() };
     const prev = S.data ? compact(S.data) : null;
     try {
       await DB.put('cur', snap);
@@ -861,6 +920,7 @@
       filials: (Array.isArray(info.filials) ? info.filials : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: String(f.name || f.id) })),
       def: info.default_filial_id,
       cur: P.curOf(g.base_currency) || P.curOf(g.main_currency) || P.curOf(c.default_currency) || '',
+      spt: c.default_sale_price_type && typeof c.default_sale_price_type === 'object' ? c.default_sale_price_type.id : c.default_sale_price_type,
     };
   }
 
@@ -911,6 +971,7 @@
         host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
         filial: def ? def.id : '', filialName: def ? def.name : '', auto: ib.auto !== false, at: 0,
       };
+      if (inf.spt !== undefined && inf.spt !== null && inf.spt !== '') ib.ptype = inf.spt;
       saveIb();
       if (inf.filials.length > 1) { pickFilial(); return; }
       dlg.close();
@@ -970,6 +1031,7 @@
         }
         const rows = await fetchReport({});
         if (!rows.length) throw ibErr('empty');
+        const pt = lastPT;
         let cur = ib.cur || '';
         let r = P.fromIbox(rows, cur);
         if (!cur) { // тийкарғы валюта белгисиз болса — ең көп ушырасатуғынын аламыз
@@ -999,9 +1061,23 @@
           } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox склад есабаты', e); whs = null; }
           if (whs && !whs.length) whs = null;
         }
+        let noPrice = false;
+        if (SALE) {
+          // price_type: null — iBox «ақырғы келиў баҳасы» бойынша санаған (бул өзиндик баҳа), оны көрсетпеймиз
+          noPrice = pt === null;
+          r.items = toSale(r.items, !noPrice);
+          r.cols = saleCols(r.cols);
+          if (r.items.some(i => i.price)) r.cols.price = 'expected_income / quantity';
+          if (manual || !ib.ptypes || Date.now() - (ib.ptypesAt || 0) > 6 * 3600 * 1000) {
+            try { ib.ptypes = await loadPriceTypes(); ib.ptypesAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox баҳа түрлери', e); }
+          }
+          ib.ptName = pt && typeof pt === 'object' ? String(pt.name || '') : '';
+          ib.noPrice = noPrice;
+        }
         ib.at = Date.now(); ib.err = '';
         saveIb();
         await applyIbox(r, whs);
+        if (noPrice) { toast(esc(t('pt_none')), 'err', 8000); manual = false; }
         if (manual) toast(esc(t('ib_ok', { n: fmt(n, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
@@ -1013,9 +1089,12 @@
   }
 
   const pickRows = x => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : x && x.data && Array.isArray(x.data.data) ? x.data.data : null);
+  let lastPT;
   async function fetchReport(filters) {
     const params = { desc: 1, filters };
+    if (SALE && ib.ptype !== undefined && ib.ptype !== null && ib.ptype !== '') params.price_type_id = ib.ptype;
     const res = await api(REPORT, { params });
+    lastPT = res && typeof res === 'object' && 'price_type' in res ? res.price_type : undefined;
     if (res && res.error) throw ibErr('http', 0, typeof res.error === 'string' ? res.error : '');
     let rows = pickRows(res);
     if (!rows) throw ibErr('shape', 0, res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res);
@@ -1029,6 +1108,11 @@
       }
     }
     return rows;
+  }
+  // сатыўда қолланылатуғын баҳа түрлери
+  async function loadPriceTypes() {
+    const res = await api('core/directory', { params: { data: 'product_price_type', use_in_sale: 1, per_page: 100, page: 1 } });
+    return (pickRows(res) || []).filter(x => x && x.id != null).map(x => ({ id: x.id, name: String(x.name || x.id) }));
   }
   // складлар дизими — iBox-тағы склад таңлаў қутысы сыяқлы
   async function loadWarehouses() {
@@ -1142,8 +1226,8 @@
     const f = [S.wh, S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
-      <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th><th>${t('pr_count')}</th></tr></thead>
-      <tbody>${S.view.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.sku)}</td>${S.facets.includes('cat') ? `<td>${esc(it.cat)}</td>` : ''}<td class="r">${fmt(it.qty, 3)} ${esc(it.unit)}</td><td></td></tr>`).join('')}</tbody></table>`;
+      <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
+      <tbody>${S.view.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.sku)}</td>${S.facets.includes('cat') ? `<td>${esc(it.cat)}</td>` : ''}<td class="r">${fmt(it.qty, 3)} ${esc(it.unit)}</td>${SALE ? `<td class="r">${it.price ? moneyText(it.price) : ''}</td>` : ''}<td></td></tr>`).join('')}</tbody></table>`;
     window.print();
   }
 
