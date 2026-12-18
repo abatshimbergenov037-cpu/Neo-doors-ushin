@@ -404,8 +404,10 @@
     lamCache.set(raw, v);
     return v;
   }
-  /* ---------- фирма ҳәм өлшем түймелери: «Ламинат» — ЛАМИНАТ ишинде, «Есиклер» — ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ ишинде ---------- */
-  const subOn = () => DOOR && (LAM ? S.dg === '0' : S.dg === '0' || S.dg === '1');
+  /* ---------- фирма ҳәм өлшем түймелери: «Ламинат» — ЛАМИНАТ ишинде; «Есиклер» — фирма: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ,
+     КОРОБКА, НАЛИЧНИК ишинде, өлшем: тек ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ ишинде ---------- */
+  const SUB_DG = LAM ? ['0'] : ['0', '1', '4', '5'];
+  const subOn = () => DOOR && SUB_DG.includes(S.dg);
   // есиктиң ени (см) атынан: «2000×800», «200х80», «860*2050», «2000/800», «80», «800мм», «70 см». Табылмаса — ''.
   const dwCache = new Map();
   const DW_U = '(?:\\s*(мм|mm|см|cm|sm))?';
@@ -430,9 +432,9 @@
     dwCache.set(key, v);
     return v;
   }
-  // есиклер (ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ): толық өлшем, см, «40х200» сыяқлы — «86×205», «70×200»
-  // («2050х860», «860×2050», «960/2050», «2000х700», «2,05×0,86» де). Атында тек ени болса, бийиклиги қосылады:
-  // МЕЖ-КОМ — 200 («80» → «80×200»), НАРУЖНЫЕ (темир есик) — 205 («860L» → «86×205»).
+  // ДВЕРИ НАРУЖНЫЕ (темир есик): толық өлшем, см, «40х200» сыяқлы — «86×205» («2050х860», «860×2050», «960/2050»,
+  // «2,05×0,86» де); атында тек ени болса, бийиклиги 205 («860L» → «86×205»).
+  // ДВЕРИ МЕЖ-КОМ: өлшем атында қалай жазылған болса, солай — «40х200» → «40×200», «2000х700» → «2000×700», «ПГ 80» → «80».
   const dfCache = new Map();
   function doorFull(it) {
     const raw = String(it.name || ''), g = dgOf(it), key = g + '|' + raw;
@@ -441,30 +443,49 @@
     const low = raw.toLowerCase().replace(/[xх*×\/]/g, '×');
     const mm = (n, u) => (/^(см|cm|sm)$/.test(u || '') || (!u && n < 300) ? n * 10 : n); // см → мм
     const cm = n => String(Math.round(n) / 10); // мм → см
+    // ени 200 см-ге шекем (еки қапталлы «150×240» да); темир есикте бийиклик 206–210 → 205 (бир өлшем)
     const pair = (a, b) => {
-      const w = Math.min(a, b), h = Math.max(a, b);
-      return w >= 400 && w <= 1200 && h >= 1500 && h <= 2600 ? `${cm(w)}×${cm(h)}` : '';
+      const w = Math.min(a, b);
+      let h = Math.max(a, b);
+      if (!(w >= 400 && w <= 2000 && h >= 1500 && h <= 2600)) return '';
+      if (g === 0 && h > 2050 && h <= 2100) h = 2050;
+      return `${cm(w)}×${cm(h)}`;
     };
+    const asIs = x => x.replace(/^[^\d]+/, '').replace(/\s+/g, ' ').replace(/\s*×\s*/g, '×').trim(); // атында жазылғандай
     v = '';
     const m = low.match(DW_PAIR);
-    if (m) v = pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]));
+    if (m && pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]))) v = g === 1 ? asIs(m[0]) : pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]));
     const mt = !v && low.match(DW_PAIR_M);
-    if (mt) v = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000));
-    if (!v) { const w = doorW(it, g === 0 ? 80 : 40); if (w) v = `${w}×${g === 0 ? 205 : 200}`; }
+    if (mt) { const pm = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000)); if (pm) v = g === 1 ? asIs(mt[0]) : pm; }
+    if (!v && g === 1) { // МЕЖ-КОМ: тек ени — атындағы сан (ақырғысы), қалай жазылған болса
+      const cmOf = (n, u) => (/^(мм|mm)$/.test(u || '') || (!u && n >= 400) ? n / 10 : n);
+      for (const x of low.matchAll(DW_ONE)) { const n = cmOf(+x[1], x[2]); if (n >= 40 && n <= 120) v = asIs(x[0]); }
+    }
+    if (!v && g === 0) { const w = doorW(it, 80); if (w) v = `${w}×205`; }
     dfCache.set(key, v);
     return v;
   }
   // фирма: «Ламинат» — атынан (Kronostar, Egger, Eurohome, PRO26+), «Есиклер» — iBox-тағы «Бренд»; жоқ болса — «Басқа фирма»
   const OTHER_B = LAM ? String(LBS.length) : '-';
   const bOf = it => (LAM ? String(lamOf(it).b) : String(it.brand || '').trim() || OTHER_B);
-  const sOf = it => (LAM ? lamOf(it).s : doorFull(it)) || '-'; // «Есиклер»: толық өлшем, см (ени × бийиклиги)
+  const sOf = it => (LAM ? lamOf(it).s : dgOf(it) === 0 || dgOf(it) === 1 ? doorFull(it) : '') || '-'; // «Есиклер»: тек есиклерде
   const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   const lbOrder = keys => (LAM ? LBS.map((_, i) => String(i)) : [...keys].filter(k => k !== OTHER_B).sort(coll.compare)).concat(OTHER_B);
   // өлшемлер тәртиби: «Ламинат» — 7×31 … 8×33, кейин фаскалылары, кейин басқалары; «Есиклер» — ени өсиўи бойынша; ақырында «Басқа»
+  // «Есиклер»: өлшемниң ени ҳәм бийиклиги, см («2000×700» → [70, 200], «800мм» → [80, 0], «0,7×2» → [70, 200])
+  function dimKey(k) {
+    const v = k.split('×').map(x => {
+      const m = x.match(/(\d+(?:[.,]\d+)?)\s*([a-zа-яё]*)/);
+      if (!m) return 0;
+      const n = +m[1].replace(',', '.'), u = m[2];
+      return /^(мм|mm)$/.test(u) ? n / 10 : /^(м|m)$/.test(u) || n < 10 ? n * 100 : !u && n >= 400 ? n / 10 : n;
+    });
+    return v.length > 1 ? [Math.min(...v), Math.max(...v)] : [v[0], 0];
+  }
   function lsOrder(keys) {
-    const kn = k => k.split('×').map(Number); // «Есиклер»: ени, кейин бийиклиги бойынша
-    if (!LAM) return [...keys].filter(k => k !== '-').sort((a, b) => kn(a)[0] - kn(b)[0] || (kn(a)[1] || 0) - (kn(b)[1] || 0)).concat('-');
+    if (!LAM) return [...keys].filter(k => k !== '-').map(k => [k, dimKey(k)])
+      .sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1] || coll.compare(a[0], b[0])).map(x => x[0]).concat('-');
     const fixed = LS_FIX.concat(LS_FIX.map(x => x + ' фаска'));
     const extra = [...keys].filter(k => k !== '-' && !fixed.includes(k)).sort(coll.compare);
     return fixed.concat(extra, '-');
@@ -725,7 +746,7 @@
         lbOrder(bc.keys()).map(k => (LAM && k !== OTHER_B) || bc.get(k) || S.lb === k ? btn('data-lb', k, S.lb === k, bc.get(k) || 0, lbName(k)) : '').join('') + '</div>';
     }
     const sl = cur.filter(it => S.lb === '' || bOf(it) === S.lb);
-    // «Есиклер»: атында ени табылмаса — өлшем түймелери жоқ
+    // «Есиклер»: атында өлшем табылмаса (КОРОБКА, НАЛИЧНИК — ҳәмме ўақыт) — өлшем түймелери жоқ
     if (!LAM && !sl.some(it => sOf(it) !== '-') && S.ls === '') return h;
     const sc = new Map();
     for (const it of sl) { const k = sOf(it); sc.set(k, (sc.get(k) || 0) + 1); }
