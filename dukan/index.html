@@ -13,6 +13,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shop.css">
+<script>
+// Opened as a Telegram Mini App (bot menu button): Telegram adds #tgWebAppData=... to the address.
+// Only then load Telegram's script, before shop.js; the flag keeps it for reloads inside Telegram.
+try {
+  if (/tgWebApp/.test(location.hash)) sessionStorage.setItem('neo-tg', '1');
+  if (sessionStorage.getItem('neo-tg')) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+} catch (e) {}
+</script>
 </head>
 <body>
 

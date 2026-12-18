@@ -21,6 +21,20 @@
   const tgApp = txt => (/^\+?\d[\d\s-]{8,}$/.test(TG) ? 'tg://resolve?phone=' + TG.replace(/\D/g, '') : 'tg://resolve?domain=' + encodeURIComponent(TG)) + '&text=' + encodeURIComponent(txt);
   // phones: open Telegram in this tab — in-app browsers (Instagram, Telegram, Facebook) drop new windows
   const touch = matchMedia('(pointer: coarse)').matches;
+
+  /* ---------------- inside Telegram (Mini App from the bot's menu button) ---------------- */
+  const twa = (() => { const w = window.Telegram && window.Telegram.WebApp; return w && (w.initData || (w.platform && w.platform !== 'unknown')) ? w : null; })();
+  if (/tgWebApp/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/');
+  if (twa) {
+    document.documentElement.classList.add('in-tg');
+    try { twa.ready(); twa.expand(); } catch (e) { /* old Telegram */ }
+    try { twa.setHeaderColor('#ffffff'); twa.setBackgroundColor('#ffffff'); } catch (e) { /* old Telegram */ }
+  }
+  const tgUser = () => { const u = twa && twa.initDataUnsafe && twa.initDataUnsafe.user; return u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : ''; };
+  const openTg = url => { // t.me links: Telegram opens them itself, the Mini App stays
+    if (twa && /^https:\/\/t\.me\//.test(url)) { try { twa.openTelegramLink(url); return true; } catch (e) { /* fall through */ } }
+    return false;
+  };
   const ENDPOINT = C.endpoint || '/.netlify/functions/order';
   let bot = null; // true once the server says it sends orders to Telegram by itself (TG_TOKEN + TG_CHAT set)
   const checkBot = () => bot !== null ? Promise.resolve(bot)
@@ -379,7 +393,7 @@
         <div class="cartg">
           <form class="co" id="coForm" novalidate>
             <fieldset class="box"><legend>Alıwshı</legend>
-              <label class="fld"><span>Atıńız</span><input name="name" autocomplete="name" maxlength="60" placeholder="Atıńız hám familiyańız" value="${esc(me.name || '')}"><em class="err">Atıńızdı jazıń</em></label>
+              <label class="fld"><span>Atıńız</span><input name="name" autocomplete="name" maxlength="60" placeholder="Atıńız hám familiyańız" value="${esc(me.name || tgUser())}"><em class="err">Atıńızdı jazıń</em></label>
               <label class="fld"><span>Telefon nomeri</span><span class="tel"><i>+998</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="90 123 45 67" value="${esc(fmtPhone(me.phone || ''))}"></span><em class="err">Nomerdi tolıq jazıń: 9 san</em></label>
             </fieldset>
             <fieldset class="box"><legend>Alıw usılı</legend>
@@ -477,6 +491,7 @@
       // the order page goes into history first, so Back from Telegram lands on it
       history.pushState(null, '', '#/raxmet/' + id);
       render();
+      if (openTg(url)) return;
       if (touch) { location.href = url; return; } // same tab, still inside the tap
       const w = window.open(url, '_blank');
       if (w) { try { w.opener = null; } catch (err) { /* ignore */ } } else location.href = url;
@@ -534,7 +549,7 @@
             </ol>
             <div class="acts col">
               <a class="btn tg" href="${esc(last.url)}" ${touch ? '' : 'target="_blank" rel="noopener"'}>${IC.tg}Telegramda ashıw</a>
-              <a class="btn line" href="${esc(tgApp(last.txt || ''))}">${IC.tg}Telegram qosımshasında ashıw</a>
+              <a class="btn line tgapp" href="${esc(tgApp(last.txt || ''))}">${IC.tg}Telegram qosımshasında ashıw</a>
               <button class="btn line" type="button" data-act="copy-last">${IC.copy}Tekstti kóshiriw</button>
             </div>
             <p class="muted">Telegram ashılmasa: tekstti kóshirip, Telegramda <b>${esc(PHONE[0])}</b> nomerine jiberiń yamasa qońırau etiń — <a href="tel:${PHONE[1]}"><b>${esc(PHONE[0])}</b></a>. ${esc(HOURS)}.</p>
@@ -607,6 +622,7 @@
     document.title = v.t;
     document.body.className = v.cls || '';
     cur = h;
+    if (twa && twa.BackButton) { try { if (h === '/') twa.BackButton.hide(); else twa.BackButton.show(); } catch (e) { /* old Telegram */ } }
     $$('[data-tab]').forEach(a => a.classList.toggle('on', TABS[h] === a.dataset.tab || (a.dataset.tab === 'cat' && /^\/(c|q|p)\//.test(h))));
     $$('#catRow a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
     if (!/^\/q\//.test(h)) $('#sq').value = '';
@@ -699,6 +715,16 @@
   app.addEventListener('pointerout', e => { const z = e.target.closest('#pzoom'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('zin'); });
 
   /* ---------------- clicks ---------------- */
+  if (twa) {
+    try { twa.BackButton.onClick(() => { if (stack.length > 1) history.back(); else location.hash = '#/'; }); } catch (e) { /* old Telegram */ }
+    // links leaving the shop: t.me inside Telegram, other sites in the browser
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[href]'); if (!a) return;
+      const href = a.href;
+      if (/^https:\/\/t\.me\//.test(href)) { if (openTg(href)) e.preventDefault(); return; }
+      if (/^https?:/.test(href) && new URL(href).origin !== location.origin) { try { twa.openLink(href); e.preventDefault(); } catch (err) { /* let the browser try */ } }
+    }, true);
+  }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-add],[data-inc],[data-dec],[data-del],[data-fav],[data-act],[data-size],[data-pq],[data-ban],#pzoom');
     if (!t) return;
