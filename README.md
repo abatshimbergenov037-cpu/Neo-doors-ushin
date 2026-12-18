@@ -1,10 +1,12 @@
 # Neo Doors — esikler katalogı (flipbook)
 
-**Onlayn katalog:** https://neodoors-katalog.netlify.app
+**Onlayn katalog:** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/
 
-**Esik videoları (Reels / Stories):** https://neodoors-katalog.netlify.app/videolar/
+**Esik videoları (Reels / Stories):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/videolar/
 
-**PDF katalog:** https://neodoors-katalog.netlify.app/neo-doors-katalog.pdf
+**PDF katalog:** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/neo-doors-katalog.pdf
+
+Sayt GitHub Pages'te turadı (`gh-pages` tarmaǵı). Burınǵı mánzil — https://neodoors-katalog.netlify.app (Netlify).
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
@@ -29,7 +31,14 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 
 Bul statik sayt — server kerek emes. Netlify-ǵa jaylastırıw ushın papkanı [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslań.
 
-Saytqa shıǵarıw (tek ózgergen fayllar júklenedi):
+Saytqa shıǵarıw — GitHub Pages (tiykarǵı mánzil):
+
+```bash
+bash tools/pages.sh --dry-run   # ne ózgeretuǵının kóriw
+bash tools/pages.sh             # gh-pages tarmaǵına jiberiw, 1–2 minuttan keyin saytta
+```
+
+Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi):
 
 ```bash
 python3 tools/deploy.py --dry-run          # tekseriw
@@ -59,6 +68,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
+- `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, `gh-pages` tarmaǵı)
 - `tools/deploy.py` — saytqa shıǵarıw (Netlify)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
