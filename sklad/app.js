@@ -426,7 +426,7 @@
     dwCache.set(raw, v);
     return v;
   }
-  // ДВЕРИ НАРУЖНЫЕ (темир есиклер): толық өлшем, мм — «860×2050» («2050х860», «86×205», «960/2050» де). Бийиклиги жоқ болса — тек ени, мм («960»).
+  // есиклер (ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ): толық өлшем, мм — «860×2050» («2050х860», «86×205», «960/2050» де). Бийиклиги жоқ болса — тек ени, мм («960»).
   const dfCache = new Map();
   function doorFull(it) {
     const raw = String(it.name || '');
@@ -448,7 +448,7 @@
   // фирма: «Ламинат» — атынан (Kronostar, Egger, Eurohome, PRO26+), «Есиклер» — iBox-тағы «Бренд»; жоқ болса — «Басқа фирма»
   const OTHER_B = LAM ? String(LBS.length) : '-';
   const bOf = it => (LAM ? String(lamOf(it).b) : String(it.brand || '').trim() || OTHER_B);
-  const sOf = it => (LAM ? lamOf(it).s : dgOf(it) === 0 ? doorFull(it) : doorW(it)) || '-';
+  const sOf = it => (LAM ? lamOf(it).s : doorFull(it)) || '-'; // «Есиклер»: толық өлшем, мм (ени × бийиклиги)
   const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   const lbOrder = keys => (LAM ? LBS.map((_, i) => String(i)) : [...keys].filter(k => k !== OTHER_B).sort(coll.compare)).concat(OTHER_B);
