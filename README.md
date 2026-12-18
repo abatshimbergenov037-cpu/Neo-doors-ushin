@@ -137,7 +137,7 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 
 «Laminat» betinde «Hámmesi» hám «Barlıq firmalar» túymeleri joq: hámme waqıt bir kategoriya hám (ЛАМИНАТ-ta) bir firma tańlanǵan boladı. Bet birinshi ret ashılǵanda tovarı bar birinshi kategoriya (ádette ЛАМИНАТ) hám birinshi firma (ádette Kronostar) óz-ózinen tańlanadı. Dizimde tovarlar ólshem boyınsha toparlanadı; topar atı basılsa, sol ólshem tańlanadı. Tańlaw qayta ashqanda saqlanadı; basqa kategoriyaǵa ótip qaytqanda firma qaytadan tovarı bar birinshisine ótedi. QR: `sklad/icons/qr-laminat.png`.
 
-«Esikler» hám «Laminat» betlerinde «Poziciya / Jámi sanı / Az qalǵan / Joq» kartochkaları hám «Kategoriya / Topar / Brend» saylawları menen «Hámmesi / Bar / Az qalǵan / Joq» qatarı joq: joqarıdaǵı túymeler, izlew hám tártiplew qaldı. «Kategoriyalar» betinen topar tańlansa, dizim ústinde «Kategoriya: … ×» túymesi shıǵadı, onı basıw menen saylaw alınadı.
+«Esikler» hám «Laminat» betlerinde «Poziciya / Jámi sanı / Az qalǵan / Joq» kartochkaları hám «Kategoriya / Topar / Brend» saylawları joq: joqarıdaǵı túymeler, izlew, «Hámmesi / Bar / Az qalǵan / Joq» qatarı hám tártiplew qaldı. «Kategoriyalar» betinen topar tańlansa, dizim ústinde «Kategoriya: … ×» túymesi shıǵadı, onı basıw menen saylaw alınadı.
 
 Imkaniyatları:
 
