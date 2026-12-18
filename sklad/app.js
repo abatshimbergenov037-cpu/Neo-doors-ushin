@@ -135,6 +135,7 @@
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
+      lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
       dl_bar: '«{a}» программасын телефонға жүклеп алың — экранда белгише болып турады ҳәм бирден ашылады.',
       dl_inapp: 'Бул бет <b>{b}</b> ишинде ашылған — бул жерде жүклеп алыў ислемейди. Алдын <b>Chrome</b>-да ашың: төмендеги түймени басың ямаса жоқарыдағы <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -264,6 +265,7 @@
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
+      lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
       dl_bar: 'Скачайте программу «{a}» на телефон — она будет иконкой на экране и сразу открываться.',
       dl_inapp: 'Страница открыта внутри <b>{b}</b> — здесь скачать нельзя. Сначала откройте её в <b>Chrome</b>: нажмите кнопку ниже или вверху <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -340,7 +342,7 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '',
+    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '', lb: LAM ? String(LS('lb' + PSUF, '')) : '', ls: LAM ? String(LS('ls' + PSUF, '')) : '',
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
@@ -367,7 +369,47 @@
     }
     return v;
   }
-  const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg));
+  /* ---------- «Ламинат»: ЛАМИНАТ ишинде фирма ҳәм өлшем (қалыңлығы × класы, фаскалысы бөлек) ---------- */
+  const LBS = ['Kronostar', 'Egger', 'Eurohome'];
+  // латын ҳәм кирилл ҳәриплери араласып жазылса да табылыўы ушын P.fold түри де қосылады
+  const LB_RE = [['kronost', 'крон[оа]ст'], ['egger', '[эе]ггер'], ['euro\\s*home', 'евро\\s*хо(ум|м)']]
+    .map(([la, cy]) => new RegExp(`${la}|${P.fold(la)}|${cy}`));
+  const LS_FIX = ['7×31', '7×32', '8×31', '8×32', '8×33'];
+  const lamCache = new Map();
+  function lamOf(it) { // { b: 0..2 ямаса 3 (басқа), s: '8×32' / '8×32 фаска' / '' (табылмады) }
+    const raw = [it.name, it.brand, it.group, it.cat].filter(Boolean).join(' ');
+    let v = lamCache.get(raw);
+    if (v) return v;
+    const low = raw.toLowerCase(), f = P.fold(raw) + ' | ' + low.replace(/[xх*\/×]/g, '×');
+    let b = LB_RE.findIndex(re => re.test(f));
+    if (b < 0) b = LBS.length;
+    // «8х32», «8x32», «8*32», «8/32», «8мм/32»; болмаса бөлек: «8мм» ҳәм «32кл» / «32 класс» / «класс 32»
+    let th = '', cl = '';
+    const m = f.match(/(?:^|[^\d.,])(\d{1,2})(?:[.,]0)?\s*(?:мм|mm)?\s*[×хx*\/]\s*(3[0-4])(?!\d)/);
+    if (m) { th = m[1]; cl = m[2]; } else {
+      const a = f.match(/(?:^|[^\d.,])(\d{1,2})(?:[.,]0)?\s*(?:мм|mm)(?![a-zа-я])/);
+      const c = f.match(/(?:^|[^\d])(3[0-4])\s*-?\s*(?:кл|kl|class|cl)/) || f.match(/(?:кл|kl|class)[a-zа-я]*\.?\s*(3[0-4])(?!\d)/);
+      if (a && c) { th = a[1]; cl = c[1]; }
+    }
+    const fas = !/без\s*фаск/.test(f) && /фаск|4v|v4|chamfer|bevel/.test(f);
+    v = { b, s: th && cl ? `${th}×${cl}${fas ? ' ' + 'фаска' : ''}` : '' };
+    lamCache.set(raw, v);
+    return v;
+  }
+  const lamOn = () => LAM && S.dg === '0'; // ЛАМИНАТ таңланған
+  const lamOk = it => !lamOn() || ((S.lb === '' || String(lamOf(it).b) === S.lb) && (S.ls === '' || (lamOf(it).s || '-') === S.ls));
+  // өлшемлер тәртиби: 7×31 … 8×33, кейин фаскалылары, кейин басқа табылғанлары, ақырында «Басқа»
+  function lsOrder(keys) {
+    const fixed = LS_FIX.concat(LS_FIX.map(x => x + ' фаска'));
+    const extra = [...keys].filter(k => k !== '-' && !fixed.includes(k)).sort(coll.compare);
+    return fixed.concat(extra, '-');
+  }
+  const lsName = k => k === '-' ? t('ls_other') : k;
+  const lbName = b => LBS[b] || t('lb_other');
+  function setLb(b) { S.lb = b === '' || b == null ? '' : String(+b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); setBase(); }
+  function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
+
+  const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && lamOk(it));
   const whOk = it => !whMode() || (it.store || '') === S.wh;
   const inScope = it => whOk(it) && dgOk(it);
   const PV = () => (DOOR ? null : S.prev); // «Есиклер» бетинде өзгерислер көрсетилмейди
@@ -391,6 +433,7 @@
   function setDg(g) {
     S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
     SS('dg' + PSUF, S.dg);
+    if (LAM) { S.lb = S.ls = ''; SS('lb' + PSUF, ''); SS('ls' + PSUF, ''); }
     setBase();
   }
   function setWh(w) {
@@ -573,7 +616,24 @@
     el.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_cat'))}">` +
       `<button type="button" data-dg="" aria-pressed="${S.dg === ''}">${esc(t('dg_all'))}<i>${fmt(all, 0)}</i></button>` +
       DOORS.map((n, i) => `<button type="button" data-dg="${i}" aria-pressed="${S.dg === String(i)}" ${cnt[i] || S.dg === String(i) ? '' : 'disabled'}>${esc(n)}<i>${fmt(cnt[i], 0)}</i></button>`).join('') +
-      '</div>';
+      '</div>' + (lamOn() ? lamBars() : '');
+  }
+  // ЛАМИНАТ: фирма түймелери; фирма таңланса — өлшем түймелери
+  function lamBars() {
+    const lams = S.data.items.filter(it => whOk(it) && dgOf(it) === 0);
+    const bc = LBS.map(() => 0).concat(0);
+    for (const it of lams) bc[lamOf(it).b]++;
+    const btn = (attr, v, on, n, label) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${on}" ${n || on ? '' : 'disabled'}>${esc(label)}<i>${fmt(n, 0)}</i></button>`;
+    let h = `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` + btn('data-lb', '', S.lb === '', lams.length, t('lb_all')) +
+      bc.map((n, b) => b < LBS.length || n ? btn('data-lb', b, S.lb === String(b), n, lbName(b)) : '').join('') + '</div>';
+    if (S.lb === '') return h;
+    const sc = new Map();
+    for (const it of lams) if (String(lamOf(it).b) === S.lb) { const k = lamOf(it).s || '-'; sc.set(k, (sc.get(k) || 0) + 1); }
+    const all = [...sc.values()].reduce((a, b) => a + b, 0);
+    // 7×31 … 8×33 ҳәмме ўақыт көринеди (жоқ болса — сур); фаскалылары ҳәм басқалары — бар болса
+    h += `<div class="seg sub" role="group" aria-label="${esc(t('f_ls'))}">` + btn('data-ls', '', S.ls === '', all, t('ls_all')) +
+      lsOrder(sc.keys()).map(k => LS_FIX.includes(k) || sc.get(k) || S.ls === k ? btn('data-ls', k, S.ls === k, sc.get(k) || 0, lsName(k)) : '').join('') + '</div>';
+    return h;
   }
 
   /* ---------- бос бет (жүклеў) ---------- */
@@ -642,11 +702,19 @@
     if (S.barFor !== barKey()) buildBar();
     updateBar();
     S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
-    S.secs = null;
-    if (DOOR && S.dg === '') { // «Ҳәммеси» — ҳәр категория өз бөлиминде, айтылған тәртипте
-      S.view.sort((a, b) => dgOf(a) - dgOf(b));
-      S.secs = DOORS.map(() => 0);
-      for (const it of S.view) S.secs[dgOf(it)]++;
+    // бөлимлер: «Ҳәммеси» — категориялар; ЛАМИНАТ — фирмалар; фирма — өлшемлер (айтылған тәртипте)
+    S.sec = null;
+    if (DOOR && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
+    else if (lamOn() && S.lb === '') S.sec = { of: it => lamOf(it).b, name: lbName, attr: 'data-lb', val: b => b };
+    else if (lamOn() && S.ls === '') {
+      const ord = lsOrder(new Set(S.view.map(it => lamOf(it).s || '-')));
+      S.sec = { of: it => ord.indexOf(lamOf(it).s || '-'), name: i => lsName(ord[i]), attr: 'data-ls', val: i => ord[i] };
+    }
+    if (S.sec) {
+      const of = S.sec.of;
+      S.view.sort((a, b) => of(a) - of(b));
+      S.sec.n = new Map();
+      for (const it of S.view) S.sec.n.set(of(it), (S.sec.n.get(of(it)) || 0) + 1);
     }
     renderKpis(S.view);
     renderList();
@@ -727,9 +795,9 @@
     const end = Math.min(S.view.length, S.shown + 150);
     const v = S.view;
     $('#rows').insertAdjacentHTML('beforeend', v.slice(S.shown, end).map((it, j) => {
-      const i = S.shown + j, g = S.secs ? dgOf(it) : -1;
-      const sec = g >= 0 && (i === 0 || dgOf(v[i - 1]) !== g)
-        ? `<button type="button" class="sec" data-dg="${g}"><b>${esc(DOORS[g])}</b><i>${fmt(S.secs[g], 0)}</i></button>` : '';
+      const c = S.sec, i = S.shown + j, g = c ? c.of(it) : -1;
+      const sec = g >= 0 && (i === 0 || c.of(v[i - 1]) !== g)
+        ? `<button type="button" class="sec" ${c.attr}="${esc(c.val(g))}"><b>${esc(c.name(g))}</b><i>${fmt(c.n.get(g), 0)}</i></button>` : '';
       return sec + rowHtml(it, i);
     }).join(''));
     S.shown = end;
@@ -1582,7 +1650,7 @@
   }
 
   function printList() {
-    const f = [S.wh, S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const f = [S.wh, DOOR && S.dg !== '' && DOORS[+S.dg], lamOn() && S.lb !== '' && lbName(+S.lb), lamOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
@@ -1645,6 +1713,8 @@
     if (d.shareurl) { navigator.share({ title: document.title, url: d.shareurl }).catch(() => {}); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
     if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
+    if (d.lb !== undefined) { setLb(d.lb); render(); scrollTo(0, 0); return; }
+    if (d.ls !== undefined) { setLs(d.ls); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
