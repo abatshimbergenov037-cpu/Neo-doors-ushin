@@ -261,6 +261,7 @@ details.alt[open]>summary{margin-bottom:16px}
 .ibf .priv{margin:0 0 6px}
 .priv.ro{border-top:0;padding-top:0;margin-top:8px;align-items:flex-start}
 .priv.ro .i{flex:none;margin-top:1px}
+.priv a{color:var(--red);font-weight:600}
 .ibf .priv.ro{margin:0 0 2px}
 .ferr{margin:0 0 14px;padding:9px 12px;border-radius:10px;background:var(--outb);color:var(--out);font-size:14px}
 .fld .ferr{margin:8px 0 4px}
