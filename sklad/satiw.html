@@ -11,7 +11,7 @@
 <link rel="manifest" href="satiw.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="sklad.css">
+<link rel="stylesheet" href="sklad.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -38,10 +38,11 @@
 
 <dialog id="dlg"></dialog>
 <div id="drop" hidden><div></div></div>
+<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.htm,.html" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
 
-<script src="parse.js"></script>
-<script src="app.js"></script>
+<script src="parse.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 /* Neo Doors — Склад: интернетсиз да ашылыўы ушын.
    Алдын тармақтан алады (жаңа версия), болмаса ямаса 2.5 секундтан көп күтсе — кэштен. */
-const CACHE = 'sklad-v6';
-const SHELL = ['./', 'index.html', 'sklad.css', 'parse.js', 'app.js', 'manifest.webmanifest', 'satiw.html', 'satiw.webmanifest',
+// V — index.html ҳәм satiw.html ишиндеги ?v= пенен бирдей болыўы керек (бет ҳәм программа бир нусқадан болыўы ушын)
+const V = '7';
+const CACHE = 'sklad-v' + V;
+const SHELL = ['./', 'index.html', `sklad.css?v=${V}`, `parse.js?v=${V}`, `app.js?v=${V}`, 'manifest.webmanifest', 'satiw.html', 'satiw.webmanifest',
   'icons/logo.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -20,8 +22,10 @@ self.addEventListener('fetch', e => {
     return res;
   });
   e.waitUntil(net.then(() => {}, () => {}));
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => {
-    if (!hit) return net.catch(() => caches.match('./'));
+  // ?v= бар файл тек өз нусқасы менен алынады — жаңа бетке ески программа келмесин
+  const exact = /[?&]v=/.test(req.url);
+  e.respondWith(caches.match(req, { ignoreSearch: !exact }).then(hit => {
+    if (!hit) return net.catch(() => caches.match(req, { ignoreSearch: true }).then(old => old || caches.match('./')));
     return Promise.race([net.catch(() => hit), new Promise(ok => setTimeout(() => ok(hit), 2500))]);
   }));
 });
