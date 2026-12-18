@@ -1,6 +1,6 @@
 /* Neo Doors — Склад: интернетсиз да ашылыўы ушын.
    Алдын тармақтан алады (жаңа версия), болмаса ямаса 2.5 секундтан көп күтсе — кэштен. */
-const CACHE = 'sklad-v1';
+const CACHE = 'sklad-v2';
 const SHELL = ['./', 'index.html', 'sklad.css', 'parse.js', 'app.js', 'manifest.webmanifest',
   'icons/logo.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

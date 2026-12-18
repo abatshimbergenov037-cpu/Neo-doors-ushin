@@ -27,7 +27,7 @@
       nothing: 'Ҳеш нәрсе табылмады.', reset: 'Фильтрди алып таслаў',
       new: 'жаңа', sub: '{n} товар · {d}', rep: 'есабат {d}',
       e_title: 'iBox складын қолайлы көриў',
-      e_lead: 'iBox-тағы «Анализ остатков» есабатын жүклең — товарлар усы жерде көринеди: излеў, фильтр, категориялар бойынша жәми, не келди ҳәм не кетти.',
+      e_lead: 'iBox-тағы «Анализ остатков» есабаты усы жерде қолайлы көринеди: излеў, фильтр, категориялар бойынша жәми, не келди ҳәм не кетти.',
       e_s1: 'iBox-та <b>Отчеты → Анализ остатков</b> бетин ашың.',
       e_s2: 'Керек болса <b>Склад</b> ямаса <b>Категория</b> фильтрин қойың.',
       e_s3: 'Оң жақ жоқарыдағы <b>⋮</b> түймесин басып, есабатты <b>Excel</b> етип жүклеп алың.',
@@ -65,6 +65,29 @@
       x_copy: 'Кестени көширип алыў', x_file: 'CSV файл жүклеп алыў', x_copied: 'Кесте көширилди — Excel-ге қойың',
       x_fail: 'Көширилмеди. Браузер рухсат бермеди.',
       set_clear_ok: 'Аўа, өшириў', set_clear_no: 'Бийкар етиў',
+      ib_connect: 'iBox-қа жалғаў',
+      ib_lead: 'iBox логин ҳәм паролиңиз бенен бир рет кириң — товарлар өзи жүкленеди ҳәм программаны ашқан сайын жаңаланып турады.',
+      ib_or: 'ямаса Excel файл арқалы жүклеў',
+      ib_login: 'Логин', ib_login_ph: 'E-mail ямаса телефон', ib_pass: 'Парол', ib_host: 'iBox адреси',
+      ib_enter: 'Кириў', ib_busy: 'iBox-тан алып атырман…', ib_wait: 'Кирип атырман…',
+      ib_priv: 'Парол сақланбайды. Усы қурылмада тек кириў белгиси (токен) сақланады, товарлар тиккелей iBox-тан алынады.',
+      ib_ok: 'iBox-тан {n} товар алынды', ib_fil_t: 'Филиалды таңлаң',
+      ib_user: 'Пайдаланыўшы', ib_fil: 'Филиал', ib_last: 'Ақырғы жаңалаў',
+      ib_auto: 'Ашқанда өзи жаңалансын', ib_sync: 'Ҳәзир жаңалаў', ib_out: 'Шығыў', ib_file: 'Файлдан жүклеў',
+      ib_off: 'Жалғанбаған. Жалғасаңыз, товарлар iBox-тан өзи алынады.',
+      ib_framed: 'iBox-қа жалғаў бул жерде ислемейди — программаның сайттағы нусқасын ашың.',
+      ib_relogin: 'Қайта кириў', ib_upd: 'iBox-тан жаңалаў', ib_now: 'iBox · {d}',
+      ib_e_login: 'Логин ямаса парол қәте.',
+      ib_e_auth: 'iBox-қа кириў мүддети питти — қайта кириң.',
+      ib_e_net: 'iBox-қа жетип болмады. Интернетти тексериң.',
+      ib_e_timeout: 'iBox узақ жуўап бермеди. Кейинирек қайта көриң.',
+      ib_e_perm: 'Бул пайдаланыўшыға «Анализ остатков» есабатына рухсат жоқ.',
+      ib_e_pay: 'iBox жазылыўы төленбеген.',
+      ib_e_http: 'iBox қәтелик қайтарды ({s}).',
+      ib_e_shape: 'iBox жуўабы танылмады. Әзирше Excel файл арқалы жүклең.',
+      ib_e_empty: 'iBox-тан бирде-бир товар келмеди.',
+      ib_e_host: 'Адрес «атыңыз.ibox.io» түринде болыўы керек.',
+      ch_none_ib: 'Программа ҳәр күнниң ақырғы жаңалаўын есте сақлайды. Ертеңнен баслап бул жерде кеше менен салыстырғанда не келгени ҳәм не сатылғаны көринеди.',
     },
     ru: {
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -84,7 +107,7 @@
       nothing: 'Ничего не найдено.', reset: 'Сбросить фильтры',
       new: 'новый', sub: '{n} товаров · {d}', rep: 'отчёт {d}',
       e_title: 'Удобный просмотр склада iBox',
-      e_lead: 'Загрузите отчёт «Анализ остатков» из iBox — товары появятся здесь: поиск, фильтры, итоги по категориям, что пришло и что ушло.',
+      e_lead: 'Отчёт «Анализ остатков» из iBox в удобном виде: поиск, фильтры, итоги по категориям, что пришло и что ушло.',
       e_s1: 'Откройте в iBox <b>Отчеты → Анализ остатков</b>.',
       e_s2: 'При необходимости выберите <b>Склад</b> или <b>Категорию</b>.',
       e_s3: 'Нажмите <b>⋮</b> справа вверху и скачайте отчёт в <b>Excel</b>.',
@@ -122,6 +145,29 @@
       x_copy: 'Копировать таблицу', x_file: 'Скачать CSV', x_copied: 'Таблица скопирована — вставьте в Excel',
       x_fail: 'Не удалось скопировать: браузер не разрешил.',
       set_clear_ok: 'Да, удалить', set_clear_no: 'Отмена',
+      ib_connect: 'Подключить iBox',
+      ib_lead: 'Войдите один раз с логином и паролем iBox — товары загрузятся сами и будут обновляться при каждом открытии.',
+      ib_or: 'или загрузить файл Excel',
+      ib_login: 'Логин', ib_login_ph: 'E-mail или телефон', ib_pass: 'Пароль', ib_host: 'Адрес iBox',
+      ib_enter: 'Войти', ib_busy: 'Загружаю из iBox…', ib_wait: 'Вхожу…',
+      ib_priv: 'Пароль не сохраняется. На устройстве хранится только ключ входа (токен), товары берутся напрямую из iBox.',
+      ib_ok: 'Из iBox получено товаров: {n}', ib_fil_t: 'Выберите филиал',
+      ib_user: 'Пользователь', ib_fil: 'Филиал', ib_last: 'Последнее обновление',
+      ib_auto: 'Обновлять при открытии', ib_sync: 'Обновить сейчас', ib_out: 'Выйти', ib_file: 'Загрузить файл',
+      ib_off: 'Не подключено. После подключения товары будут загружаться из iBox сами.',
+      ib_framed: 'Подключение к iBox здесь не работает — откройте версию программы на сайте.',
+      ib_relogin: 'Войти снова', ib_upd: 'Обновить из iBox', ib_now: 'iBox · {d}',
+      ib_e_login: 'Неверный логин или пароль.',
+      ib_e_auth: 'Вход в iBox истёк — войдите снова.',
+      ib_e_net: 'Не удалось связаться с iBox. Проверьте интернет.',
+      ib_e_timeout: 'iBox долго не отвечает. Попробуйте позже.',
+      ib_e_perm: 'У пользователя нет доступа к отчёту «Анализ остатков».',
+      ib_e_pay: 'Подписка iBox не оплачена.',
+      ib_e_http: 'iBox вернул ошибку ({s}).',
+      ib_e_shape: 'Ответ iBox не распознан. Пока загрузите файл Excel.',
+      ib_e_empty: 'Из iBox не пришло ни одного товара.',
+      ib_e_host: 'Адрес должен быть вида «имя.ibox.io».',
+      ch_none_ib: 'Программа запоминает последнее обновление каждого дня. Начиная с завтра здесь будет видно, что пришло и что продано по сравнению со вчера.',
     },
   };
   const LS = (k, d) => { try { const v = localStorage.getItem('sklad.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -147,6 +193,9 @@
     phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+    sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16m0 5v-5h-5"/>',
+    plug: '<path d="M9 7V3m6 4V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
+    out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   };
   const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -239,7 +288,6 @@
     }
     S.facets = FACETS.filter(f => items.some(i => i[f]));
     S.money = MONEYF.filter(f => items.some(i => i[f]));
-    S.barFor = '';
   }
 
   function filtered(except) {
@@ -269,11 +317,14 @@
     document.title = 'Neo Doors — ' + t('app');
     $('#appName').textContent = t('app');
     const d = S.data;
-    $('#sub').textContent = d ? t('sub', { n: fmt(d.items.length, 0), d: d.reportDate ? t('rep', { d: d.reportDate }) : dt(d.at) }) : '';
+    const when = d && (d.reportDate ? t('rep', { d: d.reportDate }) : d.src === 'iBox' ? t('ib_now', { d: sameDay(d.at, Date.now()) ? hm(d.at) : dt(d.at) }) : dt(d.at));
+    $('#sub').textContent = d ? t('sub', { n: fmt(d.items.length, 0), d: when }) : '';
     const bl = $('#btnLoad');
-    bl.hidden = !d;
-    bl.innerHTML = ic('up') + `<span>${t('load')}</span>`;
-    bl.title = t('e_pick');
+    const mode = ibOn() ? 'sync' : ibWas() ? 'ib' : 'pick';
+    bl.hidden = !d && mode !== 'ib';
+    bl.dataset.act = mode;
+    bl.innerHTML = mode === 'sync' ? ic('sync') + `<span>${t('load')}</span>` : mode === 'ib' ? ic('plug') + `<span>${t('ib_relogin')}</span>` : ic('up') + `<span>${t('load')}</span>`;
+    bl.title = mode === 'sync' ? t('ib_upd') : mode === 'ib' ? t('ib_e_auth') : t('e_pick');
     $('#btnSet').innerHTML = ic('gear');
     $('#btnSet').setAttribute('aria-label', t('settings'));
     $('#btnSet').title = t('settings');
@@ -306,12 +357,18 @@
         <div class="hico">${ic('box')}</div>
         <h1>${t('e_title')}</h1>
         <p class="lead">${t('e_lead')}</p>
+        ${FRAMED ? `<p class="note">${t('ib_framed')}</p>` : `
+        <div class="acts">${ibOn()
+          ? `<button class="btn red big" data-act="sync">${ic('sync')}<span>${t('ib_upd')}</span></button>`
+          : `<button class="btn red big" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button>`}</div>
+        <p class="soft ibl">${t('ib_lead')}</p>`}
+        <details class="alt" ${FRAMED ? 'open' : ''}><summary>${t('ib_or')}</summary>
         <ol class="steps">${[1, 2, 3, 4].map(i => `<li>${t('e_s' + i)}</li>`).join('')}</ol>
         <div class="acts">
-          <button class="btn red big" data-act="pick">${ic('file')}<span>${t('e_pick')}</span></button>
+          <button class="btn ${FRAMED ? 'red ' : ''}big" data-act="pick">${ic('file')}<span>${t('e_pick')}</span></button>
           <button class="btn big" data-act="paste">${ic('paste')}<span>${t('e_paste')}</span></button>
         </div>
-        <p class="fmt">${t('e_formats')}</p>
+        <p class="fmt">${t('e_formats')}</p></details>
         <p class="priv">${ic('lock')}<span>${t('e_priv')}</span></p>
       </div>`;
   }
@@ -334,8 +391,9 @@
       </div>`;
     if (!sorts.includes(S.sort)) S.sort = 'name';
     $('#sort').value = S.sort;
-    S.barFor = cfg.lang + '|' + S.data.at;
+    S.barFor = barKey();
   }
+  const barKey = () => [cfg.lang, S.facets.join(), S.money.length, !!S.prev].join('|');
 
   function updateBar() {
     for (const sel of document.querySelectorAll('#bar select[data-f]')) {
@@ -354,7 +412,7 @@
   }
 
   function renderItems() {
-    if (S.barFor !== cfg.lang + '|' + S.data.at) buildBar();
+    if (S.barFor !== barKey()) buildBar();
     updateBar();
     S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
     renderKpis(S.view);
@@ -505,7 +563,8 @@
   function renderChanges() {
     const el = $('#v-changes');
     if (!S.prev) {
-      el.innerHTML = `<div class="info big">${ic('box')}<h2>${t('ch_none_t')}</h2><p>${t('ch_none')}</p>
+      el.innerHTML = ibOn() && S.data.src === 'iBox' ? `<div class="info big">${ic('box')}<p>${t('ch_none_ib')}</p></div>`
+        : `<div class="info big">${ic('box')}<h2>${t('ch_none_t')}</h2><p>${t('ch_none')}</p>
         <button type="button" class="btn red" data-act="pick">${ic('up')}<span>${t('load')}</span></button></div>`;
       return;
     }
@@ -572,6 +631,7 @@
     const d = S.data;
     const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
     openDlg(t('settings'), `
+      ${ibSection()}
       <label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>
       <label class="fld"><span>${t('set_low')}</span><span class="inp"><em>≤</em><input type="number" inputmode="decimal" min="0" step="any" id="sLow" value="${cfg.low}"></span><small>${t('set_low_h')}</small></label>
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
@@ -585,8 +645,33 @@
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
       ${FRAMED ? '' : `<p class="soft ios">${ic('phone')}<span>${t('set_ios')}</span></p>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+    const fil = $('#ibFil'), auto = $('#ibAuto');
+    if (fil) fil.addEventListener('change', () => setFilial(fil.value));
+    if (auto) auto.addEventListener('change', () => { ib.auto = auto.checked; saveIb(); });
     $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (S.data) render(); });
     $('#sLow').addEventListener('input', e => { cfg.low = Math.max(0, +e.target.value || 0); SS('low', cfg.low); if (S.data) render(); });
+  }
+
+  function ibSection() {
+    if (FRAMED) return `<div class="fld"><span>iBox</span><small>${t('ib_framed')}</small></div>`;
+    if (!ib.token && !ib.user) {
+      return `<div class="fld"><span>iBox</span><small>${t('ib_off')}</small>
+        <div class="acts"><button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button></div></div>`;
+    }
+    const fils = ib.filials || [];
+    const filRow = fils.length > 1
+      ? `<dt>${t('ib_fil')}</dt><dd><select id="ibFil" class="chip">${fils.map(f => `<option value="${esc(f.id)}" ${String(f.id) === String(ib.filial) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></dd>`
+      : ib.filialName ? `<dt>${t('ib_fil')}</dt><dd>${esc(ib.filialName)}</dd>` : '';
+    return `<div class="fld"><span>iBox · ${esc(ib.host || DEF_HOST)}</span>
+      <dl class="kv sm"><dt>${t('ib_user')}</dt><dd>${esc(ib.user || ib.login || '')}</dd>${filRow}
+        <dt>${t('ib_last')}</dt><dd>${ib.at ? dt(ib.at) : '—'}</dd></dl>
+      ${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
+      ${ib.token ? `<label class="chk"><input type="checkbox" id="ibAuto" ${ib.auto !== false ? 'checked' : ''}><span>${t('ib_auto')}</span></label>` : ''}
+      <div class="acts">${ib.token
+        ? `<button type="button" class="btn red" data-act="sync">${ic('sync')}<span>${t('ib_sync')}</span></button>`
+        : `<button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_relogin')}</span></button>`}
+        <button type="button" class="btn" data-act="pick">${ic('file')}<span>${t('ib_file')}</span></button>
+        <button type="button" class="btn" data-act="ibout">${ic('out')}<span>${t('ib_out')}</span></button></div></div>`;
   }
 
   function openPaste() {
@@ -633,31 +718,295 @@
       await accept(P.readPaste(html, text), t('pasted'));
     } catch (e) { fail(e); }
   }
+  const compact = d => ({
+    at: d.at, src: d.src, filial: d.filial, reportDate: d.reportDate,
+    items: d.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
+  });
+  function resetView() {
+    S.q = ''; S.st = 'all'; S.chf = 'all'; S.barFor = '';
+    for (const f of FACETS) S.f[f] = '';
+    S.tab = 'items';
+  }
   async function accept(rows, src) {
     const r = P.toItems(rows);
     const snap = { items: r.items, cols: r.cols, extraCols: r.extraCols, reportDate: r.reportDate, src, at: Date.now() };
-    let prev = null;
-    if (S.data) {
-      prev = {
-        at: S.data.at, src: S.data.src, reportDate: S.data.reportDate,
-        items: S.data.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
-      };
-    }
+    const prev = S.data ? compact(S.data) : null;
     try {
       await DB.put('cur', snap);
       if (prev) await DB.put('prev', prev);
     } catch (e) { console.warn('IndexedDB', e); }
     if (prev) S.prev = prev;
     S.data = snap;
-    S.q = ''; S.st = 'all'; S.chf = 'all';
-    for (const f of FACETS) S.f[f] = '';
-    S.tab = 'items';
+    resetView();
     prepare();
     if (dlg.open) dlg.close();
     render();
     scrollTo(0, 0);
     toast(esc(t('ok_import', { n: fmt(r.items.length, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : '') + (!r.cols.qty ? '<br>' + esc(t('warn_qty')) : ''), 'ok');
   }
+
+  /* ---------- iBox-тан өзи алыў ---------- */
+  // iBox сайтының өз API-ы: user/login → токен, user/info → филиаллар, report/days-in-stock/by-product → «Анализ остатков»
+  const DEF_HOST = 'neodoors.ibox.io';
+  const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
+  const REPORT = 'report/days-in-stock/by-product';
+  const AUTO_MS = 5 * 60 * 1000;
+  let ib = LS('ibox', null) || {};
+  const saveIb = () => SS('ibox', ib);
+  const ibOn = () => !FRAMED && !!ib.token;
+  const ibWas = () => !FRAMED && !ib.token && !!ib.user; // кириў мүддети питкен
+  const ibErr = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  const hm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  async function api(path, o = {}) {
+    const url = new URL(`https://${o.host || ib.host || DEF_HOST}/api/${path}`);
+    for (const [k, v] of Object.entries(o.params || {})) {
+      if (v !== undefined && v !== null) url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    }
+    const headers = { Accept: 'application/json' };
+    if (o.body) headers['Content-Type'] = 'application/json';
+    const tok = o.token !== undefined ? o.token : ib.token;
+    if (tok) headers.Authorization = 'Bearer ' + tok;
+    const fil = o.filial !== undefined ? o.filial : ib.filial;
+    if (fil !== undefined && fil !== null && fil !== '') headers['Filial-Id'] = String(fil);
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), o.timeout || 120000);
+    let res, data = null;
+    try {
+      res = await fetch(url, {
+        method: o.body ? 'POST' : 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined,
+        signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+      });
+      data = await res.json().catch(() => null);
+    } catch (e) {
+      throw ibErr(ac.signal.aborted ? 'timeout' : 'net');
+    } finally { clearTimeout(tm); }
+    if (!res.ok) {
+      const st = res.status;
+      const msg = data && typeof data.message === 'string' ? data.message.slice(0, 200) : '';
+      throw ibErr(st === 401 ? 'auth' : st === 403 ? 'perm' : st === 402 ? 'pay' : 'http', st, msg);
+    }
+    return data;
+  }
+
+  function ibMsg(e) {
+    const c = e && e.ib;
+    if (!c) return t('ib_e_shape');
+    let m = t('ib_e_' + c, { s: e.status || '' });
+    if (e.info && (c === 'http' || c === 'shape' || (c === 'login' && !/incorrect login/i.test(e.info)))) m += ' ' + e.info;
+    return m;
+  }
+
+  const userName = u => (u && typeof u === 'object' && ([u.first_name, u.last_name].filter(Boolean).join(' ') || u.name || u.login || u.email || u.phone)) || '';
+  async function loadInfo(o) {
+    const info = await api('user/info', o);
+    if (!info || typeof info !== 'object') throw ibErr('shape', 0, 'user/info');
+    const g = info.global_config || {}, c = info.config || {};
+    return {
+      user: String(userName(info.user) || ''),
+      filials: (Array.isArray(info.filials) ? info.filials : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: String(f.name || f.id) })),
+      def: info.default_filial_id,
+      cur: P.curOf(g.base_currency) || P.curOf(g.main_currency) || P.curOf(c.default_currency) || '',
+    };
+  }
+
+  function openConnect(msg) {
+    if (FRAMED) return;
+    const host = ib.host || DEF_HOST;
+    openDlg(t('ib_connect'), `
+      <form id="ibf" class="ibf" autocomplete="on" novalidate>
+        <p class="soft">${t('ib_lead')}</p>
+        <label class="fld"><span>${t('ib_login')}</span><span class="inp"><input id="ibLogin" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}" value="${esc(ib.login || '')}"></span></label>
+        <label class="fld"><span>${t('ib_pass')}</span><span class="inp"><input id="ibPass" name="password" type="password" autocomplete="current-password"></span></label>
+        <details ${host !== DEF_HOST ? 'open' : ''}><summary>${t('ib_host')}: ${esc(host)}</summary>
+          <span class="inp"><em>https://</em><input id="ibHost" autocapitalize="none" spellcheck="false" value="${esc(host)}"></span></details>
+        <p class="ferr" id="ibErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</p>
+        <p class="priv">${ic('lock')}<span>${t('ib_priv')}</span></p>
+      </form>`,
+      `<button type="button" class="btn" data-act="close">${t('close')}</button>
+       <button type="submit" form="ibf" class="btn red" id="ibGo">${ic('plug')}<span>${t('ib_enter')}</span></button>`);
+    $('#ibf').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+    (ib.login ? $('#ibPass') : $('#ibLogin')).focus();
+  }
+
+  async function doLogin() {
+    const go = $('#ibGo');
+    if (!go || go.disabled) return;
+    const login = $('#ibLogin').value.trim(), password = $('#ibPass').value.trim();
+    const host = $('#ibHost').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+    const err = m => { const el = $('#ibErr'); if (el) { el.textContent = m; el.hidden = false; } else toast(esc(m), 'err', 7000); };
+    if (!login) return $('#ibLogin').focus();
+    if (!password) return $('#ibPass').focus();
+    if (!HOST_RE.test(host)) return err(t('ib_e_host'));
+    go.disabled = true;
+    go.lastElementChild.textContent = t('ib_wait');
+    $('#ibErr').hidden = true;
+    try {
+      let r;
+      try {
+        r = await api('user/login', { host, token: '', filial: '', body: { login, password } });
+      } catch (e) {
+        if ([400, 401, 404, 422].includes(e.status)) e.ib = 'login';
+        throw e;
+      }
+      const token = r && (r.token || (r.data && r.data.token));
+      if (!token || typeof token !== 'string') throw ibErr('login');
+      const inf = await loadInfo({ host, token, filial: '' });
+      const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+      ib = {
+        host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
+        filial: def ? def.id : '', filialName: def ? def.name : '', auto: ib.auto !== false, at: 0,
+      };
+      saveIb();
+      if (inf.filials.length > 1) { pickFilial(); return; }
+      dlg.close();
+      sync(true);
+    } catch (e) {
+      console.warn('iBox', e);
+      err(ibMsg(e));
+      if (go.isConnected) { go.disabled = false; go.lastElementChild.textContent = t('ib_enter'); }
+    }
+  }
+
+  function pickFilial() {
+    openDlg(t('ib_fil_t'), `<div class="fils">${(ib.filials || []).map(f =>
+      `<button type="button" class="btn ${String(f.id) === String(ib.filial) ? 'red' : ''}" data-fil="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>`);
+  }
+  function setFilial(id) {
+    const f = (ib.filials || []).find(x => String(x.id) === String(id));
+    if (!f) return;
+    ib.filial = f.id; ib.filialName = f.name; ib.at = 0;
+    saveIb();
+    if (dlg.open) dlg.close();
+    sync(true);
+  }
+
+  async function logout() {
+    const token = ib.token;
+    ib = { host: ib.host, login: ib.login, auto: ib.auto };
+    saveIb();
+    if (token) api('user/logout', { token }).catch(() => {});
+    if (dlg.open) dlg.close();
+    render();
+  }
+
+  function syncUi(on) {
+    const bl = $('#btnLoad');
+    bl.classList.toggle('busy', on);
+    bl.disabled = on;
+  }
+
+  let syncing = null, infoTried = false, lastTry = 0;
+  function sync(manual) {
+    if (!ibOn()) return Promise.resolve();
+    if (syncing) return syncing;
+    lastTry = Date.now();
+    syncUi(true);
+    if (manual) toast(esc(t('ib_busy')), '', 0);
+    syncing = (async () => {
+      try {
+        if (!ib.cur && !infoTried) {
+          infoTried = true;
+          try {
+            const inf = await loadInfo();
+            ib.cur = inf.cur;
+            if (inf.user) ib.user = inf.user;
+            if (inf.filials.length) ib.filials = inf.filials;
+          } catch (e) { if (e.ib === 'auth') throw e; }
+        }
+        const params = { desc: 1, filters: {} };
+        const res = await api(REPORT, { params });
+        if (res && res.error) throw ibErr('http', 0, typeof res.error === 'string' ? res.error : '');
+        const pick = x => (Array.isArray(x) ? x : x && Array.isArray(x.data) ? x.data : x && x.data && Array.isArray(x.data.data) ? x.data.data : null);
+        let rows = pick(res);
+        if (!rows) throw ibErr('shape', 0, res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res);
+        // бетлерге бөлинген болса (ҳәзир iBox ҳәммесин бирден береди)
+        const total = res && +res.total;
+        if (total > rows.length && (res.last_page || res.current_page || res.per_page)) {
+          for (let pg = 2; rows.length < total && pg <= 200; pg++) {
+            const more = pick(await api(REPORT, { params: { ...params, page: pg } })) || [];
+            if (!more.length || (more[0] && rows[0] && more[0].id !== undefined && more[0].id === rows[0].id)) break;
+            rows = rows.concat(more);
+          }
+        }
+        if (!rows.length) throw ibErr('empty');
+        let cur = ib.cur || '';
+        let r = P.fromIbox(rows, cur);
+        if (!cur) { // тийкарғы валюта белгисиз болса — ең көп ушырасатуғынын аламыз
+          const cnt = {};
+          for (const it of r.items) for (const c in it.cost || {}) if (c) cnt[c] = (cnt[c] || 0) + 1;
+          cur = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
+          if (cur) r = P.fromIbox(rows, cur);
+        }
+        if (!r.items.length) throw ibErr('shape', 0, Object.keys(rows[0] || {}).join(', '));
+        ib.at = Date.now(); ib.err = '';
+        saveIb();
+        await applyIbox(r);
+        if (manual) toast(esc(t('ib_ok', { n: fmt(r.items.length, 0) })) + (S.prev ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+      } catch (e) { ibFail(e, manual); } finally {
+        syncing = null;
+        syncUi(false);
+        renderHead();
+      }
+    })();
+    return syncing;
+  }
+
+  function ibFail(e, manual) {
+    console.warn('iBox', e, e && e.info);
+    if (e && e.ib === 'auth') {
+      ib.token = '';
+      saveIb();
+      toast(`${esc(t('ib_e_auth'))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
+      return;
+    }
+    if (!manual && e && (e.ib === 'net' || e.ib === 'timeout') && !navigator.onLine) return;
+    ib.err = ibMsg(e);
+    saveIb();
+    toast(esc(ib.err), 'err', manual ? 8000 : 5000);
+  }
+
+  // iBox-тан келген мағлыўматты қойыў. Салыстырыў ушын «алдыңғы» — алдыңғы күнниң ақырғы ҳалаты
+  async function applyIbox(r) {
+    const now = Date.now();
+    const snap = { items: r.items, cols: r.cols, extraCols: [], reportDate: '', src: 'iBox', filial: ib.filial, at: now };
+    const old = S.data;
+    let prev = S.prev;
+    if (old) {
+      if (old.src === 'iBox' && String(old.filial) !== String(ib.filial)) prev = null;
+      else if (old.src !== 'iBox' || !sameDay(old.at, now)) prev = compact(old);
+    }
+    if (prev && prev.src === 'iBox' && String(prev.filial) !== String(ib.filial)) prev = null;
+    try {
+      await DB.put('cur', snap);
+      if (!prev) await DB.del('prev');
+      else if (prev !== S.prev) await DB.put('prev', prev);
+    } catch (e) { console.warn('IndexedDB', e); }
+    S.data = snap;
+    S.prev = prev;
+    prepare();
+    if (!old || old.src !== 'iBox') {
+      resetView();
+      render();
+      scrollTo(0, 0);
+      return;
+    }
+    // көрип атырған жерди бузбай қайта сызыў
+    const y = scrollY;
+    render();
+    if (S.tab === 'items') while (S.shown < S.view.length && document.documentElement.scrollHeight < y + innerHeight * 2) more();
+    scrollTo(0, y);
+  }
+
+  function autoSync() {
+    const now = Date.now();
+    if (ibOn() && ib.auto !== false && navigator.onLine && document.visibilityState === 'visible' && !syncing &&
+      now - lastTry > AUTO_MS && (!ib.at || now - ib.at > AUTO_MS || !S.data)) sync(false);
+  }
+  document.addEventListener('visibilitychange', autoSync);
+  addEventListener('online', autoSync);
+  setInterval(autoSync, 60 * 1000);
 
   /* ---------- экспорт ---------- */
   function exportRows() {
@@ -708,7 +1057,6 @@
   /* ---------- ўақыялар ---------- */
   const fileIn = $('#file');
   fileIn.addEventListener('change', () => { const f = fileIn.files[0]; fileIn.value = ''; importFile(f); });
-  $('#btnLoad').addEventListener('click', () => fileIn.click());
   $('#btnSet').addEventListener('click', openSettings);
 
   let qT;
@@ -750,11 +1098,15 @@
     if (d.chf) { S.chf = S.chf === d.chf && d.chf !== 'all' ? 'all' : d.chf; renderChanges(); return; }
     if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
     if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
+    if (d.fil !== undefined) { setFilial(d.fil); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
     if (el.id === 'btnInst' && installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; el.hidden = true; }); return; }
     switch (d.act) {
       case 'pick': fileIn.click(); break;
+      case 'ib': toastEl.className = ''; openConnect(); break;
+      case 'sync': if (dlg.open) dlg.close(); sync(true); break;
+      case 'ibout': logout(); break;
       case 'paste': openPaste(); break;
       case 'close': dlg.close(); break;
       case 'csv': openExport(); break;
@@ -840,5 +1192,6 @@
     } catch (e) { console.warn('IndexedDB', e); }
     if (S.data && hot) restore(hot.data);
     render();
+    autoSync();
   })();
 })();
