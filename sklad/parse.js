@@ -234,17 +234,17 @@
   /* ---------- бағаналарды таныў ---------- */
   // тәртиби әҳмийетли: анығырақ белгилер алдында турады
   const FIELDS = [
-    ['cost', /сумм\S*\s+себест|себест\S*\s+сумм|итого\s+себест|total\s*cost|cost\s*(sum|total)|таннарх\S*\s+сумм|жами\s+таннарх/],
+    ['cost', /сумм\S*\s+себест|себест\S*\s+сумм|итого\s+себест|total\s*cost|cost\s*(sum|total)|таннарх\S*\s+сумм|жами\s+таннарх|tannarx\S*\s+summ|(jami|umumiy)\s+tannarx/],
     ['avg', /себест|таннарх|tannarx|өзиндик|cost/],
     ['revenue', /выручк|revenue|тушум|түсим|tushum/],
     ['price', /цен|price|нарх|narx|баҳа|баха/],
-    ['qty', /на\s*склад|остат|кол-?во|количеств|qty|quantity|qoldiq|қолдиқ|миқдор|miqdor|саны/],
+    ['qty', /на\s*склад|остат|кол-?во|количеств|qty|quantity|in\s*stock|qoldiq|қолдиқ|миқдор|miqdor|omborda|омборда|саны/],
     ['barcode', /штрих|barcode|shtrix/],
     ['sku', /артикул|sku|article|^код|код\s+товар|^code|^kod/],
     ['unit', /^ед(\.|\s|$)|ед\.?\s*изм|единиц|unit|ўлчов|o.lchov|бирлик/],
-    ['cat', /категор|category|turkum|туркум/],
+    ['cat', /категор|kategor|category|turkum|туркум/],
     ['group', /групп|group|guruh|гуруҳ|гурух|топар/],
-    ['brand', /бренд|brand|марка|производител|ishlab/],
+    ['brand', /бренд|brend|brand|марка|производител|ishlab/],
     ['store', /склад|warehouse|ombor|омбор|магазин|филиал|filial/],
     ['name', /товар|наимен|назван|номенклат|product|name|mahsulot|маҳсулот|махсулот|продукц|nomi/],
   ];

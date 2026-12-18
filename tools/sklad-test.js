@@ -31,5 +31,11 @@ assert.deepEqual(b.cost, { UZS: 130000, USD: 2142.7529 }); assert.equal(b.group,
 const c = P.toItems(P.parseCSV('Наименование;Код;Остаток;Склад\r\n"Плинтус ""8см""";P1;770;Асосий\r\nВсего;;770;\r\n'));
 assert.equal(c.items.length, 1); assert.equal(c.items[0].name, 'Плинтус "8см"'); assert.equal(c.items[0].store, 'Асосий');
 
+// iBox бағана атлары инглисше ҳәм өзбекше (латын) болса да танылады
+const en = P.toItems([['Product', 'In stock', 'Avg cost', 'Total cost', 'Expected revenue', 'Brand', 'Category', 'Group'], ['Door', '2 pcs', '10 USD', '20 USD', '30 USD', 'B', 'C', 'G']]);
+assert.deepEqual(Object.keys(en.cols).sort(), ['avg', 'brand', 'cat', 'cost', 'group', 'name', 'qty', 'revenue']);
+const uz = P.toItems([['Mahsulot', 'Omborda', "O'rtacha tannarx", 'Jami tannarx', 'Kutilayotgan tushum', 'Brend', 'Kategoriya', 'Guruh'], ['Eshik', 3, 1, 3, 5, 'B', 'C', 'G']]);
+assert.deepEqual(Object.keys(uz.cols).sort(), ['avg', 'brand', 'cat', 'cost', 'group', 'name', 'qty', 'revenue']);
+
 assert.throws(() => P.toItems([['a', 'b'], ['1', '2']]), { code: 'no-header' });
 console.log('sklad parse: OK');
