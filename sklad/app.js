@@ -577,6 +577,7 @@
   function render() {
     if (S.data) S.keys = new Set(S.data.items.map(i => i.k));
     if (!PV()) { if (S.tab === 'changes') S.tab = 'items'; if (S.st === 'chg') S.st = 'all'; if (S.sort === 'delta') S.sort = 'name'; }
+    if (DOOR) S.st = 'all'; // «Есиклер», «Ламинат»: «Ҳәммеси / Бар / Аз қалған / Жоқ» сүзгиси жоқ
     renderHead();
     const has = !!S.data;
     $('#empty').hidden = has;
@@ -678,8 +679,8 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
       </label>
       <div class="chips">
-        ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
-        <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
+        ${DOOR ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('') +
+          `<div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>`}
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
         ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>`}
@@ -703,6 +704,9 @@
       sel.classList.toggle('on', !!S.f[f]);
     }
     for (const b of document.querySelectorAll('#bar [data-st]')) b.setAttribute('aria-pressed', String(b.dataset.st === S.st));
+    const fx = $('#fx');
+    if (fx) fx.innerHTML = S.facets.filter(f => S.f[f]).map(f => `<button type="button" class="chip on" data-fx="${f}" aria-label="${esc(t('clear'))}">` +
+      `<span>${esc(t('f_' + f))}: ${esc(S.f[f] === NONE ? t('none_v') : S.f[f])}</span>${ic('x')}</button>`).join('');
     $('#qx').hidden = !S.q;
   }
 
@@ -741,6 +745,8 @@
     return kpi(label, main, sub);
   }
   function renderKpis(list) {
+    $('#kpis').hidden = DOOR; // «Есиклер», «Ламинат»: «Позиция / Жәми саны / Аз қалған / Жоқ» карточкалары жоқ
+    if (DOOR) return;
     const total = S.base.length;
     const us = unitsOf(list);
     const ut = unitsText(us);
@@ -1697,6 +1703,7 @@
     const d = el.dataset;
     if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
     if (d.st !== undefined) { S.st = d.st; renderItems(); return; }
+    if (d.fx) { S.f[d.fx] = ''; renderItems(); return; }
     if (d.stGo) { S.st = S.st === d.stGo ? 'all' : d.stGo; renderItems(); return; }
     if (d.sort) {
       S.sort = d.sort === 'qty_d' && S.sort === 'qty_d' ? 'qty_a' : d.sort;

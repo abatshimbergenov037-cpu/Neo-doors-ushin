@@ -404,3 +404,8 @@ a.btn{text-decoration:none}
   #print td:last-child{width:70px}
   #print tr{break-inside:avoid}
 }
+/* «Есиклер», «Ламинат»: «Категориялар» бетинен таңланған сүзги — алып таслаў түймеси */
+#fx{display:contents}
+#fx .chip{flex:none;background:var(--ink);color:#fff;border-color:var(--ink);max-width:260px}
+#fx .chip span{overflow:hidden;text-overflow:ellipsis}
+#fx .chip .i{width:16px;height:16px}
