@@ -429,7 +429,8 @@
     }
     return null;
   };
-  function fromIbox(rows, cur) {
+  // store берилсе — бир складтың қатарлары (ачқыш файлдағыдай: артикул|аты|склад)
+  function fromIbox(rows, cur, store) {
     const items = [], seen = new Map(), byId = new Map();
     const cols = { name: 'name', qty: 'quantity' };
     for (const r of rows || []) {
@@ -472,7 +473,8 @@
         for (const f of ['cost', 'revenue']) if (it[f]) { o[f] = o[f] || {}; for (const c in it[f]) if (!(c in o[f])) o[f][c] = it[f][c]; }
         continue;
       }
-      let k = fold(it.sku) + '|' + fold(it.name) + '|';
+      if (store) it.store = store;
+      let k = fold(it.sku) + '|' + fold(it.name) + '|' + fold(store || '');
       const dup = seen.get(k) || 0;
       seen.set(k, dup + 1);
       if (dup) k += '#' + (dup + 1);

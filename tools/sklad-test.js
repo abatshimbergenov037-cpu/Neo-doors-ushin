@@ -59,6 +59,9 @@ const ib2 = P.fromIbox([
 assert.equal(ib2.items.length, 2);
 assert.deepEqual(ib2.items[0].cost, { USD: 20, UZS: 1000 }); assert.deepEqual(ib2.items[0].revenue, { USD: 30, UZS: 1500 });
 assert.deepEqual(ib2.items[1].cost, { USD: 5, UZS: 60000 }); assert.equal(ib2.items[1].qty, 1);
+const ib3 = P.fromIbox([{ id: 1, name: 'Есик A', sku: 'A1', quantity: 5 }], 'USD', 'Дүкан');
+assert.equal(ib3.items[0].store, 'Дүкан');
+assert.equal(ib3.items[0].k, P.toItems([['Товар', 'Артикул', 'На складе', 'Склад'], ['Есик A', 'A1', 5, 'Дүкан']]).items[0].k);
 
 assert.throws(() => P.toItems([['a', 'b'], ['1', '2']]), { code: 'no-header' });
 console.log('sklad parse: OK');
