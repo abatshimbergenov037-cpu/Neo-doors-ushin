@@ -353,7 +353,7 @@
   // «Ламинат»: алдын плинтус ҳәм подложка («ПЛИНТУС ДЛЯ ЛАМИНАТА» — плинтус); «ламинированный» — ламинат емес
   const DOOR_RE = LAM ? [[2, /плинт|plint/], [1, /подл[оа]ж|пал[оа]ш|podlo[jzg]/], [0, /ламинат|laminat/]] : [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
     [8, /(^|[^а-я])пен[аыу]?([^а-я]|$)/], [0, /наруж|входн/], [1, /меж/]];
-  const dgCache = new Map();
+  const dgCache = new Map(), proCache = new Map();
   function dgOf(it) {
     const key = (it.cat || '') + '\u0001' + (it.group || '');
     let v = dgCache.get(key);
@@ -367,22 +367,30 @@
       }
       dgCache.set(key, v);
     }
+    // «Ламинат»: PRO26+ категориясы басқаша жазылса да, атынан ламинат деп танылады
+    if (v < 0 && LAM && it.name) {
+      let w = proCache.get(it.name);
+      if (w === undefined) { const raw = String(it.name); w = LB_RE[3].test(P.fold(raw) + ' | ' + raw.toLowerCase()) ? 0 : -1; proCache.set(it.name, w); }
+      return w;
+    }
     return v;
   }
   /* ---------- «Ламинат»: ЛАМИНАТ ишинде фирма ҳәм өлшем (қалыңлығы × класы, фаскалысы бөлек) ---------- */
-  const LBS = ['Kronostar', 'Egger', 'Eurohome'];
+  const LBS = ['Kronostar', 'Egger', 'Eurohome', 'PRO26+'];
   // латын ҳәм кирилл ҳәриплери араласып жазылса да табылыўы ушын P.fold түри де қосылады
-  const LB_RE = [['kronost', 'крон[оа]ст'], ['egger', '[эе]ггер'], ['euro\\s*home', 'евро\\s*хо(ум|м)']]
+  const LB_RE = [['kronost', 'крон[оа]ст'], ['egger', '[эе]ггер'], ['euro\\s*home', 'евро\\s*хо(ум|м)'], ['pro\\s*-?\\s*26(?!\\d)', 'про\\s*-?\\s*26(?!\\d)']]
     .map(([la, cy]) => new RegExp(`${la}|${P.fold(la)}|${cy}`));
+  const LB_ORD = [3, 0, 1, 2]; // атында фирма ҳәм PRO26+ бирге жазылса — PRO26+
   const LS_FIX = ['7×31', '7×32', '8×31', '8×32', '8×33'];
+  const LB_FIX = [LS_FIX, LS_FIX, LS_FIX, []]; // ҳәмме ўақыт көринетуғын өлшемлер; PRO26+ ҳәм «Басқа фирма» — тек бары
   const lamCache = new Map();
   function lamOf(it) { // { b: 0..2 ямаса 3 (басқа), s: '8×32' / '8×32 фаска' / '' (табылмады) }
     const raw = [it.name, it.brand, it.group, it.cat].filter(Boolean).join(' ');
     let v = lamCache.get(raw);
     if (v) return v;
     const low = raw.toLowerCase(), f = P.fold(raw) + ' | ' + low.replace(/[xх*\/×]/g, '×');
-    let b = LB_RE.findIndex(re => re.test(f));
-    if (b < 0) b = LBS.length;
+    let b = LB_ORD.find(i => LB_RE[i].test(f));
+    if (b === undefined) b = LBS.length;
     // «8х32», «8x32», «8*32», «8/32», «8мм/32»; болмаса бөлек: «8мм» ҳәм «32кл» / «32 класс» / «класс 32»
     let th = '', cl = '';
     const m = f.match(/(?:^|[^\d.,])(\d{1,2})(?:[.,]0)?\s*(?:мм|mm)?\s*[×хx*\/]\s*(3[0-4])(?!\d)/);
@@ -630,9 +638,9 @@
     const sc = new Map();
     for (const it of lams) if (String(lamOf(it).b) === S.lb) { const k = lamOf(it).s || '-'; sc.set(k, (sc.get(k) || 0) + 1); }
     const all = [...sc.values()].reduce((a, b) => a + b, 0);
-    // 7×31 … 8×33 ҳәмме ўақыт көринеди (жоқ болса — сур); фаскалылары ҳәм басқалары — бар болса
+    // Kronostar, Egger, Eurohome: 7×31 … 8×33 ҳәмме ўақыт көринеди (жоқ болса — сур); фаскалылары ҳәм басқалары — бар болса
     h += `<div class="seg sub" role="group" aria-label="${esc(t('f_ls'))}">` + btn('data-ls', '', S.ls === '', all, t('ls_all')) +
-      lsOrder(sc.keys()).map(k => LS_FIX.includes(k) || sc.get(k) || S.ls === k ? btn('data-ls', k, S.ls === k, sc.get(k) || 0, lsName(k)) : '').join('') + '</div>';
+      lsOrder(sc.keys()).map(k => (LB_FIX[+S.lb] || []).includes(k) || sc.get(k) || S.ls === k ? btn('data-ls', k, S.ls === k, sc.get(k) || 0, lsName(k)) : '').join('') + '</div>';
     return h;
   }
 
