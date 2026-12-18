@@ -17,6 +17,10 @@
   // t.me/+998901234567 or t.me/username; ?text= fills in the message, the customer only presses Send
   const tgBase = () => /^\+?\d[\d\s-]{8,}$/.test(TG) ? 'https://t.me/+' + TG.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(TG);
   const tgLink = txt => tgBase() + '?text=' + encodeURIComponent(txt);
+  // the app's own scheme, for browsers that show the t.me page instead of opening the app
+  const tgApp = txt => (/^\+?\d[\d\s-]{8,}$/.test(TG) ? 'tg://resolve?phone=' + TG.replace(/\D/g, '') : 'tg://resolve?domain=' + encodeURIComponent(TG)) + '&text=' + encodeURIComponent(txt);
+  // phones: open Telegram in this tab — in-app browsers (Instagram, Telegram, Facebook) drop new windows
+  const touch = matchMedia('(pointer: coarse)').matches;
   const ENDPOINT = C.endpoint || '/.netlify/functions/order';
   let bot = null; // true once the server says it sends orders to Telegram by itself (TG_TOKEN + TG_CHAT set)
   const checkBot = () => bot !== null ? Promise.resolve(bot)
@@ -468,11 +472,14 @@
     store.set(K.me, { name, phone: d, method, address });
     if (tgMode()) {
       const id = shortId(), txt = orderText(order, id), url = tgLink(txt);
-      const w = window.open(url, '_blank'); // still inside the click, so it is not blocked
-      if (w) { try { w.opener = null; } catch (err) { /* ignore */ } } else location.href = url;
       try { sessionStorage.setItem(K.last, JSON.stringify({ id, mode: 'tg', url, txt, phone: order.phone, items: order.items.map(x => x.n), method })); } catch (err) { /* ignore */ }
       cart = []; saveCart();
-      location.hash = '#/raxmet/' + id;
+      // the order page goes into history first, so Back from Telegram lands on it
+      history.pushState(null, '', '#/raxmet/' + id);
+      render();
+      if (touch) { location.href = url; return; } // same tab, still inside the tap
+      const w = window.open(url, '_blank');
+      if (w) { try { w.opener = null; } catch (err) { /* ignore */ } } else location.href = url;
       return;
     }
     const btn = $('#coSend');
@@ -500,7 +507,7 @@
     const txt = orderText(order);
     $('#coFail').innerHTML = `<div class="fail" role="alert"><b>Buyırtpa avtomat túrde jiberilmedi</b>
         <p>Baylanısta qátelik boldı. Buyırtpanı tómendegi usıllardıń biri menen jiberiń — sebetińiz saqlanıp tur.</p>
-        ${TG ? `<a class="btn tg" href="${esc(tgLink(txt))}" target="_blank" rel="noopener">${IC.tg}Telegram arqalı jiberiw</a>` : ''}
+        ${TG ? `<a class="btn tg" href="${esc(tgLink(txt))}" ${touch ? '' : 'target="_blank" rel="noopener"'}>${IC.tg}Telegram arqalı jiberiw</a>` : ''}
         <a class="btn line" href="tel:${PHONE[1]}">${IC.phone}Qońırau etiw: ${esc(PHONE[0])}</a>
         <button class="btn line" type="button" data-act="copy-order">${IC.copy}Buyırtpa tekstin kóshiriw</button>
         <button class="btn ghost" type="submit" form="coForm">Qaytadan urınıp kóriw</button></div>`;
@@ -518,11 +525,20 @@
         t: 'Telegramda jiberiń — Neo Doors',
         h: `<div class="wrap"><div class="done">
             <span class="tgc">${IC.tg}</span>
-            <h1>Endi Telegramda «Jiberiw» túymesin basıń</h1>
+            <h1>Buyırtpańız tayın — Telegramda jiberiń</h1>
             <p class="oid">Buyırtpa nomeri: <b>№ ${esc(last.id)}</b></p>
-            <p>Telegram Neo Doors penen chatta ashıldı — buyırtpańız tayın jazılıp tur. Xabar jiberilgennen keyin menedjer ${ph ? `<b>${esc(ph)}</b> nomerine` : 'sizge'} qońırau etip, baxası, ólshew hám jetkizip beriwdi kelisedi.</p>
-            <div class="acts"><a class="btn tg" href="${esc(last.url)}" target="_blank" rel="noopener">${IC.tg}Telegramdı qayta ashıw</a><button class="btn line" type="button" data-act="copy-last">${IC.copy}Tekstti kóshiriw</button></div>
-            <p class="muted">Telegram ashılmadı ma? Qońırau etiń: <a href="tel:${PHONE[1]}"><b>${esc(PHONE[0])}</b></a> · ${esc(HOURS)}</p>
+            <ol class="tgsteps">
+              <li><span><b>«Telegramda ashıw»</b> túymesin basıń</span></li>
+              <li><span>Neo Doors chatı ashıladı, buyırtpa teksti jazılıp turadı</span></li>
+              <li><span><b>«Jiberiw»</b> túymesin basıń</span></li>
+            </ol>
+            <div class="acts col">
+              <a class="btn tg" href="${esc(last.url)}" ${touch ? '' : 'target="_blank" rel="noopener"'}>${IC.tg}Telegramda ashıw</a>
+              <a class="btn line" href="${esc(tgApp(last.txt || ''))}">${IC.tg}Telegram qosımshasında ashıw</a>
+              <button class="btn line" type="button" data-act="copy-last">${IC.copy}Tekstti kóshiriw</button>
+            </div>
+            <p class="muted">Telegram ashılmasa: tekstti kóshirip, Telegramda <b>${esc(PHONE[0])}</b> nomerine jiberiń yamasa qońırau etiń — <a href="tel:${PHONE[1]}"><b>${esc(PHONE[0])}</b></a>. ${esc(HOURS)}.</p>
+            <p>Buyırtpa jiberilgennen keyin menedjer ${ph ? `<b>${esc(ph)}</b> nomerine` : 'sizge'} qońırau etip, baxası, ólshew hám jetkizip beriwdi kelisedi.</p>
           </div>${more}</div>`
       };
     }
