@@ -21,11 +21,24 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Izlew (joqarıdaǵı qutı): model atı yamasa nomeri boyınsha
 - Bólisiw aynası: QR kod, Telegram / WhatsApp / Facebook hám siltemeni kóshiriw
 - Esikti basqanda úlken súwret hám baylanıs telefonları
+- Hár esik betinde «▶ Video» túymesi: sol esiktiń 10 sekundlıq videosı ashıladı
+- Joqarıdaǵı «Videolar» hám «PDF júklep alıw» túymeleri
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
 ## Islep shıǵarıw
 
 Bul statik sayt — server kerek emes. Netlify-ǵa jaylastırıw ushın papkanı [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslań.
+
+Saytqa shıǵarıw (tek ózgergen fayllar júklenedi):
+
+```bash
+python3 tools/deploy.py --dry-run          # tekseriw
+python3 tools/deploy.py                    # neodoors-katalog saytın jańalaw
+python3 tools/deploy.py --fetch-videos     # jańa sessiyada: videolar/ házirgi saytdan alınadı
+python3 tools/deploy.py --site ATÍ --create  # basqa akkauntta jańa sayt
+```
+
+`videolar/` hám `neo-doors-katalog.pdf` gitte joq (úlken fayllar). PDF'ti `node tools/pdf.js` jasaydı. Netlify'diń biypul tarifinde hár deploy 15 kredit aladı (ayına 300 kredit), sonlıqtan ózgerislerdi jıynap, bir ret shıǵarǵan maqul.
 
 Lokal kóriw ushın:
 
@@ -46,6 +59,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
+- `tools/deploy.py` — saytqa shıǵarıw (Netlify)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
