@@ -132,7 +132,7 @@ Imkaniyatları:
 - «Kategoriyalar»: hár kategoriya / gruppa / brend boyınsha jámi
 - «Ózgerisler»: jańa fayl júklengende aldınǵısı menen salıstıradı — qaysı tovar kóbeydi, azaydı, jańa keldi, dizimnen shıqtı
 - Tovardı basqanda barlıq maǵlıwmatı; Excel (CSV) júklep alıw, basıp shıǵarıw (sanaw ushın bos baǵana menen)
-- Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha
+- Telefonǵa ornatıladı (PWA), internetsiz de ashıladı; til: qaraqalpaqsha / russha. Joqarıdaǵı «Telefonda» túymesi kompyuterde QR-kod kórsetedi (`sklad/icons/qr-sklad.png`, `qr-satiw.png`), telefonda ornatıw jolın túsindiredi (Android — «Ornatıw» túymesi, iPhone — Safari → «На экран «Домой»»)
 
 Maǵlıwmatlar tek brauzerdiń ózinde (IndexedDB) saqlanadı, iBox-tan basqa hesh qanday serverge jiberilmeydi (programma tikkeley `https://neodoors.ibox.io/api/` penen baylanısadı: `user/login`, `user/info`, `core/directory?data=core_warehouse`, `report/days-in-stock/by-product`) — sayt kodı ashıq bolsa da, sklad maǵlıwmatı tek telefonda/kompyuterde turadı. Baǵanalar atı boyınsha tanıladı (Товар, Артикул, На складе, Сумма себестоимости, Средняя себестоимость, Ожидаемая выручка, Категория товара, Группа товара, Бренд, Склад …); tanılmaǵan baǵanalar tovar aynasında «basqa» bolıp kórinedi.
 
