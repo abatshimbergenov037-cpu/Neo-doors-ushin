@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Saytı GitHub Pages'ke shıǵarıw: tek sayt faylları (index.html, css, js, img, videolar, PDF)
-# kórsetilgen repozitoriy hám tarmaqqa salınadı.
+# kórsetilgen repozitoriy hám tarmaqqa salınadı. Sayt: https://neodoors-uz.github.io/
 #   bash tools/pages.sh            # ózgeris bolsa, commit hám push
 #   bash tools/pages.sh --dry-run  # tek ne ózgeretuǵının kórsetiw
 # Basqa orınǵa: PAGES_REPO=https://github.com/IYESI/ATI PAGES_BRANCH=main PAGES_URL=https://... bash tools/pages.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-REPO=${PAGES_REPO:-https://github.com/abatshimbergenov037-cpu/Neo-doors-ushin}
-BRANCH=${PAGES_BRANCH:-gh-pages}
-URL=${PAGES_URL:-https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/}
+REPO=${PAGES_REPO:-https://github.com/neodoors-uz/neodoors-uz.github.io}
+BRANCH=${PAGES_BRANCH:-main}
+URL=${PAGES_URL:-https://neodoors-uz.github.io/}
 FILES=(index.html css js img videolar neo-doors-katalog.pdf)
 for f in "${FILES[@]}"; do
   [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
