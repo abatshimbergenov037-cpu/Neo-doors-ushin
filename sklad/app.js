@@ -1815,7 +1815,20 @@
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderHead(); });
   addEventListener('appinstalled', () => { installEvt = null; installed = true; if (dlg.open) dlg.close(); renderHead(); toast(esc(t('dl_ok', { a: t('app') })), 'ok', 6000); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Жаңа нусқа шықса, ашық турған программа өзи қайта жүкленеди (телефонда жаўып-ашыў керек емес).
+    // Бириншы кириўде жүклемейди; сазлаўлар ашық болса ямаса излеў жазылып атырса — кейинирек.
+    const sw = navigator.serviceWorker;
+    let ctl = sw.controller, wantReload = false;
+    const busy = () => dlg.open || (document.activeElement === $('#q') && !!S.q);
+    const reloadNow = () => { if (busy()) { wantReload = true; return; } location.reload(); };
+    sw.addEventListener('controllerchange', () => { if (ctl) reloadNow(); ctl = sw.controller; });
+    dlg.addEventListener('close', () => { if (wantReload) setTimeout(reloadNow, 300); });
+    sw.register('sw.js').then(reg => {
+      if (!reg || !reg.update) return;
+      const check = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { check(); if (wantReload && document.visibilityState === 'visible') reloadNow(); });
+      setInterval(check, 10 * 60 * 1000);
+    }).catch(() => {});
   }
 
   addEventListener('claude:export', e => {
