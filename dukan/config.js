@@ -9,7 +9,7 @@ window.NEO_SHOP = {
 
   // Nasiya: dúkanda «Nasiyaǵa alıw» túymesi, buyırtpada «Tólew: nasiya» tańlawı.
   // Bul tekst nasiya túymesi qasında kórinedi: shártlerin usı jerde jazıń. Nasiya kerek bolmasa: nasiya: false
-  nasiya: 'Múddeti hám shártlerin menedjer aytadı',
+  nasiya: 'Aldınnan 30%, qalǵanı 6 ay ishinde',
 
   // Buyırtpalar keletuǵın Telegram: telefon nomeri ('+998908973377') yamasa Telegram atı ('neo_doors').
   // Klient «Telegram arqalı jiberiw» basqanda usı chat buyırtpa teksti jazılǵan halda ashıladı,
