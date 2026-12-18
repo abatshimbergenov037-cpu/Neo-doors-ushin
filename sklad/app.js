@@ -7,7 +7,10 @@
   // satiw.html: сатыўшылар ушын нусқа — тек саны ҳәм сатыў баҳасы; кириўи ҳәм мағлыўматы бөлек сақланады
   // esik.html: сол нусқаның тек есиклер бөлими — кириўи ҳәм мағлыўматы «Баҳалар» менен бир
   const MODE = document.documentElement.dataset.mode || '';
-  const DOOR = MODE === 'door';
+  // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
+  const LAM = MODE === 'lam';
+  const DOOR = MODE === 'door' || LAM; // бөлек категориялар бети: «Есиклер» ямаса «Ламинат»
+  const SFX = LAM ? 'lam' : 'door', PSUF = LAM ? '.lam' : ''; // текстлер ҳәм сақлаў гилтлери
   const SALE = MODE === 'sale' || DOOR;
   const NS = SALE ? 'satiw.' : 'sklad.';
   const $ = (s, el = document) => el.querySelector(s);
@@ -127,6 +130,11 @@
       door_link: '«Есиклер» бети',
       door_link_h: 'Тек главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замок, петля, коробка, наличник, планка, добор ҳәм пена — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       ph_door: '«Есиклер» бети',
+      app_lam: 'Ламинат', e_title_lam: 'Ламинат', pr_title_lam: 'Ламинат',
+      e_lead_lam: 'Тек главный склад: ламинат, подложка ҳәм плинтус, ҳәр бири бөлек — саны ҳәм сатыў баҳасы.',
+      lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
+      lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
       dl_bar: '«{a}» программасын телефонға жүклеп алың — экранда белгише болып турады ҳәм бирден ашылады.',
       dl_inapp: 'Бул бет <b>{b}</b> ишинде ашылған — бул жерде жүклеп алыў ислемейди. Алдын <b>Chrome</b>-да ашың: төмендеги түймени басың ямаса жоқарыдағы <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -251,6 +259,11 @@
       door_link: 'Страница «Двери»',
       door_link_h: 'Только главный склад: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ, замки, петли, коробки, наличники, планки, доборы и пена — каждая отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       ph_door: 'Страница «Двери»',
+      app_lam: 'Ламинат', e_title_lam: 'Ламинат', pr_title_lam: 'Ламинат',
+      e_lead_lam: 'Только главный склад: ламинат, подложка и плинтус, каждое отдельно — остатки и цены продажи.',
+      lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
+      lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
+      dg_other: 'На этом складе нет. Есть на других складах — выберите:',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
       dl_bar: 'Скачайте программу «{a}» на телефон — она будет иконкой на экране и сразу открываться.',
       dl_inapp: 'Страница открыта внутри <b>{b}</b> — здесь скачать нельзя. Сначала откройте её в <b>Chrome</b>: нажмите кнопку ниже или вверху <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
@@ -265,7 +278,7 @@
     },
   };
   if (SALE) for (const l of Object.values(L)) Object.assign(l, { app: l.app_sale, e_title: l.e_title_sale, e_lead: l.e_lead_sale, pr_title: l.pr_title_sale });
-  if (DOOR) for (const l of Object.values(L)) Object.assign(l, { app: l.app_door, e_title: l.e_title_door, e_lead: l.e_lead_door, pr_title: l.pr_title_door });
+  if (DOOR) for (const l of Object.values(L)) Object.assign(l, { app: l['app_' + SFX], e_title: l['e_title_' + SFX], e_lead: l['e_lead_' + SFX], pr_title: l['pr_title_' + SFX] });
   const LS = (k, d) => { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
   const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3), every: LS('every', null) };
@@ -327,15 +340,16 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg', '')) : '',
+    wh: DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '',
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
 
   /* ---------- есиклер (esik.html): тек усы категориялар, ҳәр бири бөлек ---------- */
-  const DOORS = ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
+  const DOORS = LAM ? ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'] : ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
   // Алдын бөлшеклер тексериледи («КОРОБКА МЕЖ-КОМ» — коробка), кейин есиклер. Атлар P.fold арқалы киши ҳәриплерге келтириледи.
-  const DOOR_RE = [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
+  // «Ламинат»: алдын плинтус ҳәм подложка («ПЛИНТУС ДЛЯ ЛАМИНАТА» — плинтус); «ламинированный» — ламинат емес
+  const DOOR_RE = LAM ? [[2, /плинт|plint/], [1, /подл[оа]ж|пал[оа]ш|podlo[jzg]/], [0, /ламинат|laminat/]] : [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
     [8, /(^|[^а-я])пен[аыу]?([^а-я]|$)/], [0, /наруж|входн/], [1, /меж/]];
   const dgCache = new Map();
   function dgOf(it) {
@@ -344,7 +358,8 @@
     if (v === undefined) {
       v = -1;
       for (const x of [it.cat, it.group]) { // категория, болмаса топар
-        const f = P.fold(x);
+        const raw = x == null ? '' : String(x);
+        const f = raw.trim() && P.fold(raw) + ' | ' + raw.toLowerCase(); // латын ҳәриплери менен жазылса да
         const hit = f && DOOR_RE.find(([, re]) => re.test(f));
         if (hit) { v = hit[0]; break; }
       }
@@ -362,7 +377,7 @@
   const MAIN_RE = /глав|glav|основ|osnov|асос|asos|bosh|main/, NUK_RE = /нукус|нөкис|nukus|nokis|nókis/;
   function mainWh() {
     const whs = (S.data && S.data.whs) || [];
-    const saved = LS('mainWh', '');
+    const saved = LS('mainWh' + PSUF, '');
     if (saved && whs.includes(saved)) return saved;
     const lo = w => String(w).toLowerCase();
     const m = whs.filter(w => MAIN_RE.test(lo(w))), n = whs.filter(w => NUK_RE.test(lo(w)));
@@ -375,12 +390,12 @@
   }
   function setDg(g) {
     S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
-    SS('dg', S.dg);
+    SS('dg' + PSUF, S.dg);
     setBase();
   }
   function setWh(w) {
     S.wh = w;
-    SS(DOOR ? 'mainWh' : 'wh', w);
+    SS(DOOR ? 'mainWh' + PSUF : 'wh', w);
     setBase();
   }
 
@@ -730,6 +745,15 @@
         $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: DOORS.join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
         return;
       }
+      if (DOOR && whMode() && S.wh && !anyFilter() && !S.base.length) {
+        const cnt = new Map();
+        for (const it of S.data.items) if (it.store && it.store !== S.wh && dgOk(it)) cnt.set(it.store, (cnt.get(it.store) || 0) + 1);
+        if (cnt.size) {
+          $('#rows').innerHTML = `<div class="none">${esc(t('dg_other'))}<div class="acts whpick">${[...cnt].map(([w, n]) =>
+            `<button type="button" class="btn" data-wh="${esc(w)}">${esc(w)} <i>${fmt(n, 0)}</i></button>`).join('')}</div></div>`;
+          return;
+        }
+      }
       $('#rows').innerHTML = `<div class="none">${t('nothing')} ${anyFilter() ? `<button type="button" class="lnk" data-act="reset">${t('reset')}</button>` : ''}</div>`;
       return;
     }
@@ -835,7 +859,7 @@
   const INAPP = /Telegram/i.test(UA) ? 'Telegram' : /Instagram/.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(UA) ? 'Facebook'
     : (ANDROID && /; wv\)/.test(UA)) || (IOS && !/Safari\//.test(UA)) ? '-' : '';
   // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер»
-  const PAGE = DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
+  const PAGE = LAM ? 'laminat' : DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
   const pageUrl = pg => LIVE + (pg === 'sklad' ? '' : pg + '.html');
   function qrBlock(pg, title) {
     const url = pageUrl(pg);
@@ -881,7 +905,7 @@
         <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>`;
     } else body = `<ul class="phs"><li>${t('dl_and')}</li><li>${t('dl_ios', { s })}</li></ul>`;
     if (!STANDALONE) body += `<p class="soft">${t('dl_after', { a: esc(t('app')) })}${IOS ? ' ' + t('dl_ios_login') : ''}</p>`;
-    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door'));
+    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam'));
     openDlg(t('dl_title'), body,
       `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('dl')}<span>${t('dl_btn')}</span></button>` : ''}
        <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
@@ -891,7 +915,7 @@
     openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(PAGE)}
       <p class="soft">${t('ph_then')}</p>
       <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
-      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) : ''}`,
+      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
   }
   function doInstall() {
@@ -964,7 +988,9 @@
       ${SALE || FRAMED ? '' : `<div class="fld"><span>${t('sale_link')}</span><small>${t('sale_link_h')}</small>
         <a class="lnkbox" href="satiw.html" target="_blank" rel="noopener">${esc(new URL('satiw.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('door_link')}</span><small>${t('door_link_h')}</small>
-        <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
+        <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="fld"><span>${t('lam_link')}</span><small>${t('lam_link_h')}</small>
+        <a class="lnkbox" href="laminat.html" target="_blank" rel="noopener">${esc(new URL('laminat.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
