@@ -115,6 +115,9 @@
       ib_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады (сатыў, өшириў, баҳа өзгертиў). «{p}» бетине тек көриў рухсаты бар аккаунт пенен кириледи.',
       ro_how: 'Сатыўшыға iBox-та бөлек пайдаланыўшы ашың ҳәм оған тек «Просмотр» белгиленген роль бериң («Анализ остатков» есабатын көриў жеткиликли).',
       ro_unk: 'рухсатлар белгисиз',
+      ro_owner: 'Бул өз аккаунтыңыз болса: усы қурылмада «Склад» бетине кириң — бул бет сол кириў менен өзи ашылады.',
+      ro_owner_l: 'Ийеси болсаңыз — өз аккаунтыңыз бенен <a href="./">«Склад» бетине</a> кириң: усы қурылмада бул бет сол кириўди өзи алады.',
+      ib_own: 'Усы қурылмадағы «Склад» бетиниң кириўи қолланылды (ийесиниң қурылмасы). Сатыўшылардың телефонында бөлек тек көриў аккаунты керек.',
       app_door: 'Есиклер', e_title_door: 'Есиклер', pr_title_door: 'Есиклер',
       e_lead_door: 'Тек есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек: саны ҳәм сатыў баҳасы.',
       dg_all: 'Ҳәммеси', dg_none: 'Бул категориялар iBox-та табылмады: {c}.', dg_have: 'iBox-тағы категориялар: {c}.',
@@ -222,6 +225,9 @@
       ib_e_ro: 'Этот аккаунт может вносить изменения в iBox (продажи, удаление, цены). В «{p}» можно войти только аккаунтом с правом просмотра.',
       ro_how: 'Создайте продавцу отдельного пользователя в iBox с ролью, где отмечен только «Просмотр» (достаточно отчёта «Анализ остатков»).',
       ro_unk: 'права не определены',
+      ro_owner: 'Если это ваш аккаунт: войдите на этом устройстве в страницу «Склад» — эта страница откроется с тем же входом.',
+      ro_owner_l: 'Если вы владелец — войдите своим аккаунтом в <a href="./">«Склад»</a>: на этом устройстве эта страница возьмёт тот же вход.',
+      ib_own: 'Использован вход страницы «Склад» на этом устройстве (устройство владельца). На телефонах продавцов нужен отдельный аккаунт только с просмотром.',
       app_door: 'Двери', e_title_door: 'Двери', pr_title_door: 'Двери',
       e_lead_door: 'Только двери и всё для них, каждая категория отдельно: остатки и цены продажи.',
       dg_all: 'Все', dg_none: 'Эти категории не найдены в iBox: {c}.', dg_have: 'Категории в iBox: {c}.',
@@ -909,7 +915,7 @@
       <dl class="kv sm"><dt>${t('ib_user')}</dt><dd>${esc(ib.user || ib.login || '')}</dd>${filRow}
         <dt>${t('ib_last')}</dt><dd>${ib.at ? dt(ib.at) : '—'}</dd></dl>
       ${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
-      <p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
+      <p class="priv ro">${ic('eye')}<span>${t(SALE && ib.own && ib.token ? 'ib_own' : SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
       ${ib.token ? `<label class="chk"><input type="checkbox" id="ibAuto" ${ib.auto !== false ? 'checked' : ''}><span>${t('ib_auto')}</span></label>` : ''}
       <div class="acts">${ib.token
         ? `<button type="button" class="btn red" data-act="sync">${ic('sync')}<span>${t('ib_sync')}</span></button>`
@@ -1027,6 +1033,27 @@
   const AUTO_MS = 5 * 60 * 1000;
   let ib = LS('ibox', null) || {};
   const saveIb = () => SS('ibox', ib);
+  // Ийесиниң өз қурылмасы: усы браузерде «Склад» бетине кирилген болса, «Баҳалар» ҳәм «Есиклер» сол кириўди қолланады.
+  // Бул қурылмада сол токен онсыз да сақлаўлы, сонлықтан сатыўшылардың телефонына жазыў рухсаты бар токен келмейди.
+  const ownerIb = () => {
+    if (!SALE || FRAMED) return null;
+    try { const o = JSON.parse(localStorage.getItem('sklad.ibox') || 'null'); return o && typeof o.token === 'string' && o.token ? o : null; } catch (e) { return null; }
+  };
+  function adoptOwner() {
+    const o = ownerIb();
+    if (ib.own && ib.token && (!o || o.token !== ib.token)) { // ийеси «Склад»тан шыққан ямаса қайта кирген
+      ib = { host: ib.host, login: ib.login, auto: ib.auto, ptype: ib.ptype, noOwn: ib.noOwn };
+      saveIb();
+    }
+    if (ib.token || !o || o.token === ib.noOwn) return false;
+    ib = {
+      host: o.host, login: o.login, token: o.token, user: o.user, filials: o.filials, filial: o.filial, filialName: o.filialName,
+      cur: o.cur, auto: ib.auto !== false, at: 0, own: true, ptype: ib.ptype,
+    };
+    saveIb();
+    return true;
+  }
+  adoptOwner();
   const ibOn = () => !FRAMED && !!ib.token;
   const ibWas = () => !FRAMED && !ib.token && !!ib.user; // кириў мүддети питкен
   const ibErr = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -1071,7 +1098,7 @@
   function ibMsg(e) {
     const c = e && e.ib;
     if (!c) return t('ib_e_shape');
-    if (c === 'ro') return `${t('ib_e_ro', { p: t('app') })} ${t('ro_how')} (${e.info})`;
+    if (c === 'ro') return `${t('ib_e_ro', { p: t('app') })} ${t('ro_how')} ${t('ro_owner')} (${e.info})`;
     let m = t('ib_e_' + c, { s: e.status || '' });
     if (e.info && (c === 'http' || c === 'shape' || (c === 'login' && !/incorrect login/i.test(e.info)))) m += ' ' + e.info;
     return m;
@@ -1119,6 +1146,7 @@
       <form id="ibf" class="ibf" autocomplete="on" novalidate>
         <p class="soft">${t('ib_lead')}</p>
         <p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
+        ${SALE ? `<p class="priv ro">${ic('lock')}<span>${t('ro_owner_l')}</span></p>` : ''}
         <label class="fld"><span>${t('ib_login')}</span><span class="inp"><input id="ibLogin" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}" value="${esc(ib.login || '')}"></span></label>
         <label class="fld"><span>${t('ib_pass')}</span><span class="inp"><input id="ibPass" name="password" type="password" autocomplete="current-password"></span></label>
         <details ${host !== DEF_HOST ? 'open' : ''}><summary>${t('ib_host')}: ${esc(host)}</summary>
@@ -1190,10 +1218,11 @@
   }
 
   async function logout() {
-    const token = ib.token;
+    const token = ib.token, own = ib.own;
     ib = { host: ib.host, login: ib.login, auto: ib.auto };
+    if (own) ib.noOwn = token; // «Склад»тағы кириў өз орнында қалады, бул бет оны қайта алмайды
     saveIb();
-    if (token) api('user/logout', { token }).catch(() => {});
+    if (token && !own) api('user/logout', { token }).catch(() => {});
     if (dlg.open) dlg.close();
     render();
   }
@@ -1206,6 +1235,7 @@
 
   let syncing = null, infoTried = false, lastTry = 0;
   function sync(manual) {
+    if (SALE && adoptOwner()) renderHead();
     if (!ibOn()) return Promise.resolve();
     if (syncing) return syncing;
     lastTry = Date.now();
@@ -1216,7 +1246,8 @@
         if (SALE) {
           // ҳәр жаңалаўда тексеремиз: аккаунтқа кейин жазыў рухсаты берилсе де бет жабылады
           const inf = await loadInfo();
-          if (!roOk(inf.w)) throw roErr(inf.w);
+          if (!ib.own && !roOk(inf.w)) throw roErr(inf.w);
+          if ((ib.ptype === undefined || ib.ptype === null || ib.ptype === '') && inf.spt !== undefined && inf.spt !== null && inf.spt !== '') ib.ptype = inf.spt;
           if (inf.cur) ib.cur = inf.cur;
           if (inf.user) ib.user = inf.user;
           if (inf.filials.length) ib.filials = inf.filials;
@@ -1332,6 +1363,7 @@
   function ibFail(e, manual) {
     console.warn('iBox', e, e && e.info);
     if (e && e.ib === 'auth') {
+      if (ib.own) ib.noOwn = ib.token; // «Склад»тағы ескирген токенди қайта алмаймыз
       ib.token = '';
       saveIb();
       toast(`${esc(t('ib_e_auth'))} <button type="button" class="tl" data-act="ib">${t('ib_relogin')}</button>`, 'err act', 0);
@@ -1391,6 +1423,7 @@
       now - lastTry > AUTO_MS && (!ib.at || now - ib.at > AUTO_MS || !S.data)) sync(false);
   }
   document.addEventListener('visibilitychange', autoSync);
+  if (SALE) addEventListener('storage', e => { if (e.key === 'sklad.ibox' && !ib.token && adoptOwner()) { render(); sync(false); } });
   addEventListener('online', autoSync);
   setInterval(autoSync, 60 * 1000);
 
