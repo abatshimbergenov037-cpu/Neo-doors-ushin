@@ -1,14 +1,21 @@
-"""Compose every frame of one door video and write raw RGB24 frames (1080x1920) to stdout.
+"""Compose every frame of a video from a list of scenes; raw RGB24 frames (1080x1920) go to stdout.
 
-    python3 compose.py JOB.json | ffmpeg -f rawvideo -pix_fmt rgb24 -s 1080x1920 -r 30 -i - ...
+    python3 compose.py JOB.json [FIRST LAST] | ffmpeg -f rawvideo -pix_fmt rgb24 -s 1080x1920 -r 30 -i - ...
 
-Timeline (30 fps, 10 s):
-  scene 1  0.0-4.0  the whole photo in a rounded card, slow push-in
-  scene 2  3.5-7.5  close-up of the handle, slow push-in        (slides in from the right)
-  scene 3  7.0-10.0 dark end card: logo, phone, catalog link    (slides in from the right)
-Each slide takes 0.5 s and carries a red bar on its seam. A red ribbon drifts behind every scene.
-The photo is resampled with fractional coordinates on every frame, so the zoom has no pixel steps.
-Layers (text, shadows, masks, ribbon, end card) are PNGs rendered beforehand by make.js.
+FIRST and LAST (frame numbers, LAST not included) render one part, so a long video can be
+drawn by several processes at once.
+
+JOB.json (written by make.js or katalog.js):
+  duration, slide           seconds; every scene after the first slides in from the right
+  common                    PNG layers: bg_light, bg_dark, ribbon, end_logo, end_text, end_cta
+  scenes                    in time order, each with "start" (when its slide begins) and "kind":
+    door    a photo in a rounded card on the light background; the camera moves from
+            cam.from to cam.to ([centre x, centre y, window width], fractions of the photo)
+            over cam.len seconds; "over" = header, title, caption and card shadow; "mask"
+    title   a still layer ("over") on the light background
+    end     the dark end card: logo, then the text, then the catalog button fade in
+A red ribbon drifts behind every scene; a red bar runs along the seam of each slide.
+Photos are resampled with fractional coordinates on every frame, so camera moves have no pixel steps.
 Needs Pillow and numpy.
 """
 import json
@@ -18,29 +25,36 @@ import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-W, H, FPS = 1080, 1920, 30
+W, H = 1080, 1920
 job = json.load(open(sys.argv[1]))
-Ld = job['layers']
-
-
-def load(name, mode='RGBA'):
-    return Image.open(Ld[name]).convert(mode)
-
-
-photo = Image.open(job['photo']).convert('RGB')
-PW, PH = photo.size
-bg_light = load('bg_light', 'RGB')
-bg_dark = load('bg_dark', 'RGB')
-ribbon = load('ribbon')
-over1, over2 = load('over1'), load('over2')
-mask1, mask2 = load('mask1', 'L'), load('mask2', 'L')
-end_logo, end_text, end_cta = load('end_logo'), load('end_text'), load('end_cta')
-C1, C2 = job['card1'], job['card2']  # [x, y, w, h]
-hx, hy = job['handle']
-
-SCENES = [(0.0, 4.0), (3.5, 7.5), (7.0, 10.0)]
-SLIDE = 0.5
+FPS = job.get('fps', 30)
+SLIDE = job['slide']
 SEAM = (217, 58, 43)
+C = job['common']
+bg_light = Image.open(C['bg_light']).convert('RGBA')
+bg_dark = Image.open(C['bg_dark']).convert('RGBA')
+ribbon = Image.open(C['ribbon']).convert('RGBA')
+end_logo, end_text, end_cta = (Image.open(C[k]).convert('RGBA') for k in ('end_logo', 'end_text', 'end_cta'))
+scenes = job['scenes']
+
+_cache = {}
+
+
+def res(i):
+    """Images of scene i, loaded when first needed and dropped once the scene is past."""
+    if i not in _cache:
+        s = scenes[i]
+        r = {}
+        if s.get('photo'):
+            r['photo'] = Image.open(s['photo']).convert('RGB')
+        if s.get('over'):
+            r['over'] = Image.open(s['over']).convert('RGBA')
+        if s.get('mask'):
+            r['mask'] = Image.open(s['mask']).convert('L')
+        _cache[i] = r
+        for k in [k for k in _cache if k < i - 1]:
+            del _cache[k]
+    return _cache[i]
 
 
 def ease(u):
@@ -48,8 +62,9 @@ def ease(u):
     return 0.5 - 0.5 * math.cos(math.pi * u)
 
 
-def camera(card, cx, cy, ww, sharpen):
+def camera(photo, card, cx, cy, ww, sharpen):
     """Resample the photo so that a window ww pixels wide centred at (cx, cy) fills the card."""
+    PW, PH = photo.size
     cw, ch = card[2], card[3]
     wh = ww * ch / cw
     if wh > PH:  # never ask for more than the photo has
@@ -63,29 +78,9 @@ def camera(card, cx, cy, ww, sharpen):
 
 
 def with_ribbon(bg, t, phase, dy):
-    fr = bg.copy().convert('RGBA')
+    fr = bg.copy()
     x = -int(round(phase + 60 * t)) % 1200  # the ribbon repeats every 1200 px
     fr.alpha_composite(ribbon, (-x, dy))
-    return fr
-
-
-def scene1(t):
-    u = ease(t / 4.0)
-    fr = with_ribbon(bg_light, t, 0, 0)
-    fr.alpha_composite(over1)
-    full = min(PW, PH * C1[2] / C1[3])
-    card = camera(C1, PW * 0.5, PH * 0.48, full / (1.01 + 0.07 * u), False)
-    fr.paste(card, (C1[0], C1[1]), mask1)
-    return fr
-
-
-def scene2(t):
-    u = ease(t / 4.0)
-    fr = with_ribbon(bg_light, t, 520, 0)
-    fr.alpha_composite(over2)
-    ww = PW * (0.50 - 0.14 * u)
-    card = camera(C2, hx * PW, hy * PH, ww, True)
-    fr.paste(card, (C2[0], C2[1]), mask2)
     return fr
 
 
@@ -98,36 +93,52 @@ def fade(layer, a):
     return out
 
 
-def scene3(t):
-    fr = with_ribbon(bg_dark, t, 900, 560)
-    fr.alpha_composite(end_logo)
-    a1 = ease((t - 0.45) / 0.45)
-    if a1 > 0:
-        fr.alpha_composite(fade(end_text, a1), (0, int(round(24 * (1 - a1)))))
-    a2 = ease((t - 0.85) / 0.45)
-    if a2 > 0:
-        fr.alpha_composite(fade(end_cta, a2), (0, int(round(30 * (1 - a2)))))
+def draw(i, t):
+    """Scene i at local time t (seconds since its slide began)."""
+    s = scenes[i]
+    if s['kind'] == 'end':
+        fr = with_ribbon(bg_dark, t, 900, 560)
+        fr.alpha_composite(end_logo)
+        a1 = ease((t - 0.45) / 0.45)
+        if a1 > 0:
+            fr.alpha_composite(fade(end_text, a1), (0, int(round(24 * (1 - a1)))))
+        a2 = ease((t - 0.85) / 0.45)
+        if a2 > 0:
+            fr.alpha_composite(fade(end_cta, a2), (0, int(round(30 * (1 - a2)))))
+        return fr
+    r = res(i)
+    fr = with_ribbon(bg_light, t, s.get('ribbon', 0), 0)
+    fr.alpha_composite(r['over'])
+    if s['kind'] == 'door':
+        cam = s['cam']
+        u = ease(t / cam['len'])
+        (x0, y0, w0), (x1, y1, w1) = cam['from'], cam['to']
+        PW, PH = r['photo'].size
+        card = camera(r['photo'], s['card'], (x0 + (x1 - x0) * u) * PW, (y0 + (y1 - y0) * u) * PH,
+                      (w0 + (w1 - w0) * u) * PW, s.get('sharpen', False))
+        fr.paste(card, (s['card'][0], s['card'][1]), r['mask'])
     return fr
 
 
-RENDER = [scene1, scene2, scene3]
 out = sys.stdout.buffer
-total = int(round(SCENES[-1][1] * FPS))
-for f in range(total):
+starts = [s['start'] for s in scenes]
+cur = 0
+total = int(round(job['duration'] * FPS))
+first, last = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, total)
+for f in range(first, min(last, total)):
     t = f / FPS
-    # the scene that is fully on screen, or the two scenes of a slide
-    cur = max(i for i, (s, _) in enumerate(SCENES) if t >= s)
-    s0 = SCENES[cur][0]
+    while cur + 1 < len(scenes) and t >= starts[cur + 1]:
+        cur += 1
+    s0 = starts[cur]
     if cur > 0 and t < s0 + SLIDE:
         p = ease((t - s0) / SLIDE)
-        a = RENDER[cur - 1](t - SCENES[cur - 1][0])
-        b = RENDER[cur](t - s0)
+        a = draw(cur - 1, t - starts[cur - 1])
+        b = draw(cur, t - s0)
         off = int(round(W * p))
         fr = Image.new('RGBA', (W, H))
         fr.paste(a, (-off, 0))
         fr.paste(b, (W - off, 0))
-        bar = Image.new('RGBA', (14, H), SEAM + (255,))
-        fr.paste(bar, (W - off - 7, 0))
+        fr.paste(Image.new('RGBA', (14, H), SEAM + (255,)), (W - off - 7, 0))
     else:
-        fr = RENDER[cur](t - s0)
+        fr = draw(cur, t - s0)
     out.write(fr.convert('RGB').tobytes())

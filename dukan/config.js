@@ -4,7 +4,7 @@ window.NEO_SHOP = {
   hours: 'Seysenbi–Jeksenbi: 09:00–18:00',
   city: 'Nókis',
   address: 'Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı',
-  delivery: 'Nókis boyınsha 3–7 kún ishinde',
+  delivery: 'Nókis boyınsha 1–2 kún ishinde',
   instagram: 'neo_doors',
 
   // Buyırtpalar keletuǵın Telegram: telefon nomeri ('+998908973377') yamasa Telegram atı ('neo_doors').

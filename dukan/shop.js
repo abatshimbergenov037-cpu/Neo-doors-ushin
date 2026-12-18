@@ -11,7 +11,7 @@
   const app = $('#app');
   const PHONE = C.phone || ['+998 90 897 33 77', '+998908973377'];
   const HOURS = C.hours || 'Seysenbi–Jeksenbi: 09:00–18:00';
-  const DELIVERY = C.delivery || 'Nókis boyınsha 3–7 kún ishinde';
+  const DELIVERY = C.delivery || 'Nókis boyınsha 1–2 kún ishinde';
   const ADDRESS = C.address || 'Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı';
   const TG = String(C.telegram || '').trim().replace(/^@/, '');
   // t.me/+998901234567 or t.me/username; ?text= fills in the message, the customer only presses Send

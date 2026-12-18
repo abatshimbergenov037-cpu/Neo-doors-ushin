@@ -84,7 +84,7 @@
         <div class="ey">Neo Doors · Nókis</div>
         <h2>Esik – úyińizdiń birinshi tásiri</h2>
         <p>Biz siz ushın isenimli, sapalı hám kórkem esiklerdi usınamız. Bul katalogta bar bolǵan modellerdiń bir bólimi — tolıq katalogtı shou-rumda kóriwińiz múmkin.</p>
-        <div class="facts"><div><b>150+</b><span>katalogta model</span></div><div><b>3–7</b><span>kúnde jetkiziw</span></div><div><b>Kepillik</b><span>barlıq ónimge</span></div></div>
+        <div class="facts"><div><b>150+</b><span>katalogta model</span></div><div><b>1–2</b><span>kúnde jetkiziw</span></div><div><b>Kepillik</b><span>barlıq ónimge</span></div></div>
         <div class="svc">
           <div>${IC.ok}<p style="margin:0"><b>Kepillik</b><span>barlıq ónimge</span></p></div>
           <div>${IC.truck}<p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha</span></p></div>
@@ -161,7 +161,7 @@
         <div class="steps">
           <div><em>1</em><p style="margin:0"><b>Modeldi saylań</b><span>Usı katalogtan esikti saylań yamasa shou-rumǵa kelip tiri kóriń.</span></p></div>
           <div><em>2</em><p style="margin:0"><b>Ólshew</b><span>Spesialist úyińizge kelip, esik ornın dál ólshep beredi.</span></p></div>
-          <div><em>3</em><p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha 3–7 kún ishinde jetkizip beremiz.</span></p></div>
+          <div><em>3</em><p style="margin:0"><b>Jetkiziw</b><span>Nókis boyınsha 1–2 kún ishinde jetkizip beremiz.</span></p></div>
           <div><em>4</em><p style="margin:0"><b>Ornatıw hám kepillik</b><span>Esikti ornatamız, barlıq ónimge kepillik beriledi.</span></p></div>
         </div>
       </div>
@@ -697,6 +697,7 @@
     else document.documentElement.requestFullscreen().catch(() => toast('Tolıq ekran bul jerde islemeydi'));
   };
   $$('.b-share').forEach(b => { b.onclick = () => { fillShare(); openDlg(sh); }; });
+  $('#bPdf').addEventListener('click', () => toast('PDF katalog júklenip atır (~11 MB)…'));
   $('#shPage').addEventListener('change', fillShare);
   $('#shClose').onclick = () => closeDlg(sh);
   sh.addEventListener('click', e => { if (e.target === sh) closeDlg(sh); });
