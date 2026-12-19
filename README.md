@@ -81,6 +81,7 @@ WeChat'tegi xabarlardı qaraqalpaq tiline awdaradı (Kirill yamasa Latın jazıw
 - **«Dawıs» túymesi (mikrofon):** sóylegendi tekstke aylandıradı (tilin tańlaw: 中文, Русский, English…), toqtatqanda ózi awdaradı. Saytta — Chrome hám Safari brauzerlerinde (telefonda da); Claude ishinde — Chrome hám Claude kompyuter qosımshasında, Claude telefon qosımshasında joq.
 - **Qıtayshaǵa (juwap):** juwaptı qaraqalpaqsha jazıń — qıtaysha teksti hám onıń mánisi (qayta awdarma) shıǵadı, qıtaysha bólimin kóshirip WeChat'ke jiberiń.
 - Sońǵı 12 awdarma usı brauzerde saqlanadı.
+- **WeChat ishinde bir túyme (saytta):** «Qoyıw hám awdarıw» túymesi kóshirilgen tekstti ózi qoyıp awdaradı. WeChat'te xabardı basıp turıp «复制» (Copy) → betti ashıw → usı túyme. Betti WeChat'ke túyme etiw: siltemesin «文件传输助手» (File Transfer) chatına jiberip, sol chattı «置顶» (Pin to Top) etiw yamasa bet WeChat ishinde ashıqta «···» → «浮窗» (Floating Window). Bul jollar bettiń ózinde de jazılǵan. WeChat ishinde mikrofon islemeydi — dawıslı xabardı «转文字» menen tekstke aylandırıń. (WeChat sırttaǵı qosımshalarǵa chat ishine túyme qosıwǵa ruqsat bermeydi: onıń ushın Tencent'te dizimnen ótken Mini Program kerek.)
 
 ### Saytta islewi ushın (bir ret)
 

@@ -69,6 +69,9 @@ h2{font:600 21px/1.2 "Inter Tight",Inter,sans-serif;margin:8px 0 12px}
 .hist button{display:block;width:100%;text-align:start;border:0;cursor:pointer;background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px}
 .hist span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist .a{color:var(--mut);font-size:14px}
+.wxurl{display:block;margin-top:6px;font-size:13px;color:var(--mut);overflow-wrap:anywhere;user-select:all}
+.wxtools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#paste{border-color:var(--acc);color:var(--acc);font-weight:600}
 .kod{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kod label{flex-basis:100%}
 .kod input{flex:1 1 160px;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px}
@@ -99,6 +102,7 @@ h2{font:600 21px/1.2 "Inter Tight",Inter,sans-serif;margin:8px 0 12px}
       <button type="submit" class="t" data-t="kodGo">Кириў</button>
     </form>
     <div class="tools">
+      <button type="button" class="t" id="paste" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg><span data-t="paste">Қойыў ҳәм аўдарыў</span></button>
       <button type="button" class="t" id="img" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg><span data-t="img">Скриншот</span></button>
       <input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" hidden>
       <button type="button" class="t" id="mic" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micTxt">Даўыс</span></button>
@@ -120,6 +124,19 @@ h2{font:600 21px/1.2 "Inter Tight",Inter,sans-serif;margin:8px 0 12px}
     <p class="msg" id="msg" role="status"></p>
   </section>
 </main>
+
+<section class="band" id="wxBand" hidden>
+  <h2 data-t="wxT">WeChat ишинде бир түйме</h2>
+  <ol class="steps">
+    <li><span data-t="w1"></span><span class="wxurl" id="wxUrl"></span></li>
+    <li data-t="w2"></li>
+    <li data-t="w3"></li>
+  </ol>
+  <div class="wxtools">
+    <button type="button" class="t" id="wxCopy" data-t="wxCopy">Сылтеманы көширип алыў</button>
+    <button type="button" class="t" id="wxHide" data-t="wxHide">Жасырыў</button>
+  </div>
+</section>
 
 <section class="band">
   <h2 data-t="helpT">Даўыслы хабарларды аўдарыў</h2>
@@ -181,7 +198,16 @@ const T = {
     eKey: 'Claude API гилти қәте. Netlify-дағы ANTHROPIC_API_KEY-ди тексериң.',
     eBad: 'Claude сораўды қабыл етпеди. API балансын тексериң.',
     eCut: 'Аўдарма үзилип қалды. Қысқарақ бөлип жибериң.',
-    micNaWeb: '«Даўыс» түймеси бул браузерде жоқ: бетти Chrome ямаса Safari-да ашың.'
+    micNaWeb: '«Даўыс» түймеси бул браузерде жоқ: бетти Chrome ямаса Safari-да ашың.',
+    micNaWx: 'WeChat ишинде «Даўыс» түймеси ислемейди: даўыслы хабарды басып турып «转文字» таңлаң ҳәм текстти усы жерге қойың.',
+    paste: 'Қойыў ҳәм аўдарыў',
+    eClip: 'Бет көширилген текстти оқый алмады: текст қутысын басып турып «Қойыў» (Paste) таңлаң.',
+    eClipEmpty: 'Көширилген текст жоқ: WeChat-та хабарды басып турып «复制» (Copy) таңлаң.',
+    wxT: 'WeChat ишинде бир түйме',
+    w1: 'Усы беттиң сылтемесин көширип, WeChat-тағы «文件传输助手» (File Transfer) чатына жибериң.',
+    w2: 'Сол чатты басып турып «置顶» (Pin to Top) таңлаң: бет ҳәр ўақыт жоқарыда турады. Бетти WeChat ишинде ашып «···» → «浮窗» (Floating Window) бассаңыз, ол кишкене түйме болып қалады.',
+    w3: 'Аўдарыў: хабарды басып турып «复制» (Copy) таңлаң → бетти ашың → «Қойыў ҳәм аўдарыў».',
+    wxCopy: 'Сылтеманы көширип алыў', wxHide: 'Жасырыў'
   },
   lat: {
     title: 'WeChat awdarmashı', dKaa: 'Qaraqalpaqshaǵa', dZh: 'Qıtayshaǵa',
@@ -224,7 +250,16 @@ const T = {
     eKey: 'Claude API gilti qáte. Netlify-daǵı ANTHROPIC_API_KEY-di tekseriń.',
     eBad: 'Claude sorawdı qabıl etpedi. API balansın tekseriń.',
     eCut: 'Awdarma úzilip qaldı. Qısqaraq bólip jiberiń.',
-    micNaWeb: '«Dawıs» túymesi bul brauzerde joq: betti Chrome yamasa Safari-da ashıń.'
+    micNaWeb: '«Dawıs» túymesi bul brauzerde joq: betti Chrome yamasa Safari-da ashıń.',
+    micNaWx: 'WeChat ishinde «Dawıs» túymesi islemeydi: dawıslı xabardı basıp turıp «转文字» tańlań hám tekstti usı jerge qoyıń.',
+    paste: 'Qoyıw hám awdarıw',
+    eClip: 'Bet kóshirilgen tekstti oqıy almadı: tekst qutısın basıp turıp «Qoyıw» (Paste) tańlań.',
+    eClipEmpty: 'Kóshirilgen tekst joq: WeChat-ta xabardı basıp turıp «复制» (Copy) tańlań.',
+    wxT: 'WeChat ishinde bir túyme',
+    w1: 'Usı bettiń siltemesin kóshirip, WeChat-taǵı «文件传输助手» (File Transfer) chatına jiberiń.',
+    w2: 'Sol chattı basıp turıp «置顶» (Pin to Top) tańlań: bet hár waqıt joqarıda turadı. Betti WeChat ishinde ashıp «···» → «浮窗» (Floating Window) bassańız, ol kishkene túyme bolıp qaladı.',
+    w3: 'Awdarıw: xabardı basıp turıp «复制» (Copy) tańlań → betti ashıń → «Qoyıw hám awdarıw».',
+    wxCopy: 'Siltemeni kóshirip alıw', wxHide: 'Jasırıw'
   }
 };
 
@@ -282,7 +317,9 @@ function paint() {
   if (example) out.textContent = EX[scr];
   if (rows) drawChat();
   if (sticky) msg.textContent = t(sticky);
-  $('micNa').textContent = t(SITE ? 'micNaWeb' : 'micNa');
+  $('micNa').textContent = t(SITE ? (WX ? 'micNaWx' : 'micNaWeb') : 'micNa');
+  $('paste').hidden = !canPaste;
+  $('wxBand').hidden = !SITE || !!get('wxt-wx-hide', false);
   setGo();
   drawHist();
 }
@@ -389,6 +426,10 @@ const API = /\.netlify\.app$/.test(location.hostname)
   ? '/.netlify/functions/tarjima'
   : 'https://neodoors-katalog.netlify.app/.netlify/functions/tarjima';
 let kod = SITE ? String(get('wxt-kod', '') || '') : '';
+// WeChat's own browser: no speech recognition there, and the page is kept as a pinned link or floating window
+const WX = /MicroMessenger/i.test(navigator.userAgent);
+// claude.ai's frame may not read the clipboard; a site page asks the browser
+const canPaste = SITE && !!(navigator.clipboard && navigator.clipboard.readText);
 
 function ask(q, opts) {
   if (!SITE) {
@@ -637,10 +678,7 @@ document.querySelectorAll('#scrSeg button').forEach(b => b.onclick = () => {
 });
 slang.onchange = () => put('wxt-lang', slang.value);
 
-$('copy').onclick = () => {
-  const s = (copyText || (chat.hidden ? out.textContent : chat.innerText) || '').trim();
-  if (!s || out.classList.contains('wait')) return;
-  const done = () => { $('copyTxt').textContent = t('copied'); setTimeout(() => { $('copyTxt').textContent = t('copy'); }, 1600); };
+function copyStr(s, done, failNode) {
   const fallback = () => {
     const ta = document.createElement('textarea');
     ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
@@ -649,11 +687,34 @@ $('copy').onclick = () => {
     ta.remove();
     if (ok) return done();
     const r = document.createRange(), sel = getSelection();
-    r.selectNodeContents(chat.hidden ? out : chat); sel.removeAllRanges(); sel.addRange(r);
+    r.selectNodeContents(failNode); sel.removeAllRanges(); sel.addRange(r);
     msg.textContent = t('eCopy');
   };
   try { navigator.clipboard.writeText(s).then(done, fallback); } catch (e) { fallback(); }
+}
+$('copy').onclick = () => {
+  const s = (copyText || (chat.hidden ? out.textContent : chat.innerText) || '').trim();
+  if (!s || out.classList.contains('wait')) return;
+  copyStr(s, () => { $('copyTxt').textContent = t('copied'); setTimeout(() => { $('copyTxt').textContent = t('copy'); }, 1600); }, chat.hidden ? out : chat);
 };
+
+// ---- one tap from WeChat: copy a message there, then paste and translate here ----
+$('paste').onclick = async () => {
+  if (busy) return;
+  let s = '';
+  try { s = String(await navigator.clipboard.readText() || '').trim(); } catch (e) { src.focus(); msg.textContent = t('eClip'); return; }
+  if (!s) { msg.textContent = t('eClipEmpty'); return; }
+  example = false; $('ex').hidden = true;
+  imgs = []; drawThumbs();
+  src.value = s;
+  run();
+};
+const wxUrl = $('wxUrl');
+wxUrl.textContent = location.href.split('#')[0];
+$('wxCopy').onclick = () => copyStr(wxUrl.textContent, () => {
+  const b = $('wxCopy'); b.textContent = t('copied'); setTimeout(() => { b.textContent = t('wxCopy'); }, 1600);
+}, wxUrl);
+$('wxHide').onclick = () => { put('wxt-wx-hide', true); $('wxBand').hidden = true; };
 
 // ---- entry code (site only) ----
 const kodRow = $('kodRow'), kodIn = $('kod');
@@ -704,7 +765,7 @@ if (SITE) {
   sample = null;
   lim = { images: { maxCount: 5, maxInputBytes: 40e6, mediaTypes: [] } };
   file.accept = 'image/*';
-  dict = webDictation(); dictKnown = true;
+  dict = WX ? null : webDictation(); dictKnown = true;
   if (dict) wireDict(dict);
   if (!kod) showKod(true);
   fetch(API).then(r => r.json()).then(j => {
