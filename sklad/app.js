@@ -9,11 +9,12 @@
   const MODE = document.documentElement.dataset.mode || '';
   // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
   const LAM = MODE === 'lam';
-  // basqa.html: сондай бет, «Декор» ҳәм «А-Базар бамбук» складларындағы товарлар (бамбук панель ҳ.т.б.), ҳәр склад ҳәм iBox категориясы бойынша
-  // glavniy.html: сондай бет, главный складтағы «Есиклер» ҳәм «Ламинат» бетлеринде жоқ товарлар, iBox категориясы бойынша
-  const OWH = MODE === 'oth', OTHM = MODE === 'othm', OTH = OWH || OTHM; // OTH — категориялар iBox-тан алынатуғын бетлер
-  const DOOR = MODE === 'door' || LAM || OTH; // бөлек категориялар бети: «Есиклер», «Ламинат», «Басқа товарлар» ямаса «Главный склад»
-  const SFX = LAM ? 'lam' : OWH ? 'oth' : OTHM ? 'othm' : 'door', PSUF = LAM ? '.lam' : OWH ? '.oth' : OTHM ? '.othm' : ''; // текстлер ҳәм сақлаў гилтлери
+  // basqa.html: сондай бет, главный складтағы «Есиклер» ҳәм «Ламинат» бетлеринде жоқ товарлар, iBox категориясы бойынша
+  // dekor.html: сондай бет, «Декор» ҳәм «А-Базар» складларындағы ҳәмме товарлар (бамбук панель ҳ.т.б.), ҳәр склад бөлек
+  const OTHM = MODE === 'oth', OWH = MODE === 'dek', OTH = OWH || OTHM; // OTH — категориялар iBox-тан алынатуғын бетлер
+  const DOOR = MODE === 'door' || LAM || OTH; // бөлек категориялар бети: «Есиклер», «Ламинат», «Басқа товарлар» ямаса «Декор ҳәм А-Базар»
+  // сақлаў гилтлери: «Басқа товарлар» — '.othm' (v33-те '.oth' гилтлеринде Декор склады сақланған болыўы мүмкин)
+  const SFX = LAM ? 'lam' : OWH ? 'dek' : OTHM ? 'oth' : 'door', PSUF = LAM ? '.lam' : OWH ? '.dek' : OTHM ? '.othm' : ''; // текстлер ҳәм сақлаў гилтлери
   const SALE = MODE === 'sale' || DOOR;
   const NS = SALE ? 'satiw.' : 'sklad.';
   const $ = (s, el = document) => el.querySelector(s);
@@ -138,16 +139,15 @@
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       app_oth: 'Басқа товарлар', e_title_oth: 'Басқа товарлар', pr_title_oth: 'Басқа товарлар',
-      e_lead_oth: '«Декор» ҳәм «А-Базар бамбук» складлары: бамбук панель ҳәм басқа товарлар, ҳәр склад ҳәм категория бөлек — саны ҳәм сатыў баҳасы.',
+      e_lead_oth: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ басқа товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
       oth_link: '«Басқа товарлар» бети', ph_oth: '«Басқа товарлар» бети',
-      oth_link_h: '«Декор» ҳәм «А-Базар бамбук» складларындағы ҳәмме товарлар (бамбук панель ҳ.т.б.) — ҳәр склад бөлек, iBox категориясы бойынша, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
-      oth_none: 'Бул складта товар жоқ.', oth_nocat: 'Категориясыз',
-      oth_wh_none: '«Декор» ҳәм «А-Базар бамбук» складлары табылмады — складты таңлаң:',
-      app_othm: 'Главный склад', e_title_othm: 'Главный склад — басқа товарлар', pr_title_othm: 'Главный склад — басқа товарлар',
-      e_lead_othm: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ басқа товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
-      othm_link: '«Главный склад» бети (басқа товарлар)', ph_othm: '«Главный склад» бети (басқа товарлар)',
-      othm_link_h: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ ҳәмме товарлар — iBox категориясы бойынша бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
-      othm_none: 'Главный складта есик ҳәм ламинаттан басқа товар табылмады.',
+      oth_link_h: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ ҳәмме товарлар — iBox категориясы бойынша бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      oth_none: 'Главный складта есик ҳәм ламинаттан басқа товар табылмады.', oth_nocat: 'Категориясыз',
+      app_dek: 'Декор, А‑Базар', e_title_dek: 'Декор ҳәм А-Базар', pr_title_dek: 'Декор ҳәм А-Базар',
+      e_lead_dek: '«Декор» ҳәм «А-Базар» складларындағы ҳәмме товарлар — бамбук панель ҳәм басқалар, ҳәр склад ҳәм категория бөлек: саны ҳәм сатыў баҳасы.',
+      dek_link: '«Декор ҳәм А-Базар» бети', ph_dek: '«Декор ҳәм А-Базар» бети',
+      dek_link_h: '«Декор» ҳәм «А-Базар» складларындағы ҳәмме товарлар — ҳәр склад бөлек, iBox категориясы бойынша (бамбук панель биринши), саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      dek_none: 'Бул складта товар жоқ.', dek_wh_none: '«Декор» ҳәм «А-Базар» складлары табылмады — складты таңлаң:',
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
       lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
@@ -279,16 +279,15 @@
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       app_oth: 'Прочие товары', e_title_oth: 'Прочие товары', pr_title_oth: 'Прочие товары',
-      e_lead_oth: 'Склады «Декор» и «А-Базар бамбук»: бамбуковые панели и другие товары, каждый склад и категория отдельно — остатки и цены продажи.',
+      e_lead_oth: 'Только главный склад: товары, которых нет на страницах «Двери» и «Ламинат», каждая категория отдельно — остатки и цены продажи.',
       oth_link: 'Страница «Прочие товары»', ph_oth: 'Страница «Прочие товары»',
-      oth_link_h: 'Все товары складов «Декор» и «А-Базар бамбук» (бамбуковые панели и др.) — каждый склад отдельно, по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
-      oth_none: 'На этом складе нет товаров.', oth_nocat: 'Без категории',
-      oth_wh_none: 'Склады «Декор» и «А-Базар бамбук» не найдены — выберите склад:',
-      app_othm: 'Главный склад', e_title_othm: 'Главный склад — прочие товары', pr_title_othm: 'Главный склад — прочие товары',
-      e_lead_othm: 'Только главный склад: товары, которых нет на страницах «Двери» и «Ламинат», каждая категория отдельно — остатки и цены продажи.',
-      othm_link: 'Страница «Главный склад» (прочие товары)', ph_othm: 'Страница «Главный склад» (прочие товары)',
-      othm_link_h: 'Только главный склад: все товары, которых нет на страницах «Двери» и «Ламинат» — по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
-      othm_none: 'На главном складе нет товаров, кроме дверей и ламината.',
+      oth_link_h: 'Только главный склад: все товары, которых нет на страницах «Двери» и «Ламинат» — по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
+      oth_none: 'На главном складе нет товаров, кроме дверей и ламината.', oth_nocat: 'Без категории',
+      app_dek: 'Декор, А‑Базар', e_title_dek: 'Декор и А-Базар', pr_title_dek: 'Декор и А-Базар',
+      e_lead_dek: 'Все товары складов «Декор» и «А-Базар» — бамбуковые панели и другие, каждый склад и категория отдельно: остатки и цены продажи.',
+      dek_link: 'Страница «Декор и А-Базар»', ph_dek: 'Страница «Декор и А-Базар»',
+      dek_link_h: 'Все товары складов «Декор» и «А-Базар» — каждый склад отдельно, по категориям iBox (бамбуковые панели первыми), остатки и цены продажи. Вход общий со страницей «Цены».',
+      dek_none: 'На этом складе нет товаров.', dek_wh_none: 'Склады «Декор» и «А-Базар» не найдены — выберите склад:',
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
       lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
@@ -438,10 +437,10 @@
     }
     return v;
   }
-  // «Басқа товарлар»: «Декор» ҳәм «А-Базар бамбук» складларындағы ҳәмме товарлар (бул складлар «Есиклер», «Ламинат» бетлеринде жоқ —
-  // олар тек главный склад), iBox категориясы (болмаса топары) бойынша; таңланған складта бар категориялар ғана; бамбук панель — биринши,
-  // кейин әлипбе бойынша, «Категориясыз» — ақырында. Таңланған склад ҳәм категория аты бойынша сақланады.
-  // «Главный склад» бети: сондай, бирақ тек главный склад ҳәм «Есиклер», «Ламинат» бетлериндеги товарлар алып тасланады.
+  // «Декор ҳәм А-Базар»: усы складлардағы ҳәмме товарлар (бул складлар «Есиклер», «Ламинат» бетлеринде жоқ — олар тек главный склад),
+  // iBox категориясы (болмаса топары) бойынша; таңланған складта бар категориялар ғана; бамбук панель — биринши, кейин әлипбе бойынша,
+  // «Категориясыз» — ақырында. Таңланған склад ҳәм категория аты бойынша сақланады.
+  // «Басқа товарлар»: сондай, бирақ тек главный склад ҳәм «Есиклер», «Ламинат» бетлериндеги товарлар алып тасланады.
   let OTH_KEYS = [], othIdx = new Map(), othC = new WeakMap(), othFor = null, othWh = null;
   const BAMB_RE = reAny('бамбук', 'bambuk', 'bamboo');
   const othRaw = it => String(it.cat || '').trim() || String(it.group || '').trim();
@@ -452,8 +451,8 @@
     if (v === undefined) { const i = othOut(it) ? undefined : othIdx.get(othKey(it)); v = i === undefined ? -1 : i; othC.set(it, v); }
     return v;
   }
-  // складлар: аты бойынша («Декор», кейин «А-Базар бамбук»; латын ҳәриплери менен де); табылмаса — главныйдан басқа складлар
-  const OWH_RE = [reAny('декор', 'dekor', 'decor'), reAny('бамбук', 'bambuk', 'bamboo')];
+  // складлар: аты бойынша («Декор», кейин «А-Базар» ямаса «... бамбук»; латын ҳәриплери менен де); табылмаса — главныйдан басқа складлар
+  const OWH_RE = [reAny('декор', 'dekor', 'decor'), reAny('базар', 'bazar', 'бамбук', 'bambuk', 'bamboo')];
   const owhRank = w => { const f = lowF(w); return OWH_RE.findIndex(r => r.test(f)); };
   function othWhs() {
     const whs = (S.data && S.data.whs) || [];
@@ -827,10 +826,10 @@
     // «Склад бойынша» топарлағанда барлық складлар бирден көринеди — таңлаў керек емес
     wb.hidden = !whMode() || (S.tab === 'groups' && S.gby === 'store');
     if (wb.hidden) { wb.innerHTML = ''; return; }
-    if (OWH) { // «Декор», «А-Базар бамбук» — ҳәр бири бөлек түйме
+    if (OWH) { // «Декор», «А-Базар» — ҳәр бири бөлек түйме
       const { list, found } = othWhs(), cnt = new Map();
       for (const it of S.data.items) if (it.store) cnt.set(it.store, (cnt.get(it.store) || 0) + 1);
-      wb.innerHTML = (found ? '' : `<p class="mwl err">${esc(t('oth_wh_none'))}</p>`) + `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${list.map(w =>
+      wb.innerHTML = (found ? '' : `<p class="mwl err">${esc(t('dek_wh_none'))}</p>`) + `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${list.map(w =>
         `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}" ${cnt.get(w) || w === S.wh ? '' : 'disabled'}>${esc(w)}<i>${fmt(cnt.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
       return;
     }
@@ -1064,7 +1063,7 @@
     S.shown = 0;
     list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
     if (!S.view.length) {
-      if (OTH && !S.data.items.some(it => dgOf(it) >= 0)) { $('#rows').innerHTML = `<div class="none">${esc(t(OTHM ? 'othm_none' : 'oth_none'))}</div>`; return; }
+      if (OTH && !S.data.items.some(it => dgOf(it) >= 0)) { $('#rows').innerHTML = `<div class="none">${esc(t(OTHM ? 'oth_none' : 'dek_none'))}</div>`; return; }
       if (DOOR && !S.data.items.some(it => dgOf(it) >= 0)) { // категория атлары басқаша болса — не бар екенин көрсетемиз
         const have = [...new Set(S.data.items.map(it => it.cat || it.group).filter(Boolean))].sort(coll.compare);
         $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: DOORS.join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
@@ -1183,8 +1182,8 @@
   // Telegram, Instagram ҳ.т.б. ишиндеги браузерден программаны орнатыўға болмайды — Chrome / Safari-де ашыў керек
   const INAPP = /Telegram/i.test(UA) ? 'Telegram' : /Instagram/.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(UA) ? 'Facebook'
     : (ANDROID && /; wv\)/.test(UA)) || (IOS && !/Safari\//.test(UA)) ? '-' : '';
-  // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер», laminat — «Ламинат», glavniy — «Главный склад», basqa — «Басқа товарлар»
-  const PAGE = LAM ? 'laminat' : OWH ? 'basqa' : OTHM ? 'glavniy' : DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
+  // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер», laminat — «Ламинат», basqa — «Басқа товарлар», dekor — «Декор ҳәм А-Базар»
+  const PAGE = LAM ? 'laminat' : OWH ? 'dekor' : OTHM ? 'basqa' : DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
   const pageUrl = pg => LIVE + (pg === 'sklad' ? '' : pg + '.html');
   function qrBlock(pg, title) {
     const url = pageUrl(pg);
@@ -1230,7 +1229,7 @@
         <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>`;
     } else body = `<ul class="phs"><li>${t('dl_and')}</li><li>${t('dl_ios', { s })}</li></ul>`;
     if (!STANDALONE) body += `<p class="soft">${t('dl_after', { a: esc(t('app')) })}${IOS ? ' ' + t('dl_ios_login') : ''}</p>`;
-    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('glavniy', t('ph_othm')) + qrBlock('basqa', t('ph_oth'));
+    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('basqa', t('ph_oth')) + qrBlock('dekor', t('ph_dek'));
     openDlg(t('dl_title'), body,
       `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('dl')}<span>${t('dl_btn')}</span></button>` : ''}
        <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
@@ -1240,7 +1239,7 @@
     openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(PAGE)}
       <p class="soft">${t('ph_then')}</p>
       <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
-      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('glavniy', t('ph_othm')) + qrBlock('basqa', t('ph_oth')) : ''}`,
+      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('basqa', t('ph_oth')) + qrBlock('dekor', t('ph_dek')) : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
   }
   function doInstall() {
@@ -1316,10 +1315,10 @@
         <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('lam_link')}</span><small>${t('lam_link_h')}</small>
         <a class="lnkbox" href="laminat.html" target="_blank" rel="noopener">${esc(new URL('laminat.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
-      <div class="fld"><span>${t('othm_link')}</span><small>${t('othm_link_h')}</small>
-        <a class="lnkbox" href="glavniy.html" target="_blank" rel="noopener">${esc(new URL('glavniy.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('oth_link')}</span><small>${t('oth_link_h')}</small>
-        <a class="lnkbox" href="basqa.html" target="_blank" rel="noopener">${esc(new URL('basqa.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
+        <a class="lnkbox" href="basqa.html" target="_blank" rel="noopener">${esc(new URL('basqa.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="fld"><span>${t('dek_link')}</span><small>${t('dek_link_h')}</small>
+        <a class="lnkbox" href="dekor.html" target="_blank" rel="noopener">${esc(new URL('dekor.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
