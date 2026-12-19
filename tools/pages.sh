@@ -5,12 +5,13 @@
 #   bash tools/pages.sh            # ózgeris bolsa, commit hám push
 #   bash tools/pages.sh --dry-run  # tek ne ózgeretuǵının kórsetiw
 # Basqa orınǵa: PAGES_REPO=https://github.com/IYESI/ATI PAGES_BRANCH=main PAGES_URL=https://... bash tools/pages.sh
+# Tek bir bólim: PAGES_FILES="sklad" bash tools/pages.sh   (qalǵanı saytta qanday bolsa, solay qaladı)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REPO=${PAGES_REPO:-https://github.com/neodoors-uz/neodoors-uz.github.io}
 BRANCH=${PAGES_BRANCH:-main}
 URL=${PAGES_URL:-https://neodoors-uz.github.io/}
-FILES=(index.html css js img dukan videolar neo-doors-katalog.pdf)
+read -ra FILES <<< "${PAGES_FILES:-index.html css js img dukan videolar neo-doors-katalog.pdf}"
 for f in "${FILES[@]}"; do
   [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
 done
