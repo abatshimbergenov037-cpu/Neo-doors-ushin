@@ -68,6 +68,19 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Kabinet: esikti súwrette kóriw hám buyırtpalar (`kabinet/`)
+
+Bir fayllı jumısshı prototip: `kabinet/index.html`. Klient esik ornınıń (proyomnıń) súwretin túsiredi, 4 múyeshin belgileydi, katalogtaǵı 71 modeldiń birin tańlaydı — esiktiń óz súwreti sol jerge perspektiva menen qoyıladı, shamalı baxası esaplanadı. Buyırtpa satıwshıǵa, skladqa hám adminge baradı. Tiller: QQ / RU / UZ.
+
+- **3 qádem:** súwret hám ólshemler (eni, biyikligi, diywal qalıńlıǵı) → model hám komplektaciya (qanatlar, petlya tárepi, ashılıwı, nalichnik, tutqa, qulıp, montaj) → kórinis (burın / keyin, bir neshe modeldi salıstırıw, súwretti saqlaw) hám buyırtpa (naq / karta / nasiya).
+- **Tekseriw:** proyom tar yamasa júdá keń bolsa — qáte hám «Dúzetiw» túymesi (mısalı «Bir yarım qanatlı qılıw»), nestandart ólshem (+%, tayarlanıw kúni), dobor (diywal korobkadan qalıń bolsa), petlya sanı, sirtqi esik ishke ashılsa eskertiw.
+- **Róller:** klient, satıwshı (kommerciyalıq usınıs, shegirme limiti), sklad (qaldıqlar, kiris, inventarizaciya, komplektlep shıǵarıw), administrator (buyırtpalardı bólistiriw, baxalar, sazlawlar, jurnal), superadmin.
+- **Telegram:** hár buyırtpada «Telegram arqalı jiberiw» — buyırtpa teksti `+998908973377` (sazlawlarda ózgertiledi) chatına tayın jazılıp ashıladı.
+
+Demo: kiriw imitaciya, maǵlıwmatlar tek sol brauzerde (localStorage) saqlanadı, baxalar logikanı tekseriw ushın. Haqıyqıy jumıs ushın server (akkauntlar, ortaq maǵlıwmatlar bazası) kerek.
+
+Fayl saytta `kabinet/` papkasında isleydi (modeller `js/items.js` hám `img/` papkasınan alınadı). Telefonǵa jalǵız fayl etip jiberseńiz de isleydi — sonda esikler `https://neodoors-uz.github.io/` saytınan júklenedi (internet kerek). Esiktiń súwrettegi ornı `tools/videos/boxes.json` hám `handles.json` faylınan alınǵan hám fayldıń ishine jazılǵan; jańa model qosılsa, olardı da jańalań.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
@@ -105,6 +118,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 ## Fayllar
 
 - `index.html` — kóriwshi (toolbar, panel, súwret aynası); joqarıdaǵı «Onlayn buyırtpa» túymesi dúkanǵa aparadı
+- `kabinet/index.html` — esikti súwrette kóriw hám buyırtpalar kabineti (joqarıda qarań)
 - `css/catalog.css` — dizayn
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
 - `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
