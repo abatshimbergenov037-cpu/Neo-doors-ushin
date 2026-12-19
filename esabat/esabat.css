@@ -789,3 +789,10 @@ button.dwst{cursor:pointer}
 .calf .fld{margin:0}
 .calf input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:15px;color:var(--ink);background:#fff;width:100%;min-width:0}
 .calq{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+
+/* қарызлар дизиминиң жәми қатары — дизим узын болса экранның астында турады */
+.dlst .row.dtot{position:sticky;bottom:0;z-index:3;cursor:default;background:#f6f2ec;border-top:2px solid var(--ink);border-bottom:0;
+  padding-bottom:max(10px,env(safe-area-inset-bottom));box-shadow:0 -6px 14px -10px rgba(0,0,0,.35)}
+.dlst .row.dtot:hover{background:#f6f2ec}
+.dlst .row.dtot .c-name b{font-size:16px;font-weight:800}
+.dlst .row.dtot .c-d{font-size:16.5px;font-weight:800}

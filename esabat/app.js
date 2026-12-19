@@ -1129,6 +1129,9 @@
       (dv === 'st' ? storeDebtBlock(D.recv) : whenPanel(dv) + `<p class="soft dwn">${t('dv_note')}</p>`);
     const w = c && hasSD() ? S.db.when : null;
     const lh = w ? t('dv_lh', { p: whenLabel(w), n: fmt(list.length, 0) }) : t(c ? 'd_lh_c' : 'd_lh_s', { n: fmt(list.length, 0) });
+    // дизимниң ең астында — жәми (көрсетилген қатарлардың қосындысы)
+    const tot = list.reduce((a, d) => addM(a, d.debt), {});
+    const totRow = list.length > 1 ? `<div class="row dtot" role="note"><div class="c-name"><b>${t('cash_tot')}</b><small>${esc(t(c ? 'd_n_c' : 'd_n_s', { n: fmt(list.length, 0) }))}</small></div><div class="c-d">${moneyHtml(tot)}</div></div>` : '';
     el.innerHTML = head + panel + `
       <h3 class="dlh">${esc(lh)}${w ? ` <button type="button" class="lnk dwclr" data-when="">${t('dv_clear')}</button>` : ''}</h3>
       <div class="dbar">
@@ -1140,7 +1143,7 @@
         <div class="row dr" data-di="${i}" tabindex="0" role="button">
           <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, (multi && !d.bs) || (S.store == null && d.bs) ? S.M.stores.get(d.sk) : '', w && d.ships ? t('dv_n', { n: fmt(d.ships, 0) }) : d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
           <div class="c-d">${moneyHtml(d.debt)}${!isZero(d.adv) ? `<small class="adv">${t('d_advs')}: ${moneyText(d.adv)}</small>` : ''}</div>
-        </div>`).join('') : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
+        </div>`).join('') + totRow : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
       ${foot}`;
   }
 
@@ -1399,7 +1402,8 @@
       const cs = [...new Set(S.dview.flatMap(d => curs(d.debt)))];
       const both = rate() ? ['UZS', 'USD'].filter(c => !(cs.length === 1 && cs[0] === c)) : [];
       return [[S.db.side === 's' ? t('d_s') : t('d_c'), t('d_phone'), t('f_store'), t('d_date')].concat(cs.map(c => t('d_total') + ', ' + cname(c)), both.map(c => t('d_total') + ', ≈ ' + cname(c)))]
-        .concat(S.dview.map(d => [d.party, d.phone || '', S.M.stores.get(d.sk) || '', d.date || ''].concat(cs.map(c => num(d.debt[c])), both.map(c => num(toCur(d.debt, c))))));
+        .concat(S.dview.map(d => [d.party, d.phone || '', S.M.stores.get(d.sk) || '', d.date || ''].concat(cs.map(c => num(d.debt[c])), both.map(c => num(toCur(d.debt, c))))))
+        .concat(S.dview.length > 1 ? [(T => [t('cash_tot'), '', '', ''].concat(cs.map(c => num(T[c])), both.map(c => num(toCur(T, c)))))(S.dview.reduce((a, d) => addM(a, d.debt), {}))] : []);
     }
     const cs = [...new Set(S.view.flatMap(it => curs(it.rev).concat(curs(it.profit))))];
     // екинши сумма: барлығы сумда ҳәм долларда (курс бойынша)
