@@ -716,3 +716,35 @@ select.chip.big{height:44px;border-radius:10px;max-width:100%;font-size:15px}
 .sdt i{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sdm{font-size:12.5px;font-weight:600;color:var(--soft)}
 .sdv .more{font-size:14px;font-weight:700;color:var(--low)}
+/* Қарызлар — әпиўайы көриниси */
+.dsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.dside{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;color:var(--ink);font:inherit;cursor:pointer}
+.dside .kl{font-size:13px;color:var(--soft);font-weight:600}
+.dside b{display:flex;flex-direction:column;font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.dside b .more{font-size:15px;font-weight:700}
+.dside b .alt{font-size:12.5px;font-weight:400;color:var(--soft)}
+.dside small{font-size:12.5px;color:var(--soft)}
+.dside[aria-pressed=true]{border:2px solid currentColor;padding:11px 15px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.dside.k-recv[aria-pressed=true]{border-color:var(--low)}
+.dside.k-pay[aria-pressed=true]{border-color:var(--neg)}
+.dside[aria-pressed=false]{background:#faf8f5}
+.dside:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.dback{display:inline-block;margin:-4px 0 8px -4px;text-decoration:none}
+.sdl .row.sdr{grid-template-columns:minmax(0,1fr) auto 14px;width:100%;border:0;border-bottom:1px solid var(--line2);background:none;font:inherit;color:inherit;text-align:left}
+.sdl .row.sdr:last-child{border-bottom:0}
+.sdl .row.sdr.rest{cursor:default;background:#faf8f5}
+.sdl .row.sdr.rest:hover{background:#faf8f5}
+.sdl .row.sdr.rest b{font-weight:600;color:#4a423c}
+.sdr .chev{color:var(--soft);font-size:20px;line-height:1}
+.dlh{margin:6px 0 8px;font-size:14px}
+.dsumx{margin-top:14px}
+.dsumx summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--soft)}
+.dsumx .dsum{margin:8px 0 0}
+@media (max-width:640px){
+  .dsides{gap:8px}
+  .dside{padding:10px 12px}
+  .dside[aria-pressed=true]{padding:9px 11px}
+  .dside b{font-size:19px}
+  .dside b .more{font-size:13px}
+  .sdl .row.sdr{grid-template-columns:minmax(0,1fr) auto 12px;align-items:center}
+}

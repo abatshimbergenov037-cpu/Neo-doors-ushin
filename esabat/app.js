@@ -220,7 +220,12 @@
     ds_only: 'Ҳәр адамның қарызы алынбады, тек iBox бас бетиндеги жәмлер көрсетилген.',
     ib_d_list: 'iBox ҳәр адамның қарызын бермеди (дизим бос келди). Сазлаўлардағы «Соңғы жаңалаў — ҳәр бөлим» бөлиминиң скриншотын жибериң.',
     d_glob: 'iBox қарызларды магазинге бөлмейди — барлық магазинлер бойынша', ver: 'Есабат нусқасы {v}',
-    sd_h: 'Магазинлер бойынша — клиентлердиң қарызы', d_date_bs: 'Ең ески төленбеген сатыў', sd_all: 'Клиентлерин көриў', d_ships: 'Төленбеген сатыўлар',
+    sd_h: 'Магазинлер бойынша — клиентлердиң қарызы', d_date_bs: 'Ең ески төленбеген сатыў',
+    d_c2: 'Клиентлер бизге қарыз', d_c_in: '{s} клиентлери бизге қарыз', d_s2: 'Биз поставщиклерге қарыз', d_n_c: '{n} клиент', d_n_s: '{n} поставщик',
+    sd_h2: 'Ҳәр магазин бойынша', sd_rest: 'Басқа қарызлар', sd_rest_s: 'магазин сатыўына байланыспаған (ески қалдық ҳәм т.б.)',
+    sd_note2: 'Магазин қарызы — сол магазиндеги ақыры төленбеген сатыўлар. Магазинди басып, клиентлерин көриң.',
+    d_lh_c: 'Қарызы бар клиентлер — {n}', d_lh_s: 'Қарызымыз бар поставщиклер — {n}', d_adv_c: 'Алдын төлеген клиентлер: {n} · {m}', d_adv_p: 'Биз алдын төлеген поставщиклер: {n} · {m}',
+    d_back: 'Барлық магазинлер', ds_cmp: 'iBox бас бети менен салыстырыў', d_glob2: 'Қарызлар барлық магазинлер бойынша көрсетилген — iBox клиент қарызын магазинге бөлмейди.', sd_all: 'Клиентлерин көриў', d_ships: 'Төленбеген сатыўлар',
     sd_note: 'Ҳәр магазинниң төленбеген ҳәм жартылай төленген сатыўлары бойынша (iBox «Отгрузки»). Жәми клиент қарызынан сәл парқ етиўи мүмкин: алдын төлем ҳәм сатыўға байланыспаған төлемлер бул жерде есапқа алынбайды.',
     sd_store: '{s}: клиентлердиң усы магазиндеги төленбеген сатыўлары', sd_glob_s: 'Поставщиклер магазинге бөлинбейди — барлық магазинлер бойынша',
     ib_part_sdebt: 'магазинлер бойынша қарызлар', ib_dg_same: 'склад бойынша бөлинбеди',
@@ -273,7 +278,12 @@
     ds_only: 'Долги по людям не получены, показаны только итоги с главной iBox.',
     ib_d_list: 'iBox не отдал долги по людям (список пустой). Пришлите снимок раздела «Последнее обновление — по разделам» в настройках.',
     d_glob: 'iBox не делит долги по магазинам — по всем магазинам', ver: 'Версия Есабата {v}',
-    sd_h: 'По магазинам — долги клиентов', d_date_bs: 'Самая старая неоплаченная отгрузка', sd_all: 'Клиенты магазина', d_ships: 'Неоплаченные отгрузки',
+    sd_h: 'По магазинам — долги клиентов', d_date_bs: 'Самая старая неоплаченная отгрузка',
+    d_c2: 'Клиенты должны нам', d_c_in: 'Клиенты магазина {s} должны нам', d_s2: 'Мы должны поставщикам', d_n_c: 'клиентов: {n}', d_n_s: 'поставщиков: {n}',
+    sd_h2: 'По магазинам', sd_rest: 'Прочие долги', sd_rest_s: 'не связаны с продажами магазинов (старые остатки и др.)',
+    sd_note2: 'Долг магазина — неоплаченные продажи этого магазина. Нажмите на магазин, чтобы увидеть клиентов.',
+    d_lh_c: 'Клиенты с долгом — {n}', d_lh_s: 'Поставщики, которым мы должны — {n}', d_adv_c: 'Клиенты с предоплатой: {n} · {m}', d_adv_p: 'Наша предоплата поставщикам: {n} · {m}',
+    d_back: 'Все магазины', ds_cmp: 'Сверка с главной iBox', d_glob2: 'Долги показаны по всем магазинам — iBox не делит долг клиента по магазинам.', sd_all: 'Клиенты магазина', d_ships: 'Неоплаченные отгрузки',
     sd_note: 'По неоплаченным и частично оплаченным отгрузкам каждого магазина (iBox «Отгрузки»). Может немного отличаться от общего долга клиента: авансы и оплаты без привязки к отгрузке здесь не учтены.',
     sd_store: '{s}: неоплаченные отгрузки клиентов в этом магазине', sd_glob_s: 'Поставщики не делятся по магазинам — по всем магазинам',
     ib_part_sdebt: 'долги по магазинам', ib_dg_same: 'по складам не разделилось',
@@ -968,21 +978,21 @@
     const a = approx(m);
     return short(m[cs[0]], cs[0]) + cs.slice(1).map(c => `<small class="more">+ ${short(m[c], c)}</small>`).join('') + (a ? `<small class="alt">${a}</small>` : '');
   };
-  // «Ҳәммеси» таңланғанда: ҳәр магазинниң клиент қарызлары
-  function storeDebtBlock() {
+  // «Ҳәммеси» таңланғанда: ҳәр магазинниң клиент қарызлары (+ магазинге байланыспаған қалдық)
+  function storeDebtBlock(total) {
     const sd = S.M.debts.filter(d => d.bs && d.side !== 's' && !isZero(d.debt));
     if (!sd.length) return '';
     const by = new Map();
-    for (const d of sd) { const x = by.get(d.sk) || { k: d.sk, sum: {}, list: [] }; addM(x.sum, d.debt); x.list.push(d); by.set(d.sk, x); }
+    for (const d of sd) { const x = by.get(d.sk) || { k: d.sk, sum: {}, n: 0 }; addM(x.sum, d.debt); x.n++; by.set(d.sk, x); }
     const rows = [...by.values()].sort((a, b) => toBase(b.sum) - toBase(a.sum));
-    return `<div class="sdb"><h3>${t('sd_h')}</h3><div class="sdg">${rows.map(x => {
-      const top = x.list.sort((a, b) => toBase(b.debt) - toBase(a.debt)).slice(0, 3);
-      return `<button type="button" class="sdc" data-sdk="${esc(x.k)}">
-        <span class="sdn"><b>${esc(sname(x.k))}</b><i class="bd gray">${fmt(x.list.length, 0)}</i></span>
-        <span class="sdv">${sdMoney(x.sum)}</span>
-        <span class="sdt">${top.map(d => `<span><em>${esc(d.party)}</em><i>${shortM(d.debt)}</i></span>`).join('')}</span>
-        <span class="sdm">${t('sd_all')} ›</span></button>`;
-    }).join('')}</div><p class="soft">${t('sd_note')}</p></div>`;
+    const inStores = rows.reduce((a, x) => addM(a, x.sum), {});
+    const diff = subM(total, inStores), rest = {};
+    for (const cc of Object.keys(diff)) if (diff[cc] > 0.005) rest[cc] = diff[cc];
+    const showRest = toBase(rest) > Math.max(1, toBase(total) * 0.002);
+    const row = (k, name, sub, m) => `<${k != null ? `button type="button" data-sdk="${esc(k)}"` : 'div'} class="row sdr${k != null ? '' : ' rest'}">
+        <span class="c-name"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="c-d">${moneyHtml(m)}</span>${k != null ? '<span class="chev" aria-hidden="true">›</span>' : ''}</${k != null ? 'button' : 'div'}>`;
+    return `<div class="sdb"><h3>${t('sd_h2')}</h3><div class="list sdl">${rows.map(x => row(x.k, sname(x.k), t('d_n_c', { n: fmt(x.n, 0) }), x.sum)).join('')}${showRest ? row(null, t('sd_rest'), t('sd_rest_s'), rest) : ''}</div>
+      <p class="soft">${t('sd_note2')}</p></div>`;
   }
   function renderDebts() {
     const el = $('#v-debts');
@@ -1000,19 +1010,27 @@
     const c = S.db.side !== 's';
     const zero = all.filter(d => (c ? d.side !== 's' : d.side === 's') && isZero(d.debt) && isZero(d.adv)).length;
     const multi = S.store == null && realStores().length > 1;
-    const note = hasSD()
-      ? (S.store != null ? (c ? t('sd_store', { s: sname(S.store) }) : t('sd_glob_s')) : '')
-      : debtAll() && realStores().length > 1 ? t('d_glob') : '';
-    el.innerHTML = (note ? `<p class="gnote">${esc(note)}</p>` : '') + `
-      <div class="gbar"><div class="seg big">
-        <button type="button" data-side="c" aria-pressed="${c}">${t('d_c')} <i class="bd gray">${D.nC}</i></button>
-        <button type="button" data-side="s" aria-pressed="${!c}">${t('d_s')} <i class="bd gray">${D.nS}</i></button></div></div>
-      <div class="kpis">
-        ${mkpi(t('d_total'), c ? D.recv : D.pay, '', c ? 'k-recv' : 'k-pay')}
-        ${kpi(t('d_people'), fmt(c ? D.nC : D.nS, 0), '')}
-        ${mkpi(t('d_adv'), c ? D.advC : D.advS, t('d_adv_s', { n: c ? D.nAdvC : D.nAdvS }))}
-      </div>
-      ${c && S.store == null ? storeDebtBlock() : ''}
+    const inStore = S.store != null && hasSD();
+    const allNote = t('all_stores');
+    // жоқарыда еки үлкен сан: бизге қарыз / биз қарызбыз (басылса — дизими)
+    const card = (k, on, title, m, sub) => `<button type="button" class="dside ${k === 'c' ? 'k-recv' : 'k-pay'}" data-side="${k}" aria-pressed="${on}">
+        <span class="kl">${esc(title)}</span><b>${sdMoney(m)}</b><small>${esc(sub)}</small></button>`;
+    const cTitle = inStore ? t('d_c_in', { s: sname(S.store) }) : t('d_c2');
+    // дизими алынбаған тәреп — iBox бас бетиндеги жәмнен
+    const X = S.M.dsum, noC = !S.M.debts.some(d => d.side !== 's') && X && X.c, noS = !S.M.debts.some(d => d.side === 's') && X && X.s;
+    const cM = noC ? nm(X.c.m) : D.recv, cSub = noC ? t('ds_sub', { n: fmt(X.c.n, 0) }) : t('d_n_c', { n: fmt(D.nC, 0) });
+    const sM = noS ? nm(X.s.m) : D.pay;
+    const sSub = (noS ? t('ds_sub', { n: fmt(X.s.n, 0) }) : t('d_n_s', { n: fmt(D.nS, 0) })) + (S.store != null ? ' · ' + allNote : '');
+    const head = (inStore ? `<button type="button" class="lnk dback" data-sdk="*">‹ ${t('d_back')}</button>` : '') +
+      (S.store != null && !hasSD() && debtAll() ? `<p class="gnote">${t('d_glob2')}</p>` : '') +
+      `<div class="dsides">${card('c', c, cTitle, cM, cSub)}${card('s', !c, t('d_s2'), sM, sSub)}</div>`;
+    const adv = c ? D.advC : D.advS, nAdv = c ? D.nAdvC : D.nAdvS;
+    const foot = (!isZero(adv) ? `<p class="soft tip">${t(c ? 'd_adv_c' : 'd_adv_p', { n: fmt(nAdv, 0), m: moneyText(adv) })}</p>` : '') +
+      (zero ? `<p class="soft tip">${t('d_zero', { n: zero })}</p>` : '') +
+      (S.M.dsum && !inStore ? `<details class="dsumx"><summary>${t('ds_cmp')}</summary>${dsumCard()}</details>` : '');
+    el.innerHTML = head +
+      (c && S.store == null ? storeDebtBlock(D.recv) : '') + `
+      <h3 class="dlh">${t(c ? 'd_lh_c' : 'd_lh_s', { n: fmt(list.length, 0) })}</h3>
       <div class="dbar">
         <label class="srch">${ic('search')}<input id="dq" type="search" placeholder="${esc(t('d_search'))}" autocomplete="off" spellcheck="false" value="${esc(S.db.q)}"></label>
         <select class="chip" id="dsort" aria-label="${esc(t('sort'))}">${['amt', 'name', 'date'].map(s => `<option value="${s}" ${S.db.sort === s ? 'selected' : ''}>${t('d_so_' + s)}</option>`).join('')}</select>
@@ -1020,10 +1038,10 @@
       </div>
       <div class="list dlst" id="dlist">${list.length ? list.map((d, i) => `
         <div class="row dr" data-di="${i}" tabindex="0" role="button">
-          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, multi ? S.M.stores.get(d.sk) : '', d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
+          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, multi && !d.bs ? S.M.stores.get(d.sk) : '', d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
           <div class="c-d">${moneyHtml(d.debt)}${!isZero(d.adv) ? `<small class="adv">${t('d_advs')}: ${moneyText(d.adv)}</small>` : ''}</div>
         </div>`).join('') : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
-      ${zero ? `<p class="soft tip">${t('d_zero', { n: zero })}</p>` : ''}${S.store != null && hasSD() ? '' : dsumCard()}`;
+      ${foot}`;
   }
 
   /* ---------- диалоглар ---------- */
@@ -1787,7 +1805,7 @@
     if (!el) return;
     const d = el.dataset;
     if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
-    if (d.sdk !== undefined) { S.store = d.sdk; S.items = itemsOf(S.store); S.barFor = ''; S.db.side = 'c'; S.db.q = ''; render(); scrollTo(0, 0); return; }
+    if (d.sdk !== undefined) { S.store = d.sdk === '*' ? null : d.sdk; S.items = itemsOf(S.store); S.barFor = ''; S.db.side = 'c'; S.db.q = ''; render(); scrollTo(0, 0); return; }
     if (d.sk !== undefined && el.closest('#scope')) { S.store = d.sk === '*' ? null : d.sk; S.items = itemsOf(S.store); S.barFor = ''; render(); return; }
     if (d.go) {
       if (d.go === 'items:loss' && S.tab === 'items') { S.it.st = S.it.st === 'loss' ? 'all' : 'loss'; renderItems(); return; }
