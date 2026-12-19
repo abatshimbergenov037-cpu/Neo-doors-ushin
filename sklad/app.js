@@ -109,7 +109,10 @@
       ib_e_auth: 'iBox-қа кириў мүддети питти — қайта кириң.',
       ib_e_net: 'iBox-қа жетип болмады. Интернетти тексериң.',
       ib_e_timeout: 'iBox узақ жуўап бермеди. Кейинирек қайта көриң.',
-      ib_e_perm: 'Бул пайдаланыўшыға «Анализ остатков» есабатына рухсат жоқ.',
+      ib_e_perm: 'Бул аккаунтқа{u} iBox-та «Анализ остатков» есабатын көриў рухсаты берилмеген.',
+      perm_how: 'iBox-та сол аккаунттың ролине «Анализ остатков» есабатын көриў рухсатын бериң ямаса басқа аккаунт пенен кириң.',
+      perm_inv: 'Бул аккаунт пенен сатыўшы товарларды көре алмайды — сілтеме жасалмады. iBox-та оған «Анализ остатков» рухсатын бериң ямаса басқа аккаунт жазың.',
+      ib_other: 'Басқа аккаунт пенен кириў',
       ib_e_pay: 'iBox жазылыўы төленбеген.',
       ib_e_http: 'iBox қәтелик қайтарды ({s}).',
       ib_e_shape: 'iBox жуўабы танылмады. Әзирше Excel файл арқалы жүклең.',
@@ -271,7 +274,10 @@
       ib_e_auth: 'Вход в iBox истёк — войдите снова.',
       ib_e_net: 'Не удалось связаться с iBox. Проверьте интернет.',
       ib_e_timeout: 'iBox долго не отвечает. Попробуйте позже.',
-      ib_e_perm: 'У пользователя нет доступа к отчёту «Анализ остатков».',
+      ib_e_perm: 'У этого аккаунта{u} в iBox нет доступа к отчёту «Анализ остатков».',
+      perm_how: 'В iBox дайте роли этого аккаунта доступ к отчёту «Анализ остатков» или войдите другим аккаунтом.',
+      perm_inv: 'С этим аккаунтом продавец не увидит товары — ссылка не создана. Дайте ему в iBox доступ к «Анализ остатков» или укажите другой аккаунт.',
+      ib_other: 'Войти другим аккаунтом',
       ib_e_pay: 'Подписка iBox не оплачена.',
       ib_e_http: 'iBox вернул ошибку ({s}).',
       ib_e_shape: 'Ответ iBox не распознан. Пока загрузите файл Excel.',
@@ -1018,13 +1024,18 @@
 
   /* ---------- бос бет (жүклеў) ---------- */
   function renderEmpty() {
+    // бул аккаунтқа «Анализ остатков» рухсаты жоқ: хабар жоқарыда, тийкарғы түйме — «Басқа аккаунт пенен кириў»
+    const perm = !FRAMED && ibOn() && ib.err && ib.ec === 'perm';
     $('#empty').innerHTML = `
       <div class="hero">
         <div class="hico">${ic('box')}</div>
         <h1>${t('e_title')}</h1>
-        <p class="lead">${t('e_lead')}</p>
+        ${perm ? `<p class="ferr herr">${esc(ib.err)}</p>` : `<p class="lead">${t('e_lead')}</p>`}
         ${FRAMED ? `<p class="note">${t('ib_framed')}</p>` : `
-        <div class="acts">${ibOn()
+        <div class="acts">${perm
+          ? `<button class="btn red big" data-act="ib">${ic('plug')}<span>${t('ib_other')}</span></button>
+             <button class="btn big" data-act="sync">${ic('sync')}<span>${t('ib_upd')}</span></button>`
+          : ibOn()
           ? `<button class="btn red big" data-act="sync">${ic('sync')}<span>${t('ib_upd')}</span></button>`
           : `<button class="btn red big" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button>`}</div>
         <p class="soft ibl">${t('ib_lead')}</p>`}
@@ -1726,6 +1737,7 @@
     const c = e && e.ib;
     if (!c) return t('ib_e_shape');
     if (c === 'ro') return `${t('ib_e_ro', { p: t('app') })} ${t('ro_how')} ${t('ro_owner')} (${e.info})`;
+    if (c === 'perm') { const u = e.user || ib.user || ''; return t('ib_e_perm', { u: u ? ` («${u}»)` : '' }) + ' ' + t(e.inv ? 'perm_inv' : 'perm_how'); }
     let m = t('ib_e_' + c, { s: e.status || '' });
     if (e.info && (c === 'http' || c === 'shape' || (c === 'login' && !/incorrect login/i.test(e.info)))) m += ' ' + e.info;
     return m;
@@ -1743,7 +1755,28 @@
       cur: P.curOf(g.base_currency) || P.curOf(g.main_currency) || P.curOf(c.default_currency) || '',
       spt: c.default_sale_price_type && typeof c.default_sale_price_type === 'object' ? c.default_sale_price_type.id : c.default_sale_price_type,
       w: writePerms(info),
+      rep: repPerm(info),
     };
+  }
+  // «Анализ остатков» (report.days-in-stock) рухсаты: true — бар, false — дизимде жоқ, null — белгисиз
+  function repPerm(info) {
+    const u = info.user || {};
+    if (u.is_superadmin && u.is_superadmin !== '0') return true;
+    const a = info.access;
+    const names = Array.isArray(a) ? a.map(x => (typeof x === 'string' ? x : x && (x.name || x.key || x.slug))).filter(x => typeof x === 'string')
+      : a && typeof a === 'object' ? Object.keys(a).filter(k => a[k] && a[k] !== '0' && a[k] !== 'false') : null;
+    if (!names) return null;
+    return names.some(n => /^report\.days-in-stock/.test(n));
+  }
+  // кирерде тексериў: дизимде рухсат көринбесе — есабаттың өзинен сорап көремиз (тек оқыў, GET).
+  // Рухсат жоқ болса токен iBox-та жабылады ҳәм анық хабар шығады (бурын бос бет ҳәм «рухсат жоқ» ғана шығатуғын еди)
+  async function repCheck(o, inf, inv) {
+    if (inf.rep === true) return;
+    try { await api(REPORT, { ...o, params: { desc: 1, filters: {}, per_page: 1, page: 1 } }); } catch (e) {
+      if (e.ib !== 'perm') return; // басқа қәте — кейин жаңалағанда көринеди
+      api('user/logout', o).catch(() => {});
+      throw Object.assign(ibErr('perm', e.status, e.info), { user: inf.user || '', inv: !!inv });
+    }
   }
 
   // «Баҳалар» бети тек көриў рухсаты бар аккаунтты қабыл етеди.
@@ -1824,6 +1857,7 @@
         throw roErr(inf.w);
       }
       const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+      await repCheck({ host, token, filial: def ? def.id : '' }, inf);
       ib = {
         host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
         filial: def ? def.id : '', filialName: def ? def.name : '', auto: ib.auto !== false, at: 0,
@@ -1988,6 +2022,7 @@
         throw Object.assign(new Error('rw'), { invRw: true });
       }
       const fil = inf.filials.find(f => String(f.id) === String(ib.filial)) || inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+      await repCheck({ host, token, filial: fil ? fil.id : '' }, inf, true);
       const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), login, user: inf.user || login, page, host, token, filial: fil ? fil.id : '', at: Date.now() };
       if (rw) x.rw = true;
       SS('invites', invList().concat(x));
@@ -2149,7 +2184,7 @@
           ib.ptName = pt && typeof pt === 'object' ? String(pt.name || '') : '';
           ib.noPrice = noPrice;
         }
-        ib.at = Date.now(); ib.err = '';
+        ib.at = Date.now(); ib.err = ''; delete ib.ec;
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
@@ -2224,7 +2259,13 @@
     }
     if (!manual && e && (e.ib === 'net' || e.ib === 'timeout') && !navigator.onLine) return;
     ib.err = ibMsg(e);
+    ib.ec = (e && e.ib) || '';
     saveIb();
+    if (e && e.ib === 'perm') { // бул аккаунт товарларды көре алмайды — басқа аккаунт пенен кириўге болады
+      if (!S.data) { renderEmpty(); return; } // бос бетте хабар ҳәм түйме беттиң өзинде
+      toast(`${esc(ib.err)} <button type="button" class="tl" data-act="ib">${t('ib_other')}</button>`, 'err act', 0);
+      return;
+    }
     toast(esc(ib.err), 'err', manual ? 8000 : 5000);
   }
 
