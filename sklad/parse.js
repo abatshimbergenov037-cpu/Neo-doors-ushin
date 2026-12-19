@@ -485,5 +485,127 @@
     return { items, cols, extraCols: [], reportDate: '' };
   }
 
-  return { readFile, readPaste, toItems, fromIbox, moneyFrom, curOf, parseMoney, parseQty, parseNum, parseCSV, fold, _unzip: unzip, _sheetRows: sheetRows };
+  // iBox «Товары» дизими (product/product) — «Анализ остатков» есабаты жабық аккаунтлар ушын.
+  // Қатарда бағаналар «product_category.name» сыяқлы тегис ат пенен ямаса ишки объект болып келиўи мүмкин
+  const gv = (r, k) => {
+    if (r[k] !== undefined && r[k] !== null) return r[k];
+    let o = r;
+    for (const p of k.split('.')) { if (!o || typeof o !== 'object') return undefined; o = o[p]; }
+    return o;
+  };
+  const nm = v => (v && typeof v === 'object' ? (v.name ?? v.short_name ?? '') : v);
+  const first = (r, keys) => {
+    for (const k of keys) { const v = nm(gv(r, k)); if (v !== undefined && v !== null && typeof v !== 'object') { const s = str(v); if (s) return s; } }
+    return '';
+  };
+  const numLead = v => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    const m = String(v ?? '').match(/^\s*-?[\d\s\u00a0.,]*\d/);
+    return m ? parseNum(m[0]) : null;
+  };
+  // «Цена продажи»: «150000 UZS (Розничная), 140000 UZS (Оптовая)» ямаса [{price, currency_code, price_type}]
+  function salePrices(v, cur) {
+    const out = [];
+    if (v === null || v === undefined || v === '') return out;
+    if (typeof v === 'number') { if (Number.isFinite(v)) out.push({ type: '', m: { [cur || '']: v } }); return out; }
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        if (!x || typeof x !== 'object') { out.push(...salePrices(x, cur)); continue; }
+        const n = numLead(x.price ?? x.amount ?? x.value ?? '');
+        if (n === null) continue;
+        const c = curOf(x.currency_code || x.currency || x.unit) || cur || '';
+        out.push({ type: str(nm(x.price_type) ?? x.price_type_name ?? x.name ?? ''), m: { [c]: n } });
+      }
+      return out;
+    }
+    if (typeof v === 'object') return salePrices([v], cur);
+    for (const e of String(v).split(', ')) {
+      const parts = e.split('::::');
+      let s = (parts[1] || parts[0] || '').trim(), type = '';
+      const m = s.match(/\(([^)]*)\)/);
+      if (m) { type = m[1].trim(); s = s.replace(m[0], '').trim(); } else if (parts.length > 1 && !/^\d+$/.test(parts[0].trim())) type = parts[0].trim();
+      const mm = s.match(/^(-?[\d\s\u00a0.,]*\d)\s*(.*)$/);
+      if (!mm) continue;
+      const n = parseNum(mm[1]);
+      if (n === null) continue;
+      out.push({ type, m: { [curOf(mm[2]) || cur || '']: n } });
+    }
+    return out;
+  }
+  // «Детализация остатков»: «Склад 1: 10 шт, Склад 2: 5 шт» ямаса [{warehouse, quantity}]
+  function stockDetail(v) {
+    const out = [];
+    if (!v) return out;
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        if (!x || typeof x !== 'object') continue;
+        const w = str(nm(x.warehouse) ?? x.warehouse_name ?? x.name ?? '');
+        const q = numLead(x.quantity ?? x.stock ?? x.value ?? '');
+        if (w && q !== null) out.push([w, q]);
+      }
+      return out;
+    }
+    if (typeof v !== 'string') return out;
+    for (const e of v.split(', ')) {
+      const i = e.lastIndexOf(': ');
+      if (i < 0) continue;
+      const w = e.slice(0, i).trim(), q = numLead(e.slice(i + 2));
+      if (w && q !== null) out.push([w, q]);
+    }
+    return out;
+  }
+  // pt — таңланған баҳа түриниң аты (бир неше баҳа болса соны аламыз)
+  function fromProducts(rows, cur, pt) {
+    const items = [], per = [], whs = [], seen = new Map();
+    const cols = { name: 'name', qty: 'stock' };
+    const ptf = pt ? fold(pt) : '';
+    let ptName = '';
+    const key = (it, store) => {
+      let k = fold(it.sku) + '|' + fold(it.name) + '|' + fold(store || '');
+      const dup = seen.get(k) || 0;
+      seen.set(k, dup + 1);
+      return dup ? k + '#' + (dup + 1) : k;
+    };
+    const rev = (o, p) => { if (p && o.qty > 0) { o.revenue = {}; for (const c in p) o.revenue[c] = p[c] * o.qty; } else delete o.revenue; };
+    for (const r of rows || []) {
+      if (!r || typeof r !== 'object') continue;
+      const name = str(r.name ?? '').replace(/\s*\n\s*/g, ' ');
+      if (!name) continue;
+      const it = { name, sku: first(r, ['sku', 'article', 'vendor_code']) };
+      const q = numLead(r.stock ?? r.quantity ?? '');
+      it.qty = q === null ? 0 : q;
+      it.unit = first(r, ['storage_unit.short_name', 'default_unit.short_name', 'unit_short_name', 'storage_unit.name', 'default_unit.name']);
+      for (const [f, keys] of [['brand', ['product_brand.name', 'product_brand_name', 'brand.name', 'brand']],
+        ['cat', ['product_category.name', 'product_category_name', 'category.name', 'category']],
+        ['group', ['product_group.name', 'product_group_name']]]) {
+        const v = first(r, keys);
+        if (v) { it[f] = v; cols[f] = keys[0]; }
+      }
+      const bc = first(r, ['bar_code', 'barcode', 'barcodes']);
+      if (bc) it.barcode = bc.split(', ')[0];
+      const ps = salePrices(r.sale_price ?? r.sale_prices, cur);
+      let p = null;
+      if (ps.length) {
+        const x = (ptf && ps.find(y => fold(y.type) === ptf)) || ps[0];
+        p = x.m;
+        it.price = p;
+        if (!ptName && x.type) ptName = x.type;
+        cols.price = 'sale_price';
+        cols.revenue = 'sale_price × stock';
+      }
+      rev(it, p);
+      it.k = key(it);
+      items.push(it);
+      for (const [w, wq] of stockDetail(r.stock_detail)) {
+        if (!whs.includes(w)) whs.push(w);
+        const o = { ...it, qty: wq, store: w };
+        rev(o, p);
+        o.k = key(o, w);
+        per.push(o);
+      }
+    }
+    return { items, per, whs, cols, ptName, extraCols: [], reportDate: '' };
+  }
+
+  return { readFile, readPaste, toItems, fromIbox, fromProducts, moneyFrom, curOf, parseMoney, parseQty, parseNum, parseCSV, fold, _unzip: unzip, _sheetRows: sheetRows };
 });
