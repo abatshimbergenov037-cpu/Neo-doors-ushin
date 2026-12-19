@@ -1384,6 +1384,23 @@
 
   /* ---------- диалоглар ---------- */
   const dlg = $('#dlg');
+  // эски iPhone (iOS 15.4-тен бурын) ҳәм эски браузерлерде <dialog> жоқ — айна өзимиз ашылып-жабылады
+  // (болмаса кириў, сазлаўлар ҳәм товар айнасы ашылмайды)
+  if (typeof dlg.showModal !== 'function') {
+    dlg.classList.add('nodlg');
+    const bd = document.createElement('div');
+    bd.className = 'dlgbd'; bd.hidden = true;
+    document.body.appendChild(bd);
+    Object.defineProperty(dlg, 'open', { configurable: true, get: () => dlg.hasAttribute('open') });
+    dlg.showModal = () => { dlg.setAttribute('open', ''); bd.hidden = false; document.documentElement.classList.add('dlgon'); };
+    dlg.close = () => {
+      if (!dlg.hasAttribute('open')) return;
+      dlg.removeAttribute('open'); bd.hidden = true; document.documentElement.classList.remove('dlgon');
+      dlg.dispatchEvent(new Event('close'));
+    };
+    bd.addEventListener('click', () => dlg.close());
+    addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) dlg.close(); });
+  }
   function openDlg(title, body, foot = '') {
     dlg.innerHTML = `<div class="dh"><h2>${title}</h2><button type="button" class="qx" data-act="close" aria-label="${esc(t('close'))}">${ic('x')}</button></div>
       <div class="db">${body}</div>${foot ? `<div class="df">${foot}</div>` : ''}`;
