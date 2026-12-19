@@ -542,3 +542,36 @@ select.chip.big{height:44px;border-radius:10px;max-width:100%;font-size:15px}
   .ir .mn .v.alt{display:inline;margin-left:5px;font-size:12px}
   .ir .mn .v.alt::before{content:none}
 }
+
+/* ---------- iBox-тан өзи алыў ---------- */
+.ibar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;margin:0 0 14px;font-size:14px}
+.ibs{display:flex;align-items:center;gap:10px;flex:1 1 220px}
+.ibs>.i{width:20px;height:20px;color:var(--ok);flex:none}
+.ibs>span{display:flex;flex-direction:column;line-height:1.25}
+.ibs small{color:var(--soft);font-size:12.5px}
+.ibp{display:flex;align-items:center;gap:6px;color:var(--soft)}
+.ibp .i{width:17px;height:17px}
+.ibp select{max-width:220px}
+.btn.busy .i,.hico.spin .i{animation:ibspin 1s linear infinite}
+@keyframes ibspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.btn.busy .i,.hico.spin .i{animation:none}}
+.ibbox{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:18px 0 4px;padding:16px;border:1px solid #f0c4bd;background:#fff7f5;border-radius:14px}
+.ibbox p{margin:0;font-weight:600}
+.or{color:var(--soft);font-size:13.5px;margin:14px 0 10px}
+.ibhint{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--soft);margin:14px 0}
+.ibhint .i{width:17px;height:17px;flex:none;margin-top:2px}
+.ibf .inp{max-width:100%}
+.ibf details{margin:0 0 14px;font-size:13.5px}
+.ibf summary{cursor:pointer;color:var(--soft)}
+.ibf details .inp{margin-top:8px}
+.ferr{color:var(--out);background:var(--outb);border-radius:10px;padding:8px 12px;font-size:13.5px;margin:0 0 12px}
+.flist{display:flex;flex-direction:column;gap:8px}
+.flist .btn{justify-content:flex-start;height:auto;min-height:44px;text-align:left}
+#toast .tl{margin-left:10px;background:#fff;color:var(--out);border:0;border-radius:8px;padding:4px 10px;font-weight:700}
+#toast.act{pointer-events:auto}
+.fo .soft .i{width:15px;height:15px;vertical-align:-2px}
+@media (max-width:760px){
+  .ibar{padding:8px 10px}
+  .ibp{flex:1 1 auto}
+  .ibp select{max-width:none;flex:1}
+}

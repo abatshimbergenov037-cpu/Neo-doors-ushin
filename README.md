@@ -81,8 +81,18 @@ iBox'tan alınǵan esabatlardı bir jerde kórsetetuǵın programma. iBox'ta esa
 
 Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasında ekinshi valyutadaǵı shaması turadı (`4 950 000 сум ≈ 404 $`), dollar kursı sazlawlarda. Fayllar tek usı qurılmada (brauzerde) saqlanadı, hesh qayaqqa jiberilmeydi. Telefonǵa ornatıwǵa boladı, internetsiz de ashıladı.
 
+**iBox'tan ózi alıw.** Saytta «iBox-қа жалғаў» túymesin basıp, iBox logini hám paroli menen bir ret kiriń (parol saqlanbaydı, tek iBox bergen tokeni usı qurılmada qaladı; usı qurılmada Sklad programmasına kirgen bolsańız, sol kiriw ózi qollanıladı). Programma `neodoors.ibox.io` saytınan tek oqıydı, hesh nárse jazbaydı:
+
+- `report/profitability` — hár tovardıń túsimi, ózindik bahası, paydası (hár sklad/magazin bólek)
+- `report/profit-and-loss/v2` — shıǵınlar, basqa kirisler hám taza payda
+- `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları
+- `report/days-in-stock/by-product` — skladtaǵı qaldıq
+
+Dáwir tańlanadı (búgin, keshe, usı ay, ótken ay, usı jıl yamasa óz dáwiriń); maǵlıwmat 15 minut sayın ózi jańalanadı. Bir bólimdi alıw múmkin bolmasa (ruqsat joq, t.b.), eskertiw shıǵadı hám sol bólimdi Excel arqalı salıwǵa boladı.
+
 - `esabat/report.js` — esabat túrin tanıw (satıw, qarız, payda-ziyan, shıǵın, sklad) hám baǵanalardı oqıw
 - `esabat/parse.js` — Excel/CSV oqıw (sklad programmasınıń parse.js núsqası)
+- `esabat/ibox.js` — iBox'qa kiriw hám esabatlardı alıw (tek oqıw sorawları)
 - `esabat/app.js`, `esabat/esabat.css`, `esabat/index.html` — programmanıń ózi; `esabat/demo.js` — mısal maǵlıwmat
 - `esabat/sw.js` — internetsiz ashılıwı ushın; fayllar ózgerse, `sw.js` ishindegi `V` hám `index.html` ishindegi `?v=` sanın birge úlkeytiń
 
