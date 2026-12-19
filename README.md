@@ -156,7 +156,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/track.js` — reklama hám statistika kodları (Meta Pixel, Yandex Metrika, Google Analytics): ID'ler usı fayldıń basında
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
-- `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
+- `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti; `instagram/target.md` — target jobası hám reklama tekstleri (saytqa kirmeydi)
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
