@@ -1,5 +1,6 @@
-"""Katalogtı Netlify'ge shıǵarıw (file-digest deploy): Netlify'ge fayllardıń sha1 dizimi jiberiledi,
-ol qaysı fayllar jańa ekenin aytadı, tek solar júklenedi.
+"""Katalogtı Netlify'ge shıǵarıw: sayt faylları (dúkan hám WeChat awdarmashı menen) hám netlify/functions
+ishindegi funkciyalar (order — buyırtpa, tarjima — awdarma) Netlify CLI arqalı birge shıǵadı.
+Netlify fayllardıń sha1 dizimin salıstıradı, tek ózgergenleri júklenedi. Node.js (npx) kerek.
 
   python3 tools/deploy.py                      # neodoors-katalog saytın jańalaw
   python3 tools/deploy.py --site ATÍ --create  # bul akkauntta sayt joq bolsa, jańasın ashıw
@@ -13,12 +14,13 @@ proxy Netlify connector'ınıń tokenin ózi qosadı.
 videolar/ hám neo-doors-katalog.pdf gitte joq: videolardı tools/videos/ skriptleri jasaydı
 (yamasa --fetch-videos), PDF'ti `node tools/pdf.js`.
 """
-import argparse, hashlib, json, os, re, subprocess, sys, tempfile, time
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'https://api.netlify.com/api/v1'
-INCLUDE = ['index.html', 'css', 'js', 'img', 'videolar', 'neo-doors-katalog.pdf']
+INCLUDE = ['index.html', 'css', 'js', 'img', 'dukan', 'tarjima', 'videolar', 'neo-doors-katalog.pdf']
+CLI = ['npx', '-y', 'netlify-cli@27.31.0']  # bundles the functions (tarjima needs @anthropic-ai/sdk)
 LIVE = 'https://neodoors-uz.github.io'
 TOKEN = os.environ.get('NETLIFY_AUTH_TOKEN') or 'x'  # 'x': the cloud proxy swaps in the real token
 
@@ -129,13 +131,32 @@ def redirect_files(url, d):
     return files
 
 
+def deploy_cli(site, files):
+    """the files and the functions together: a deploy without functions would switch them off"""
+    if not os.path.isdir(os.path.join(ROOT, 'node_modules', '@anthropic-ai')):
+        subprocess.run(['npm', 'ci', '--no-audit', '--no-fund'], cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory() as stage:
+        for k, (full, _) in files.items():
+            dst = os.path.join(stage, k.lstrip('/'))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            try:
+                os.link(full, dst)
+            except OSError:
+                shutil.copy2(full, dst)
+        r = subprocess.run(CLI + ['deploy', '--prod', '--no-build', '--dir', stage, '--functions', 'netlify/functions',
+                                  '--site', site['name'], '--message', 'tools/deploy.py'],
+                           cwd=ROOT, env={**os.environ, 'NETLIFY_AUTH_TOKEN': TOKEN})
+    if r.returncode:
+        sys.exit(r.returncode)
+
+
 def main():
     ap = argparse.ArgumentParser(description='Katalogtı Netlify\'ge shıǵarıw')
     ap.add_argument('--site', default='neodoors-katalog', help='Netlify saytınıń atı (default: neodoors-katalog)')
     ap.add_argument('--create', action='store_true', help='sayt bul akkauntta joq bolsa, usı at penen jańasın ashıw')
     ap.add_argument('--fetch-videos', action='store_true', help=f'videolar/ joq bolsa, {LIVE} saytınan júklep alıw')
     ap.add_argument('--dry-run', action='store_true', help='hesh nárse jibermey, tek tekseriw')
-    ap.add_argument('--redirect', metavar='URL', help='saytta tek usı mánzilge baǵdarlaw qaldırıw (barlıq betler 301 penen)')
+    ap.add_argument('--redirect', metavar='URL', help='saytta tek usı mánzilge baǵdarlaw qaldırıw (barlıq betler 301 penen; funkciyalar óshedi)')
     a = ap.parse_args()
 
     tmp = None
@@ -162,6 +183,8 @@ def main():
     print('sayt:', site['name'], site['id'])
     if a.dry_run:
         return
+    if not a.redirect:
+        return deploy_cli(site, files)
 
     d = api(f'/sites/{site["id"]}/deploys', 'POST', {'files': {k: v[1] for k, v in files.items()}})
     if 'id' not in d:

@@ -1,6 +1,8 @@
-# Netlify: sayt papkanıń ózi, buyırtpa funkciyası netlify/functions ishinde
+# Netlify: sayt papkanıń ózi, funkciyalar netlify/functions ishinde
+# (order.js — buyırtpa Telegramǵa, tarjima.mjs — WeChat awdarmashı, Claude API)
 [build]
   publish = "."
 
 [functions]
   directory = "netlify/functions"
+  node_bundler = "esbuild"

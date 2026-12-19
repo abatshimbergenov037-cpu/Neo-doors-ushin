@@ -70,26 +70,36 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 ## WeChat awdarmashı (`tarjima/`)
 
-**Bet:** https://claude.ai/artifact/2pNg1GHJfayptUBkCLQQQN (Claude ishinde ashıladı, API gilt kerek emes: awdarma Claude akkauntıńız arqalı isleydi)
+**Saytta:** https://neodoors-katalog.netlify.app/tarjima/ (hám GitHub Pages'te `/tarjima/`) — kiriw kodı menen ashıladı.
+**Claude ishinde:** https://claude.ai/artifact/2pNg1GHJfayptUBkCLQQQN (API gilt hám kod kerek emes: awdarma Claude akkauntıńız arqalı isleydi)
 
 WeChat'tegi xabarlardı qaraqalpaq tiline awdaradı (Kirill yamasa Latın jazıwı), hám kerisinshe — qaraqalpaqsha jazılǵan juwaptı qıtay tiline.
 
 - **Tekst:** WeChat'te xabardı kóshirip, betke qoyıń → «Awdarıw».
 - **Skrinshot:** chattıń skrinshotın qosıń (bir neshe bolsa da boladı) — hár xabar bólek awdarıladı, «Ol» (shep tárep) hám «Men» (oń tárep) bolıp.
 - **Dawıslı xabarlar:** WeChat'te dawıslı xabardı basıp turıń → «转文字» (Convert to Text), keyin tekstti yamasa skrinshottı betke qoyıń. Claude dawıstı tikkeley qabıl etpeydi, sonlıqtan bul eń isenimli jol.
-- **«Dawıs» túymesi (mikrofon):** sóylegendi tekstke aylandıradı (tilin tańlaw: 中文, Русский, English…), toqtatqanda ózi awdaradı. Chrome brauzerinde hám Claude kompyuter qosımshasında isleydi, Claude telefon qosımshasında joq.
+- **«Dawıs» túymesi (mikrofon):** sóylegendi tekstke aylandıradı (tilin tańlaw: 中文, Русский, English…), toqtatqanda ózi awdaradı. Saytta — Chrome hám Safari brauzerlerinde (telefonda da); Claude ishinde — Chrome hám Claude kompyuter qosımshasında, Claude telefon qosımshasında joq.
 - **Qıtayshaǵa (juwap):** juwaptı qaraqalpaqsha jazıń — qıtaysha teksti hám onıń mánisi (qayta awdarma) shıǵadı, qıtaysha bólimin kóshirip WeChat'ke jiberiń.
 - Sońǵı 12 awdarma usı brauzerde saqlanadı.
 
-`tarjima/index.html` — betiń ózi. Ol tek Claude ishinde isleydi (GitHub Pages'te «claude.ai ishinde ashıń» dep jazadı), sonlıqtan `tools/pages.sh` onı saytqa salmaydı. Ózgertkennen keyin betti Claude arqalı jańalań.
+### Saytta islewi ushın (bir ret)
+
+Bet Claude ishinde ashılmasa, awdarmanı Netlify funkciyası `netlify/functions/tarjima.mjs` arqalı soraydı. Funkciya Claude API giltin saqlaydı, bet tek kiriw kodın jiberedi.
+
+1. https://platform.claude.com → **API keys** → **Create key**. Balansqa pul salıń (Billing). Awdarma Claude Opus 5.5 modelinde, `effort: low` penen isleydi; hár awdarma ushın aqsha usı balanstan alınadı.
+2. Netlify: **neodoors-katalog → Project configuration → Environment variables**:
+   - `ANTHROPIC_API_KEY` — sol gilt,
+   - `TARJIMA_KOD` — betke kiriw kodı (onı bilgen adam ǵana awdarma ala aladı; kodtı ózgertseńiz, betke jańasın jazıń).
+3. Saytqa qayta deploy etiń (`python3 tools/deploy.py --fetch-videos` yamasa Claude'qa «Netlify'ge qayta deploy et» dep jazıń): Netlify jańa ózgeriwshilerdi tek jańa deploy'da beredi.
+4. Tekseriw: `https://neodoors-katalog.netlify.app/.netlify/functions/tarjima` → `"claude":true,"kod":true`.
+
+Bet kodtı bir ret soraydı hám usı brauzerde saqlaydı. Claude bir xabardı qabıl etpese (qáwipsizlik tekseriwi), funkciya onı avtomat túrde basqa Claude modeline jiberedi (`fallbacks: "default"`).
+
+Fayllar: `tarjima/index.html` — bet, `tarjima/prompts.js` — Claude'qa beriletuǵın kórsetpeler (bet hám funkciya ekewi de usınnan paydalanadı), `netlify/functions/tarjima.mjs` — funkciya. Claude ishindegi núsqanı jańalaw ushın eki fayldı da (index.html, prompts.js) Claude arqalı qayta jariyalań.
 
 ## Islep shıǵarıw
 
-Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
-
-```bash
-npx netlify-cli deploy --prod --dir . --functions netlify/functions
-```
+Sayt statik, eki Netlify funkciyası bar: `order` (buyırtpa Telegramǵa) hám `tarjima` (WeChat awdarmashı, `npm ci` menen ornatılatuǵın `@anthropic-ai/sdk` kerek). **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciyalar júklenbeydi — buyırtpa Telegramǵa barmay, awdarmashı islemey qaladı. Sonıń ushın tómendegi `tools/deploy.py` penen shıǵarıń (ol Netlify CLI arqalı fayllar menen funkciyalardı birge jiberedi).
 
 Saytqa shıǵarıw — GitHub Pages (tiykarǵı mánzil):
 
@@ -98,7 +108,7 @@ bash tools/pages.sh --dry-run   # ne ózgeretuǵının kóriw
 bash tools/pages.sh             # neodoors-uz.github.io ǵa jiberiw, 1–2 minuttan keyin saytta
 ```
 
-Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi):
+Netlify (katalogtıń burınǵı mánzili hám eki funkciyanıń úyi; tek ózgergen fayllar júklenedi):
 
 ```bash
 python3 tools/deploy.py --dry-run          # tekseriw
@@ -127,11 +137,12 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
-- `tarjima/` — WeChat awdarmashı, Claude ishinde isleytuǵın bet (saytqa kirmeydi)
+- `tarjima/` — WeChat awdarmashı (bet hám Claude kórsetpeleri `prompts.js`)
+- `netlify/functions/` — `order.js` (buyırtpa Telegramǵa), `tarjima.mjs` (awdarmashı Claude API arqalı)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)
-- `tools/deploy.py` — saytqa shıǵarıw (Netlify)
+- `tools/deploy.py` — saytqa shıǵarıw (Netlify, funkciyalar menen)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.

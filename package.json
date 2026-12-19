@@ -1,0 +1,8 @@
+{
+  "name": "neo-doors",
+  "private": true,
+  "description": "Neo Doors katalogı. npm paketleri tek Netlify funkciyaları ushın (netlify/functions).",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0"
+  }
+}
