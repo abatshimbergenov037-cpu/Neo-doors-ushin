@@ -192,6 +192,26 @@
     ibx_salary: 'Айлық', ibx_cashback: 'Кэшбэк', ibx_opex: 'Операциялық шығынлар', ibx_other_exp: 'Басқа шығынлар',
     ibx_other_inc: 'Басқа кирислер (минус)', ibx_op_inc: 'Операциялық кирислер (минус)', ibx_adjust: 'Склад ҳәм касса дүзетиўлери', ibx_fx: 'Курс айырмасы',
     fl_ib: 'iBox-тан өзи алынады', e_ib_h: 'Ең қолайлысы — iBox-қа бир рет кириў: есабатлар өзи келеди.', e_or: 'ямаса Excel файл жүклең',
+    tab_emp: 'Сатыўшылар', tab_cli: 'Клиентлер', tab_day: 'Күнлер', tab_cash: 'Касса',
+    kind_emp: 'Сатыўшылар', kind_cli: 'Клиентлер', kind_day: 'Күнлер бойынша', kind_cash: 'Касса',
+    ib_part_emp: 'сатыўшылар', ib_part_cli: 'клиентлер', ib_part_cash: 'касса', ib_part_day: 'күнлер бойынша',
+    g_note: 'Барлық магазинлер бойынша · {p}', g_note0: 'Барлық магазинлер бойынша',
+    emp_h: 'Сатыўшылар бойынша сатыў', cli_h: 'Клиентлер бойынша сатыў', emp_none: 'Сатыўшы көрсетилмеген', cli_none: 'Клиент көрсетилмеген',
+    emp_n: 'Сатыўшылар', cli_n: 'Клиентлер', p_best: 'Ең көп сатқан', p_bestc: 'Ең ири клиент', p_lossn: 'Зиянға сатылған клиентлер',
+    p_lossn_s: 'пайдасы минус', p_s_rev: 'Түсим', p_s_profit: 'Пайда', p_s_m: 'Маржа', p_s_name: 'Аты',
+    p_share: 'түсимниң {p}', p_debt: 'қарызы {v}', p_more: 'Және {n} көрсетиў', p_search: 'Клиентти излеў', p_none: 'Табылмады.',
+    p_col_name: 'Аты', p_mg: 'маржа {p}',
+    day_h: 'Күнлер бойынша түсим ҳәм пайда', day_hm: 'Айлар бойынша түсим ҳәм пайда', day_sub: 'Бағананың бийиклиги — түсим ({c})',
+    day_best: 'Ең жақсы күн', day_bestm: 'Ең жақсы ай', day_avg: 'Күнлик орташа түсим', day_avgm: 'Айлық орташа түсим', day_sold: 'Сатыў болған күнлер', day_soldm: 'Сатыў болған айлар',
+    day_lossd: 'Зиянлы күнлер', day_busy: 'Күнлер бойынша мағлыўмат жүкленип атыр…', day_err: 'Күнлер бойынша мағлыўмат алынбады: {e}',
+    day_miss: 'Айырым күнлер алынбады — кейинирек «Жаңалаў» басың.', day_col: 'Сәне', day_colm: 'Ай', day_tbl: 'Кесте', day_mini: 'Күнлер бойынша түсим',
+    day_none: 'Бул дәўирде сатыў болмаған.', day_today: 'бүгин',
+    cash_now: 'Кассаларда ҳәзир', cash_box: 'Касса', cash_none: 'Касса көрсетилмеген', cash_inc: 'Кирим', cash_out: 'Шығым', cash_diff: 'Айырма',
+    cash_mov: 'Дәўир ишинде кирим-шығым', cash_src: 'Пул қайдан келди', cash_dst: 'Пул қайда кетти', cash_dir0: 'Басқа',
+    cash_nobal: 'Касса қалдығын iBox бермеди — тек дәўир ишиндеги кирим-шығым көрсетилген.', cash_nomov: 'Кирим-шығым дизимин iBox бермеди — тек ҳәзирги қалдық көрсетилген.',
+    cash_partial: 'Операциялар көп — тек дәслепки {n} операция есапқа алынды.', cash_ops: '{n} операция', cash_tot: 'Жәми',
+    cash_at: 'қалдық {t} ҳалатына',
+    mon: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
   });
   Object.assign(L.ru, {
     ib_connect: 'Подключить iBox', ib_lead: 'Войдите один раз с логином и паролем iBox — продажи, прибыль, расходы, долги и склад загрузятся сами и будут обновляться при каждом открытии.',
@@ -213,6 +233,25 @@
     ibx_salary: 'Зарплата', ibx_cashback: 'Кэшбэк', ibx_opex: 'Операционные расходы', ibx_other_exp: 'Прочие расходы',
     ibx_other_inc: 'Прочие доходы (минус)', ibx_op_inc: 'Операционные доходы (минус)', ibx_adjust: 'Корректировки склада и кассы', ibx_fx: 'Курсовая разница',
     fl_ib: 'Берётся из iBox автоматически', e_ib_h: 'Удобнее всего — один раз войти в iBox: отчёты придут сами.', e_or: 'или загрузите Excel-файл',
+    tab_emp: 'Продавцы', tab_cli: 'Клиенты', tab_day: 'По дням', tab_cash: 'Касса',
+    kind_emp: 'Продавцы', kind_cli: 'Клиенты', kind_day: 'По дням', kind_cash: 'Касса',
+    ib_part_emp: 'продавцы', ib_part_cli: 'клиенты', ib_part_cash: 'касса', ib_part_day: 'по дням',
+    g_note: 'По всем магазинам · {p}', g_note0: 'По всем магазинам',
+    emp_h: 'Продажи по продавцам', cli_h: 'Продажи по клиентам', emp_none: 'Продавец не указан', cli_none: 'Клиент не указан',
+    emp_n: 'Продавцов', cli_n: 'Клиентов', p_best: 'Больше всех продал', p_bestc: 'Крупнейший клиент', p_lossn: 'Клиенты с убытком',
+    p_lossn_s: 'прибыль в минусе', p_s_rev: 'Выручка', p_s_profit: 'Прибыль', p_s_m: 'Маржа', p_s_name: 'Имя',
+    p_share: '{p} выручки', p_debt: 'долг {v}', p_more: 'Показать ещё {n}', p_search: 'Поиск клиента', p_none: 'Ничего не найдено.',
+    p_col_name: 'Имя', p_mg: 'маржа {p}',
+    day_h: 'Выручка и прибыль по дням', day_hm: 'Выручка и прибыль по месяцам', day_sub: 'Высота столбца — выручка ({c})',
+    day_best: 'Лучший день', day_bestm: 'Лучший месяц', day_avg: 'Средняя выручка в день', day_avgm: 'Средняя выручка в месяц', day_sold: 'Дней с продажами', day_soldm: 'Месяцев с продажами',
+    day_lossd: 'Дней с убытком', day_busy: 'Загружаю данные по дням…', day_err: 'Данные по дням не получены: {e}',
+    day_miss: 'Часть дней не получена — нажмите «Обновить» позже.', day_col: 'Дата', day_colm: 'Месяц', day_tbl: 'Таблица', day_mini: 'Выручка по дням',
+    day_none: 'В этом периоде продаж не было.', day_today: 'сегодня',
+    cash_now: 'Сейчас в кассах', cash_box: 'Касса', cash_none: 'Касса не указана', cash_inc: 'Приход', cash_out: 'Расход', cash_diff: 'Разница',
+    cash_mov: 'Приход и расход за период', cash_src: 'Откуда пришли деньги', cash_dst: 'Куда ушли деньги', cash_dir0: 'Прочее',
+    cash_nobal: 'iBox не отдал остатки касс — показаны только приход и расход за период.', cash_nomov: 'iBox не отдал список операций — показаны только текущие остатки.',
+    cash_partial: 'Операций много — учтены только первые {n}.', cash_ops: '{n} операций', cash_tot: 'Итого',
+    cash_at: 'остаток на {t}',
   });
   const LS = (k, d) => { try { const v = localStorage.getItem('esabat.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem('esabat.' + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
@@ -241,6 +280,7 @@
     trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     play: '<path d="M7 4v16l13-8z"/>',
     plug: '<path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
+    wallet: '<path d="M4 7a2 2 0 0 1 2-2h11v4"/><path d="M4 7v11a2 2 0 0 0 2 2h13V9H6a2 2 0 0 1-2-2z"/><path d="M15.5 14.5h.01"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-5v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16m0 5v-5h-5"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
   };
@@ -271,13 +311,18 @@
   const saveManual = () => DB.put('manual', S.manual).catch(e => console.warn('IndexedDB', e));
 
   /* ---------- ҳалат ---------- */
-  const TABS = ['sum', 'stores', 'items', 'pnl', 'debts'];
+  const TABS = ['sum', 'stores', 'items', 'emp', 'cli', 'day', 'pnl', 'debts', 'cash'];
+  const GLOBAL = ['emp', 'cli', 'day', 'cash']; // магазинге бөлинбейди — тек iBox-тан, барлық магазинлер бойынша
+  let dayBusy = false;
+  const tabOn = k => !GLOBAL.includes(k) || (k === 'day' ? !!(S.M && S.M.day) || dayBusy : k === 'cash' ? !!(S.M && S.M.cash) : !!(S.M && S.M[k].length));
+  const tabList = () => TABS.filter(tabOn);
   const IFACETS = ['cat', 'group', 'brand'];
   const NONE = '\u2205';
   const S = {
     files: [], manual: [], M: null, items: [], tab: 'sum', store: null,
     it: { q: '', f: { cat: '', group: '', brand: '' }, st: 'all', sort: 'profit' },
     db: { side: 'c', q: '', sort: 'amt' }, cmp: 'rev',
+    pt: { emp: { sort: 'rev', q: '', n: 40 }, cli: { sort: 'rev', q: '', n: 40 } },
     view: [], shown: 0, barFor: '', dview: [],
   };
 
@@ -365,7 +410,7 @@
   /* ---------- модел: барлық файллар → магазинлер, сатыў, қарызлар… ---------- */
   const storeOf = f => ('store' in f.opt ? f.opt.store : f.r.store) || '';
   function build() {
-    const M = { stores: new Map(), sales: [], debts: [], exp: [], stock: [], pnl: [], pnlFig: new Map(), periods: [], kinds: new Set() };
+    const M = { stores: new Map(), sales: [], debts: [], exp: [], stock: [], pnl: [], pnlFig: new Map(), periods: [], kinds: new Set(), emp: [], cli: [], cash: null, day: null };
     const add = n => { n = String(n || '').trim(); const k = skey(n); if (!M.stores.has(k)) M.stores.set(k, n); return k; };
     const ok = S.files.filter(f => f.r);
     for (const f of ok) {
@@ -373,6 +418,9 @@
       M.kinds.add(r.kind);
       if (r.period && ['sales', 'exp'].includes(r.kind)) { const p = perText(r.period); if (!M.periods.includes(p)) M.periods.push(p); }
       const sk = x => add(x.store || fs);
+      if (r.kind === 'emp' || r.kind === 'cli') { M[r.kind] = r.list.map(x => Object.assign({}, x, { rev: nm(x.rev), cost: nm(x.cost), profit: nm(x.profit) })); M[r.kind].period = r.period; continue; }
+      if (r.kind === 'cash') { M.cash = r; continue; }
+      if (r.kind === 'day') { M.day = r; continue; }
       if (r.kind === 'sales') for (const l of r.lines) M.sales.push(Object.assign({}, l, { sk: sk(l), rev: nm(l.rev), cost: nm(l.cost), profit: nm(l.profit), hasCost: !isZero(l.cost) }));
       else if (r.kind === 'debts') for (const d of r.parties) M.debts.push(Object.assign({}, d, { sk: sk(d), debt: nm(d.debt), adv: nm(d.adv), paid: d.paid && nm(d.paid), total: d.total && nm(d.total), src: f.src }));
       else if (r.kind === 'exp') for (const e of r.list) M.exp.push(Object.assign({}, e, { sk: sk(e), amt: nm(e.amt) }));
@@ -510,11 +558,12 @@
     tabs.hidden = !d;
     if (d) {
       const loss = S.items.filter(i => i.pb < -0.005).length;
-      tabs.innerHTML = TABS.map(k => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'items' && loss ? ` <i class="bd">${loss}</i>` : ''}</button>`).join('');
+      if (!tabOn(S.tab)) S.tab = 'sum';
+      tabs.innerHTML = tabList().map(k => `<button type="button" data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'items' && loss ? ` <i class="bd">${loss}</i>` : ''}</button>`).join('');
     }
     const sc = $('#scope');
     const ks = d ? realStores() : [];
-    sc.hidden = !d || ks.length < 2 || S.tab === 'stores';
+    sc.hidden = !d || ks.length < 2 || S.tab === 'stores' || GLOBAL.includes(S.tab);
     if (!sc.hidden) {
       const ordered = ks.sort((a, b) => (!S.M.stores.get(a)) - (!S.M.stores.get(b)) || coll.compare(sname(a), sname(b)));
       sc.innerHTML = `<span class="gl">${t('sc_l')}:</span><div class="seg">` +
@@ -534,7 +583,9 @@
     $('#empty').hidden = d;
     for (const v of TABS) $('#v-' + v).hidden = !d || S.tab !== v;
     if (!d) return renderEmpty();
-    ({ sum: renderSum, stores: renderStores, items: renderItems, pnl: renderPnl, debts: renderDebts })[S.tab]();
+    if (!tabOn(S.tab)) S.tab = 'sum';
+    for (const v of TABS) $('#v-' + v).hidden = S.tab !== v;
+    ({ sum: renderSum, stores: renderStores, items: renderItems, pnl: renderPnl, debts: renderDebts, emp: () => renderParty('emp'), cli: () => renderParty('cli'), day: renderDay, cash: renderCash })[S.tab]();
   }
 
   /* ---------- бос бет ---------- */
@@ -637,7 +688,8 @@
     }
     if (recv.length) lists.push(miniList(t('top_recv'), recv.map(debtMini), 'debts:c'));
     if (pay.length) lists.push(miniList(t('top_pay'), pay.map(debtMini), 'debts:s'));
-    el.innerHTML = hero + (tiles.length ? `<div class="kpis">${tiles.join('')}</div>` : '') +
+    const dayMini = S.M.day && S.store == null && S.M.day.days.some(x => !isZero(x.rev)) ? `<div class="mini dmini"><h3>${t(S.M.day.unit === 'm' ? 'day_hm' : 'day_mini')}</h3>${dayChart(S.M.day, true)}<button type="button" class="lnk" data-go="day">${t('see_all')}</button></div>` : '';
+    el.innerHTML = hero + (tiles.length ? `<div class="kpis">${tiles.join('')}</div>` : '') + dayMini +
       (lists.length ? `<div class="two">${lists.join('')}</div>` : '') +
       (!S.M.debts.length ? `<p class="soft tip">${t('need_debts')} <button type="button" class="lnk" data-act="pick">${t('add')}</button></p>` : '');
   }
@@ -948,7 +1000,7 @@
     const known = [...new Set(realStores().map(k => S.M.stores.get(k)).filter(Boolean))];
     const body = S.files.length ? S.files.map(f => {
       const r = f.r;
-      const meta = r ? [t('kind_' + r.kind), perText(r.period), t('fl_rows', { n: fmt((r.lines || r.parties || r.list || r.items || []).length, 0) }), dt(f.at)] : [t('fl_err'), dt(f.at)];
+      const meta = r ? [t('kind_' + r.kind), perText(r.period), t('fl_rows', { n: fmt((r.lines || r.parties || r.list || r.items || r.days || r.boxes || []).length, 0) }), dt(f.at)] : [t('fl_err'), dt(f.at)];
       return `<div class="fi ${f.id === focusId ? 'hl' : ''}" data-fid="${esc(f.id)}">
         <div class="fh"><b>${esc(f.src)}${f.demo ? ` <i class="d new">${t('fl_demo')}</i>` : ''}</b><small>${meta.filter(Boolean).map(esc).join(' · ')}</small></div>
         ${f.ib ? `<div class="fo"><span class="soft">${ic('plug')} ${t('fl_ib')}</span></div>` : `<div class="fo">
@@ -1307,10 +1359,12 @@
   }
 
   // iBox берген түрлер жүкленген файллардың орнын алады (бир нәрсе еки рет есапланбасын)
-  function applyIbox(list) {
+  function applyIbox(list, o = {}) {
     const now = Date.now();
     const got = new Set(list.map(x => x.kind + (x.kind === 'debts' ? '|' + x.side : '')));
-    const drop = f => f.ib || f.demo || (f.r && (got.has(f.r.kind + (f.r.kind === 'debts' ? '|' + f.r.side : '')) || (f.r.kind === 'pnl' && (got.has('sales') || got.has('exp')))));
+    // o.only: тек келген түрлерди алмастырыў (күнлер); o.per: дәўир өзгермесе бурынғы «күнлер» қалады
+    const keepDay = f => f.ib && f.r && f.r.kind === 'day' && o.per && JSON.stringify(f.r.period) === JSON.stringify(o.per);
+    const drop = f => (f.ib && (o.only ? f.r && got.has(f.r.kind) : !keepDay(f))) || (!o.only && (f.demo || (f.r && (got.has(f.r.kind + (f.r.kind === 'debts' ? '|' + f.r.side : '')) || (f.r.kind === 'pnl' && (got.has('sales') || got.has('exp')))))));
     S.files = S.files.filter(f => !drop(f));
     list.forEach((x, i) => {
       const f = { id: uid(), src: 'iBox · ' + t('kind_' + x.kind) + (x.kind === 'debts' ? ' · ' + t(x.side === 's' ? 'fl_side_s' : 'fl_side_c') : '') + (x.store ? ' · ' + x.store : ''),
@@ -1341,15 +1395,18 @@
         if (manual || !ib.whs || Date.now() - (ib.whsAt || 0) > 6 * 3600e3) {
           try { ib.whs = await IBX.warehouses(ibO()); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
         }
-        const { files, warn } = await IBX.fetchAll(ibO(), IBX.range(cfg.per), { cur: ib.cur || cfg.cur, whs: ib.whs || [], oldProfit: ib.oldProfit });
+        const per = IBX.range(cfg.per);
+        const { files, warn } = await IBX.fetchAll(ibO(), per, { cur: ib.cur || cfg.cur, whs: ib.whs || [], oldProfit: ib.oldProfit });
         if (!files.length) throw warn.length ? Object.assign(new Error('iBox'), { ib: warn[0].code, info: warn[0].info }) : Object.assign(new Error('iBox'), { ib: 'empty' });
-        applyIbox(files);
+        applyIbox(files, { per: per.label });
         ib.at = Date.now(); ib.err = '';
         saveIb();
         const wt = warn.length ? t('ib_warn', { p: [...new Set(warn.map(w => t('ib_part_' + w.part)))].join(', ') }) + ' — ' + ibMsg(warn[0]) : '';
         if (manual) toast(esc(t('ib_ok')) + (wt ? '<br>' + esc(wt) : ''), wt ? 'err' : 'ok', wt ? 8000 : 3000);
         else if (wt && wt !== lastWarn) toast(esc(wt), 'err', 6000);
         lastWarn = wt;
+        // 2-басқыш: күнлер бойынша (бурынғы күнлер есте сақланады — ҳәр сапары тек кеше ҳәм бүгин сораладı)
+        if (files.some(f => f.kind === 'sales')) await syncDays(per);
       } catch (e) {
         console.warn('iBox', e, e && e.info);
         if (e && e.ib === 'auth') {
@@ -1369,10 +1426,211 @@
     render();
     return syncing;
   }
+  async function syncDays(per) {
+    dayBusy = true;
+    S.dayErr = '';
+    render();
+    try {
+      const fk = (ib.host || '') + '|' + (ib.filial ?? '');
+      const all = LS('dayc', {});
+      const cache = all[fk] || {};
+      const x = await IBX.fetchDaily(ibO(), per, { cur: ib.cur || cfg.cur, oldProfit: ib.oldProfit, cache });
+      SS('dayc', { [fk]: cache });
+      dayBusy = false;
+      applyIbox([x], { only: true });
+    } catch (e) {
+      if (e && e.ib === 'auth') throw e;
+      console.warn('iBox күнлер', e, e && e.info);
+      S.dayErr = ibMsg(e);
+      if (!S.files.some(f => f.ib && f.r && f.r.kind === 'day' && JSON.stringify(f.r.period) === JSON.stringify(per.label))) {
+        S.files = S.files.filter(f => !(f.ib && f.r && f.r.kind === 'day')); saveFiles(); refresh();
+        toast(esc(t('day_err', { e: S.dayErr })), 'err', 6000);
+      }
+    } finally { dayBusy = false; }
+  }
   // ашқанда ҳәм ашық турғанда өзи жаңалаў
   const stale = ms => ibOn() && !syncing && Date.now() - (ib.at || 0) > ms;
   setInterval(() => { if (document.visibilityState === 'visible' && stale(15 * 60e3)) sync(false); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stale(10 * 60e3)) sync(false); });
+
+  /* ---------- сатыўшылар ҳәм клиентлер ---------- */
+  const gnote = per => `<p class="gnote">${per ? t('g_note', { p: esc(perText(per)) }) : t('g_note0')}</p>`;
+  function renderParty(kind) {
+    const el = $('#v-' + kind);
+    const st = S.pt[kind];
+    const all = S.M[kind].map(p => {
+      const rb = toBase(p.rev), pb = toBase(p.profit);
+      return Object.assign({}, p, { rb, pb, m: rb ? pb / rb * 100 : null, label: p.name || t(kind + '_none'), _s: P.fold([p.name, p.cat].filter(Boolean).join(' ')) });
+    });
+    const tot = { rev: {}, cost: {}, profit: {} };
+    for (const p of all) { addM(tot.rev, p.rev); addM(tot.cost, p.cost); addM(tot.profit, p.profit); }
+    const totRb = toBase(tot.rev);
+    const debts = new Map();
+    if (kind === 'cli') for (const d of S.M.debts) if (d.side !== 's' && !isZero(d.debt)) { const k = P.fold(d.party); debts.set(k, addM(debts.get(k) || {}, d.debt)); }
+    const toks = P.fold(st.q).split(' ').filter(Boolean);
+    const sorts = { rev: (a, b) => b.rb - a.rb, profit: (a, b) => b.pb - a.pb, m: (a, b) => (b.m ?? -1e9) - (a.m ?? -1e9), name: (a, b) => coll.compare(a.label, b.label) };
+    const list = all.filter(p => toks.every(tk => p._s.includes(tk))).sort(sorts[st.sort] || sorts.rev);
+    const best = all.slice().sort(sorts.rev)[0];
+    const lossN = all.filter(p => p.pb < -0.005).length;
+    const tiles = [
+      kpi(t(kind + '_n'), fmt(all.length, 0), ''),
+      mkpi(t('k_rev'), tot.rev, ''),
+      mkpi(t('k_gross'), tot.profit, t('p_mg', { p: fpct(pct(tot.profit, tot.rev)) }), sgn(tot.profit) < 0 ? 'k-out' : ''),
+    ];
+    if (best) tiles.push(kpi(t(kind === 'emp' ? 'p_best' : 'p_bestc'), esc(best.label), [shortM(best.rev), totRb ? t('p_share', { p: fpct(best.rb / totRb * 100) }) : ''].filter(Boolean).join(' · '), 'k-name'));
+    if (kind === 'cli' && lossN) tiles.push(kpi(t('p_lossn'), fmt(lossN, 0), t('p_lossn_s'), 'k-out'));
+    const shown = list.slice(0, st.n);
+    const row = (p, i) => {
+      const share = totRb ? Math.max(0, p.rb) / totRb * 100 : 0;
+      const debt = kind === 'cli' ? debts.get(P.fold(p.name)) : null;
+      const sub = [p.cat, debt ? `<span class="dbt">${t('p_debt', { v: shortM(debt) })}</span>` : ''].filter(Boolean);
+      return `<div class="pr"><span class="pk">${i + 1}</span>
+        <span class="pn"><b>${esc(p.label)}</b>${sub.length ? `<small>${sub.map(x => (x.startsWith('<') ? x : esc(x))).join(' · ')}</small>` : ''}
+          <span class="pbar" title="${esc(t('p_share', { p: fpct(share) }))}"><i style="width:${share.toFixed(1)}%"></i></span></span>
+        <span class="pv"><b>${shortM(p.rev)}</b>${altHtml(p.rev, true)}<small>${t('p_share', { p: fpct(share) })}</small></span>
+        <span class="pv ${p.pb < -0.005 ? 'neg' : 'pos'}"><b>${shortM(p.profit)}</b>${altHtml(p.profit, true)}<small>${t('p_mg', { p: fpct(p.m) })}</small></span></div>`;
+    };
+    const per = S.M[kind].period;
+    el.innerHTML = `<h2 class="h2">${t(kind + '_h')}</h2>${gnote(per)}
+      <div class="kpis">${tiles.join('')}</div>
+      <div class="pbarw">
+        ${kind === 'cli' || all.length > 15 ? `<label class="srch">${ic('search')}<input id="pq" data-pk="${kind}" type="search" placeholder="${esc(t('p_search'))}" autocomplete="off" spellcheck="false" value="${esc(st.q)}"></label>` : ''}
+        <div class="seg" role="group">${['rev', 'profit', 'm', 'name'].map(k => `<button type="button" data-ps="${k}" data-pk="${kind}" aria-pressed="${st.sort === k}">${t('p_s_' + k)}</button>`).join('')}</div>
+      </div>
+      <div class="plist"><div class="pr ph"><span class="pk">#</span><span class="pn">${t('p_col_name')}</span><span class="pv">${t('k_rev')}</span><span class="pv">${t('k_gross')}</span></div>
+        ${shown.length ? shown.map(row).join('') : `<p class="soft pad">${t('p_none')}</p>`}</div>
+      ${list.length > shown.length ? `<button type="button" class="btn more" data-pmore="${kind}">${t('p_more', { n: fmt(Math.min(40, list.length - shown.length), 0) })}</button>` : ''}`;
+  }
+
+  /* ---------- күнлер бойынша ---------- */
+  const MONS = () => L[cfg.lang].mon || L.kk.mon;
+  const dayLabel = (d, unit, long) => {
+    const [y, m, dd] = d.from.split('-').map(Number);
+    if (unit === 'm') return long ? `${MONS()[m - 1]} ${y}` : MONS()[m - 1];
+    return long ? `${pad(dd)}.${pad(m)}.${y}` : String(dd);
+  };
+  function niceStep(v) {
+    const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  const tick = v => (v === 0 ? '0' : short(v, ''));
+  function dayChart(D, mini) {
+    const rows = D.days.map(d => {
+      const rev = toBase(d.rev), profit = toBase(d.profit), cost = toBase(d.cost);
+      return { d, rev, profit, cost, up: Math.max(0, profit), base: Math.max(0, rev - Math.max(0, profit)), loss: Math.max(0, -profit) };
+    });
+    const ymax0 = Math.max(0, ...rows.map(r => r.base + r.up));
+    const ymin0 = Math.max(0, ...rows.map(r => r.loss));
+    const step = niceStep(Math.max(ymax0, ymin0, 1));
+    const ymax = Math.max(step, Math.ceil(ymax0 / step) * step);
+    const ymin = ymin0 ? Math.ceil(ymin0 / step) * step : 0;
+    const span = ymax + ymin;
+    const zero = ymin / span * 100; // нол сызығы төменнен %
+    const pc = v => (v / span * 100).toFixed(2);
+    const ticks = [];
+    for (let v = -ymin; v <= ymax + 1e-9; v += step) ticks.push(v);
+    const n = rows.length;
+    const every = mini ? Math.max(1, Math.ceil(n / 6)) : Math.max(1, Math.ceil(n / (innerWidth < 600 ? 7 : 12)));
+    const cols = rows.map((r, i) => {
+      const lbl = i % every === 0 || i === n - 1 ? dayLabel(r.d, D.unit) : '';
+      return `<button type="button" class="dc" data-dci="${i}" aria-label="${esc(dayLabel(r.d, D.unit, true))}: ${esc(shortM(r.d.rev))}">
+        ${r.base + r.up > 0 ? `<span class="dpos" style="bottom:${zero.toFixed(2)}%;height:${pc(r.base + r.up)}%">${r.up > 0 ? `<i class="s-prof" style="flex:${r.up}"></i>` : ''}${r.base > 0 ? `<i class="s-cost" style="flex:${r.base}"></i>` : ''}</span>` : ''}
+        ${r.loss > 0 ? `<span class="dneg" style="top:${(100 - zero).toFixed(2)}%;height:${pc(r.loss)}%"></span>` : ''}
+        ${mini ? '' : `<span class="dx">${lbl}</span>`}</button>`;
+    }).join('');
+    const grid = mini ? `<span class="dz" style="bottom:${zero.toFixed(2)}%"></span>` : ticks.map(v => `<span class="dg ${v === 0 ? 'z' : ''}" style="bottom:${((v + ymin) / span * 100).toFixed(2)}%"><em>${tick(v)}</em></span>`).join('');
+    const anyLoss = rows.some(r => r.loss > 0);
+    const legend = mini ? '' : `<div class="dleg"><span><i class="s-cost"></i>${t('k_cost')}</span><span><i class="s-prof"></i>${t('k_gross')}</span>${anyLoss ? `<span><i class="s-loss"></i>${t('k_loss')}</span>` : ''}<small>${t('day_sub', { c: cname(cfg.cur) })}</small></div>`;
+    return `${legend}<div class="dch ${mini ? 'dmn' : ''}" data-dmini="${mini ? 1 : 0}"><div class="dplot">${grid}<div class="dcols">${cols}</div></div><div class="dtip" hidden></div></div>`;
+  }
+  function dayTip(el) {
+    const ch = el.closest('.dch'), tip = ch && ch.querySelector('.dtip');
+    if (!tip || !S.M.day) return;
+    const d = S.M.day.days[+el.dataset.dci];
+    if (!d) return;
+    const m = pct(d.profit, d.rev);
+    tip.innerHTML = `<b>${esc(dayLabel(d, S.M.day.unit, true))}</b>
+      <span><i class="sw s-rev"></i>${t('k_rev')}<em>${shortM(d.rev)}</em></span>
+      <span><i class="sw s-cost"></i>${t('k_cost')}<em>${shortM(d.cost)}</em></span>
+      <span><i class="sw ${sgn(d.profit) < 0 ? 's-loss' : 's-prof'}"></i>${t(sgn(d.profit) < 0 ? 'k_loss' : 'k_gross')}<em>${shortM(d.profit)}${m !== null ? ` · ${fpct(m)}` : ''}</em></span>`;
+    tip.hidden = false;
+    const cr = ch.getBoundingClientRect(), er = el.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const x = Math.min(Math.max(er.left + er.width / 2 - cr.left - w / 2, 0), cr.width - w);
+    tip.style.left = x + 'px';
+    for (const b of ch.querySelectorAll('.dc.on')) b.classList.remove('on');
+    el.classList.add('on');
+  }
+  function dayTipOff(ch) { const tip = ch.querySelector('.dtip'); if (tip) tip.hidden = true; for (const b of ch.querySelectorAll('.dc.on')) b.classList.remove('on'); }
+  function renderDay() {
+    const el = $('#v-day');
+    const D = S.M.day;
+    if (!D) { el.innerHTML = `<div class="info big"><div class="hico spin">${ic('refresh')}</div><p>${t('day_busy')}</p></div>`; return; }
+    const um = D.unit === 'm';
+    const rows = D.days.map(d => ({ d, rb: toBase(d.rev), pb: toBase(d.profit) }));
+    const tot = { rev: {}, cost: {}, profit: {} };
+    for (const d of D.days) { addM(tot.rev, d.rev); addM(tot.cost, d.cost); addM(tot.profit, d.profit); }
+    const sold = rows.filter(r => Math.abs(r.rb) > 0.005);
+    const best = sold.slice().sort((a, b) => b.rb - a.rb)[0];
+    const lossD = rows.filter(r => r.pb < -0.005).length;
+    const avg = rows.length ? mulM(tot.rev, 1 / rows.length) : {};
+    const tiles = [
+      mkpi(t('k_rev'), tot.rev, t('p_mg', { p: fpct(pct(tot.profit, tot.rev)) })),
+      best ? kpi(t(um ? 'day_bestm' : 'day_best'), shortM(best.d.rev), esc(dayLabel(best.d, D.unit, true)) + ' · ' + t('k_gross').toLowerCase() + ' ' + shortM(best.d.profit)) : '',
+      mkpi(t(um ? 'day_avgm' : 'day_avg'), avg, ''),
+      kpi(t(um ? 'day_soldm' : 'day_sold'), `${fmt(sold.length, 0)} / ${fmt(rows.length, 0)}`, lossD ? `<span class="neg">${t('day_lossd')}: ${fmt(lossD, 0)}</span>` : ''),
+    ].filter(Boolean);
+    const today = new Date(); const tk = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const tr = rows.slice().reverse().map(r => {
+      const m = pct(r.d.profit, r.d.rev);
+      const z = Math.abs(r.rb) < 0.005;
+      return `<tr class="${z ? 'z' : ''} ${best && r === best ? 'best' : ''}"><th scope="row">${esc(dayLabel(r.d, D.unit, true))}${!um && r.d.from === tk ? ` <small>${t('day_today')}</small>` : ''}${r.d.miss ? ' <small class="warn">?</small>' : ''}</th>
+        <td>${z ? '—' : moneyHtml(r.d.rev, true)}</td><td class="c-cost">${z ? '—' : moneyHtml(r.d.cost, true)}</td>
+        <td class="${r.pb < -0.005 ? 'neg' : ''}">${z ? '—' : moneyHtml(r.d.profit, true)}</td><td class="pc">${z ? '' : fpct(m)}</td></tr>`;
+    }).join('');
+    el.innerHTML = `<h2 class="h2">${t(um ? 'day_hm' : 'day_h')}</h2>${gnote(D.period)}
+      <div class="kpis">${tiles.join('')}</div>
+      ${sold.length ? `<div class="dcard">${dayChart(D, false)}</div>` : `<div class="info">${t('day_none')}</div>`}
+      ${D.miss ? `<p class="soft tip">${t('day_miss')}</p>` : ''}
+      ${dayBusy ? `<p class="soft tip">${t('day_busy')}</p>` : ''}
+      ${sold.length ? `<h3 class="h3">${t('day_tbl')}</h3><div class="scroll tbl"><table class="stmt dt"><thead><tr><th>${t(um ? 'day_colm' : 'day_col')}</th><th>${t('k_rev')}</th><th class="c-cost">${t('k_cost')}</th><th>${t('k_gross')}</th><th>${t('k_margin')}</th></tr></thead><tbody>${tr}</tbody>
+        <tfoot><tr><th scope="row">${t('cash_tot')}</th><td>${moneyHtml(tot.rev, true)}</td><td class="c-cost">${moneyHtml(tot.cost, true)}</td><td class="${sgn(tot.profit) < 0 ? 'neg' : ''}">${moneyHtml(tot.profit, true)}</td><td class="pc">${fpct(pct(tot.profit, tot.rev))}</td></tr></tfoot></table></div>` : ''}`;
+  }
+
+  /* ---------- касса ---------- */
+  function renderCash() {
+    const el = $('#v-cash');
+    const C = S.M.cash;
+    if (!C) { el.innerHTML = ''; return; }
+    const boxes = C.boxes.map(b => ({ name: b.name || t('cash_none'), bal: nm(b.bal || {}), inc: nm(b.inc), out: nm(b.out), n: b.n }));
+    const tot = { bal: {}, inc: {}, out: {} };
+    for (const b of boxes) { addM(tot.bal, b.bal); addM(tot.inc, b.inc); addM(tot.out, b.out); }
+    boxes.sort((a, b) => toBase(b.bal) - toBase(a.bal) || toBase(b.inc) - toBase(a.inc) || coll.compare(a.name, b.name));
+    const mline = m => (isZero(m) ? '<span class="v">0</span>' : curs(m).map(c => `<span class="v">${money1(m[c], c, true)}</span>`).join(''));
+    const hero = C.hasBal ? `<div class="cash-h"><span class="kl">${t('cash_now')}</span>
+        <div class="cbig">${curs(tot.bal).map(c => `<b>${short(tot.bal[c], c)}</b>`).join('<span class="plus">+</span>') || '<b>0</b>'}</div>
+        ${altHtml(tot.bal, true)}<small class="soft">${C.at ? t('cash_at', { t: dt(C.at) }) : ''}</small></div>` : '';
+    const cards = C.hasBal ? `<div class="cgrid">${boxes.filter(b => !isZero(b.bal) || !isZero(b.inc) || !isZero(b.out)).map(b => `<div class="cbox">
+        <span class="cn">${ic('wallet')}<b>${esc(b.name)}</b></span>
+        <span class="cv ${sgn(b.bal) < 0 ? 'neg' : ''}">${mline(b.bal)}</span>
+        ${C.hasMov && (!isZero(b.inc) || !isZero(b.out)) ? `<small class="cio"><span class="pos">+${shortM(b.inc)}</span> <span class="neg">−${shortM(b.out)}</span></small>` : ''}</div>`).join('')}</div>` : '';
+    let mov = '';
+    if (C.hasMov) {
+      const diff = m => subM(m.inc, m.out);
+      const tr = boxes.filter(b => !isZero(b.inc) || !isZero(b.out)).map(b => `<tr><th scope="row">${esc(b.name)}<small>${t('cash_ops', { n: fmt(b.n, 0) })}</small></th>
+        <td class="pos">${moneyHtml(b.inc, true)}</td><td>${moneyHtml(b.out, true)}</td><td class="${sgn(diff(b)) < 0 ? 'neg' : ''}">${moneyHtml(diff(b), true)}</td></tr>`).join('');
+      const dirs = C.dirs.map(d => ({ name: d.name || t('cash_dir0'), inc: nm(d.inc), out: nm(d.out), n: d.n }));
+      const top = (k) => dirs.filter(d => !isZero(d[k])).sort((a, b) => toBase(b[k]) - toBase(a[k])).slice(0, 8);
+      const dl = (k, title) => { const ls = top(k); const mx = Math.max(...ls.map(d => toBase(d[k])), 1); return ls.length ? `<div class="mini"><h3>${title}</h3>${ls.map(d => `<div class="mr st"><span class="mn1"><b>${esc(d.name)}</b><span class="pbar ${k}"><i style="width:${(toBase(d[k]) / mx * 100).toFixed(1)}%"></i></span></span><span class="mv">${shortM(d[k])}${altHtml(d[k], true)}</span></div>`).join('')}</div>` : ''; };
+      mov = `<h3 class="h3">${t('cash_mov')}</h3>${gnote(C.period)}
+        ${tr ? `<div class="scroll tbl"><table class="stmt dt ct"><thead><tr><th>${t('cash_box')}</th><th>${t('cash_inc')}</th><th>${t('cash_out')}</th><th>${t('cash_diff')}</th></tr></thead><tbody>${tr}</tbody>
+          <tfoot><tr><th scope="row">${t('cash_tot')}</th><td class="pos">${moneyHtml(tot.inc, true)}</td><td>${moneyHtml(tot.out, true)}</td><td class="${sgn(subM(tot.inc, tot.out)) < 0 ? 'neg' : ''}">${moneyHtml(subM(tot.inc, tot.out), true)}</td></tr></tfoot></table></div>` : `<p class="soft">${t('day_none')}</p>`}
+        <div class="two">${dl('inc', t('cash_src'))}${dl('out', t('cash_dst'))}</div>
+        ${C.partial ? `<p class="soft tip">${t('cash_partial', { n: fmt(C.n, 0) })}</p>` : ''}`;
+    }
+    el.innerHTML = `<h2 class="h2">${t('tab_cash')}</h2>${hero}${cards}
+      ${!C.hasBal ? `<p class="soft tip">${t('cash_nobal')}</p>` : ''}${!C.hasMov ? `<p class="soft tip">${t('cash_nomov')}</p>` : ''}${mov}`;
+  }
 
   /* ---------- ўақыялар ---------- */
   const fileIn = $('#file');
@@ -1400,6 +1658,11 @@
       S.it.q = e.target.value;
       clearTimeout(qT);
       qT = setTimeout(() => { if (S.tab === 'items') { updateBar(); S.view = filtered().sort(SORTS[S.it.sort]); renderKpis(S.view); renderList(); } }, 120);
+    } else if (e.target.id === 'pq') {
+      const k = e.target.dataset.pk;
+      S.pt[k].q = e.target.value; S.pt[k].n = 40;
+      clearTimeout(qT);
+      qT = setTimeout(() => { const pos = e.target.selectionStart; renderParty(k); const n = $('#pq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* */ } } }, 150);
     } else if (e.target.id === 'dq') {
       S.db.q = e.target.value;
       clearTimeout(qT);
@@ -1441,6 +1704,9 @@
     }
     if (d.open !== undefined) { S.store = d.open === '*' ? null : d.open; S.items = itemsOf(S.store); S.barFor = ''; S.tab = 'sum'; render(); scrollTo(0, 0); return; }
     if (d.cmp) { S.cmp = d.cmp; renderStores(); return; }
+    if (d.ps) { S.pt[d.pk].sort = d.ps; S.pt[d.pk].n = 40; renderParty(d.pk); return; }
+    if (d.pmore) { S.pt[d.pmore].n += 40; renderParty(d.pmore); return; }
+    if (d.dci !== undefined) { if (el.closest('.dch.dmn')) go('day'); else dayTip(el); return; }
     if (d.ist) { S.it.st = d.ist; renderItems(); return; }
     if (d.sort) { S.it.sort = d.sort; if ($('#sort')) $('#sort').value = S.it.sort; renderItems(); return; }
     if (d.side) { S.db.side = d.side; renderDebts(); return; }
@@ -1527,6 +1793,10 @@
     if (!hasData() || !e.detail || !e.detail.setRows) return;
     if (S.tab === 'debts') {
       e.detail.setRows('#dlist', S.dview.map(d => ({ [S.db.side === 's' ? t('d_s') : t('d_c')]: d.party, [t('d_phone')]: d.phone || '', [t('f_store')]: S.M.stores.get(d.sk) || '', [t('d_date')]: d.date || '', [t('d_total')]: [moneyText(d.debt), alt(d.debt)].filter(Boolean).join(' ') })));
+    } else if ((S.tab === 'emp' || S.tab === 'cli') && S.M[S.tab].length) {
+      e.detail.setRows('.plist', S.M[S.tab].map(p => ({ [t('p_col_name')]: p.name || t(S.tab + '_none'), [t('k_rev')]: [moneyText(p.rev), alt(p.rev)].filter(Boolean).join(' '), [t('k_cost')]: moneyText(p.cost), [t('k_gross')]: [moneyText(p.profit), alt(p.profit)].filter(Boolean).join(' '), [t('k_margin')]: fpct(pct(p.profit, p.rev)) })));
+    } else if (S.tab === 'day' && S.M.day) {
+      e.detail.setRows('.dt', S.M.day.days.map(d => ({ [t('day_col')]: dayLabel(d, S.M.day.unit, true), [t('k_rev')]: moneyText(d.rev), [t('k_cost')]: moneyText(d.cost), [t('k_gross')]: moneyText(d.profit), [t('k_margin')]: fpct(pct(d.profit, d.rev)) })));
     } else if (S.tab === 'items') {
       e.detail.setRows('#list', S.view.map(it => ({ [t('f_name')]: it.name, [t('f_sku')]: it.sku || '', [t('f_cat')]: it.cat || '', [t('f_qty')]: `${fmt(it.qty, 3)} ${it.unit || ''}`.trim(),
         [t('k_rev')]: [moneyText(it.rev), alt(it.rev)].filter(Boolean).join(' '), [t('k_cost')]: it.hasCost ? [moneyText(it.cost), alt(it.cost)].filter(Boolean).join(' ') : '',
@@ -1548,6 +1818,12 @@
     if (d.db && typeof d.db === 'object') { if (['c', 's'].includes(d.db.side)) S.db.side = d.db.side; if (typeof d.db.q === 'string') S.db.q = d.db.q; if (['amt', 'name', 'date'].includes(d.db.sort)) S.db.sort = d.db.sort; }
     if (['rev', 'net', 'recv', 'stock'].includes(d.cmp)) S.cmp = d.cmp;
   };
+
+  // диаграмма: тышқан менен ҳәм бармақ пенен
+  document.addEventListener('pointerover', e => { const c = e.target.closest && e.target.closest('.dch:not(.dmn) .dc'); if (c) dayTip(c); });
+  document.addEventListener('focusin', e => { const c = e.target.closest && e.target.closest('.dch:not(.dmn) .dc'); if (c) dayTip(c); });
+  document.addEventListener('pointerout', e => { const ch = e.target.closest && e.target.closest('.dch'); if (ch && !ch.contains(e.relatedTarget)) dayTipOff(ch); });
+  addEventListener('resize', () => { if (S.tab === 'day' || S.tab === 'sum') { clearTimeout(qT); qT = setTimeout(render, 200); } });
 
   /* ---------- баслаў ---------- */
   (async () => {

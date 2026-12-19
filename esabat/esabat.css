@@ -575,3 +575,110 @@ select.chip.big{height:44px;border-radius:10px;max-width:100%;font-size:15px}
   .ibp{flex:1 1 auto}
   .ibp select{max-width:none;flex:1}
 }
+
+/* ---------- сатыўшылар, клиентлер, күнлер, касса (iBox) ---------- */
+:root{--s-cost:#257de0;--s-prof:#00b894;--s-loss:#dc3c3d}
+.gnote{margin:-6px 0 12px;color:var(--soft);font-size:13px}
+.k-name b{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+.pbarw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.pbarw .srch{flex:1 1 260px;margin:0}
+.plist{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(120px,auto) minmax(120px,auto);gap:4px 14px;align-items:start;padding:10px 14px;border-top:1px solid var(--line2)}
+.pr:first-child{border-top:0}
+.pr.ph{font-size:12.5px;color:var(--soft);font-weight:600;background:#faf8f5;padding:8px 14px}
+.pk{color:var(--faint);font-variant-numeric:tabular-nums;font-size:13px;padding-top:2px}
+.pn b{display:block;font-weight:600;overflow-wrap:anywhere}
+.pn small{display:block;color:var(--soft);font-size:12.5px}
+.pn .dbt{color:var(--low);font-weight:600}
+.pbar{display:block;height:6px;border-radius:3px;background:var(--line2);margin-top:7px;overflow:hidden;max-width:320px}
+.pbar i{display:block;height:100%;border-radius:3px;background:var(--s-cost);min-width:2px}
+.pbar.out i{background:#f47230}
+.pv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pv b{display:block;font-weight:700}
+.pv small{display:block;color:var(--soft);font-size:12px}
+.pv.neg b{color:var(--neg)} .pv.pos b{color:var(--pos)}
+.ph .pv{font-weight:600}
+.pad{padding:14px}
+.btn.more{margin:10px auto 0;display:flex}
+.mr.st{cursor:default}
+.mr.st:hover{background:transparent}
+.mr.st .pbar{max-width:none}
+
+/* күнлер диаграммасы */
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 8px;margin:0 0 8px}
+.dleg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:#4a423c;margin:0 0 10px}
+.dleg span{display:inline-flex;align-items:center;gap:6px}
+.dleg i,.sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.dleg small{color:var(--soft);font-size:12.5px;margin-left:auto}
+.s-cost{background:var(--s-cost)} .s-prof{background:var(--s-prof)} .s-loss{background:var(--s-loss)} .s-rev{background:transparent;border:1.5px solid var(--soft)}
+.dch{position:relative;padding:0 0 22px 46px}
+.dch.dmn{padding:0 0 4px}
+.dplot{position:relative;height:220px}
+.dch.dmn .dplot{height:84px}
+.dg{position:absolute;left:0;right:0;border-top:1px solid var(--line2);pointer-events:none}
+.dg.z{border-top-color:#cfc6bc}
+.dg em{position:absolute;right:calc(100% + 6px);top:-8px;font-style:normal;font-size:11.5px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dz{position:absolute;left:0;right:0;border-top:1px solid #cfc6bc}
+.dcols{position:absolute;inset:0;display:flex;gap:2px}
+.dc{position:relative;flex:1 1 0;height:100%;border:0;background:transparent;padding:0;border-radius:4px}
+.dc:hover,.dc.on{background:rgba(28,23,20,.05)}
+.dc:focus-visible{outline-offset:0}
+.dpos{position:absolute;left:50%;transform:translateX(-50%);width:min(24px,72%);display:flex;flex-direction:column;gap:2px}
+.dpos i{display:block;min-height:1px}
+.dpos i:first-child{border-radius:4px 4px 0 0}
+.dneg{position:absolute;left:50%;transform:translateX(-50%);width:min(24px,72%);background:var(--s-loss);border-radius:0 0 4px 4px}
+.dx{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:11.5px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dch.dmn .dc{cursor:pointer}
+.dtip{position:absolute;top:-6px;z-index:3;background:var(--ink);color:#fff;border-radius:10px;padding:8px 11px;font-size:12.5px;line-height:1.5;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.2);min-width:190px}
+.dtip b{display:block;margin-bottom:2px}
+.dtip span{display:flex;align-items:center;gap:6px}
+.dtip em{font-style:normal;margin-left:auto;padding-left:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.dtip .s-rev{border-color:#cfc6bc}
+.dmini{margin:0 0 12px}
+.dmini .lnk{margin:6px 0 0 -4px}
+.dt tr.z th,.dt tr.z td{color:var(--faint)}
+.dt tr.best th[scope=row]{font-weight:700;color:var(--ink)}
+.dt th[scope=row] small{color:var(--soft);font-size:12px}
+.dt th[scope=row] small.warn{color:var(--low)}
+.dt tfoot th,.dt tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.dt td.pos{color:var(--pos)}
+.ct th[scope=row] small{display:block;color:var(--soft);font-size:12px}
+
+/* касса */
+.cash-h{background:var(--head);color:#fff;border-radius:18px;padding:16px clamp(14px,3vw,26px);margin:0 0 12px}
+.cash-h .kl{color:#d6cdc5;font-size:13px;font-weight:600}
+.cbig{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0 2px}
+.cbig b{font-size:clamp(26px,5vw,36px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cbig .plus{color:#b9afa6;font-size:20px}
+.cash-h small.alt{color:#cfc6bc;font-size:14px;display:block}
+.cash-h small.soft{color:#b9afa6;font-size:12.5px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:0 0 12px}
+.cbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.cn{display:flex;align-items:center;gap:8px;color:#4a423c}
+.cn .i{color:var(--soft);width:18px;height:18px}
+.cv .v{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cv.neg .v{color:var(--neg)}
+.cio{font-size:12.5px;font-variant-numeric:tabular-nums}
+
+@media (max-width:760px){
+  .pr{grid-template-columns:26px minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px}
+  .pr.ph{display:none}
+  .pr .pv:last-child{grid-column:2/4;text-align:left;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .pr .pv:last-child b,.pr .pv:last-child small{display:inline}
+  .dch{padding-left:40px}
+  .dplot{height:180px}
+  .dtip{min-width:170px}
+}
+.dt thead th:first-child{text-align:left}
+@media (max-width:760px){
+  .dt .c-cost{display:none}
+  .dt th,.dt td{padding:8px 9px}
+  .dt th[scope=row]{min-width:0}
+  .ct th[scope=row]{min-width:110px}
+}
+@media (max-width:760px){
+  .cgrid{grid-template-columns:1fr 1fr;gap:8px}
+  .cbox{padding:10px 12px}
+  .cv .v{font-size:16px}
+  .cio{display:flex;flex-direction:column}
+}
