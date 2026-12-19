@@ -213,6 +213,7 @@
     cash_partial: 'Операциялар көп — тек дәслепки {n} операция есапқа алынды.', cash_ops: '{n} операция', cash_tot: 'Жәми',
     cash_at: 'қалдық {t} ҳалатына',
     mon: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+    monl: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
     ib_diag: 'Соңғы жаңалаў — ҳәр бөлим', ib_dg_n: '{n} қатар', ib_dg_nm: '{n} қатар, қарызы барлар {m}',
     ib_dg_plain: 'сүзгишсиз алынды', ib_dg_ppl: '{n} адам', ib_dg_flip: 'белгиси аўдарылды', ib_part_dsum: 'бас беттеги жәми қарызлар', kind_dsum: 'Қарызлар жәми',
     ds_h: 'iBox бас бетинде (бүгин)', ds_c: 'Клиентлер бизге', ds_sd: 'Поставщиклер бизге', ds_ca: 'Биз клиентлерге (аванс)', ds_s: 'Биз поставщиклерге',
@@ -225,7 +226,10 @@
     sd_h2: 'Ҳәр магазин бойынша', sd_rest: 'Басқа қарызлар', sd_rest_s: 'магазин сатыўына байланыспаған (ески қалдық ҳәм т.б.)',
     sd_note2: 'Магазин қарызы — сол магазиндеги ақыры төленбеген сатыўлар. Магазинди басып, клиентлерин көриң.',
     d_lh_c: 'Қарызы бар клиентлер — {n}', d_lh_s: 'Қарызымыз бар поставщиклер — {n}', d_adv_c: 'Алдын төлеген клиентлер: {n} · {m}', d_adv_p: 'Биз алдын төлеген поставщиклер: {n} · {m}',
-    d_back: 'Барлық магазинлер', ds_cmp: 'iBox бас бети менен салыстырыў', d_glob2: 'Қарызлар барлық магазинлер бойынша көрсетилген — iBox клиент қарызын магазинге бөлмейди.', sd_all: 'Клиентлерин көриў', d_ships: 'Төленбеген сатыўлар',
+    d_back: 'Барлық магазинлер', ds_cmp: 'iBox бас бети менен салыстырыў',
+    dv_st: 'Магазинлер', dv_d: 'Күнлер', dv_m: 'Айлар', dv_today: 'Бүгин', dv_yest: 'Кеше', dv_mon: 'Усы ай', dv_pmon: 'Өткен ай', dv_year: 'Усы жыл',
+    dv_n: '{n} сатыў', dv_note: 'Төленбеген сатыўлар сатылған күни бойынша. Күнди ямаса айды басып, сол күни қарызға алған клиентлерди көриң.',
+    dv_more: 'Және {n} күн', dv_none: 'Төленбеген сатыў жоқ', dv_lh: '{p} — қарызға алған клиентлер: {n}', dv_clear: 'Ҳәммесин көрсетиў', d_glob2: 'Қарызлар барлық магазинлер бойынша көрсетилген — iBox клиент қарызын магазинге бөлмейди.', sd_all: 'Клиентлерин көриў', d_ships: 'Төленбеген сатыўлар',
     sd_note: 'Ҳәр магазинниң төленбеген ҳәм жартылай төленген сатыўлары бойынша (iBox «Отгрузки»). Жәми клиент қарызынан сәл парқ етиўи мүмкин: алдын төлем ҳәм сатыўға байланыспаған төлемлер бул жерде есапқа алынбайды.',
     sd_store: '{s}: клиентлердиң усы магазиндеги төленбеген сатыўлары', sd_glob_s: 'Поставщиклер магазинге бөлинбейди — барлық магазинлер бойынша',
     ib_part_sdebt: 'магазинлер бойынша қарызлар', ib_dg_same: 'склад бойынша бөлинбеди',
@@ -283,7 +287,10 @@
     sd_h2: 'По магазинам', sd_rest: 'Прочие долги', sd_rest_s: 'не связаны с продажами магазинов (старые остатки и др.)',
     sd_note2: 'Долг магазина — неоплаченные продажи этого магазина. Нажмите на магазин, чтобы увидеть клиентов.',
     d_lh_c: 'Клиенты с долгом — {n}', d_lh_s: 'Поставщики, которым мы должны — {n}', d_adv_c: 'Клиенты с предоплатой: {n} · {m}', d_adv_p: 'Наша предоплата поставщикам: {n} · {m}',
-    d_back: 'Все магазины', ds_cmp: 'Сверка с главной iBox', d_glob2: 'Долги показаны по всем магазинам — iBox не делит долг клиента по магазинам.', sd_all: 'Клиенты магазина', d_ships: 'Неоплаченные отгрузки',
+    d_back: 'Все магазины', ds_cmp: 'Сверка с главной iBox',
+    dv_st: 'Магазины', dv_d: 'Дни', dv_m: 'Месяцы', dv_today: 'Сегодня', dv_yest: 'Вчера', dv_mon: 'Этот месяц', dv_pmon: 'Прошлый месяц', dv_year: 'Этот год',
+    dv_n: 'продаж: {n}', dv_note: 'Неоплаченные продажи по дню продажи. Нажмите на день или месяц, чтобы увидеть клиентов, взявших в долг.',
+    dv_more: 'Ещё {n} дн.', dv_none: 'Неоплаченных продаж нет', dv_lh: '{p} — клиенты, взявшие в долг: {n}', dv_clear: 'Показать всех', d_glob2: 'Долги показаны по всем магазинам — iBox не делит долг клиента по магазинам.', sd_all: 'Клиенты магазина', d_ships: 'Неоплаченные отгрузки',
     sd_note: 'По неоплаченным и частично оплаченным отгрузкам каждого магазина (iBox «Отгрузки»). Может немного отличаться от общего долга клиента: авансы и оплаты без привязки к отгрузке здесь не учтены.',
     sd_store: '{s}: неоплаченные отгрузки клиентов в этом магазине', sd_glob_s: 'Поставщики не делятся по магазинам — по всем магазинам',
     ib_part_sdebt: 'долги по магазинам', ib_dg_same: 'по складам не разделилось',
@@ -358,7 +365,7 @@
   const S = {
     files: [], manual: [], M: null, items: [], tab: 'sum', store: null,
     it: { q: '', f: { cat: '', group: '', brand: '' }, st: 'all', sort: 'profit' },
-    db: { side: 'c', q: '', sort: 'amt' }, cmp: 'rev',
+    db: { side: 'c', q: '', sort: 'amt', dv: '', when: null, dn: 14 }, cmp: 'rev',
     pt: { emp: { sort: 'rev', q: '', n: 40 }, cli: { sort: 'rev', q: '', n: 40 } },
     view: [], shown: 0, barFor: '', dview: [],
   };
@@ -955,11 +962,25 @@
   }
 
   /* ---------- қарызлар ---------- */
+  // төленбеген сатыўлар (магазин бойынша қарызлар) — күнлер ҳәм айлар
+  const ymdOf = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const bsScope = () => S.M.debts.filter(d => d.bs && d.side !== 's' && (S.store == null || d.sk === S.store));
+  function whenData(list) {
+    const days = new Map(), mons = new Map();
+    const add = (map, k, cc, a) => { const x = map.get(k) || { k, m: {}, n: 0 }; x.m[cc] = (x.m[cc] || 0) + a; x.n++; map.set(k, x); };
+    for (const d of list) for (const [dt, cc, a] of d.sh || []) if (dt && a) { add(days, dt, cc, a); add(mons, dt.slice(0, 7), cc, a); }
+    return { days, mons };
+  }
+  const shIn = (d, w) => (d.sh || []).filter(x => x[0] && (w.u === 'd' ? x[0] === w.k : x[0].startsWith(w.k)));
+  const whenLabel = w => { const [y, m, dd] = w.k.split('-').map(Number); return w.u === 'm' ? `${(L[cfg.lang].monl || L.kk.monl)[m - 1]} ${y}` : `${pad(dd)}.${pad(m)}.${y}`; };
   function debtView() {
+    const w = S.db.side !== 's' && S.db.when && hasSD() ? S.db.when : null;
     const all = debtsIn(S.store);
     const side = S.db.side;
     const toks = P.fold(S.db.q).split(' ').filter(Boolean);
-    const list = all.filter(d => (side === 's' ? d.side === 's' : d.side !== 's') && !isZero(d.debt) &&
+    // күн ямаса ай таңланса — сол дәўирде қарызға сатылғанлар, сол дәўирдиң суммасы менен
+    const base = w ? bsScope().map(d => { const xs = shIn(d, w); if (!xs.length) return null; const m = {}; for (const [, cc, a] of xs) m[cc] = (m[cc] || 0) + a; return Object.assign({}, d, { debt: nm(m), adv: {}, ships: xs.length }); }).filter(Boolean) : all;
+    const list = base.filter(d => (side === 's' ? d.side === 's' : d.side !== 's') && !isZero(d.debt) &&
       toks.every(tk => P.fold([d.party, d.phone, d.note, sname(d.sk)].filter(Boolean).join(' ')).includes(tk)));
     const so = { amt: (a, b) => toBase(b.debt) - toBase(a.debt), name: (a, b) => coll.compare(a.party, b.party), date: (a, b) => dkey(b.date) - dkey(a.date) };
     list.sort(so[S.db.sort] || so.amt);
@@ -971,6 +992,36 @@
     const it = (q, cls) => X[q] ? `<div class="dsi ${cls}"><span>${t('ds_' + q)} <i class="bd gray">${fmt(X[q].n, 0)}</i></span><b>${moneyHtml(nm(X[q].m))}</b></div>` : '';
     return `<div class="dsum"><h3>${t('ds_h')}</h3><div class="dsg">${it('c', 'k-recv')}${it('sd', 'k-recv')}${it('s', 'k-pay')}${it('ca', 'k-pay')}</div>
       <p class="soft">${t(S.M.debts.length ? 'ds_note' : 'ds_only')}</p></div>`;
+  }
+  const exactMoney = m => {
+    const cs = curs(m);
+    if (!cs.length) return '0';
+    const a = approx(m);
+    return money1(m[cs[0]], cs[0]) + cs.slice(1).map(c => `<small class="more">+ ${money1(m[c], c)}</small>`).join('') + (a ? `<small class="alt">${a}</small>` : '');
+  };
+  // күнлер / айлар панели
+  function whenPanel(u) {
+    const W = whenData(bsScope());
+    const map = u === 'd' ? W.days : W.mons;
+    const now = new Date(), td = ymdOf(now), yd = ymdOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const tm = td.slice(0, 7), pm = ymdOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7), ty = td.slice(0, 4);
+    const sumOf = pred => { const r = { m: {}, n: 0 }; for (const x of W.days.values()) if (pred(x.k)) { addM(r.m, x.m); r.n += x.n; } return r; };
+    const stats = u === 'd'
+      ? [['dv_today', { u: 'd', k: td }, sumOf(k => k === td)], ['dv_yest', { u: 'd', k: yd }, sumOf(k => k === yd)], ['dv_mon', { u: 'm', k: tm }, sumOf(k => k.startsWith(tm))]]
+      : [['dv_mon', { u: 'm', k: tm }, sumOf(k => k.startsWith(tm))], ['dv_pmon', { u: 'm', k: pm }, sumOf(k => k.startsWith(pm))], ['dv_year', null, sumOf(k => k.startsWith(ty))]];
+    const on = w => !!(w && S.db.when && S.db.when.u === w.u && S.db.when.k === w.k);
+    const stat = ([lab, w, r]) => `<${w ? `button type="button" data-when="${w.u}|${w.k}" aria-pressed="${on(w)}"` : 'div'} class="dwst">
+        <span class="kl">${t(lab)}</span><b>${r.n ? moneyHtml(nm(r.m)) : '<span class="v">0</span>'}</b><small>${t('dv_n', { n: fmt(r.n, 0) })}</small></${w ? 'button' : 'div'}>`;
+    const keys = [...map.keys()].sort().reverse();
+    const shown = u === 'd' ? keys.slice(0, S.db.dn) : keys;
+    const rows = shown.map(k => {
+      const x = map.get(k), w = { u, k };
+      const tag = u === 'd' ? (k === td ? ' · ' + t('dv_today').toLowerCase() : k === yd ? ' · ' + t('dv_yest').toLowerCase() : '') : '';
+      return `<button type="button" class="row dwr" data-when="${u}|${k}" aria-pressed="${on(w)}"><span class="c-name"><b>${whenLabel(w)}${tag}</b><small>${t('dv_n', { n: fmt(x.n, 0) })}</small></span><span class="c-d">${moneyHtml(nm(x.m))}</span><span class="chev" aria-hidden="true">›</span></button>`;
+    }).join('');
+    const more = u === 'd' && keys.length > shown.length ? `<button type="button" class="btn more" data-dmore>${t('dv_more', { n: fmt(keys.length - shown.length, 0) })}</button>` : '';
+    return `<div class="dwsts">${stats.map(stat).join('')}</div>
+      <div class="list dwl">${rows || `<div class="none">${t('dv_none')}</div>`}</div>${more}<p class="soft dwn">${t('dv_note')}</p>`;
   }
   const sdMoney = m => {
     const cs = curs(m);
@@ -991,7 +1042,7 @@
     const showRest = toBase(rest) > Math.max(1, toBase(total) * 0.002);
     const row = (k, name, sub, m) => `<${k != null ? `button type="button" data-sdk="${esc(k)}"` : 'div'} class="row sdr${k != null ? '' : ' rest'}">
         <span class="c-name"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="c-d">${moneyHtml(m)}</span>${k != null ? '<span class="chev" aria-hidden="true">›</span>' : ''}</${k != null ? 'button' : 'div'}>`;
-    return `<div class="sdb"><h3>${t('sd_h2')}</h3><div class="list sdl">${rows.map(x => row(x.k, sname(x.k), t('d_n_c', { n: fmt(x.n, 0) }), x.sum)).join('')}${showRest ? row(null, t('sd_rest'), t('sd_rest_s'), rest) : ''}</div>
+    return `<div class="sdb"><div class="list sdl">${rows.map(x => row(x.k, sname(x.k), t('d_n_c', { n: fmt(x.n, 0) }), x.sum)).join('')}${showRest ? row(null, t('sd_rest'), t('sd_rest_s'), rest) : ''}</div>
       <p class="soft">${t('sd_note2')}</p></div>`;
   }
   function renderDebts() {
@@ -1014,7 +1065,7 @@
     const allNote = t('all_stores');
     // жоқарыда еки үлкен сан: бизге қарыз / биз қарызбыз (басылса — дизими)
     const card = (k, on, title, m, sub) => `<button type="button" class="dside ${k === 'c' ? 'k-recv' : 'k-pay'}" data-side="${k}" aria-pressed="${on}">
-        <span class="kl">${esc(title)}</span><b>${sdMoney(m)}</b><small>${esc(sub)}</small></button>`;
+        <span class="kl">${esc(title)}</span><b>${exactMoney(m)}</b><small>${esc(sub)}</small></button>`;
     const cTitle = inStore ? t('d_c_in', { s: sname(S.store) }) : t('d_c2');
     // дизими алынбаған тәреп — iBox бас бетиндеги жәмнен
     const X = S.M.dsum, noC = !S.M.debts.some(d => d.side !== 's') && X && X.c, noS = !S.M.debts.some(d => d.side === 's') && X && X.s;
@@ -1028,9 +1079,16 @@
     const foot = (!isZero(adv) ? `<p class="soft tip">${t(c ? 'd_adv_c' : 'd_adv_p', { n: fmt(nAdv, 0), m: moneyText(adv) })}</p>` : '') +
       (zero ? `<p class="soft tip">${t('d_zero', { n: zero })}</p>` : '') +
       (S.M.dsum && !inStore ? `<details class="dsumx"><summary>${t('ds_cmp')}</summary>${dsumCard()}</details>` : '');
-    el.innerHTML = head +
-      (c && S.store == null ? storeDebtBlock(D.recv) : '') + `
-      <h3 class="dlh">${t(c ? 'd_lh_c' : 'd_lh_s', { n: fmt(list.length, 0) })}</h3>
+    // қарыз ҳаққында: магазинлер / күнлер / айлар (тек клиентлер, төленбеген сатыўлар бар болса)
+    const bsHere = c && bsScope().length > 0;
+    const views = bsHere ? (S.store == null ? ['st', 'd', 'm'] : ['d', 'm']) : [];
+    let dv = views.includes(S.db.dv) ? S.db.dv : views[0] || '';
+    const panel = !views.length ? '' : `<div class="seg dvseg" role="group">${views.map(v => `<button type="button" data-dv="${v}" aria-pressed="${dv === v}">${t('dv_' + v)}</button>`).join('')}</div>` +
+      (dv === 'st' ? storeDebtBlock(D.recv) : whenPanel(dv));
+    const w = c && hasSD() ? S.db.when : null;
+    const lh = w ? t('dv_lh', { p: whenLabel(w), n: fmt(list.length, 0) }) : t(c ? 'd_lh_c' : 'd_lh_s', { n: fmt(list.length, 0) });
+    el.innerHTML = head + panel + `
+      <h3 class="dlh">${esc(lh)}${w ? ` <button type="button" class="lnk dwclr" data-when="">${t('dv_clear')}</button>` : ''}</h3>
       <div class="dbar">
         <label class="srch">${ic('search')}<input id="dq" type="search" placeholder="${esc(t('d_search'))}" autocomplete="off" spellcheck="false" value="${esc(S.db.q)}"></label>
         <select class="chip" id="dsort" aria-label="${esc(t('sort'))}">${['amt', 'name', 'date'].map(s => `<option value="${s}" ${S.db.sort === s ? 'selected' : ''}>${t('d_so_' + s)}</option>`).join('')}</select>
@@ -1038,7 +1096,7 @@
       </div>
       <div class="list dlst" id="dlist">${list.length ? list.map((d, i) => `
         <div class="row dr" data-di="${i}" tabindex="0" role="button">
-          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, multi && !d.bs ? S.M.stores.get(d.sk) : '', d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
+          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, (multi && !d.bs) || (S.store == null && d.bs) ? S.M.stores.get(d.sk) : '', w && d.ships ? t('dv_n', { n: fmt(d.ships, 0) }) : d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
           <div class="c-d">${moneyHtml(d.debt)}${!isZero(d.adv) ? `<small class="adv">${t('d_advs')}: ${moneyText(d.adv)}</small>` : ''}</div>
         </div>`).join('') : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
       ${foot}`;
@@ -1805,8 +1863,8 @@
     if (!el) return;
     const d = el.dataset;
     if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
-    if (d.sdk !== undefined) { S.store = d.sdk === '*' ? null : d.sdk; S.items = itemsOf(S.store); S.barFor = ''; S.db.side = 'c'; S.db.q = ''; render(); scrollTo(0, 0); return; }
-    if (d.sk !== undefined && el.closest('#scope')) { S.store = d.sk === '*' ? null : d.sk; S.items = itemsOf(S.store); S.barFor = ''; render(); return; }
+    if (d.sdk !== undefined) { S.store = d.sdk === '*' ? null : d.sdk; S.items = itemsOf(S.store); S.barFor = ''; S.db.side = 'c'; S.db.q = ''; S.db.when = null; render(); scrollTo(0, 0); return; }
+    if (d.sk !== undefined && el.closest('#scope')) { S.db.when = null; S.store = d.sk === '*' ? null : d.sk; S.items = itemsOf(S.store); S.barFor = ''; render(); return; }
     if (d.go) {
       if (d.go === 'items:loss' && S.tab === 'items') { S.it.st = S.it.st === 'loss' ? 'all' : 'loss'; renderItems(); return; }
       go(d.go); return;
@@ -1819,6 +1877,9 @@
     if (d.ist) { S.it.st = d.ist; renderItems(); return; }
     if (d.sort) { S.it.sort = d.sort; if ($('#sort')) $('#sort').value = S.it.sort; renderItems(); return; }
     if (d.side) { S.db.side = d.side; renderDebts(); return; }
+    if (d.dv) { S.db.dv = d.dv; renderDebts(); return; }
+    if (d.when !== undefined) { const [u, k] = d.when.split('|'); S.db.when = !k || (S.db.when && S.db.when.u === u && S.db.when.k === k) ? null : { u, k }; S.db.q = ''; renderDebts(); const h = $('#v-debts .dlh'); if (S.db.when && h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (d.dmore !== undefined) { S.db.dn += 31; renderDebts(); return; }
     if (d.ik !== undefined) { const it = S.items.find(x => x.key === d.ik); if (it) openItem(it); return; }
     if (d.dk !== undefined) { const x = S.sumDebts && S.sumDebts[+d.dk]; if (x) openDebt(x); return; }
     if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
