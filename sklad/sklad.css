@@ -273,6 +273,7 @@ details.alt[open]>summary{margin-bottom:16px}
 .ibf .priv.ro{margin:0 0 2px}
 .ferr{margin:0 0 14px;padding:9px 12px;border-radius:10px;background:var(--outb);color:var(--out);font-size:14px}
 .fld .ferr{margin:8px 0 4px}
+.hero .herr{margin:10px 0 16px;text-align:left;font-size:15px;line-height:1.45}
 /* «Баҳалар», «Есиклер» ҳ.т.б.: ийесиниң өз қурылмасында «Склад» кириўи */
 .ownbox{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8f5f1}
 .ownbox p{margin:0 0 10px;font-size:14px;color:var(--ink)}
