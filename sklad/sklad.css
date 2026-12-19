@@ -271,6 +271,12 @@ details.alt[open]>summary{margin-bottom:16px}
 .ownbox{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8f5f1}
 .ownbox p{margin:0 0 10px;font-size:14px;color:var(--ink)}
 .ownbox .btn{width:100%;justify-content:center}
+.rwbox p{margin:0 0 4px}
+.rwbox .chk{margin:8px 0 2px;color:var(--ink);font-weight:600}
+.rwbox .chk input{flex:none}
+.rwbox.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.rwtag{font-style:normal;color:var(--out);font-weight:600}
 /* сатыўшыға паролсиз сілтеме: «Склад» бетинде QR ҳәм дизим; сатыўшы бетинде — сілтемени қойыў */
 .lnkin{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8f5f1}
 .lnkin>summary{font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}

@@ -142,12 +142,14 @@
       own_q: 'Бул сиздиң аккаунтыңыз ҳәм өз компьютериңиз ямаса телефоныңыз ба? Онда төмендеги түймени басың: усы қурылмада «Склад» бетине кирилген болады ҳәм бул бет (басқа бетлер де) сол кириў менен ашылады. Сатыўшының телефонында баспаң — сатыўшыға бөлек тек көриў аккаунты керек.',
       own_btn: 'Ийеси болып кириў (бул мениң қурылмам)', own_ok: 'Ийеси болып кирдиңиз — усы қурылмада «Склад» ҳәм басқа бетлер ашылады.',
       inv_t: 'Сатыўшыға паролсиз кириў (сілтеме ҳәм QR)',
-      inv_h: 'Сатыўшының тек көриў аккаунты менен бир рет кирип, арнаўлы сілтеме ҳәм QR жасайсыз. Сатыўшы QR-ды телефон камерасы менен сканерлесе, бет паролсиз ашылады.',
+      inv_h: 'Сатыўшының тек көриў аккаунты (ондай аккаунт болмаса — өз аккаунтыңыз) менен бир рет кирип, арнаўлы сілтеме ҳәм QR жасайсыз. Сатыўшы QR-ды телефон камерасы менен сканерлесе, бет паролсиз ашылады.',
       inv_btn: 'Сілтеме ҳәм QR жасаў', inv_title: 'Сатыўшыға сілтеме', inv_go: 'Жасаў', inv_back: 'Артқа', inv_pg: 'Қайсы бет ашылсын',
-      inv_lead: 'Сатыўшының iBox-тағы <b>тек көриў</b> аккаунтының логини ҳәм пароли (бир рет). Пароль сақланбайды ҳәм сілтемеге жазылмайды.',
-      inv_login: 'Сатыўшының логини', inv_pass: 'Сатыўшының пароли',
+      inv_lead: 'Сатыўшының iBox-тағы <b>тек көриў</b> аккаунтының логини ҳәм пароли (бир рет). Ондай аккаунт болмаса — өз логин ҳәм паролиңизди жазың. Пароль сақланбайды ҳәм сілтемеге жазылмайды.',
+      inv_login: 'iBox логини', inv_pass: 'iBox пароли',
       inv_warn: 'Сілтеме — бул кириў: оны алған ҳәр бир адам паролсиз товар саны ҳәм сатыў баҳасын көреди (ҳеш нәрсе өзгерте алмайды). Тек өз сатыўшыңызға жибериң. Сатыўшы кетсе ямаса сілтеме басқаға түсип кетсе — «Берилген сілтемелер»ден «Өшириў» басың.',
-      inv_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады — сілтеме ушын тек көриў рухсаты бар аккаунт керек. Сатыўшыға iBox-та бөлек пайдаланыўшы ашып, тек «Просмотр» белгиленген роль бериң.',
+      inv_rw_q: 'Бул аккаунт iBox-та өзгерис кирите алады (бәлким, бул сиздиң өз аккаунтыңыз). Программа бәрибир тек оқыйды: сатыўшы экранда тек товар саны ҳәм сатыў баҳасын көреди, ҳеш нәрсе өзгерте алмайды. Бирақ сілтеме ишинде усы аккаунттың гилти болады: компьютерди жақсы билетуғын адам оның менен программаны айланып өтип, iBox-та өзгерис кирите алыўы ямаса өзиндик баҳаны көриўи мүмкин. Сілтемени тек исенетуғын сатыўшыңызға жибериң.',
+      inv_rw_ok: 'Түсиндим — усы аккаунт пенен сілтеме жасалсын', inv_rw_tag: 'өзгерте алатуғын аккаунт',
+      inv_rw_warn: 'Бул сілтеме iBox-та өзгерис кирите алатуғын аккаунт пенен жасалған. Программада сатыўшы тек көреди, бирақ сілтеме басқа адамға түспесин. Сатыўшы кетсе ямаса сілтеме басқаға түсип кетсе — «Берилген сілтемелер»ден «Өшириў» басың.',
       inv_list: 'Берилген сілтемелер', inv_none: 'Еле сілтеме жоқ.', inv_show: 'QR', inv_del: 'Өшириў',
       inv_deleted: 'Сілтеме өширилди — енди ол менен кирилмейди.',
       inv_scan: 'Сатыўшы телефон камерасы менен сканерлейди → бет паролсиз ашылады → «Жүклеп алыў» басса, программа телефонға орнатылады.',
@@ -302,12 +304,14 @@
       own_q: 'Это ваш аккаунт и ваш компьютер или телефон? Тогда нажмите кнопку ниже: на этом устройстве будет выполнен вход в «Склад», и эта страница (и другие) откроется с этим входом. Не нажимайте на телефоне продавца — продавцу нужен отдельный аккаунт только с просмотром.',
       own_btn: 'Войти как владелец (это моё устройство)', own_ok: 'Вы вошли как владелец — на этом устройстве открываются «Склад» и другие страницы.',
       inv_t: 'Вход продавца без пароля (ссылка и QR)',
-      inv_h: 'Один раз войдите аккаунтом продавца (только просмотр) — программа сделает ссылку и QR. Продавец сканирует QR камерой телефона, и страница открывается без пароля.',
+      inv_h: 'Один раз войдите аккаунтом продавца (только просмотр; если такого нет — своим аккаунтом) — программа сделает ссылку и QR. Продавец сканирует QR камерой телефона, и страница открывается без пароля.',
       inv_btn: 'Сделать ссылку и QR', inv_title: 'Ссылка для продавца', inv_go: 'Сделать', inv_back: 'Назад', inv_pg: 'Какая страница откроется',
-      inv_lead: 'Логин и пароль аккаунта продавца в iBox <b>только с просмотром</b> (один раз). Пароль не сохраняется и не попадает в ссылку.',
-      inv_login: 'Логин продавца', inv_pass: 'Пароль продавца',
+      inv_lead: 'Логин и пароль аккаунта продавца в iBox <b>только с просмотром</b> (один раз). Если такого аккаунта нет — введите свой логин и пароль. Пароль не сохраняется и не попадает в ссылку.',
+      inv_login: 'Логин iBox', inv_pass: 'Пароль iBox',
       inv_warn: 'Ссылка — это вход: любой, у кого она есть, без пароля видит остатки и цены продажи (изменить ничего не может). Отправляйте только своему продавцу. Если продавец ушёл или ссылка попала к другим — нажмите «Удалить» в «Выданных ссылках».',
-      inv_e_ro: 'Этот аккаунт может вносить изменения в iBox — для ссылки нужен аккаунт только с просмотром. Создайте продавцу в iBox отдельного пользователя с ролью только «Просмотр».',
+      inv_rw_q: 'Этот аккаунт может вносить изменения в iBox (возможно, это ваш собственный аккаунт). Программа всё равно только читает: продавец видит лишь остатки и цены продажи и ничего не может изменить. Но в ссылке будет ключ этого аккаунта: человек, хорошо разбирающийся в компьютерах, может с ним обойти программу и внести изменения в iBox или увидеть себестоимость. Отправляйте ссылку только продавцу, которому доверяете.',
+      inv_rw_ok: 'Понятно — создать ссылку с этим аккаунтом', inv_rw_tag: 'аккаунт с правом изменений',
+      inv_rw_warn: 'Эта ссылка создана с аккаунтом, который может вносить изменения в iBox. В программе продавец только смотрит, но ссылка не должна попасть к чужим. Если продавец ушёл или ссылка попала к другим — нажмите «Удалить» в «Выданных ссылках».',
       inv_list: 'Выданные ссылки', inv_none: 'Ссылок пока нет.', inv_show: 'QR', inv_del: 'Удалить',
       inv_deleted: 'Ссылка удалена — по ней больше не войти.',
       inv_scan: 'Продавец сканирует камерой телефона → страница открывается без пароля → «Скачать» устанавливает программу на телефон.',
@@ -1624,7 +1628,7 @@
       const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
       const host = j.h || DEF_HOST;
       if (!j || typeof j.t !== 'string' || !/^[\x21-\x7e]{1,2000}$/.test(j.t) || !HOST_RE.test(host)) return null;
-      return { host, token: j.t, filial: j.f === undefined || j.f === null ? '' : j.f };
+      return { host, token: j.t, filial: j.f === undefined || j.f === null ? '' : j.f, rw: j.w === 1 };
     } catch (e) { return null; }
   }
   function linkApply(L) {
@@ -1632,6 +1636,7 @@
     if (ib.token === L.token) return false;
     const old = ib.token && !ib.own ? { token: ib.token, host: ib.host } : null;
     ib = { host: L.host, token: L.token, filial: L.filial, auto: ib.auto !== false, at: 0, link: true };
+    if (L.rw) ib.lrw = true; // ийеси өз аккаунты менен жасаған сілтеме (ол «Түсиндим» деп тастыйықлаған) — программа бәрибир тек оқыйды
     saveIb();
     if (old) setTimeout(() => api('user/logout', { token: old.token, host: old.host, filial: '' }).catch(() => {}), 0); // бул қурылмадағы алдыңғы кириў
     return true;
@@ -1872,6 +1877,7 @@
     const k = { t: x.token };
     if (x.host && x.host !== DEF_HOST) k.h = x.host;
     if (x.filial !== '' && x.filial !== undefined && x.filial !== null) k.f = x.filial;
+    if (x.rw) k.w = 1;
     return pageUrl(INV_PG.includes(x.page) ? x.page : 'barliq') + '#k=' + b64u(JSON.stringify(k));
   }
   let qrLoad = null;
@@ -1884,13 +1890,15 @@
     document.head.appendChild(sc);
   }));
   function qrSvg(qrcode, text) { // ақ фонда қара квадратлар, әтирапында 4 модуль бос орын
-    const q = qrcode(0, 'M');
+    const q = qrcode(0, text.length > 300 ? 'L' : 'M'); // узын сілтемеде L — квадратлар азырақ ҳәм ирирек (экраннан оқыўға жетеди)
     q.addData(text);
     q.make();
     const n = q.getModuleCount(), m = 4, w = n + m * 2;
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
-    const px = Math.max(260, Math.min(440, w * 4)); // узын сілтемеде QR тығыз — үлкенирек (бир модуль ≈ 4 пиксель)
+    let mod = Math.max(2, Math.floor(440 / w)); // бир модуль — пүтин пиксель (бөлшек болса камера жаман оқыйды)
+    if (w * mod < 260) mod = Math.ceil(260 / w);
+    const px = w * mod + 2; // + 1 пиксельлик жиек еки тәрепте (border-box)
     return `<svg class="qrsvg" style="width:${px}px;height:${px}px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
   function openInvite(msg) {
@@ -1904,10 +1912,12 @@
         <label class="fld"><span>${t('inv_login')}</span><span class="inp"><input id="invLogin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}"></span></label>
         <label class="fld"><span>${t('inv_pass')}</span><span class="inp"><input id="invPass" type="password" autocomplete="new-password"></span></label>
         <p class="ferr" id="invErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</p>
+        <div class="ferr rwbox" id="invRwBox" hidden><p>${t('inv_rw_q')}</p>
+          <label class="chk"><input type="checkbox" id="invRw"><span>${t('inv_rw_ok')}</span></label></div>
         <p class="note">${t('inv_warn')}</p>
       </form>
       <div class="fld invl"><span>${t('inv_list')}</span>${list.length ? list.slice().reverse().map(x =>
-        `<div class="invr"><div><b>${esc(x.user || x.login)}</b><small>${esc(t(INV_NAME[x.page] || 'app_all'))} · ${dt(x.at)}</small></div>
+        `<div class="invr"><div><b>${esc(x.user || x.login)}</b><small>${esc(t(INV_NAME[x.page] || 'app_all'))} · ${dt(x.at)}${x.rw ? ` · <em class="rwtag">${t('inv_rw_tag')}</em>` : ''}</small></div>
           <button type="button" class="btn" data-invshow="${esc(x.id)}">${t('inv_show')}</button>
           <button type="button" class="btn ghost-red" data-invdel="${esc(x.id)}">${t('inv_del')}</button></div>`).join('') : `<small>${t('inv_none')}</small>`}</div>`,
       `<button type="button" class="btn" data-act="close">${t('close')}</button>
@@ -1923,6 +1933,11 @@
     const err = m => { const el = $('#invErr'); if (el) { el.textContent = m; el.hidden = false; } };
     if (!login) return $('#invLogin').focus();
     if (!password) return $('#invPass').focus();
+    const rwBox = $('#invRwBox'), rwOk = $('#invRw').checked;
+    if (!rwBox.hidden && !rwOk && login === rwBox.dataset.login) { // «Түсиндим» белгиленбеген — қайта кирмеймиз
+      rwBox.classList.remove('shake'); void rwBox.offsetWidth; rwBox.classList.add('shake');
+      return $('#invRw').focus();
+    }
     SS('invPg', page);
     go.disabled = true;
     go.lastElementChild.textContent = t('ib_wait');
@@ -1939,18 +1954,29 @@
       const token = r && (r.token || (r.data && r.data.token));
       if (!token || typeof token !== 'string') throw ibErr('login');
       const inf = await loadInfo({ host, token, filial: '' });
-      if (!roOk(inf.w)) { // жазыў рухсаты бар токен сілтемеге жазылмайды — iBox-та бирден жабамыз
+      const rw = !roOk(inf.w);
+      if (rw && !rwOk) { // өзгерте алатуғын аккаунт: ийеси «Түсиндим» деп белгилемегенше сілтеме жасалмайды — жаңа токен iBox-та бирден жабылады
         api('user/logout', { host, token, filial: '' }).catch(() => {});
-        throw Object.assign(roErr(inf.w), { inv: true });
+        throw Object.assign(new Error('rw'), { invRw: true });
       }
       const fil = inf.filials.find(f => String(f.id) === String(ib.filial)) || inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
       const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), login, user: inf.user || login, page, host, token, filial: fil ? fil.id : '', at: Date.now() };
+      if (rw) x.rw = true;
       SS('invites', invList().concat(x));
       await qrP.catch(() => null);
       showInvite(x.id);
     } catch (e) {
       console.warn('iBox', e);
-      err(e && e.inv ? `${t('inv_e_ro')} (${e.info})` : ibMsg(e));
+      if (e && e.invRw) {
+        const box = $('#invRwBox');
+        if (box) {
+          box.hidden = false; box.dataset.login = login;
+          const bb = box.getBoundingClientRect(), df = dlg.querySelector('.df'); // белги төмендеги түймелердиң астында қалмасын
+          const over = bb.bottom + 12 - (df ? df.getBoundingClientRect().top : dlg.getBoundingClientRect().bottom);
+          if (over > 0) dlg.scrollTop += over;
+          $('#invRw').focus({ preventScroll: true });
+        }
+      } else err(ibMsg(e));
       if (go.isConnected) { go.disabled = false; go.lastElementChild.textContent = t('inv_go'); }
     }
   }
@@ -1968,7 +1994,7 @@
       <div class="acts"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button>
       ${navigator.share ? `<button type="button" class="btn" data-shareurl="${esc(url)}">${ic('out')}<span>${t('ph_share')}</span></button>` : ''}</div>
       <p class="soft">${t('inv_ios')}</p>
-      <p class="note">${t('inv_warn')}</p>`,
+      <p class="note">${t(x.rw ? 'inv_rw_warn' : 'inv_warn')}</p>`,
       `<button type="button" class="btn" data-act="inv">${t('inv_back')}</button>
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
   }
@@ -2035,7 +2061,7 @@
         if (SALE) {
           // ҳәр жаңалаўда тексеремиз: аккаунтқа кейин жазыў рухсаты берилсе де бет жабылады
           const inf = await loadInfo();
-          if (!ib.own && !roOk(inf.w)) throw roErr(inf.w);
+          if (!ib.own && !ib.lrw && !roOk(inf.w)) throw roErr(inf.w);
           if ((ib.ptype === undefined || ib.ptype === null || ib.ptype === '') && inf.spt !== undefined && inf.spt !== null && inf.spt !== '') ib.ptype = inf.spt;
           if (inf.cur) ib.cur = inf.cur;
           if (inf.user) ib.user = inf.user;
