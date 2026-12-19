@@ -424,7 +424,7 @@
     data: null, prev: null, prevMap: null, facets: [], money: [],
     tab: 'items', q: '', f: { cat: '', group: '', brand: '', store: '' }, st: 'all', sort: 'name',
     gby: 'cat', chf: 'all', view: [], shown: 0, barFor: '',
-    wh: ALL ? String(LS('allWh', '')) : DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '', lb: DOOR ? String(LS('lb' + PSUF, '')) : '', ls: DOOR ? String(LS('ls' + PSUF, '')) : '',
+    wh: ALL ? String(LS('allWh', '')) : DOOR ? '' : LS('wh', ''), base: [], whMap: new Map(), whCount: new Map(), dg: DOOR ? String(LS('dg' + PSUF, '')) : '', lb: DOOR ? String(LS('lb' + PSUF, '')) : '', ls: DOOR ? String(LS('ls' + PSUF, '')) : '', la: DOOR && LS('la' + PSUF, false) === true,
   };
   // iBox-тан ҳәр склад бөлек алынған болса: items ишинде жәми қатарлар (store жоқ) ҳәм ҳәр складтың қатарлары бар
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
@@ -665,7 +665,9 @@
   let OTHER_B = LAM ? String(LBS.length) : '-';
   const bOf = it => (LAM ? String(lamOf(it).b) : (!OTH && specFirm(it)) || String(it.brand || '').trim() || OTHER_B); // «Портика», «Мардан Эмаль» — өз алдына
   const sOf = it => (LAM ? lamOf(it).s : !OTH && (dgOf(it) === 0 || dgOf(it) === 1) ? doorFull(it) : '') || '-'; // «Есиклер»: тек есиклерде
-  const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
+  // фирмалар қатарындағы «Ҳәммеси» (S.la): ҳәмме фирмалар; S.lb сонда да сақланады (ҳәмме ўақыт бир фирма — бурынғыдай)
+  const lbHit = it => S.lb === '' || S.la || bOf(it) === S.lb;
+  const subOk = it => !subOn() || (lbHit(it) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   // «Мардан Эмаль» — Мардан Дорс-тың қасында
   function lbOrder(keys) {
@@ -701,7 +703,9 @@
   // «Есиклер», «Ламинат», «Барлық товарлар» ҳ.т.б.: категория ямаса фирма түймеси басылса — Категория / Топар / Бренд таңлаўлары
   // тазаланады (товарсыз дизим болмасын)
   const facetsOff = () => { if (DOOR) for (const f of FACETS) S.f[f] = ''; };
-  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); facetsOff(); setBase(); }
+  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; S.la = false; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); SS('la' + PSUF, false); facetsOff(); setBase(); }
+  // фирмалар қатарындағы «Ҳәммеси»: басқа категорияға өткенде де сақланады
+  function setLbAll() { S.la = true; S.ls = ''; SS('la' + PSUF, true); SS('ls' + PSUF, ''); facetsOff(); setBase(); }
   function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
 
   const dgOk = it => !DOOR || ANY || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
@@ -720,7 +724,7 @@
     const m = whs.filter(w => MAIN_RE.test(lo(w))), n = whs.filter(w => NUK_RE.test(lo(w)));
     return m.find(w => NUK_RE.test(lo(w))) || (m.length === 1 ? m[0] : '') || (n.length === 1 ? n[0] : '');
   }
-  // «Ламинат», «Есиклер»: «Ҳәммеси» ҳәм «Барлық фирмалар» түймелери жоқ — таңланбаған болса (ямаса бул складта товары жоқ болса),
+  // «Ламинат», «Есиклер»: категориялар қатарында «Ҳәммеси» жоқ; фирма таңланбаған болса (ямаса бул складта товары жоқ болса),
   // товары бар биринши категория / фирма алынады. «Есиклер»де iBox-та бренд жазылмаған болса — фирма түймелери жоқ.
   function subPick() {
     if (!DOOR || ANY || !S.data) return;
@@ -746,10 +750,10 @@
         if (k === undefined) { const ca = count(all.filter(inDg), bOf); k = lbOrder(ca.keys()).find(x => ca.get(x)); }
         if (k === undefined) k = LAM ? '0' : '';
         // өзи таңланған фирма сақланады; алдын фирма таңланбаған болса, өлшем таңлаўы қалады (төменде тексериледи)
-        if (k !== S.lb) { if (S.lb !== '') S.ls = ''; S.lb = k; SS('lb' + PSUF, S.lb); }
+        if (k !== S.lb) { if (S.lb !== '' && !S.la) S.ls = ''; S.lb = k; SS('lb' + PSUF, S.lb); }
       }
     }
-    if (S.ls !== '' && cur.length && !cur.some(it => (S.lb === '' || bOf(it) === S.lb) && sOf(it) === S.ls)) S.ls = '';
+    if (S.ls !== '' && cur.length && !cur.some(it => lbHit(it) && sOf(it) === S.ls)) S.ls = '';
   }
   function setBase() {
     if (OWH) S.wh = othWhPick(); else if (DOOR && !ALL) S.wh = mainWh(); // «Барлық товарлар»: таңланған склад ямаса «Барлық складлар»
@@ -782,7 +786,7 @@
     SUB_DG = LAM ? ['0'] : ['0', '1', '4', '5'];
     OTHER_B = LAM ? String(LBS.length) : '-';
     othFor = null;
-    S.dg = String(LS('dg' + PSUF, '')); S.lb = String(LS('lb' + PSUF, '')); S.ls = String(LS('ls' + PSUF, ''));
+    S.dg = String(LS('dg' + PSUF, '')); S.lb = String(LS('lb' + PSUF, '')); S.ls = String(LS('ls' + PSUF, '')); S.la = LS('la' + PSUF, false) === true;
     for (const f of FACETS) S.f[f] = '';
     setBase();
   }
@@ -988,7 +992,7 @@
       '</div>' + (subOn() ? subBars() : '');
   }
   // ЛАМИНАТ: фирма түймелери; фирма таңланса — өлшем түймелери
-  // фирма түймелери («Барлық фирмалар» жоқ — ҳәмме ўақыт бир фирма таңланған); астында — өлшем түймелери
+  // фирма түймелери: басында «Ҳәммеси» (ҳәмме фирмалар), кейин ҳәр фирма; астында — өлшем түймелери
   function subBars() {
     const cur = S.data.items.filter(it => whOk(it) && String(dgOf(it)) === S.dg);
     const btn = (attr, v, on, n, label) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${on}" ${n || on ? '' : 'disabled'}>${esc(label)}<i>${fmt(n, 0)}</i></button>`;
@@ -997,10 +1001,10 @@
       const bc = new Map();
       for (const it of cur) { const k = bOf(it); bc.set(k, (bc.get(k) || 0) + 1); }
       if (S.lb !== '' && !bc.has(S.lb)) bc.set(S.lb, 0);
-      h += `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` +
-        lbOrder(bc.keys()).map(k => (LAM && k !== OTHER_B) || bc.get(k) || S.lb === k ? btn('data-lb', k, S.lb === k, bc.get(k) || 0, lbName(k)) : '').join('') + '</div>';
+      h += `<div class="seg sub" role="group" aria-label="${esc(t('f_lb'))}">` + btn('data-lba', '1', S.la, cur.length, t('st_all')) +
+        lbOrder(bc.keys()).map(k => (LAM && k !== OTHER_B) || bc.get(k) || (S.lb === k && !S.la) ? btn('data-lb', k, S.lb === k && !S.la, bc.get(k) || 0, lbName(k)) : '').join('') + '</div>';
     }
-    const sl = cur.filter(it => S.lb === '' || bOf(it) === S.lb);
+    const sl = cur.filter(lbHit);
     // «Есиклер»: атында өлшем табылмаса (КОРОБКА, НАЛИЧНИК — ҳәмме ўақыт) — өлшем түймелери жоқ
     if (!LAM && !sl.some(it => sOf(it) !== '-') && S.ls === '') return h;
     const sc = new Map();
@@ -1081,7 +1085,10 @@
     // бөлимлер: фирма ишинде — өлшемлер (айтылған тәртипте)
     S.sec = null;
     if (DOOR && !ANY && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
-    else if (subOn() && S.ls === '' && S.view.some(it => sOf(it) !== '-')) {
+    else if (subOn() && S.la && S.lb !== '') { // фирмалар қатарында «Ҳәммеси»: дизим фирма бойынша бөлинеди (атын басса — сол фирма)
+      const ord = lbOrder(new Set(S.view.map(bOf)));
+      S.sec = { of: it => ord.indexOf(bOf(it)), name: i => lbName(ord[i]), attr: 'data-lb', val: i => ord[i] };
+    } else if (subOn() && S.ls === '' && S.view.some(it => sOf(it) !== '-')) {
       const ord = lsOrder(new Set(S.view.map(sOf)));
       S.sec = { of: it => ord.indexOf(sOf(it)), name: i => lsName(ord[i]), attr: 'data-ls', val: i => ord[i] };
     }
@@ -2296,7 +2303,7 @@
   }
 
   function printList() {
-    const f = [ALL && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && lbName(S.lb), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const f = [ALL && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && (S.la ? t('lb_all') : lbName(S.lb)), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
@@ -2362,6 +2369,7 @@
     if (d.sec) { setSec(d.sec); render(); scrollTo(0, 0); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
     if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
+    if (d.lba !== undefined) { setLbAll(); render(); scrollTo(0, 0); return; }
     if (d.lb !== undefined) { setLb(d.lb); render(); scrollTo(0, 0); return; }
     if (d.ls !== undefined) { setLs(d.ls); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
