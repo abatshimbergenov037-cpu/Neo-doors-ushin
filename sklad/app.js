@@ -10,9 +10,9 @@
   const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
   // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
   // barliq.html: «Барлық товарлар» — «Есиклер», «Ламинат» ҳәм «Басқа товарлар» бөлимлери бир бетте, ҳәмме складлар;
-  // бөлим таңланғанда (setSec) төмендеги белгилер өзгереди
+  // бөлим таңланғанда (setSec) төмендеги белгилер өзгереди; «Ҳәммеси» (ANY) — бөлимлерге бөлинбей, ҳәмме товарлар бирге («Баҳалар» бети сыяқлы)
   const ALL = MODE === 'all', SECS = ['door', 'lam', 'oth'];
-  let SEC = '';
+  let SEC = '', ANY = false;
   let LAM = MODE === 'lam';
   // basqa.html: сондай бет, главный складтағы «Есиклер» ҳәм «Ламинат» бетлеринде жоқ товарлар, iBox категориясы бойынша
   // dekor.html: сондай бет, «Декор» ҳәм «А-Базар» складларындағы ҳәмме товарлар (бамбук панель ҳ.т.б.), ҳәр склад бөлек
@@ -23,7 +23,8 @@
   const SFX = ALL ? 'all' : LAM ? 'lam' : OWH ? 'dek' : OTHM ? 'oth' : 'door'; // текстлер
   let PSUF = LAM ? '.lam' : OWH ? '.dek' : OTHM ? '.othm' : ''; // сақлаў гилтлери («Барлық товарлар»: ҳәр бөлим бөлек)
   function secFlags(s) { // «Барлық товарлар»: бөлим белгилери
-    SEC = SECS.includes(s) ? s : 'door';
+    SEC = s === 'all' || SECS.includes(s) ? s : 'door';
+    ANY = SEC === 'all';
     LAM = SEC === 'lam'; OTHM = OTH = SEC === 'oth';
     PSUF = '.all.' + SEC;
   }
@@ -167,7 +168,7 @@
       e_lead_lam: 'Тек главный склад: ламинат, подложка ҳәм плинтус, ҳәр бири бөлек — саны ҳәм сатыў баҳасы.',
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
-      app_oth: 'Басқа товарлар', e_title_oth: 'Басқа товарлар', pr_title_oth: 'Басқа товарлар',
+      app_oth: 'Басқа товарлар', e_title_oth: 'Басқа товарлар', pr_title_oth: 'Басқа товарлар', sec_all: 'Ҳәммеси',
       e_lead_oth: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ басқа товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
       oth_link: '«Басқа товарлар» бети', ph_oth: '«Басқа товарлар» бети',
       oth_link_h: 'Тек главный склад: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ ҳәмме товарлар — iBox категориясы бойынша бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
@@ -329,7 +330,7 @@
       e_lead_lam: 'Только главный склад: ламинат, подложка и плинтус, каждое отдельно — остатки и цены продажи.',
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
-      app_oth: 'Прочие товары', e_title_oth: 'Прочие товары', pr_title_oth: 'Прочие товары',
+      app_oth: 'Прочие товары', e_title_oth: 'Прочие товары', pr_title_oth: 'Прочие товары', sec_all: 'Все',
       e_lead_oth: 'Только главный склад: товары, которых нет на страницах «Двери» и «Ламинат», каждая категория отдельно — остатки и цены продажи.',
       oth_link: 'Страница «Прочие товары»', ph_oth: 'Страница «Прочие товары»',
       oth_link_h: 'Только главный склад: все товары, которых нет на страницах «Двери» и «Ламинат» — по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
@@ -363,7 +364,7 @@
   if (DOOR) for (const l of Object.values(L)) Object.assign(l, { app: l['app_' + SFX], e_title: l['e_title_' + SFX], e_lead: l['e_lead_' + SFX], pr_title: l['pr_title_' + SFX] });
   const LS = (k, d) => { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
-  if (ALL) secFlags(LS('allSec', 'door'));
+  if (ALL) secFlags(LS('allSec', 'all')); // жаңа телефонда — «Ҳәммеси»
   const cfg = { lang: LS('lang', 'kk'), rate: LS('rate', 12250), low: LS('low', 3), every: LS('every', null) };
   const t = (k, v) => {
     let s = L[cfg.lang][k] !== undefined ? L[cfg.lang][k] : (L.kk[k] !== undefined ? L.kk[k] : k);
@@ -432,10 +433,10 @@
   // «Басқа товарлар»: категориялар iBox-тан алынады (othBuild)
   const DOORS_E = ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА', 'ЗАЩЕЛКА'];
   const DOORS_L = ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'];
-  let DOORS = LAM ? DOORS_L : OTH ? [] : DOORS_E;
+  let DOORS = ANY ? [] : LAM ? DOORS_L : OTH ? [] : DOORS_E;
   // «Есиклер»: ЗАЩЕЛКА кейин қосылды — номери ақырында (сақланған таңлаўлар өзгермесин), экранда ЗАМОК-тан кейин турады
   const ORD_E = [0, 1, 2, 9, 3, 4, 5, 6, 7, 8];
-  let DG_ORD = !LAM && !OTH ? ORD_E : null;
+  let DG_ORD = !ANY && !LAM && !OTH ? ORD_E : null;
   const dgIdx = () => DG_ORD || DOORS.map((_, i) => i);
   // өз алдына фирмалар (аты, бренди, категориясы ямаса топары бойынша; есиклери ДВЕРИ МЕЖ-КОМ ишинде):
   //  «Портика» — «Портика» / «Portika»; «Мардан Эмаль» — Мардан Дорс-тың эмаль есиклери («Мардан» / «Mardon» ҳәм «эмаль» / «змаль» /
@@ -606,7 +607,7 @@
   /* ---------- фирма ҳәм өлшем түймелери: «Ламинат» — ЛАМИНАТ ишинде; «Есиклер» — фирма: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ,
      КОРОБКА, НАЛИЧНИК ишинде, өлшем: тек ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ ишинде ---------- */
   let SUB_DG = LAM ? ['0'] : ['0', '1', '4', '5'];
-  const subOn = () => DOOR && (OTH ? S.dg !== '' : SUB_DG.includes(S.dg));
+  const subOn = () => DOOR && !ANY && (OTH ? S.dg !== '' : SUB_DG.includes(S.dg));
   // есиктиң ени (см) атынан: «2000×800», «200х80», «860*2050», «2000/800», «80», «800мм», «70 см». Табылмаса — ''.
   const dwCache = new Map();
   const DW_U = '(?:\\s*(мм|mm|см|cm|sm))?';
@@ -700,7 +701,7 @@
   function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); setBase(); }
   function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
 
-  const dgOk = it => !DOOR || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
+  const dgOk = it => !DOOR || ANY || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
   const whOk = it => !whMode() || (it.store || '') === S.wh;
   const inScope = it => whOk(it) && dgOk(it);
   const PV = () => (DOOR ? null : S.prev); // «Есиклер» бетинде өзгерислер көрсетилмейди
@@ -719,7 +720,7 @@
   // «Ламинат», «Есиклер»: «Ҳәммеси» ҳәм «Барлық фирмалар» түймелери жоқ — таңланбаған болса (ямаса бул складта товары жоқ болса),
   // товары бар биринши категория / фирма алынады. «Есиклер»де iBox-та бренд жазылмаған болса — фирма түймелери жоқ.
   function subPick() {
-    if (!DOOR || !S.data) return;
+    if (!DOOR || ANY || !S.data) return;
     const all = S.data.items, here = all.filter(whOk);
     const count = (list, of) => { const c = new Map(); for (const it of list) { const k = of(it); c.set(k, (c.get(k) || 0) + 1); } return c; };
     if (S.dg === '') {
@@ -766,14 +767,14 @@
     SS(ALL ? 'allWh' : DOOR ? 'mainWh' + PSUF : 'wh', w);
     setBase();
   }
-  // «Барлық товарлар»: бөлим — «Есиклер», «Ламинат» ямаса «Басқа товарлар» (есик ҳәм ламинаттан басқа ҳәмме товарлар);
+  // «Барлық товарлар»: бөлим — «Ҳәммеси», «Есиклер», «Ламинат» ямаса «Басқа товарлар» (есик ҳәм ламинаттан басқа ҳәмме товарлар);
   // ҳәр бөлимде таңланған категория, фирма ҳәм өлшем бөлек сақланады, склад — ортақ
   function setSec(s) {
     if (!ALL) return;
     secFlags(s);
     SS('allSec', SEC);
-    DOORS = LAM ? DOORS_L : OTH ? [] : DOORS_E;
-    DG_ORD = !LAM && !OTH ? ORD_E : null;
+    DOORS = ANY ? [] : LAM ? DOORS_L : OTH ? [] : DOORS_E;
+    DG_ORD = !ANY && !LAM && !OTH ? ORD_E : null;
     SUB_DG = LAM ? ['0'] : ['0', '1', '4', '5'];
     OTHER_B = LAM ? String(LBS.length) : '-';
     othFor = null;
@@ -947,7 +948,7 @@
     if (ALL) { // «Барлық товарлар»: таңланған бөлимдеги товарлар саны; товары жоқ склад та көринеди
       cnt = new Map();
       const k = SECS.indexOf(SEC);
-      for (const it of S.data.items) if (secOf(it)[k]) cnt.set(it.store || '', (cnt.get(it.store || '') || 0) + 1);
+      for (const it of S.data.items) if (ANY || secOf(it)[k]) cnt.set(it.store || '', (cnt.get(it.store || '') || 0) + 1);
     }
     wb.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${[''].concat(S.data.whs).map(w =>
       `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}"${ALL && !cnt.get(w) && w !== S.wh ? ' class="zero"' : ''}>${esc(w || t('wh_all'))}<i>${fmt(cnt.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
@@ -959,22 +960,22 @@
     }
   }
 
-  // «Барлық товарлар»: бөлимлер — «Есиклер», «Ламинат», «Басқа товарлар» (таңланған складтағы саны)
+  // «Барлық товарлар»: бөлимлер — «Ҳәммеси», «Есиклер», «Ламинат», «Басқа товарлар» (таңланған складтағы саны)
   function renderSec() {
     const el = $('#secbar');
     if (!el) return;
     el.hidden = !ALL || !S.data;
     if (el.hidden) { el.innerHTML = ''; return; }
-    const cnt = [0, 0, 0];
-    for (const it of S.data.items) { if (!whOk(it)) continue; secOf(it).forEach((v, i) => { if (v) cnt[i]++; }); }
-    el.innerHTML = `<div class="seg" role="tablist" aria-label="${esc(t('app'))}">${SECS.map((s, i) =>
-      `<button type="button" role="tab" data-sec="${s}" aria-selected="${SEC === s}" aria-pressed="${SEC === s}"><span>${esc(t('app_' + s))}</span><i>${fmt(cnt[i], 0)}</i></button>`).join('')}</div>`;
+    const cnt = [0, 0, 0, 0]; // «Ҳәммеси», «Есиклер», «Ламинат», «Басқа товарлар»
+    for (const it of S.data.items) { if (!whOk(it)) continue; cnt[0]++; secOf(it).forEach((v, i) => { if (v) cnt[i + 1]++; }); }
+    el.innerHTML = `<div class="seg" role="tablist" aria-label="${esc(t('app'))}">${['all'].concat(SECS).map((s, i) =>
+      `<button type="button" role="tab" data-sec="${s}" aria-selected="${SEC === s}" aria-pressed="${SEC === s}"><span>${esc(t(s === 'all' ? 'sec_all' : 'app_' + s))}</span><i>${fmt(cnt[i], 0)}</i></button>`).join('')}</div>`;
   }
   // есиклер бети: ҳәр категория — бөлек түйме
   function renderDg() {
     const el = $('#dgbar');
     if (!el) return;
-    el.hidden = !DOOR || !S.data;
+    el.hidden = !DOOR || ANY || !S.data;
     if (el.hidden) { el.innerHTML = ''; return; }
     const cnt = DOORS.map(() => 0);
     for (const it of S.data.items) { if (!whOk(it)) continue; const g = dgOf(it); if (g >= 0) cnt[g]++; }
@@ -1041,7 +1042,7 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
       </label>
       <div class="chips">
-        ${DOOR ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
+        ${DOOR && !ANY ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
@@ -1051,7 +1052,7 @@
     $('#sort').value = S.sort;
     S.barFor = barKey();
   }
-  const barKey = () => [cfg.lang, S.facets.join(), S.money.length, !!PV()].join('|');
+  const barKey = () => [cfg.lang, S.facets.join(), S.money.length, !!PV(), ANY].join('|');
 
   function updateBar() {
     for (const sel of document.querySelectorAll('#bar select[data-f]')) {
@@ -1078,7 +1079,7 @@
     S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
     // бөлимлер: фирма ишинде — өлшемлер (айтылған тәртипте)
     S.sec = null;
-    if (DOOR && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
+    if (DOOR && !ANY && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
     else if (subOn() && S.ls === '' && S.view.some(it => sOf(it) !== '-')) {
       const ord = lsOrder(new Set(S.view.map(sOf)));
       S.sec = { of: it => ord.indexOf(sOf(it)), name: i => lsName(ord[i]), attr: 'data-ls', val: i => ord[i] };
@@ -1106,8 +1107,9 @@
     return kpi(label, main, sub);
   }
   function renderKpis(list) {
-    $('#kpis').hidden = DOOR; // «Есиклер», «Ламинат»: «Позиция / Жәми саны / Аз қалған / Жоқ» карточкалары жоқ
-    if (DOOR) return;
+    // «Есиклер», «Ламинат»: «Позиция / Жәми саны / Аз қалған / Жоқ» карточкалары жоқ («Барлық товарлар» → «Ҳәммеси»де бар)
+    $('#kpis').hidden = DOOR && !ANY;
+    if (DOOR && !ANY) return;
     const total = S.base.length;
     const us = unitsOf(list);
     const ut = unitsText(us);
@@ -1183,13 +1185,14 @@
     S.shown = 0;
     list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
     if (!S.view.length) {
-      if (OTH && !S.data.items.some(it => dgOf(it) >= 0)) { $('#rows').innerHTML = `<div class="none">${esc(t(ALL ? 'all_oth_none' : OTHM ? 'oth_none' : 'dek_none'))}</div>`; return; }
-      if (DOOR && !S.data.items.some(it => dgOf(it) >= 0)) { // категория атлары басқаша болса — не бар екенин көрсетемиз
+      if (ANY) { /* «Ҳәммеси»: бөлимге бөлинбейди */ }
+      else if (OTH && !S.data.items.some(it => dgOf(it) >= 0)) { $('#rows').innerHTML = `<div class="none">${esc(t(ALL ? 'all_oth_none' : OTHM ? 'oth_none' : 'dek_none'))}</div>`; return; }
+      else if (DOOR && !S.data.items.some(it => dgOf(it) >= 0)) { // категория атлары басқаша болса — не бар екенин көрсетемиз
         const have = [...new Set(S.data.items.map(it => it.cat || it.group).filter(Boolean))].sort(coll.compare);
         $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: dgIdx().map(i => DOORS[i]).join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
         return;
       }
-      if (DOOR && !OTH && whMode() && S.wh && !anyFilter() && !S.base.length) {
+      if (DOOR && !ANY && !OTH && whMode() && S.wh && !anyFilter() && !S.base.length) {
         const cnt = new Map();
         for (const it of S.data.items) if (it.store && it.store !== S.wh && dgOk(it)) cnt.set(it.store, (cnt.get(it.store) || 0) + 1);
         if (cnt.size) {
@@ -1208,7 +1211,7 @@
   /* ---------- категориялар ---------- */
   function renderGroups() {
     const el = $('#v-groups');
-    const opts = whMode() && !DOOR ? S.facets.concat('store') : S.facets;
+    const opts = whMode() && (!DOOR || ANY) ? S.facets.concat('store') : S.facets;
     if (!opts.length) { el.innerHTML = `<div class="info">${t('g_nofacet')}</div>`; return; }
     if (!opts.includes(S.gby)) S.gby = opts[0];
     const gb = S.gby;
@@ -2125,7 +2128,7 @@
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
-        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && dgOf(it) >= 0).length : n, 0) })) + (PV() ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && (ANY || dgOf(it) >= 0)).length : n, 0) })) + (PV() ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
@@ -2292,7 +2295,7 @@
   }
 
   function printList() {
-    const f = [ALL && t('app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && lbName(S.lb), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const f = [ALL && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && lbName(S.lb), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
