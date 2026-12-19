@@ -774,3 +774,18 @@ button.dwst{cursor:pointer}
   .dwst b .v{white-space:normal}
   .dwl .row.dwr{grid-template-columns:minmax(0,1fr) auto 12px;align-items:center}
 }
+/* календар */
+.dvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+.dvbar .dvseg{margin:0}
+.calbtn{gap:6px}
+.calbtn.on{background:var(--lowb);border-color:var(--low);color:var(--low);font-weight:600}
+.dcres{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:var(--lowb);border:1px solid #ecd3a0;border-radius:12px;padding:10px 12px 10px 14px;margin:0 0 10px}
+.dcres .kl{display:block;font-size:13px;font-weight:600;color:#4a423c}
+.dcres b{display:block;font-size:18px;font-weight:700;color:var(--low);font-variant-numeric:tabular-nums}
+.dcres b .v{display:block;white-space:nowrap}
+.dcres b .v.alt{font-size:12.5px;font-weight:400;color:var(--soft)}
+.dcres small{font-size:12.5px;color:var(--soft)}
+.calf{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calf .fld{margin:0}
+.calf input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:15px;color:var(--ink);background:#fff;width:100%;min-width:0}
+.calq{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
