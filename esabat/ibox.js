@@ -29,6 +29,7 @@
     cli: 'report/profitability/by-outlet',
     cliOld: 'report/profitability/outlet',
     cashBal: 'dashboard/dashboard/cashbox-stock',
+    dstat: 'dashboard/dashboard/daily-statistic',
     cashBal2: 'report/by-cashbox/stock',
     cashMov: 'report/by-payment/movement-by-cashbox',
   };
@@ -238,14 +239,15 @@
     else if (v && typeof v === 'object') for (const [c, n] of Object.entries(v)) add(num(n), c);
     return out;
   }
-  function debtList(rows, role, cur) {
+  function debtList(rows, role, cur, k = 1) {
     const list = [];
     for (const r of rows || []) {
       if (!r || typeof r !== 'object') continue;
       const cp = r.counter_party && typeof r.counter_party === 'object' ? r.counter_party : {};
       const party = str(r.name || r.counter_party_name || cp.name);
       if (!party) continue;
-      const bal = balances(r.total ?? r.balances ?? r.balance, cur);
+      const bal = balances(r.total ?? r.balances ?? r.balance, curOf(r.currency_code) || cur);
+      if (k !== 1) for (const c of Object.keys(bal)) bal[c] *= k;
       if (!Object.values(bal).some(Boolean)) continue;
       const ph = r.phone ?? r.phone_number ?? (Array.isArray(r.phones) ? r.phones[0] : r.phones) ?? cp.phone;
       const D = { id: r.id ?? null, party, bal, role: r.as_supplier && !r.as_client ? 's' : r.as_client && !r.as_supplier ? 'c' : role };
@@ -435,6 +437,22 @@
 
   /* ---------- барлығын алыў ---------- */
   // o: {host, token, filial}; per: range(); cur: тийкарғы валюта; whs: складлар; step(name) — ҳәр қадамда
+  // dashboard/daily-statistic → {debtors:{client:{count,total:[{total,currency_code}]}, supplier}, creditors:{client, supplier}}
+  function dashDebts(res, cur) {
+    const b = res && typeof res === 'object' ? (res.debtors || res.creditors ? res : res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : null) : null;
+    if (!b || !(b.debtors || b.creditors)) return null;
+    const g = x => {
+      if (!x || typeof x !== 'object') return null;
+      const m = {};
+      for (const [c, n] of Object.entries(balances(x.total ?? x.totals ?? x.balance, cur))) if (n) m[c] = Math.abs(n);
+      const n = num(typeof x.count === 'number' ? x.count : str(x.count));
+      return { n: n || 0, m };
+    };
+    const d = b.debtors || {}, c = b.creditors || {};
+    const r = { c: g(d.client), sd: g(d.supplier), ca: g(c.client), s: g(c.supplier) };
+    return Object.values(r).some(Boolean) ? r : null;
+  }
+
   async function fetchAll(o, per, opts = {}) {
     const cur = opts.cur || 'UZS';
     const whs = opts.whs || [];
@@ -501,22 +519,48 @@
     // iBox «Должники»: қарым-қатнас 1 тек клиент, 2 тек поставщик, 4 екеўи де; «Кредиторы»: 1 клиент, 2 поставщик
     const DEBT_Q = { sort_by: 'counter_party.due_date', available: 1 };
     for (const [path, role, rel] of [[P.debtors, 'c', [1, 2, 4]], [P.creditors, 's', [1, 2]]]) {
+      const part = role === 'c' ? 'debtors' : 'creditors';
       try {
-        const { rows } = await allRows(path, o, DEBT_Q, { filters: { relation_types: rel } });
-        const list = debtList(rows, role, cur).filter(d => { if (d.id == null) return true; if (seen.has(d.id)) return false; seen.add(d.id); return true; });
-        const dg = { part: role === 'c' ? 'debtors' : 'creditors', n: rows.length, m: list.length };
+        let rows = null, e1 = null, how = '';
+        try { rows = (await allRows(path, o, DEBT_Q, { filters: { relation_types: rel } })).rows; } catch (e) { if (e.ib === 'auth') throw e; e1 = e; }
+        if (!rows || !rows.length) {
+          // сүзгишсиз де сорап көремиз (iBox нусқасы басқаша болса)
+          try {
+            const r2 = (await allRows(path, o, {})).rows;
+            if (r2.length || !rows) { rows = r2; how = 'plain'; }
+          } catch (e) { if (e.ib === 'auth') throw e; if (!rows) throw e1 || e; }
+        }
+        // белги: «Должники» дизиминде көпшилиги бизге қарыз (iBox-та минус), «Кредиторы» — биз қарызбыз (плюс).
+        // Басқаша келсе — белгини аўдарамыз.
+        let pos = 0, neg = 0;
+        for (const r of rows) {
+          if (!r || typeof r !== 'object') continue;
+          const v = Object.values(balances(r.total ?? r.balances ?? r.balance, cur)).reduce((a, n) => a + Math.sign(n), 0);
+          if (v > 0) pos++; else if (v < 0) neg++;
+        }
+        const k = (role === 'c' ? pos > neg : neg > pos) ? -1 : 1;
+        const list = debtList(rows, role, cur, k).filter(d => { if (d.id == null) return true; if (seen.has(d.id)) return false; seen.add(d.id); return true; });
+        const dg = { part, n: rows.length, m: list.length };
+        if (how) dg.how = how;
+        if (k < 0) dg.flip = true;
         // қатарлар келип, сумма табылмаса — дизимниң түри (атлары емес, тек бағана атлары)
         if (rows.length && !list.length && rows[0] && typeof rows[0] === 'object') dg.keys = Object.keys(rows[0]).slice(0, 16).join(', ') + ' | total: ' + str(JSON.stringify(rows[0].total ?? null)).slice(0, 60);
         diag.push(dg);
         for (const side of ['c', 's']) {
-          const part = list.filter(d => d.role === side);
-          if (part.length) {
+          const pt = list.filter(d => d.role === side);
+          if (pt.length) {
             const f = out.find(x => x.kind === 'debts' && x.side === side);
-            if (f) f.list.push(...part); else out.push({ kind: 'debts', store: '', side, cur, list: part });
+            if (f) f.list.push(...pt); else out.push({ kind: 'debts', store: '', side, cur, list: pt });
           }
         }
-      } catch (e) { soft(role === 'c' ? 'debtors' : 'creditors', e); }
+      } catch (e) { soft(part, e); }
     }
+    // iBox бас бетиндеги жәми қарызлар (Должники / Кредиторы) — тексериў ушын ҳәм дизим алынбаса
+    try {
+      const x = dashDebts(await api(P.dstat, o), cur);
+      if (x) { out.push(Object.assign({ kind: 'dsum', cur, at: Date.now() }, x)); diag.push({ part: 'dsum', n: ['c', 'sd', 'ca', 's'].reduce((a, q) => a + (x[q] ? x[q].n || 0 : 0), 0) }); }
+      else diag.push({ part: 'dsum', fail: true, code: 'shape' });
+    } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox dashboard', e); diag.push({ part: 'dsum', fail: true, code: e.ib || 'shape', status: e.status, info: e.info }); }
 
     // 4) склад — ҳәр склад бөлек
     step('stock');
@@ -594,6 +638,9 @@
       out.hasBal = !!x.hasBal; out.hasMov = !!x.hasMov; out.partial = !!x.partial; out.n = x.n || 0;
       out.boxes = (x.boxes || []).map(b => ({ name: b.name || '', bal: b.bal ? Object.assign({}, b.bal) : null, inc: Object.assign({}, b.inc), out: Object.assign({}, b.out), n: b.n || 0 }));
       out.dirs = (x.dirs || []).map(d => ({ name: d.name || '', inc: Object.assign({}, d.inc), out: Object.assign({}, d.out), n: d.n || 0 }));
+    } else if (x.kind === 'dsum') {
+      out.at = x.at || 0;
+      for (const q of ['c', 'sd', 'ca', 's']) out[q] = x[q] ? { n: x[q].n || 0, m: Object.assign({}, x[q].m) } : null;
     } else if (x.kind === 'day') {
       out.unit = x.unit === 'm' ? 'm' : 'd';
       out.miss = !!x.miss;
@@ -602,5 +649,5 @@
     return out;
   }
 
-  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, balances, stockItems, addParams, partyList, boxBalances, buckets } };
+  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, dashDebts, balances, stockItems, addParams, partyList, boxBalances, buckets } };
 });

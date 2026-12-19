@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const P = window.SkladParse, RP = window.Report;
+  const VER = ((document.currentScript && document.currentScript.src.match(/[?&]v=(\w+)/)) || [])[1] || '';
   // claude.ai ишинде (iframe) файл жүклеп алыў ислемейди
   const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   const $ = (s, el = document) => el.querySelector(s);
@@ -213,6 +214,12 @@
     cash_at: 'қалдық {t} ҳалатына',
     mon: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
     ib_diag: 'Соңғы жаңалаў — ҳәр бөлим', ib_dg_n: '{n} қатар', ib_dg_nm: '{n} қатар, қарызы барлар {m}',
+    ib_dg_plain: 'сүзгишсиз алынды', ib_dg_ppl: '{n} адам', ib_dg_flip: 'белгиси аўдарылды', ib_part_dsum: 'бас беттеги жәми қарызлар', kind_dsum: 'Қарызлар жәми',
+    ds_h: 'iBox бас бетинде (бүгин)', ds_c: 'Клиентлер бизге', ds_sd: 'Поставщиклер бизге', ds_ca: 'Биз клиентлерге (аванс)', ds_s: 'Биз поставщиклерге',
+    ds_note: 'iBox бас бетиндеги «Должники» ҳәм «Кредиторы» жәмлери. Жоқарыдағы дизим менен салыстырың.', ds_sub: '{n} адам · iBox бас бети',
+    ds_only: 'Ҳәр адамның қарызы алынбады, тек iBox бас бетиндеги жәмлер көрсетилген.',
+    ib_d_list: 'iBox ҳәр адамның қарызын бермеди (дизим бос келди). Сазлаўлардағы «Соңғы жаңалаў — ҳәр бөлим» бөлиминиң скриншотын жибериң.',
+    d_glob: 'iBox қарызларды магазинге бөлмейди — барлық магазинлер бойынша', ver: 'Есабат нусқасы {v}',
     ib_d_fail: 'iBox-тан қарызлар алынбады: {e}', ib_d_none: 'iBox-та қарызлар табылмады — клиентлер ҳәм поставщиклер менен есап-ақыбет нол.',
     ib_d_shape: 'iBox қарызлар дизимин берди ({n} қатар), бирақ суммалар танылмады. Сазлаўлардағы «Соңғы жаңалаў» бөлиминиң скриншотын жибериң.',
   });
@@ -256,6 +263,12 @@
     cash_partial: 'Операций много — учтены только первые {n}.', cash_ops: '{n} операций', cash_tot: 'Итого',
     cash_at: 'остаток на {t}',
     ib_diag: 'Последнее обновление — по разделам', ib_dg_n: '{n} строк', ib_dg_nm: '{n} строк, с долгом {m}',
+    ib_dg_plain: 'получено без фильтра', ib_dg_ppl: '{n} чел.', ib_dg_flip: 'знак перевёрнут', ib_part_dsum: 'итоги долгов с главной', kind_dsum: 'Итоги долгов',
+    ds_h: 'На главной iBox (сегодня)', ds_c: 'Клиенты нам', ds_sd: 'Поставщики нам', ds_ca: 'Мы клиентам (аванс)', ds_s: 'Мы поставщикам',
+    ds_note: 'Итоги «Должники» и «Кредиторы» с главной страницы iBox. Сверьте со списком выше.', ds_sub: '{n} чел. · главная iBox',
+    ds_only: 'Долги по людям не получены, показаны только итоги с главной iBox.',
+    ib_d_list: 'iBox не отдал долги по людям (список пустой). Пришлите снимок раздела «Последнее обновление — по разделам» в настройках.',
+    d_glob: 'iBox не делит долги по магазинам — по всем магазинам', ver: 'Версия Есабата {v}',
     ib_d_fail: 'Долги из iBox не получены: {e}', ib_d_none: 'В iBox долгов нет — расчёты с клиентами и поставщиками на нуле.',
     ib_d_shape: 'iBox отдал список долгов ({n} строк), но суммы не распознаны. Пришлите скриншот раздела «Последнее обновление» в настройках.',
   });
@@ -416,7 +429,7 @@
   /* ---------- модел: барлық файллар → магазинлер, сатыў, қарызлар… ---------- */
   const storeOf = f => ('store' in f.opt ? f.opt.store : f.r.store) || '';
   function build() {
-    const M = { stores: new Map(), sales: [], debts: [], exp: [], stock: [], pnl: [], pnlFig: new Map(), periods: [], kinds: new Set(), emp: [], cli: [], cash: null, day: null };
+    const M = { stores: new Map(), sales: [], debts: [], exp: [], stock: [], pnl: [], pnlFig: new Map(), periods: [], kinds: new Set(), emp: [], cli: [], cash: null, day: null, dsum: null };
     const add = n => { n = String(n || '').trim(); const k = skey(n); if (!M.stores.has(k)) M.stores.set(k, n); return k; };
     const ok = S.files.filter(f => f.r);
     for (const f of ok) {
@@ -427,6 +440,7 @@
       if (r.kind === 'emp' || r.kind === 'cli') { M[r.kind] = r.list.map(x => Object.assign({}, x, { rev: nm(x.rev), cost: nm(x.cost), profit: nm(x.profit) })); M[r.kind].period = r.period; continue; }
       if (r.kind === 'cash') { M.cash = r; continue; }
       if (r.kind === 'day') { M.day = r; continue; }
+      if (r.kind === 'dsum') { M.dsum = r; continue; }
       if (r.kind === 'sales') for (const l of r.lines) M.sales.push(Object.assign({}, l, { sk: sk(l), rev: nm(l.rev), cost: nm(l.cost), profit: nm(l.profit), hasCost: !isZero(l.cost) }));
       else if (r.kind === 'debts') for (const d of r.parties) M.debts.push(Object.assign({}, d, { sk: sk(d), debt: nm(d.debt), adv: nm(d.adv), paid: d.paid && nm(d.paid), total: d.total && nm(d.total), src: f.src }));
       else if (r.kind === 'exp') for (const e of r.list) M.exp.push(Object.assign({}, e, { sk: sk(e), amt: nm(e.amt) }));
@@ -498,6 +512,9 @@
     return D;
   }
   const debtsOf = k => S.M.debts.filter(d => k == null || d.sk === k);
+  // iBox қарызлары магазинге бөлинбейди — магазин таңланса да ҳәммеси көринеди
+  const debtAll = () => S.M.debts.length > 0 && S.M.debts.every(d => d.sk === '');
+  const debtsIn = k => debtsOf(debtAll() ? null : k);
   function stockSum(k) {
     const R = { cost: {}, rev: {}, n: 0 };
     for (const s of S.M.stock) if (k == null || s.sk === k) { addM(R.cost, s.cost); addM(R.rev, s.rev); if (s.qty > 0) R.n++; }
@@ -569,7 +586,7 @@
     }
     const sc = $('#scope');
     const ks = d ? realStores() : [];
-    sc.hidden = !d || ks.length < 2 || S.tab === 'stores' || GLOBAL.includes(S.tab);
+    sc.hidden = !d || ks.length < 2 || S.tab === 'stores' || GLOBAL.includes(S.tab) || (S.tab === 'debts' && (debtAll() || (!S.M.debts.length && !!S.M.dsum)));
     if (!sc.hidden) {
       const ordered = ks.sort((a, b) => (!S.M.stores.get(a)) - (!S.M.stores.get(b)) || coll.compare(sname(a), sname(b)));
       sc.innerHTML = `<span class="gl">${t('sc_l')}:</span><div class="seg">` +
@@ -658,7 +675,7 @@
   function renderSum() {
     const el = $('#v-sum');
     const F = fin(S.store);
-    const D = debtSum(debtsOf(S.store));
+    const D = debtSum(debtsIn(S.store));
     const K = stockSum(S.store);
     const loss = S.items.filter(i => i.pb < -0.005);
     const scope = S.store == null ? (realStores().length > 1 ? t('all_stores') : sname(realStores()[0] || '')) : sname(S.store);
@@ -674,15 +691,20 @@
         <div class="wfw"><h3>${t('wf')}</h3>${waterfall(F)}</div></div>`;
     } else hero = needBox('need_fin');
     const tiles = [];
+    const X = S.M.dsum;
     if (S.M.debts.length) {
-      tiles.push(mkpi(t('k_recv'), D.recv, t('k_recv_s', { n: D.nC }), 'k-recv', 'debts:c'));
-      tiles.push(mkpi(t('k_pay'), D.pay, t('k_pay_s', { n: D.nS }), 'k-pay', 'debts:s'));
+      const gl = S.store != null && debtAll() ? '<br>' + t('all_stores') : '';
+      tiles.push(mkpi(t('k_recv'), D.recv, t('k_recv_s', { n: D.nC }) + gl, 'k-recv', 'debts:c'));
+      tiles.push(mkpi(t('k_pay'), D.pay, t('k_pay_s', { n: D.nS }) + gl, 'k-pay', 'debts:s'));
+    } else if (X && (X.c || X.s)) {
+      if (X.c) tiles.push(mkpi(t('k_recv'), nm(X.c.m), t('ds_sub', { n: fmt(X.c.n, 0) }), 'k-recv', 'debts:c'));
+      if (X.s) tiles.push(mkpi(t('k_pay'), nm(X.s.m), t('ds_sub', { n: fmt(X.s.n, 0) }), 'k-pay', 'debts:s'));
     }
     if (S.M.stock.length) tiles.push(mkpi(t('k_stock'), K.cost, t('k_stock_s', { n: fmt(K.n, 0) })));
     if (S.M.sales.length) tiles.push(kpi(t('k_lossi'), fmt(loss.length, 0), loss.length ? t('k_lossi_s') : '', loss.length ? 'k-out' : '', loss.length ? 'items:loss' : ''));
     const top = S.items.filter(i => i.pb > 0.005).sort((a, b) => b.pb - a.pb).slice(0, 5);
     const worst = loss.slice().sort((a, b) => a.pb - b.pb).slice(0, 5);
-    const dl = debtsOf(S.store);
+    const dl = debtsIn(S.store);
     dl.forEach((d, i) => { d._i = i; });
     S.sumDebts = dl;
     const recv = dl.filter(d => d.side !== 's' && !isZero(d.debt)).sort((a, b) => toBase(b.debt) - toBase(a.debt)).slice(0, 5);
@@ -697,7 +719,7 @@
     const dayMini = S.M.day && S.store == null && S.M.day.days.some(x => !isZero(x.rev)) ? `<div class="mini dmini"><h3>${t(S.M.day.unit === 'm' ? 'day_hm' : 'day_mini')}</h3>${dayChart(S.M.day, true)}<button type="button" class="lnk" data-go="day">${t('see_all')}</button></div>` : '';
     el.innerHTML = hero + (tiles.length ? `<div class="kpis">${tiles.join('')}</div>` : '') + dayMini +
       (lists.length ? `<div class="two">${lists.join('')}</div>` : '') +
-      (!S.M.debts.length ? `<p class="soft tip">${t('need_debts')} <button type="button" class="lnk" data-act="pick">${t('add')}</button></p>` : '');
+      (!S.M.debts.length && !X ? `<p class="soft tip">${t('need_debts')} <button type="button" class="lnk" data-act="pick">${t('add')}</button></p>` : '');
   }
 
   /* ---------- магазинлер ---------- */
@@ -908,7 +930,7 @@
 
   /* ---------- қарызлар ---------- */
   function debtView() {
-    const all = debtsOf(S.store);
+    const all = debtsIn(S.store);
     const side = S.db.side;
     const toks = P.fold(S.db.q).split(' ').filter(Boolean);
     const list = all.filter(d => (side === 's' ? d.side === 's' : d.side !== 's') && !isZero(d.debt) &&
@@ -917,13 +939,21 @@
     list.sort(so[S.db.sort] || so.amt);
     return { all, list };
   }
+  function dsumCard() {
+    const X = S.M.dsum;
+    if (!X) return '';
+    const it = (q, cls) => X[q] ? `<div class="dsi ${cls}"><span>${t('ds_' + q)} <i class="bd gray">${fmt(X[q].n, 0)}</i></span><b>${moneyHtml(nm(X[q].m))}</b></div>` : '';
+    return `<div class="dsum"><h3>${t('ds_h')}</h3><div class="dsg">${it('c', 'k-recv')}${it('sd', 'k-recv')}${it('s', 'k-pay')}${it('ca', 'k-pay')}</div>
+      <p class="soft">${t(S.M.debts.length ? 'ds_note' : 'ds_only')}</p></div>`;
+  }
   function renderDebts() {
     const el = $('#v-debts');
     if (!S.M.debts.length) {
       const dg = ibOn() ? (ib.diag || []).filter(d => d.part === 'debtors' || d.part === 'creditors') : [];
       const fail = dg.find(d => d.fail), rows = dg.reduce((a, d) => a + (d.n || 0), 0);
-      const msg = !dg.length ? '' : fail ? t('ib_d_fail', { e: ibMsg(fail) }) : rows ? t('ib_d_shape', { n: fmt(rows, 0) }) : t('ib_d_none');
-      el.innerHTML = msg ? `<div class="info big">${ic('plug')}<p>${esc(msg)}</p><button type="button" class="btn red" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button></div>` : needBox('need_debts', true);
+      const X = S.M.dsum, dsAny = X && ['c', 'sd', 'ca', 's'].some(q => X[q] && !isZero(X[q].m));
+      const msg = !dg.length ? '' : fail ? t('ib_d_fail', { e: ibMsg(fail) }) : rows ? t('ib_d_shape', { n: fmt(rows, 0) }) : t(dsAny ? 'ib_d_list' : 'ib_d_none');
+      el.innerHTML = dsumCard() + (msg ? `<div class="info big">${ic('plug')}<p>${esc(msg)}</p><button type="button" class="btn red" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button></div>` : S.M.dsum ? '' : needBox('need_debts', true));
       return;
     }
     const { all, list } = debtView();
@@ -932,7 +962,7 @@
     const c = S.db.side !== 's';
     const zero = all.filter(d => (c ? d.side !== 's' : d.side === 's') && isZero(d.debt) && isZero(d.adv)).length;
     const multi = S.store == null && realStores().length > 1;
-    el.innerHTML = `
+    el.innerHTML = (debtAll() && realStores().length > 1 ? `<p class="gnote">${t('d_glob')}</p>` : '') + `
       <div class="gbar"><div class="seg big">
         <button type="button" data-side="c" aria-pressed="${c}">${t('d_c')} <i class="bd gray">${D.nC}</i></button>
         <button type="button" data-side="s" aria-pressed="${!c}">${t('d_s')} <i class="bd gray">${D.nS}</i></button></div></div>
@@ -951,7 +981,7 @@
           <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, multi ? S.M.stores.get(d.sk) : '', d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
           <div class="c-d">${moneyHtml(d.debt)}${!isZero(d.adv) ? `<small class="adv">${t('d_advs')}: ${moneyText(d.adv)}</small>` : ''}</div>
         </div>`).join('') : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
-      ${zero ? `<p class="soft tip">${t('d_zero', { n: zero })}</p>` : ''}`;
+      ${zero ? `<p class="soft tip">${t('d_zero', { n: zero })}</p>` : ''}${dsumCard()}`;
   }
 
   /* ---------- диалоглар ---------- */
@@ -1012,7 +1042,7 @@
     const known = [...new Set(realStores().map(k => S.M.stores.get(k)).filter(Boolean))];
     const body = S.files.length ? S.files.map(f => {
       const r = f.r;
-      const meta = r ? [t('kind_' + r.kind), perText(r.period), t('fl_rows', { n: fmt((r.lines || r.parties || r.list || r.items || r.days || r.boxes || []).length, 0) }), dt(f.at)] : [t('fl_err'), dt(f.at)];
+      const meta = r ? [t('kind_' + r.kind), perText(r.period), t('fl_rows', { n: fmt(r.kind === 'dsum' ? ['c', 'sd', 'ca', 's'].reduce((a, q) => a + (r[q] ? r[q].n : 0), 0) : (r.lines || r.parties || r.list || r.items || r.days || r.boxes || []).length, 0) }), dt(f.at)] : [t('fl_err'), dt(f.at)];
       return `<div class="fi ${f.id === focusId ? 'hl' : ''}" data-fid="${esc(f.id)}">
         <div class="fh"><b>${esc(f.src)}${f.demo ? ` <i class="d new">${t('fl_demo')}</i>` : ''}</b><small>${meta.filter(Boolean).map(esc).join(' · ')}</small></div>
         ${f.ib ? `<div class="fo"><span class="soft">${ic('plug')} ${t('fl_ib')}</span></div>` : `<div class="fo">
@@ -1052,13 +1082,14 @@
         <div class="acts"><button type="button" class="btn" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button>
         ${(ib.filials || []).length > 1 ? `<button type="button" class="btn" data-act="ibfil">${t('ib_fil')}: ${esc(ib.filialName || '')}</button>` : ''}
         <button type="button" class="btn ghost-red" data-act="ibout">${t('ib_out')}</button></div>
-        ${(ib.diag || []).length ? `<details class="ibd"><summary>${t('ib_diag')}</summary><ul>${ib.diag.map(d => `<li class="${d.fail ? 'bad' : ''}"><b>${esc(t('ib_part_' + d.part))}</b> — ${d.fail ? esc(ibMsg(d)) : esc(d.m !== undefined ? t('ib_dg_nm', { n: fmt(d.n, 0), m: fmt(d.m, 0) }) : t('ib_dg_n', { n: fmt(d.n, 0) }))}${d.keys ? `<br><code>${esc(d.keys)}</code>` : ''}</li>`).join('')}</ul></details>` : ''}`
+        ${(ib.diag || []).length ? `<details class="ibd"><summary>${t('ib_diag')}</summary><ul>${ib.diag.map(d => `<li class="${d.fail ? 'bad' : ''}"><b>${esc(t('ib_part_' + d.part))}</b> — ${d.fail ? esc(ibMsg(d)) : esc(d.m !== undefined ? t('ib_dg_nm', { n: fmt(d.n, 0), m: fmt(d.m, 0) }) : t(d.part === 'dsum' ? 'ib_dg_ppl' : 'ib_dg_n', { n: fmt(d.n, 0) }))}${d.how ? ' · ' + t('ib_dg_plain') : ''}${d.flip ? ' · ' + t('ib_dg_flip') : ''}${d.keys ? `<br><code>${esc(d.keys)}</code>` : ''}</li>`).join('')}</ul></details>` : ''}`
         : `<small>${t('ib_off')}</small><div class="acts"><button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button></div>`}</div>`}
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
         <button type="button" data-lang="kk" aria-pressed="${cfg.lang === 'kk'}">Қарақалпақша</button>
         <button type="button" data-lang="ru" aria-pressed="${cfg.lang === 'ru'}">Русский</button></div></div>
       ${hasData() ? `<div class="fld"><span>${t('set_data')}</span><small>${t('set_n', { n: S.files.length, m: S.manual.length })}</small>
-        <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}`,
+        <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
+      ${VER ? `<p class="soft ver">${t('ver', { v: VER })}</p>` : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (hasData()) { refresh(); render(); } });
   }
