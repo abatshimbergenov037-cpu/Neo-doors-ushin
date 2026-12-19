@@ -109,9 +109,11 @@
       ib_e_auth: 'iBox-қа кириў мүддети питти — қайта кириң.',
       ib_e_net: 'iBox-қа жетип болмады. Интернетти тексериң.',
       ib_e_timeout: 'iBox узақ жуўап бермеди. Кейинирек қайта көриң.',
-      ib_e_perm: 'Бул аккаунтқа{u} iBox-та «Анализ остатков» есабатын көриў рухсаты берилмеген.',
-      perm_how: 'iBox-та сол аккаунттың ролине «Анализ остатков» есабатын көриў рухсатын бериң ямаса басқа аккаунт пенен кириң.',
-      perm_inv: 'Бул аккаунт пенен сатыўшы товарларды көре алмайды — сілтеме жасалмады. iBox-та оған «Анализ остатков» рухсатын бериң ямаса басқа аккаунт жазың.',
+      ib_e_perm: 'Бул аккаунтқа{u} iBox-та товар қалдықларын көриў рухсаты берилмеген: «Анализ остатков» есабаты да, «Товары» дизими де ашылмады.',
+      perm_how: 'iBox-та сол аккаунттың ролине «Товары» дизимин ямаса «Анализ остатков» есабатын көриў рухсатын бериң ямаса басқа аккаунт пенен кириң.',
+      perm_inv: 'Бул аккаунт пенен сатыўшы товарларды көре алмайды — сілтеме жасалмады. iBox-та оған «Товары» ямаса «Анализ остатков» рухсатын бериң ямаса басқа аккаунт жазың.',
+      ib_e_nostock: 'iBox «Товары» дизиминде «На складе» бағанасы жоқ. iBox-та усы аккаунт пенен «Товары» бетин ашып, бағаналар сазлаўынан «На складе» бағанасын қосың.',
+      src_prod: 'Бул аккаунтқа «Анализ остатков» жабық — товарлар ҳәм қалдықлар iBox «Товары» дизиминен алынды.',
       ib_other: 'Басқа аккаунт пенен кириў',
       ib_e_pay: 'iBox жазылыўы төленбеген.',
       ib_e_http: 'iBox қәтелик қайтарды ({s}).',
@@ -274,9 +276,11 @@
       ib_e_auth: 'Вход в iBox истёк — войдите снова.',
       ib_e_net: 'Не удалось связаться с iBox. Проверьте интернет.',
       ib_e_timeout: 'iBox долго не отвечает. Попробуйте позже.',
-      ib_e_perm: 'У этого аккаунта{u} в iBox нет доступа к отчёту «Анализ остатков».',
-      perm_how: 'В iBox дайте роли этого аккаунта доступ к отчёту «Анализ остатков» или войдите другим аккаунтом.',
-      perm_inv: 'С этим аккаунтом продавец не увидит товары — ссылка не создана. Дайте ему в iBox доступ к «Анализ остатков» или укажите другой аккаунт.',
+      ib_e_perm: 'У этого аккаунта{u} в iBox нет доступа к остаткам: не открылись ни отчёт «Анализ остатков», ни список «Товары».',
+      perm_how: 'В iBox дайте роли этого аккаунта доступ к списку «Товары» или к отчёту «Анализ остатков» или войдите другим аккаунтом.',
+      perm_inv: 'С этим аккаунтом продавец не увидит товары — ссылка не создана. Дайте ему в iBox доступ к «Товары» или «Анализ остатков» или укажите другой аккаунт.',
+      ib_e_nostock: 'В списке iBox «Товары» нет колонки «На складе». Откройте в iBox под этим аккаунтом страницу «Товары» и включите колонку «На складе» в настройке колонок.',
+      src_prod: 'Для этого аккаунта «Анализ остатков» закрыт — товары и остатки взяты из списка iBox «Товары».',
       ib_other: 'Войти другим аккаунтом',
       ib_e_pay: 'Подписка iBox не оплачена.',
       ib_e_http: 'iBox вернул ошибку ({s}).',
@@ -1518,6 +1522,7 @@
       <dl class="kv sm"><dt>${t('ib_user')}</dt><dd>${esc(ib.user || ib.login || '')}</dd>${filRow}
         <dt>${t('ib_last')}</dt><dd>${ib.at ? dt(ib.at) : '—'}</dd></dl>
       ${ib.err ? `<p class="ferr">${esc(ib.err)}</p>` : ''}
+      ${ib.src === 'prod' && ib.token && !ib.err ? `<small class="src">${t('src_prod')}</small>` : ''}
       <p class="priv ro">${ic('eye')}<span>${t(SALE && ib.own && ib.token ? 'ib_own' : SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
       ${ib.token ? `<label class="fld ev"><span>${t('ib_every')}</span><select id="ibEvery" class="chip">${EVERY.map(m =>
         `<option value="${m}" ${m === cfg.every ? 'selected' : ''}>${t('ev_' + m)}</option>`).join('')}</select><small>${t('ib_every_h')}</small></label>` : ''}
@@ -1634,6 +1639,7 @@
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
   const REPORT = 'report/days-in-stock/by-product';
+  const PROD = 'product/product'; // «Товары» дизими — есабат жабық аккаунтлар ушын (тек оқыў)
   const EVERY = [1, 2, 5, 15, 0]; // минут; 0 — өширилген
   let ib = LS('ibox', null) || {};
   const saveIb = () => SS('ibox', ib);
@@ -1699,7 +1705,7 @@
   const hm = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
   // Программа iBox-қа ҳеш нәрсе жазбайды: тек кириў (POST user/login) ҳәм усы оқыў сораўлары (GET)
-  const IB_READ = new Set(['user/info', 'user/logout', REPORT, 'core/directory']);
+  const IB_READ = new Set(['user/info', 'user/logout', REPORT, PROD, 'core/directory']);
   async function api(path, o = {}) {
     const post = path === 'user/login';
     if (!post && (o.body || !IB_READ.has(path))) throw new Error('iBox: тек оқыў — ' + path);
@@ -1769,11 +1775,15 @@
     return names.some(n => /^report\.days-in-stock/.test(n));
   }
   // кирерде тексериў: дизимде рухсат көринбесе — есабаттың өзинен сорап көремиз (тек оқыў, GET).
-  // Рухсат жоқ болса токен iBox-та жабылады ҳәм анық хабар шығады (бурын бос бет ҳәм «рухсат жоқ» ғана шығатуғын еди)
+  // Есабат жабық болса — «Товары» дизимин сорап көремиз: ашылса, товарлар сол жерден алынады ('prod').
+  // Екеўи де жабық болса токен iBox-та жабылады ҳәм анық хабар шығады
   async function repCheck(o, inf, inv) {
-    if (inf.rep === true) return;
-    try { await api(REPORT, { ...o, params: { desc: 1, filters: {}, per_page: 1, page: 1 } }); } catch (e) {
-      if (e.ib !== 'perm') return; // басқа қәте — кейин жаңалағанда көринеди
+    if (inf.rep === true) return 'rep';
+    try { await api(REPORT, { ...o, params: { desc: 1, filters: {}, per_page: 1, page: 1 } }); return 'rep'; } catch (e) {
+      if (e.ib !== 'perm') return ''; // басқа қәте — кейин жаңалағанда көринеди
+      try { await api(PROD, { ...o, params: prodParams({}, 1, 1) }); return 'prod'; } catch (e2) {
+        if (e2.ib !== 'perm' && e2.ib !== 'http') return '';
+      }
       api('user/logout', o).catch(() => {});
       throw Object.assign(ibErr('perm', e.status, e.info), { user: inf.user || '', inv: !!inv });
     }
@@ -1857,11 +1867,12 @@
         throw roErr(inf.w);
       }
       const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
-      await repCheck({ host, token, filial: def ? def.id : '' }, inf);
+      const src = await repCheck({ host, token, filial: def ? def.id : '' }, inf);
       ib = {
         host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
         filial: def ? def.id : '', filialName: def ? def.name : '', auto: ib.auto !== false, at: 0,
       };
+      if (src === 'prod') ib.src = 'prod';
       if (inf.spt !== undefined && inf.spt !== null && inf.spt !== '') ib.ptype = inf.spt;
       saveIb();
       if (inf.filials.length > 1) { pickFilial(); return; }
@@ -2138,37 +2149,49 @@
             if (inf.filials.length) ib.filials = inf.filials;
           } catch (e) { if (e.ib === 'auth') throw e; }
         }
-        const rows = await fetchReport({});
-        if (!rows.length) throw ibErr('empty');
-        const pt = lastPT;
-        let cur = ib.cur || '';
-        let r = P.fromIbox(rows, cur);
-        if (!cur) { // тийкарғы валюта белгисиз болса — ең көп ушырасатуғынын аламыз
-          const cnt = {};
-          for (const it of r.items) for (const c in it.cost || {}) if (c) cnt[c] = (cnt[c] || 0) + 1;
-          cur = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
-          if (cur) r = P.fromIbox(rows, cur);
+        // «Анализ остатков» жабық аккаунт — товарлар «Товары» дизиминен (қолда жаңалағанда есабатты қайта сорап көремиз)
+        let rows = null, permE = null;
+        if (ib.src !== 'prod' || manual) {
+          try { rows = await fetchReport({}); } catch (e) { if (e.ib !== 'perm') throw e; permE = e; }
         }
-        if (!r.items.length) throw ibErr('shape', 0, Object.keys(rows[0] || {}).join(', '));
-        const n = r.items.length;
-        // ҳәр склад бөлек
-        if (manual || !ib.whs || Date.now() - (ib.whsAt || 0) > 6 * 3600 * 1000) {
-          try { ib.whs = await loadWarehouses(); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
-        }
-        let whs = null;
-        if (ib.whs && ib.whs.length > 1) {
-          const per = [];
-          try {
-            whs = [];
-            for (const w of ib.whs) {
-              const x = P.fromIbox(await fetchReport({ warehouse_ids: [w.id] }), cur, w.name);
-              if (!x.items.length) continue;
-              whs.push(w.name);
-              for (const it of x.items) per.push(it);
-            }
-            r.items = r.items.concat(per);
-          } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox склад есабаты', e); whs = null; }
-          if (whs && !whs.length) whs = null;
+        let r, whs = null, pt, n, cur = ib.cur || '', prodSrc = false;
+        if (rows) {
+          if (!rows.length) throw ibErr('empty');
+          pt = lastPT;
+          r = P.fromIbox(rows, cur);
+          if (!cur) { // тийкарғы валюта белгисиз болса — ең көп ушырасатуғынын аламыз
+            const cnt = {};
+            for (const it of r.items) for (const c in it.cost || {}) if (c) cnt[c] = (cnt[c] || 0) + 1;
+            cur = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
+            if (cur) r = P.fromIbox(rows, cur);
+          }
+          if (!r.items.length) throw ibErr('shape', 0, Object.keys(rows[0] || {}).join(', '));
+          n = r.items.length;
+          // ҳәр склад бөлек
+          if (manual || !ib.whs || Date.now() - (ib.whsAt || 0) > 6 * 3600 * 1000) {
+            try { ib.whs = await loadWarehouses(); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
+          }
+          if (ib.whs && ib.whs.length > 1) {
+            const per = [];
+            try {
+              whs = [];
+              for (const w of ib.whs) {
+                const x = P.fromIbox(await fetchReport({ warehouse_ids: [w.id] }), cur, w.name);
+                if (!x.items.length) continue;
+                whs.push(w.name);
+                for (const it of x.items) per.push(it);
+              }
+              r.items = r.items.concat(per);
+            } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox склад есабаты', e); whs = null; }
+            if (whs && !whs.length) whs = null;
+          }
+          delete ib.src;
+        } else {
+          try { r = await loadProducts(cur, manual); } catch (e) { throw permE && (e.ib === 'perm' || e.ib === 'http') ? permE : e; }
+          prodSrc = true;
+          n = r.items.length;
+          whs = r.whs;
+          ib.src = 'prod';
         }
         let noPrice = false;
         const hadNoPrice = !!ib.noPrice;
@@ -2177,11 +2200,11 @@
           noPrice = pt === null;
           r.items = toSale(r.items, !noPrice);
           r.cols = saleCols(r.cols);
-          if (r.items.some(i => i.price)) r.cols.price = 'expected_income / quantity';
+          if (!r.cols.price && r.items.some(i => i.price)) r.cols.price = 'expected_income / quantity';
           if (manual || !ib.ptypes || Date.now() - (ib.ptypesAt || 0) > 6 * 3600 * 1000) {
             try { ib.ptypes = await loadPriceTypes(); ib.ptypesAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox баҳа түрлери', e); }
           }
-          ib.ptName = pt && typeof pt === 'object' ? String(pt.name || '') : '';
+          ib.ptName = prodSrc ? r.ptName || '' : pt && typeof pt === 'object' ? String(pt.name || '') : '';
           ib.noPrice = noPrice;
         }
         ib.at = Date.now(); ib.err = ''; delete ib.ec;
@@ -2218,6 +2241,88 @@
       }
     }
     return rows;
+  }
+  // «Товары» дизими (iBox-тың өз «Товары» бети сыяқлы сорайды: тек актив товарлар, бетлеп)
+  const prodParams = (filters, page, per) => ({ filters: { active: [true], ...filters }, sort_by: 'order', desc: 1, page, per_page: per });
+  async function fetchProducts(filters = {}) {
+    const per = 500;
+    let rows = [];
+    for (let pg = 1; pg <= 200; pg++) {
+      const res = await api(PROD, { params: prodParams(filters, pg, per) });
+      if (res && res.error) throw ibErr('http', 0, typeof res.error === 'string' ? res.error : '');
+      const list = pickRows(res);
+      if (!list) throw ibErr('shape', 0, res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res);
+      if (pg > 1 && (!list.length || (list[0] && rows[0] && list[0].id !== undefined && list[0].id === rows[0].id))) break;
+      rows = rows.concat(list);
+      const total = +(res && res.total), last = +(res && res.last_page);
+      if (!list.length || (total ? rows.length >= total : last ? pg >= last : list.length < (+(res && res.per_page) || per))) break;
+    }
+    return rows;
+  }
+  // iBox анықлама дизими (бренд, категория, склад…)
+  async function loadDir(data) {
+    const out = [];
+    for (let pg = 1; pg <= 20; pg++) {
+      const res = await api('core/directory', { params: { data, per_page: 100, page: pg } });
+      const list = pickRows(res) || [];
+      for (const w of list) if (w && w.id != null) out.push({ id: w.id, name: String(w.name || w.id).trim() });
+      if (!list.length || !res || !(+res.last_page > pg)) break;
+    }
+    return out;
+  }
+  // «Товары» дизиминде бренд/категория бағанасы болмаса — ҳәр бренд бойынша сүзгилеп табамыз (6 саатқа еслеп қалады)
+  const tagC = {};
+  async function tagMap(dir, fld, manual) {
+    const ck = dir + '|' + ib.filial, c = tagC[ck];
+    if (c && !manual && Date.now() - c.at < 6 * 3600 * 1000) return c.map;
+    const list = await loadDir(dir);
+    const map = new Map(), sz = new Map();
+    if (list.length <= 150) {
+      for (const d of list) {
+        const got = await fetchProducts({ [fld]: [d.id] });
+        for (const x of got) { // ишки категориялар болса — ең кишисин (анығырағын) аламыз
+          if (!x || x.id == null) continue;
+          const id = String(x.id);
+          if (!map.has(id) || sz.get(id) > got.length) { map.set(id, d.name); sz.set(id, got.length); }
+        }
+      }
+    }
+    tagC[ck] = { at: Date.now(), map };
+    return map;
+  }
+  async function loadProducts(cur, manual) {
+    const rows = await fetchProducts();
+    if (!rows.length) throw ibErr('empty');
+    if (!rows.some(x => x && typeof x === 'object' && ('stock' in x || 'quantity' in x))) throw ibErr('nostock');
+    if (SALE && !ib.ptypes) { try { ib.ptypes = await loadPriceTypes(); ib.ptypesAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; } }
+    const sel = SALE && (ib.ptypes || []).find(x => String(x.id) === String(ib.ptype ?? ''));
+    const pt = sel ? sel.name : '';
+    let r = P.fromProducts(rows, cur, pt);
+    const tags = [];
+    if (!r.cols.brand) tags.push(['product_brand', 'product_brand_id', 'product_brand_name']);
+    if (!r.cols.cat) tags.push(['product_category', 'product_category_id', 'product_category_name']);
+    if (tags.length) {
+      try {
+        for (const [dir, fld, k] of tags) {
+          const map = await tagMap(dir, fld, manual);
+          for (const x of rows) if (x && x.id != null && map.has(String(x.id))) x[k] = map.get(String(x.id));
+        }
+      } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox бренд/категория', e); }
+      r = P.fromProducts(rows, cur, pt);
+    }
+    if (!r.items.length) throw ibErr('shape', 0, Object.keys(rows[0] || {}).join(', '));
+    // склад бойынша: «Детализация остатков» бар болса (бир неше склад)
+    let whs = null;
+    if (r.whs.length > 1) {
+      if (manual || !ib.whs || Date.now() - (ib.whsAt || 0) > 6 * 3600 * 1000) {
+        try { ib.whs = await loadWarehouses(); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
+      }
+      const ord = (ib.whs || []).map(w => w.name);
+      const at = w => { const i = ord.indexOf(w); return i < 0 ? 1e6 : i; };
+      whs = r.whs.slice().sort((a, b) => at(a) - at(b));
+      r.items = r.items.concat(r.per);
+    }
+    return { items: r.items, cols: r.cols, ptName: r.ptName, whs };
   }
   // сатыўда қолланылатуғын баҳа түрлери
   async function loadPriceTypes() {
