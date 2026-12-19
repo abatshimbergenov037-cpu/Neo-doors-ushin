@@ -8,6 +8,8 @@
 
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
+**Kabinet (esikti súwrette kóriw hám buyırtpalar):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/kabinet/ — neodoors-uz.github.io ǵa keyingi `bash tools/pages.sh` penen shıǵadı
+
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
@@ -94,6 +96,7 @@ Saytqa shıǵarıw — GitHub Pages (tiykarǵı mánzil):
 ```bash
 bash tools/pages.sh --dry-run   # ne ózgeretuǵının kóriw
 bash tools/pages.sh             # neodoors-uz.github.io ǵa jiberiw, 1–2 minuttan keyin saytta
+PAGES_FILES="kabinet" bash tools/pages.sh   # tek bir bólimdi jiberiw, saytta qalǵanı ózgermeydi
 ```
 
 Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi):
