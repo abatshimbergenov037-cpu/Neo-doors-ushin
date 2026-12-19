@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="kk" data-mode="othm">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1c1714">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Главный склад">
+<title>Neo Doors — Главный склад</title>
+<link rel="manifest" href="glavniy.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="sklad.css?v=34">
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="icons/logo.webp" alt="Neo Doors" width="88" height="32">
+  <div class="ttl"><b id="appName">Главный склад</b><small id="sub"></small></div>
+  <span class="grow"></span>
+  <button id="btnInst" class="hb" hidden></button>
+  <button id="btnLoad" class="hb red" hidden></button>
+  <button id="btnSet" class="hb ic"></button>
+</header>
+<nav class="tabs" id="tabs" hidden></nav>
+
+<main>
+  <div id="whbar" hidden></div>
+  <div id="dgbar" hidden></div>
+  <section id="empty" hidden></section>
+  <section id="v-items" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="bar" id="bar"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="v-groups" hidden></section>
+  <section id="v-changes" hidden></section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="drop" hidden><div></div></div>
+<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.htm,.html" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print"></div>
+
+<script src="parse.js?v=34"></script>
+<script src="app.js?v=34"></script>
+</body>
+</html>
