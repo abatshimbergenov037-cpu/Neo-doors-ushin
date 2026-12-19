@@ -138,6 +138,8 @@
       ro_owner: 'Бул өз аккаунтыңыз болса: усы қурылмада «Склад» бетине кириң — бул бет сол кириў менен өзи ашылады.',
       ro_owner_l: 'Ийеси болсаңыз — өз аккаунтыңыз бенен <a href="./">«Склад» бетине</a> кириң: усы қурылмада бул бет сол кириўди өзи алады.',
       ib_own: 'Усы қурылмадағы «Склад» бетиниң кириўи қолланылды (ийесиниң қурылмасы). Сатыўшылардың телефонында бөлек тек көриў аккаунты керек.',
+      own_q: 'Бул сиздиң аккаунтыңыз ҳәм өз компьютериңиз ямаса телефоныңыз ба? Онда төмендеги түймени басың: усы қурылмада «Склад» бетине кирилген болады ҳәм бул бет (басқа бетлер де) сол кириў менен ашылады. Сатыўшының телефонында баспаң — сатыўшыға бөлек тек көриў аккаунты керек.',
+      own_btn: 'Ийеси болып кириў (бул мениң қурылмам)', own_ok: 'Ийеси болып кирдиңиз — усы қурылмада «Склад» ҳәм басқа бетлер ашылады.',
       app_door: 'Есиклер', e_title_door: 'Есиклер', pr_title_door: 'Есиклер',
       e_lead_door: 'Тек главный склад: есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
       mw: 'Склад', mw_h: 'Бул бетте тек усы склад көринеди.', mw_none: 'Главный склад табылмады — складты таңлаң:',
@@ -283,6 +285,8 @@
       ro_owner: 'Если это ваш аккаунт: войдите на этом устройстве в страницу «Склад» — эта страница откроется с тем же входом.',
       ro_owner_l: 'Если вы владелец — войдите своим аккаунтом в <a href="./">«Склад»</a>: на этом устройстве эта страница возьмёт тот же вход.',
       ib_own: 'Использован вход страницы «Склад» на этом устройстве (устройство владельца). На телефонах продавцов нужен отдельный аккаунт только с просмотром.',
+      own_q: 'Это ваш аккаунт и ваш компьютер или телефон? Тогда нажмите кнопку ниже: на этом устройстве будет выполнен вход в «Склад», и эта страница (и другие) откроется с этим входом. Не нажимайте на телефоне продавца — продавцу нужен отдельный аккаунт только с просмотром.',
+      own_btn: 'Войти как владелец (это моё устройство)', own_ok: 'Вы вошли как владелец — на этом устройстве открываются «Склад» и другие страницы.',
       app_door: 'Двери', e_title_door: 'Двери', pr_title_door: 'Двери',
       e_lead_door: 'Только главный склад: двери и всё для них, каждая категория отдельно — остатки и цены продажи.',
       mw: 'Склад', mw_h: 'На этой странице виден только этот склад.', mw_none: 'Главный склад не найден — выберите склад:',
@@ -1680,6 +1684,8 @@
         <details ${host !== DEF_HOST ? 'open' : ''}><summary>${t('ib_host')}: ${esc(host)}</summary>
           <span class="inp"><em>https://</em><input id="ibHost" autocapitalize="none" spellcheck="false" value="${esc(host)}"></span></details>
         <p class="ferr" id="ibErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</p>
+        ${SALE ? `<div class="ownbox" id="ibOwn" hidden><p>${t('own_q')}</p>
+          <button type="button" class="btn" data-act="ownin">${ic('lock')}<span>${t('own_btn')}</span></button></div>` : ''}
         <p class="priv">${ic('lock')}<span>${t('ib_priv')}</span></p>
       </form>`,
       `<button type="button" class="btn" data-act="close">${t('close')}</button>
@@ -1700,6 +1706,7 @@
     go.disabled = true;
     go.lastElementChild.textContent = t('ib_wait');
     $('#ibErr').hidden = true;
+    if ($('#ibOwn')) $('#ibOwn').hidden = true;
     try {
       let r;
       try {
@@ -1727,8 +1734,62 @@
       sync(true);
     } catch (e) {
       console.warn('iBox', e);
-      err(ibMsg(e));
+      // жазыў рухсаты бар аккаунт: токен iBox-та өширилди; ийесиниң өз қурылмасы болса — «Ийеси болып кириў»
+      if (SALE && e.ib === 'ro' && $('#ibOwn')) {
+        err(`${t('ib_e_ro', { p: t('app') })} (${e.info})`);
+        $('#ibOwn').hidden = false;
+        const ob = $('#ibOwn').getBoundingClientRect(), df = dlg.querySelector('.df'); // түйме төмендеги түймелердиң астында қалмасын
+        const over = ob.bottom + 12 - (df ? df.getBoundingClientRect().top : dlg.getBoundingClientRect().bottom);
+        if (over > 0) dlg.scrollTop += over;
+      } else err(ibMsg(e));
       if (go.isConnected) { go.disabled = false; go.lastElementChild.textContent = t('ib_enter'); }
+    }
+  }
+  // Ийесиниң өз қурылмасы: формадағы логин ҳәм пароль менен «Склад» бетине кириледи (сол бет кирген сыяқлы, пароль сақланбайды),
+  // кейин бул бет сол кириўди алады (adoptOwner). Жазыў рухсаты бар токен тек «Склад» кириўи болып сақланады.
+  async function ownLogin() {
+    const btn = document.querySelector('[data-act=ownin]');
+    if (!SALE || FRAMED || !btn || btn.disabled || !$('#ibLogin')) return;
+    const login = $('#ibLogin').value.trim(), password = $('#ibPass').value.trim();
+    const host = $('#ibHost').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+    const err = m => { const el = $('#ibErr'); if (el) { el.textContent = m; el.hidden = false; } };
+    if (!login) return $('#ibLogin').focus();
+    if (!password) return $('#ibPass').focus();
+    if (!HOST_RE.test(host)) return err(t('ib_e_host'));
+    btn.disabled = true;
+    const lbl = btn.lastElementChild.textContent;
+    btn.lastElementChild.textContent = t('ib_wait');
+    try {
+      let r;
+      try {
+        r = await api('user/login', { host, token: '', filial: '', body: { login, password } });
+      } catch (e) {
+        if ([400, 401, 404, 422].includes(e.status)) e.ib = 'login';
+        throw e;
+      }
+      const token = r && (r.token || (r.data && r.data.token));
+      if (!token || typeof token !== 'string') throw ibErr('login');
+      const inf = await loadInfo({ host, token, filial: '' });
+      const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+      let old = null;
+      try { old = JSON.parse(localStorage.getItem('sklad.ibox') || 'null'); } catch (e) { /* бос */ }
+      const own = {
+        host, login, token, user: inf.user || login, filials: inf.filials, cur: inf.cur,
+        filial: def ? def.id : '', filialName: def ? def.name : '', auto: !old || old.auto !== false, at: 0,
+      };
+      if (inf.spt !== undefined && inf.spt !== null && inf.spt !== '') own.ptype = inf.spt;
+      localStorage.setItem('sklad.ibox', JSON.stringify(own));
+      ib = { host: ib.host, login: ib.login, auto: ib.auto, ptype: ib.ptype }; // бул беттиң бурынғы кириўи жоқ — «Склад» кириўи алынады
+      saveIb();
+      if (!adoptOwner()) throw ibErr('login');
+      dlg.close();
+      render();
+      toast(esc(t('own_ok')), 'ok', 6000);
+      sync(false); // хабар жабылмасын — жаңалаў өзи ислейди
+    } catch (e) {
+      console.warn('iBox', e);
+      err(ibMsg(e));
+      if (btn.isConnected) { btn.disabled = false; btn.lastElementChild.textContent = lbl; }
     }
   }
 
@@ -2071,6 +2132,7 @@
     if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
       case 'pick': if (fileIn) fileIn.click(); break;
+      case 'ownin': ownLogin(); break;
       case 'phone': openPhone(); break;
       case 'inst': doInstall(); break;
       case 'dl': doDl(); break;
