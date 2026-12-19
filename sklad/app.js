@@ -7,6 +7,7 @@
   // satiw.html: сатыўшылар ушын нусқа — тек саны ҳәм сатыў баҳасы; кириўи ҳәм мағлыўматы бөлек сақланады
   // esik.html: сол нусқаның тек есиклер бөлими — кириўи ҳәм мағлыўматы «Баҳалар» менен бир
   const MODE = document.documentElement.dataset.mode || '';
+  const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
   // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
   // barliq.html: «Барлық товарлар» — «Есиклер», «Ламинат» ҳәм «Басқа товарлар» бөлимлери бир бетте, ҳәмме складлар;
   // бөлим таңланғанда (setSec) төмендеги белгилер өзгереди
@@ -140,6 +141,19 @@
       ib_own: 'Усы қурылмадағы «Склад» бетиниң кириўи қолланылды (ийесиниң қурылмасы). Сатыўшылардың телефонында бөлек тек көриў аккаунты керек.',
       own_q: 'Бул сиздиң аккаунтыңыз ҳәм өз компьютериңиз ямаса телефоныңыз ба? Онда төмендеги түймени басың: усы қурылмада «Склад» бетине кирилген болады ҳәм бул бет (басқа бетлер де) сол кириў менен ашылады. Сатыўшының телефонында баспаң — сатыўшыға бөлек тек көриў аккаунты керек.',
       own_btn: 'Ийеси болып кириў (бул мениң қурылмам)', own_ok: 'Ийеси болып кирдиңиз — усы қурылмада «Склад» ҳәм басқа бетлер ашылады.',
+      inv_t: 'Сатыўшыға паролсиз кириў (сілтеме ҳәм QR)',
+      inv_h: 'Сатыўшының тек көриў аккаунты менен бир рет кирип, арнаўлы сілтеме ҳәм QR жасайсыз. Сатыўшы QR-ды телефон камерасы менен сканерлесе, бет паролсиз ашылады.',
+      inv_btn: 'Сілтеме ҳәм QR жасаў', inv_title: 'Сатыўшыға сілтеме', inv_go: 'Жасаў', inv_back: 'Артқа', inv_pg: 'Қайсы бет ашылсын',
+      inv_lead: 'Сатыўшының iBox-тағы <b>тек көриў</b> аккаунтының логини ҳәм пароли (бир рет). Пароль сақланбайды ҳәм сілтемеге жазылмайды.',
+      inv_login: 'Сатыўшының логини', inv_pass: 'Сатыўшының пароли',
+      inv_warn: 'Сілтеме — бул кириў: оны алған ҳәр бир адам паролсиз товар саны ҳәм сатыў баҳасын көреди (ҳеш нәрсе өзгерте алмайды). Тек өз сатыўшыңызға жибериң. Сатыўшы кетсе ямаса сілтеме басқаға түсип кетсе — «Берилген сілтемелер»ден «Өшириў» басың.',
+      inv_e_ro: 'Бул аккаунт iBox-та өзгерис кирите алады — сілтеме ушын тек көриў рухсаты бар аккаунт керек. Сатыўшыға iBox-та бөлек пайдаланыўшы ашып, тек «Просмотр» белгиленген роль бериң.',
+      inv_list: 'Берилген сілтемелер', inv_none: 'Еле сілтеме жоқ.', inv_show: 'QR', inv_del: 'Өшириў',
+      inv_deleted: 'Сілтеме өширилди — енди ол менен кирилмейди.',
+      inv_scan: 'Сатыўшы телефон камерасы менен сканерлейди → бет паролсиз ашылады → «Жүклеп алыў» басса, программа телефонға орнатылады.',
+      inv_ios: '<b>iPhone:</b> программа экранға қосылғаннан кейин белгише арқалы биринши рет ашқанда кириў сораўы мүмкин — сонда «Сатыўшы сілтемеси менен кириў» басып, усы сілтемени қойсын. Сол ушын сілтемени Telegram арқалы да жибериң.',
+      lnk_in: 'Сатыўшы сілтемеси менен кириў (паролсиз)', lnk_ph: 'Сілтемени усы жерге қойың', lnk_go: 'Сілтеме менен кириў',
+      lnk_bad: 'Бул сатыўшы сілтемеси емес ямаса толық көширилмеген.', lnk_ok: 'Сілтеме арқалы кирдиңиз — пароль керек емес.',
       app_door: 'Есиклер', e_title_door: 'Есиклер', pr_title_door: 'Есиклер',
       e_lead_door: 'Тек главный склад: есиклер ҳәм оларға керекли товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
       mw: 'Склад', mw_h: 'Бул бетте тек усы склад көринеди.', mw_none: 'Главный склад табылмады — складты таңлаң:',
@@ -287,6 +301,19 @@
       ib_own: 'Использован вход страницы «Склад» на этом устройстве (устройство владельца). На телефонах продавцов нужен отдельный аккаунт только с просмотром.',
       own_q: 'Это ваш аккаунт и ваш компьютер или телефон? Тогда нажмите кнопку ниже: на этом устройстве будет выполнен вход в «Склад», и эта страница (и другие) откроется с этим входом. Не нажимайте на телефоне продавца — продавцу нужен отдельный аккаунт только с просмотром.',
       own_btn: 'Войти как владелец (это моё устройство)', own_ok: 'Вы вошли как владелец — на этом устройстве открываются «Склад» и другие страницы.',
+      inv_t: 'Вход продавца без пароля (ссылка и QR)',
+      inv_h: 'Один раз войдите аккаунтом продавца (только просмотр) — программа сделает ссылку и QR. Продавец сканирует QR камерой телефона, и страница открывается без пароля.',
+      inv_btn: 'Сделать ссылку и QR', inv_title: 'Ссылка для продавца', inv_go: 'Сделать', inv_back: 'Назад', inv_pg: 'Какая страница откроется',
+      inv_lead: 'Логин и пароль аккаунта продавца в iBox <b>только с просмотром</b> (один раз). Пароль не сохраняется и не попадает в ссылку.',
+      inv_login: 'Логин продавца', inv_pass: 'Пароль продавца',
+      inv_warn: 'Ссылка — это вход: любой, у кого она есть, без пароля видит остатки и цены продажи (изменить ничего не может). Отправляйте только своему продавцу. Если продавец ушёл или ссылка попала к другим — нажмите «Удалить» в «Выданных ссылках».',
+      inv_e_ro: 'Этот аккаунт может вносить изменения в iBox — для ссылки нужен аккаунт только с просмотром. Создайте продавцу в iBox отдельного пользователя с ролью только «Просмотр».',
+      inv_list: 'Выданные ссылки', inv_none: 'Ссылок пока нет.', inv_show: 'QR', inv_del: 'Удалить',
+      inv_deleted: 'Ссылка удалена — по ней больше не войти.',
+      inv_scan: 'Продавец сканирует камерой телефона → страница открывается без пароля → «Скачать» устанавливает программу на телефон.',
+      inv_ios: '<b>iPhone:</b> при первом открытии с иконки на экране может понадобиться вход — тогда нажать «Войти по ссылке продавца» и вставить эту ссылку. Поэтому отправьте ссылку и в Telegram.',
+      lnk_in: 'Войти по ссылке продавца (без пароля)', lnk_ph: 'Вставьте ссылку сюда', lnk_go: 'Войти по ссылке',
+      lnk_bad: 'Это не ссылка продавца или она скопирована не полностью.', lnk_ok: 'Вы вошли по ссылке — пароль не нужен.',
       app_door: 'Двери', e_title_door: 'Двери', pr_title_door: 'Двери',
       e_lead_door: 'Только главный склад: двери и всё для них, каждая категория отдельно — остатки и цены продажи.',
       mw: 'Склад', mw_h: 'На этой странице виден только этот склад.', mw_none: 'Главный склад не найден — выберите склад:',
@@ -1300,7 +1327,7 @@
       <div class="acts dlc"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button></div>`;
   }
   function openDl() {
-    const url = location.href.replace(/#.*$/, '');
+    const url = linkUrl && INAPP ? linkUrl : location.href.replace(/#.*$/, ''); // сатыўшы сілтемеси менен — Chrome-да да кирсин
     const s = `<b class="ishare">${ic('share')}</b>`;
     let body;
     if (STANDALONE) body = `<p>${t('ph_done')}</p>`;
@@ -1410,7 +1437,9 @@
       <div class="fld"><span>${t('dek_link')}</span><small>${t('dek_link_h')}</small>
         <a class="lnkbox" href="dekor.html" target="_blank" rel="noopener">${esc(new URL('dekor.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('all_link')}</span><small>${t('all_link_h')}</small>
-        <a class="lnkbox" href="barliq.html" target="_blank" rel="noopener">${esc(new URL('barliq.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
+        <a class="lnkbox" href="barliq.html" target="_blank" rel="noopener">${esc(new URL('barliq.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="fld"><span>${t('inv_t')}</span><small>${t('inv_h')}</small>
+        <div class="acts"><button type="button" class="btn red" data-act="inv">${ic('phone')}<span>${t('inv_btn')}</span></button></div></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
@@ -1585,6 +1614,39 @@
     saveIb();
     return true;
   }
+  // Сатыўшы сілтемеси: «Склад» бетинде ийеси сатыўшының тек көриў аккаунты менен жасаған сілтеме (…/barliq.html#k=…).
+  // #k= ишинде iBox токени (пароль емес); # кейинги бөлим серверге жиберилмейди. Токен ҳәр жаңалаўда тексериледи (тек көриў).
+  const LINK_RE = /(?:^|[#&?])k=([A-Za-z0-9_-]{8,4000})/;
+  function linkParse(str) {
+    const m = LINK_RE.exec(String(str || ''));
+    if (!m) return null;
+    try {
+      const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+      const host = j.h || DEF_HOST;
+      if (!j || typeof j.t !== 'string' || !/^[\x21-\x7e]{1,2000}$/.test(j.t) || !HOST_RE.test(host)) return null;
+      return { host, token: j.t, filial: j.f === undefined || j.f === null ? '' : j.f };
+    } catch (e) { return null; }
+  }
+  function linkApply(L) {
+    if (!SALE || !L) return false;
+    if (ib.token === L.token) return false;
+    const old = ib.token && !ib.own ? { token: ib.token, host: ib.host } : null;
+    ib = { host: L.host, token: L.token, filial: L.filial, auto: ib.auto !== false, at: 0, link: true };
+    saveIb();
+    if (old) setTimeout(() => api('user/logout', { token: old.token, host: old.host, filial: '' }).catch(() => {}), 0); // бул қурылмадағы алдыңғы кириў
+    return true;
+  }
+  // мәнзилден алып тасланады (тарийхта ҳәм экранда көринбесин); Telegram сыяқлы қосымша ишинде қалады — «Safari / Chrome-да ашыў» сонда да кирсин
+  const linkStrip = () => { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* ескі браузер */ } };
+  let linkNew = false, linkUrl = '';
+  {
+    const L = FRAMED ? null : linkParse(location.hash);
+    if (L) {
+      linkUrl = location.href;
+      linkNew = linkApply(L);
+      if (!SALE || !INAPP) linkStrip();
+    }
+  }
   adoptOwner();
   const ibOn = () => !FRAMED && !!ib.token;
   const ibWas = () => !FRAMED && !ib.token && !!ib.user; // кириў мүддети питкен
@@ -1678,7 +1740,11 @@
       <form id="ibf" class="ibf" autocomplete="on" novalidate>
         <p class="soft">${t('ib_lead')}</p>
         <p class="priv ro">${ic('eye')}<span>${t(SALE ? 'ib_ro_sale' : 'ib_ro')}</span></p>
-        ${SALE ? `<p class="priv ro">${ic('lock')}<span>${t('ro_owner_l')}</span></p>` : ''}
+        ${SALE ? `<p class="priv ro">${ic('lock')}<span>${t('ro_owner_l')}</span></p>
+        <details class="lnkin" ${ib.login ? '' : 'open'}><summary>${t('lnk_in')}</summary>
+          <span class="inp"><input id="ibLink" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('lnk_ph'))}"></span>
+          <p class="ferr" id="lnkErr" hidden></p>
+          <button type="button" class="btn red" data-act="linkgo">${ic('plug')}<span>${t('lnk_go')}</span></button></details>` : ''}
         <label class="fld"><span>${t('ib_login')}</span><span class="inp"><input id="ibLogin" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}" value="${esc(ib.login || '')}"></span></label>
         <label class="fld"><span>${t('ib_pass')}</span><span class="inp"><input id="ibPass" name="password" type="password" autocomplete="current-password"></span></label>
         <details ${host !== DEF_HOST ? 'open' : ''}><summary>${t('ib_host')}: ${esc(host)}</summary>
@@ -1691,6 +1757,8 @@
       `<button type="button" class="btn" data-act="close">${t('close')}</button>
        <button type="submit" form="ibf" class="btn red" id="ibGo">${ic('plug')}<span>${t('ib_enter')}</span></button>`);
     $('#ibf').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+    const li = $('#ibLink');
+    if (li) li.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); linkGo(); } });
     (ib.login ? $('#ibPass') : $('#ibLogin')).focus();
   }
 
@@ -1791,6 +1859,138 @@
       err(ibMsg(e));
       if (btn.isConnected) { btn.disabled = false; btn.lastElementChild.textContent = lbl; }
     }
+  }
+
+  /* ---------- «Склад»: сатыўшыға паролсиз сілтеме ҳәм QR ---------- */
+  // Ийеси сатыўшының тек көриў аккаунты менен бир рет киреди — iBox жаңа токен береди, ол сілтемеге жазылады (пароль жазылмайды).
+  // Берилген сілтемелер усы қурылмада сақланады: «Өшириў» — токен iBox-та жабылады (user/logout), сілтеме енди ислемейди.
+  const INV_PG = ['barliq', 'esik', 'laminat', 'dekor', 'basqa', 'satiw'];
+  const INV_NAME = { barliq: 'app_all', esik: 'app_door', laminat: 'app_lam', dekor: 'app_dek', basqa: 'app_oth', satiw: 'app_sale' };
+  const invList = () => { const v = LS('invites', []); return Array.isArray(v) ? v.filter(x => x && x.token && x.id) : []; };
+  const b64u = str => btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function invUrl(x) {
+    const k = { t: x.token };
+    if (x.host && x.host !== DEF_HOST) k.h = x.host;
+    if (x.filial !== '' && x.filial !== undefined && x.filial !== null) k.f = x.filial;
+    return pageUrl(INV_PG.includes(x.page) ? x.page : 'barliq') + '#k=' + b64u(JSON.stringify(k));
+  }
+  let qrLoad = null;
+  const loadQr = () => qrLoad || (qrLoad = new Promise((ok, no) => {
+    if (window.qrcode) return ok(window.qrcode);
+    const sc = document.createElement('script');
+    sc.src = 'qrcode.js' + (VER ? '?v=' + VER : '');
+    sc.onload = () => (window.qrcode ? ok(window.qrcode) : no(new Error('qrcode')));
+    sc.onerror = () => { qrLoad = null; no(new Error('qrcode')); };
+    document.head.appendChild(sc);
+  }));
+  function qrSvg(qrcode, text) { // ақ фонда қара квадратлар, әтирапында 4 модуль бос орын
+    const q = qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    const n = q.getModuleCount(), m = 4, w = n + m * 2;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    const px = Math.max(260, Math.min(440, w * 4)); // узын сілтемеде QR тығыз — үлкенирек (бир модуль ≈ 4 пиксель)
+    return `<svg class="qrsvg" style="width:${px}px;height:${px}px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  function openInvite(msg) {
+    if (SALE || FRAMED) return;
+    const list = invList();
+    openDlg(t('inv_title'), `
+      <form id="invf" class="ibf" autocomplete="off" novalidate>
+        <p class="soft">${t('inv_lead')}</p>
+        <label class="fld"><span>${t('inv_pg')}</span><select id="invPg" class="chip">${INV_PG.map(p =>
+          `<option value="${p}" ${p === LS('invPg', 'barliq') ? 'selected' : ''}>${esc(t(INV_NAME[p]))}</option>`).join('')}</select></label>
+        <label class="fld"><span>${t('inv_login')}</span><span class="inp"><input id="invLogin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('ib_login_ph'))}"></span></label>
+        <label class="fld"><span>${t('inv_pass')}</span><span class="inp"><input id="invPass" type="password" autocomplete="new-password"></span></label>
+        <p class="ferr" id="invErr" ${msg ? '' : 'hidden'}>${esc(msg || '')}</p>
+        <p class="note">${t('inv_warn')}</p>
+      </form>
+      <div class="fld invl"><span>${t('inv_list')}</span>${list.length ? list.slice().reverse().map(x =>
+        `<div class="invr"><div><b>${esc(x.user || x.login)}</b><small>${esc(t(INV_NAME[x.page] || 'app_all'))} · ${dt(x.at)}</small></div>
+          <button type="button" class="btn" data-invshow="${esc(x.id)}">${t('inv_show')}</button>
+          <button type="button" class="btn ghost-red" data-invdel="${esc(x.id)}">${t('inv_del')}</button></div>`).join('') : `<small>${t('inv_none')}</small>`}</div>`,
+      `<button type="button" class="btn" data-act="close">${t('close')}</button>
+       <button type="submit" form="invf" class="btn red" id="invGo">${ic('phone')}<span>${t('inv_go')}</span></button>`);
+    $('#invf').addEventListener('submit', e => { e.preventDefault(); makeInvite(); });
+    $('#invLogin').focus();
+  }
+  async function makeInvite() {
+    const go = $('#invGo');
+    if (!go || go.disabled) return;
+    const login = $('#invLogin').value.trim(), password = $('#invPass').value.trim(), page = $('#invPg').value;
+    const host = ib.host || DEF_HOST;
+    const err = m => { const el = $('#invErr'); if (el) { el.textContent = m; el.hidden = false; } };
+    if (!login) return $('#invLogin').focus();
+    if (!password) return $('#invPass').focus();
+    SS('invPg', page);
+    go.disabled = true;
+    go.lastElementChild.textContent = t('ib_wait');
+    $('#invErr').hidden = true;
+    try {
+      const qrP = loadQr();
+      let r;
+      try {
+        r = await api('user/login', { host, token: '', filial: '', body: { login, password } });
+      } catch (e) {
+        if ([400, 401, 404, 422].includes(e.status)) e.ib = 'login';
+        throw e;
+      }
+      const token = r && (r.token || (r.data && r.data.token));
+      if (!token || typeof token !== 'string') throw ibErr('login');
+      const inf = await loadInfo({ host, token, filial: '' });
+      if (!roOk(inf.w)) { // жазыў рухсаты бар токен сілтемеге жазылмайды — iBox-та бирден жабамыз
+        api('user/logout', { host, token, filial: '' }).catch(() => {});
+        throw Object.assign(roErr(inf.w), { inv: true });
+      }
+      const fil = inf.filials.find(f => String(f.id) === String(ib.filial)) || inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+      const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), login, user: inf.user || login, page, host, token, filial: fil ? fil.id : '', at: Date.now() };
+      SS('invites', invList().concat(x));
+      await qrP.catch(() => null);
+      showInvite(x.id);
+    } catch (e) {
+      console.warn('iBox', e);
+      err(e && e.inv ? `${t('inv_e_ro')} (${e.info})` : ibMsg(e));
+      if (go.isConnected) { go.disabled = false; go.lastElementChild.textContent = t('inv_go'); }
+    }
+  }
+  async function showInvite(id) {
+    const x = invList().find(v => v.id === id);
+    if (!x) return openInvite();
+    const url = invUrl(x);
+    let qr = '';
+    try { qr = qrSvg(await loadQr(), url); } catch (e) { console.warn('QR', e); }
+    openDlg(t('inv_title'), `
+      <p class="invh"><b>${esc(x.user || x.login)}</b> · ${esc(t(INV_NAME[x.page] || 'app_all'))}</p>
+      <p class="soft">${t('inv_scan')}</p>
+      ${qr}
+      <a class="lnkbox" href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https:\/\//, '').replace(/#k=.*/, '#k=…'))}</a>
+      <div class="acts"><button type="button" class="btn" data-copyurl="${esc(url)}">${ic('copy')}<span>${t('ph_copy')}</span></button>
+      ${navigator.share ? `<button type="button" class="btn" data-shareurl="${esc(url)}">${ic('out')}<span>${t('ph_share')}</span></button>` : ''}</div>
+      <p class="soft">${t('inv_ios')}</p>
+      <p class="note">${t('inv_warn')}</p>`,
+      `<button type="button" class="btn" data-act="inv">${t('inv_back')}</button>
+       <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+  }
+  async function delInvite(id) {
+    const x = invList().find(v => v.id === id);
+    if (x) await api('user/logout', { host: x.host, token: x.token, filial: '' }).catch(() => {}); // токен iBox-та жабылады
+    SS('invites', invList().filter(v => v.id !== id));
+    openInvite();
+    toast(esc(t('inv_deleted')), 'ok', 4000);
+  }
+  // сатыўшы: кириў айнасына сілтемени қойыў (iPhone-да экрандағы программа Safari-ден бөлек сақлайды)
+  function linkGo() {
+    const inp = $('#ibLink');
+    if (!inp) return;
+    const L = linkParse(inp.value.trim());
+    const err = m => { const el = $('#lnkErr'); if (el) { el.textContent = m; el.hidden = false; } };
+    if (!L) { err(t('lnk_bad')); inp.focus(); return; }
+    linkApply(L);
+    dlg.close();
+    render();
+    toast(esc(t('lnk_ok')), 'ok', 5000);
+    sync(false);
   }
 
   function pickFilial() {
@@ -2017,6 +2217,13 @@
       now - lastTry > gap && (!ib.at || now - ib.at > gap || !S.data)) sync(false);
   }
   document.addEventListener('visibilitychange', autoSync);
+  addEventListener('hashchange', () => {
+    const L = FRAMED ? null : linkParse(location.hash);
+    if (!L) return;
+    linkUrl = location.href;
+    if (!SALE || !INAPP) linkStrip();
+    if (linkApply(L)) { if (dlg.open) dlg.close(); render(); toast(esc(t('lnk_ok')), 'ok', 5000); sync(false); }
+  });
   if (SALE) addEventListener('storage', e => { if (e.key === 'sklad.ibox' && !ib.token && adoptOwner()) { render(); sync(false); } });
   addEventListener('online', autoSync);
   setInterval(() => autoSync({ type: 'tick' }), 5000);
@@ -2121,6 +2328,8 @@
       return;
     }
     if (d.shareurl) { navigator.share({ title: document.title, url: d.shareurl }).catch(() => {}); return; }
+    if (d.invshow) { showInvite(d.invshow); return; }
+    if (d.invdel) { delInvite(d.invdel); return; }
     if (d.sec) { setSec(d.sec); render(); scrollTo(0, 0); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
     if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
@@ -2133,6 +2342,8 @@
     switch (d.act) {
       case 'pick': if (fileIn) fileIn.click(); break;
       case 'ownin': ownLogin(); break;
+      case 'inv': openInvite(); break;
+      case 'linkgo': linkGo(); break;
       case 'phone': openPhone(); break;
       case 'inst': doInstall(); break;
       case 'dl': doDl(); break;
@@ -2238,6 +2449,7 @@
     } catch (e) { console.warn('IndexedDB', e); }
     if (S.data && hot) restore(hot.data);
     render();
+    if (linkNew) toast(esc(t('lnk_ok')), 'ok', 5000);
     autoSync();
   })();
 })();
