@@ -3,7 +3,10 @@
      user/login → токен, user/info → филиаллар ҳәм тийкарғы валюта,
      report/profitability → товарлар бойынша сатыў ҳәм пайда (ҳәр склад бөлек),
      report/profit-and-loss/v2 → шығынлар, outlet/client/debtors ҳәм outlet/supplier/creditors → қарызлар,
-     report/days-in-stock/by-product → склад қалдығы.
+     report/days-in-stock/by-product → склад қалдығы,
+     report/profitability/by-employee ҳәм by-outlet → сатыўшылар ҳәм клиентлер бойынша сатыў,
+     dashboard/dashboard/cashbox-stock ҳәм report/by-payment/movement-by-cashbox → касса қалдығы ҳәм кирим-шығымы.
+   Дизим сүзгишлери (filters) iBox сайтындағыдай JSON қатар болып жибериледи.
    Программа iBox-қа ҳеш нәрсе жазбайды: тек кириў (POST user/login), шығыў ҳәм оқыў (GET). */
 (function (root, factory) {
   const m = factory();
@@ -21,6 +24,13 @@
     pnl: 'report/profit-and-loss/v2',
     debtors: 'outlet/client/debtors',
     creditors: 'outlet/supplier/creditors',
+    emp: 'report/profitability/by-employee',
+    empOld: 'report/profitability/employee',
+    cli: 'report/profitability/by-outlet',
+    cliOld: 'report/profitability/outlet',
+    cashBal: 'dashboard/dashboard/cashbox-stock',
+    cashBal2: 'report/by-cashbox/stock',
+    cashMov: 'report/by-payment/movement-by-cashbox',
   };
   const READ = new Set(['user/info', 'user/logout', 'core/directory', ...Object.values(P)]);
 
@@ -171,7 +181,7 @@
   async function profitRows(o, per, wid, old) {
     const filters = { date: { from: per.from, to: per.to } };
     if (wid != null) filters.warehouse_ids = [wid];
-    const res = await api(old ? P.profitOld : P.profit, { ...o, params: { filters } });
+    const res = await api(old ? P.profitOld : P.profit, { ...o, json: { filters } });
     const rows = rowsOf(res);
     if (!rows) throw err('shape', 0, 'profitability: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
     return { rows, totals: res && res.totals };
@@ -285,6 +295,144 @@
     return rows;
   }
 
+  /* ---------- сатыўшылар ҳәм клиентлер бойынша ---------- */
+  async function partyRows(o, per, kind, old) {
+    const path = kind === 'emp' ? (old ? P.empOld : P.emp) : (old ? P.cliOld : P.cli);
+    const res = await api(path, { ...o, json: { filters: { date: { from: per.from, to: per.to } } } });
+    const rows = rowsOf(res);
+    if (!rows) throw err('shape', 0, path + ': ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+    return rows;
+  }
+  function partyList(rows) {
+    const out = [];
+    for (const r of rows || []) {
+      if (!r || typeof r !== 'object') continue;
+      const rev = num(r.net_sale), cost = num(r.net_cost);
+      let profit = num(r.profit);
+      if (profit === null && rev !== null && cost !== null) profit = rev - cost;
+      if (!rev && !profit) continue;
+      const x = { id: r.id ?? null, name: str(r.name ?? r.counter_party_name ?? r.outlet_name ?? r.employee_name), rev: rev || 0, cost: cost || 0, profit: profit || 0, qty: num(r.quantity) || 0 };
+      const cat = str(r.category_name ?? r.outlet_category_name);
+      if (cat) x.cat = cat;
+      out.push(x);
+    }
+    return out;
+  }
+
+  /* ---------- касса ---------- */
+  // ҳәзирги қалдық: [{id, name, total: [{total, currency_code}]}]
+  function boxBalances(res, cur) {
+    const rows = rowsOf(res);
+    if (!rows) throw err('shape', 0, 'cashbox-stock: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+    const cs = Array.isArray(res && res.currencies) ? res.currencies : [];
+    return rows.filter(r => r && typeof r === 'object').map(r => {
+      let bal = {};
+      const v = r.total ?? r.balances ?? r.balance;
+      if (v !== undefined && v !== null) bal = balances(v, cur);
+      else for (const c of cs) { const code = curOf(c) || str(c && c.code); const n = num(r[c && c.code] ?? r[c && c.id] ?? r['currency_' + (c && c.id)]); if (n) bal[code || cur] = (bal[code || cur] || 0) + n; }
+      return { id: r.id ?? r.cashbox_id ?? null, name: str(r.name ?? r.cashbox_name), bal };
+    });
+  }
+  // дәўир ишиндеги кирим-шығым (бетлерге бөлинген операциялар дизими)
+  async function cashMoves(o, per, cur) {
+    const filters = { date: { from: per.from, to: per.to } };
+    const boxes = new Map(), dirs = new Map();
+    const MAXP = 40;
+    let n = 0, partial = false;
+    for (let pg = 1; pg <= MAXP; pg++) {
+      const res = await api(P.cashMov, { ...o, params: { per_page: 100, page: pg }, json: { filters } });
+      const rows = rowsOf(res);
+      if (!rows) throw err('shape', 0, 'movement-by-cashbox: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+      for (const r of rows) {
+        if (!r || typeof r !== 'object') continue;
+        const c = curOf(r.currency_code ?? r.currency) || cur;
+        const inc = num(r.income) || 0, out = num(r.outcome) || 0;
+        if (!inc && !out) continue;
+        n++;
+        const bk = str(r.cashbox_name), dk = str(r.cash_flow_direction_name ?? r.source ?? r.type);
+        const b = boxes.get(bk) || { name: bk, inc: {}, out: {}, n: 0 };
+        const d = dirs.get(dk) || { name: dk, inc: {}, out: {}, n: 0 };
+        for (const x of [b, d]) { if (inc) x.inc[c] = (x.inc[c] || 0) + inc; if (out) x.out[c] = (x.out[c] || 0) + Math.abs(out); x.n++; }
+        boxes.set(bk, b); dirs.set(dk, d);
+      }
+      const last = res && !Array.isArray(res) ? +res.last_page || (res.total && res.per_page ? Math.ceil(res.total / res.per_page) : 0) : 0;
+      if (!rows.length || !(last > pg)) break;
+      if (pg === MAXP) partial = true;
+    }
+    return { boxes: [...boxes.values()], dirs: [...dirs.values()], n, partial };
+  }
+  async function cashbox(o, per, cur) {
+    let bal = null, mov = null, e1 = null;
+    try { bal = boxBalances(await api(P.cashBal, o), cur); } catch (e) {
+      if (e.ib === 'auth') throw e;
+      try { bal = boxBalances(await api(P.cashBal2, { ...o, json: { filters: {} } }), cur); } catch (e2) { if (e2.ib === 'auth') throw e2; e1 = e; console.warn('iBox касса қалдығы', e, e2); }
+    }
+    try { mov = await cashMoves(o, per, cur); } catch (e) { if (e.ib === 'auth') throw e; e1 = e1 || e; console.warn('iBox касса кирим-шығымы', e); }
+    if (!bal && !mov) throw e1 || err('shape', 0, 'cashbox');
+    // қалдық ҳәм қозғалыс бир кесте: касса аты бойынша
+    const map = new Map();
+    const get = (name, id) => { const k = name.toLowerCase(); let x = map.get(k); if (!x) map.set(k, x = { id: id ?? null, name, bal: null, inc: {}, out: {}, n: 0 }); return x; };
+    for (const b of bal || []) { const x = get(b.name, b.id); x.bal = b.bal; }
+    for (const m of (mov && mov.boxes) || []) { const x = get(m.name); x.inc = m.inc; x.out = m.out; x.n = m.n; }
+    return { boxes: [...map.values()], dirs: mov ? mov.dirs : [], hasBal: !!bal, hasMov: !!mov, partial: !!(mov && mov.partial), n: mov ? mov.n : 0 };
+  }
+
+  /* ---------- күнлер (ямаса айлар) бойынша түсим ҳәм пайда ---------- */
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function buckets(per) {
+    const a = new Date(per.from), b = new Date(per.to);
+    const start = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    const end = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+    const days = Math.round((end - start) / 864e5) + 1;
+    const out = [];
+    if (days <= 62) {
+      for (let i = 0; i < days; i++) { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); out.push({ key: ymd(d), from: d, to: d }); }
+      return { unit: 'd', list: out };
+    }
+    let m = new Date(start.getFullYear(), start.getMonth(), 1);
+    while (m <= end && out.length < 36) {
+      const f = m < start ? start : m;
+      const lastDay = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+      out.push({ key: ymd(m).slice(0, 7), from: f, to: lastDay > end ? end : lastDay });
+      m = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+    }
+    return { unit: 'm', list: out };
+  }
+  async function pool(n, items, fn) {
+    let i = 0;
+    const run = async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } };
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, run));
+  }
+  // cache: {ключ: {at, rev, cost, profit}} — бурынғы күнлер қайта сораўсыз алынады
+  async function fetchDaily(o, per, opts = {}) {
+    const cur = opts.cur || 'UZS', old = opts.oldProfit === true, cache = opts.cache || {};
+    const now = opts.now || Date.now();
+    const B = buckets(per);
+    const today = new Date(now); const y0 = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const rows = B.list.map(b => ({ key: b.key, from: ymd(b.from), to: ymd(b.to), rev: 0, cost: 0, profit: 0, future: b.from > today }));
+    let fail = null;
+    await pool(4, B.list, async (b, k) => {
+      const r = rows[k];
+      if (r.future) return;
+      const ck = (old ? 'o|' : '') + r.from + '|' + r.to;
+      const c = cache[ck];
+      // кеше ҳәм бүгин ҳәр сапары жаңадан; бурынғылар — 12 саат сақланады
+      if (c && b.to < y0 && now - c.at < 12 * 3600e3) { r.rev = c.rev; r.cost = c.cost; r.profit = c.profit; return; }
+      const f = new Date(b.from.getFullYear(), b.from.getMonth(), b.from.getDate(), 0, 0, 0, 0);
+      const t = new Date(b.to.getFullYear(), b.to.getMonth(), b.to.getDate(), 23, 59, 59, 999);
+      try {
+        const ls = salesLines((await profitRows(o, { from: f.toISOString(), to: t.toISOString() }, null, old)).rows, cur).lines;
+        for (const l of ls) { r.rev += l.rev; r.cost += l.cost; r.profit += l.profit; }
+        cache[ck] = { at: now, rev: r.rev, cost: r.cost, profit: r.profit };
+      } catch (e) { if (e.ib === 'auth') throw e; fail = fail || e; r.miss = true; }
+    });
+    if (fail && rows.every(r => r.miss || r.future)) throw fail;
+    // ескилерин тазалаў
+    const keys = Object.keys(cache);
+    if (keys.length > 500) keys.sort((a, b) => cache[a].at - cache[b].at).slice(0, keys.length - 500).forEach(k => delete cache[k]);
+    return { kind: 'day', store: '', period: per.label, cur, unit: B.unit, days: rows.map(({ future, ...r }) => r).filter((r, i) => !rows[i].future), miss: rows.some(r => r.miss) };
+  }
+
   /* ---------- барлығын алыў ---------- */
   // o: {host, token, filial}; per: range(); cur: тийкарғы валюта; whs: складлар; step(name) — ҳәр қадамда
   async function fetchAll(o, per, opts = {}) {
@@ -371,6 +519,19 @@
       }
     } catch (e) { soft('stock', e); }
 
+    // 5) сатыўшылар ҳәм клиентлер (барлық магазинлер бойынша)
+    for (const kind of ['emp', 'cli']) {
+      step(kind);
+      try {
+        const list = partyList(await partyRows(o, per, kind, old));
+        if (list.length) out.push({ kind, store: '', period, cur, list });
+      } catch (e) { soft(kind, e); }
+    }
+
+    // 6) касса
+    step('cash');
+    try { out.push(Object.assign({ kind: 'cash', store: '', period, cur, at: Date.now() }, await cashbox(o, per, cur))); } catch (e) { soft('cash', e); }
+
     return { files: out, warn };
   }
 
@@ -408,9 +569,20 @@
       });
     } else if (x.kind === 'stock') {
       out.items = x.items.map((it, i) => Object.assign({ k: i + '|' + it.name }, it));
+    } else if (x.kind === 'emp' || x.kind === 'cli') {
+      out.list = (x.list || []).map(p => ({ id: p.id, name: p.name || '', cat: p.cat || '', qty: p.qty || 0, rev: M(p.rev, c), cost: M(p.cost, c), profit: M(p.profit, c) }));
+    } else if (x.kind === 'cash') {
+      out.at = x.at || 0;
+      out.hasBal = !!x.hasBal; out.hasMov = !!x.hasMov; out.partial = !!x.partial; out.n = x.n || 0;
+      out.boxes = (x.boxes || []).map(b => ({ name: b.name || '', bal: b.bal ? Object.assign({}, b.bal) : null, inc: Object.assign({}, b.inc), out: Object.assign({}, b.out), n: b.n || 0 }));
+      out.dirs = (x.dirs || []).map(d => ({ name: d.name || '', inc: Object.assign({}, d.inc), out: Object.assign({}, d.out), n: d.n || 0 }));
+    } else if (x.kind === 'day') {
+      out.unit = x.unit === 'm' ? 'm' : 'd';
+      out.miss = !!x.miss;
+      out.days = (x.days || []).map(d => ({ key: d.key, from: d.from, to: d.to, rev: M(d.rev, c), cost: M(d.cost, c), profit: M(d.profit, c), miss: !!d.miss }));
     } else throw Object.assign(new Error('iBox file'), { code: 'format' });
     return out;
   }
 
-  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, balances, stockItems, addParams } };
+  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, balances, stockItems, addParams, partyList, boxBalances, buckets } };
 });

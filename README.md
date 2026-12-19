@@ -87,6 +87,11 @@ Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasınd
 - `report/profit-and-loss/v2` — shıǵınlar, basqa kirisler hám taza payda
 - `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları
 - `report/days-in-stock/by-product` — skladtaǵı qaldıq
+- `report/profitability/by-employee`, `report/profitability/by-outlet` — hár satıwshı hám hár klient boyınsha túsim hám payda («Сатыўшылар», «Клиентлер» betleri)
+- `report/profitability` hár kún (jıl tańlansa — hár ay) ushın bólek — «Күнлер» betindegi diagramma hám keste; ótken kúnler qurılmada 12 saat saqlanadı, qayta jańalaǵanda tek keshe hám búgin soraladı
+- `dashboard/dashboard/cashbox-stock` hám `report/by-payment/movement-by-cashbox` — hár kassadaǵı házirgi qaldıq hám dáwir ishindegi kirim-shıǵım («Касса» beti)
+
+Bul tórt bet tek iBox'tan alınadı hám barlıq magazinler boyınsha kórsetiledi. Dizim súzgishleri (`filters`) iBox saytınıń ózindegidey JSON qatar bolıp jiberiledi.
 
 Dáwir tańlanadı (búgin, keshe, usı ay, ótken ay, usı jıl yamasa óz dáwiriń); maǵlıwmat 15 minut sayın ózi jańalanadı. Bir bólimdi alıw múmkin bolmasa (ruqsat joq, t.b.), eskertiw shıǵadı hám sol bólimdi Excel arqalı salıwǵa boladı.
 
