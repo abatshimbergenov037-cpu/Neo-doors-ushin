@@ -351,20 +351,22 @@
   const DOORS = LAM ? ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'] : ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
   // өз алдына фирмалар (аты, бренди, категориясы ямаса топары бойынша; есиклери ДВЕРИ МЕЖ-КОМ ишинде):
   //  «Портика» — «Портика» / «Portika»; «Мардан Эмаль» — Мардан Дорс-тың эмаль есиклери («Мардан» / «Mardon» ҳәм «эмаль» / «змаль» /
-  //  «замаль» / «emal») ҳәм 308 модели («Мардан 308»); 66 ҳәм 64 моделлери («66», «64», «66.64») — Мардан Дорс-та қалады
+  //  «замаль» / «emal») ҳәм моделлери: 308, «3 көз», «Астана», «Сафура»; 66 ҳәм 64 моделлери («66», «64», «66.64») — Мардан Дорс-та қалады
   const PORT = 'Портика', EMAL = 'Мардан Эмаль';
   const reAny = (...xs) => new RegExp(xs.concat(xs.map(P.fold)).join('|'));
   const PORT_RE = reAny('портик', 'portik', 'portic');
   const MARD_RE = reAny('мард[ао]н', 'mard[ao]n');
   const EMAL_RE = new RegExp(`(?:^|[^а-яёa-z])(?:[эез]мал|замал|${['emal', 'zmal', 'zamal', 'enamel'].concat(['emal', 'zmal', 'zamal'].map(P.fold)).join('|')})`);
   const M308_RE = /(?:^|[^\d.,])308(?!\d|[.,]\d)/; // модель 308 (3080, 1308 емес)
+  // моделлер «3 көз» («3 коз», «3көз», «3-коз», «3 кўз», «3 ko'z», «3 глаз»; «13 коз», «2 коз» емес), «Астана», «Сафура»
+  const EMOD_RE = new RegExp(["(?:^|[^\\d.,])3\\s*-?\\s*(?:к[оөўу]з|ko['‘’ʻ`]?z|глаз)", 'астан', 'сафур', 'astan', 'safur', P.fold('astan'), P.fold('safur')].join('|'));
   const M6664_RE = /(?:^|[^\d.,])6[46](?:[.,]6[46])?(?!\d|[.,]\d)/; // 66 ҳәм 64 моделлери (660, 1664 емес) — эмаль болса да Мардан Дорс
   const lowF = x => P.fold(x) + ' | ' + String(x).toLowerCase();
   const ptCache = new Map();
   function specFirm(it) { // '' — өз алдына фирма емес
     const pk = [it.name, it.brand, it.cat, it.group].filter(Boolean).join(' | ');
     let w = ptCache.get(pk);
-    if (w === undefined) { const f = lowF(pk); w = PORT_RE.test(f) ? PORT : MARD_RE.test(f) && (EMAL_RE.test(f) || M308_RE.test(f)) && !M6664_RE.test(f) ? EMAL : ''; ptCache.set(pk, w); }
+    if (w === undefined) { const f = lowF(pk); w = PORT_RE.test(f) ? PORT : MARD_RE.test(f) && (EMAL_RE.test(f) || M308_RE.test(f) || EMOD_RE.test(f)) && !M6664_RE.test(f) ? EMAL : ''; ptCache.set(pk, w); }
     return w;
   }
   // Алдын бөлшеклер тексериледи («КОРОБКА МЕЖ-КОМ» — коробка), кейин есиклер. Атлар P.fold арқалы киши ҳәриплерге келтириледи.
