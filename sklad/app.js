@@ -9,8 +9,10 @@
   const MODE = document.documentElement.dataset.mode || '';
   // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
   const LAM = MODE === 'lam';
-  const DOOR = MODE === 'door' || LAM; // бөлек категориялар бети: «Есиклер» ямаса «Ламинат»
-  const SFX = LAM ? 'lam' : 'door', PSUF = LAM ? '.lam' : ''; // текстлер ҳәм сақлаў гилтлери
+  // basqa.html: сондай бет, «Есиклер» ҳәм «Ламинат» бетлеринде жоқ ҳәмме товарлар (бамбук панель ҳ.т.б.), iBox категориясы бойынша
+  const OTH = MODE === 'oth';
+  const DOOR = MODE === 'door' || LAM || OTH; // бөлек категориялар бети: «Есиклер», «Ламинат» ямаса «Басқа товарлар»
+  const SFX = LAM ? 'lam' : OTH ? 'oth' : 'door', PSUF = LAM ? '.lam' : OTH ? '.oth' : ''; // текстлер ҳәм сақлаў гилтлери
   const SALE = MODE === 'sale' || DOOR;
   const NS = SALE ? 'satiw.' : 'sklad.';
   const $ = (s, el = document) => el.querySelector(s);
@@ -134,6 +136,11 @@
       e_lead_lam: 'Тек главный склад: ламинат, подложка ҳәм плинтус, ҳәр бири бөлек — саны ҳәм сатыў баҳасы.',
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      app_oth: 'Басқа товарлар', e_title_oth: 'Басқа товарлар', pr_title_oth: 'Басқа товарлар',
+      e_lead_oth: 'Тек главный склад: бамбук панель ҳәм «Есиклер», «Ламинат» бетлеринде жоқ басқа товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
+      oth_link: '«Басқа товарлар» бети', ph_oth: '«Басқа товарлар» бети',
+      oth_link_h: 'Тек главный склад: бамбук панель ҳәм «Есиклер», «Ламинат» бетлеринде жоқ басқа ҳәмме товарлар — iBox категориясы бойынша бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      oth_none: 'Главный складта есик ҳәм ламинаттан басқа товар табылмады.', oth_nocat: 'Категориясыз',
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
       lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
@@ -264,6 +271,11 @@
       e_lead_lam: 'Только главный склад: ламинат, подложка и плинтус, каждое отдельно — остатки и цены продажи.',
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
+      app_oth: 'Прочие товары', e_title_oth: 'Прочие товары', pr_title_oth: 'Прочие товары',
+      e_lead_oth: 'Только главный склад: бамбуковые панели и другие товары, которых нет на страницах «Двери» и «Ламинат», каждая категория отдельно — остатки и цены продажи.',
+      oth_link: 'Страница «Прочие товары»', ph_oth: 'Страница «Прочие товары»',
+      oth_link_h: 'Только главный склад: бамбуковые панели и все остальные товары, которых нет на страницах «Двери» и «Ламинат» — по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
+      oth_none: 'На главном складе нет товаров, кроме дверей и ламината.', oth_nocat: 'Без категории',
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
       lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
@@ -348,7 +360,8 @@
   const whMode = () => !!(S.data && S.data.whs && S.data.whs.length);
 
   /* ---------- есиклер (esik.html): тек усы категориялар, ҳәр бири бөлек ---------- */
-  const DOORS = LAM ? ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'] : ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
+  // «Басқа товарлар»: категориялар iBox-тан алынады (othBuild)
+  let DOORS = LAM ? ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'] : OTH ? [] : ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
   // өз алдына фирмалар (аты, бренди, категориясы ямаса топары бойынша; есиклери ДВЕРИ МЕЖ-КОМ ишинде):
   //  «Портика» — «Портика» / «Portika»; «Мардан Эмаль» — Мардан Дорс-тың эмаль есиклери («Мардан» / «Mardon» ҳәм «эмаль» / «змаль» /
   //  «замаль» / «emal») ҳәм моделлери: 308, «3 көз», «Астана», «Сафура»; 66 ҳәм 64 моделлери («66», «64», «66.64») — Мардан Дорс-та қалады
@@ -371,37 +384,79 @@
   }
   // Алдын бөлшеклер тексериледи («КОРОБКА МЕЖ-КОМ» — коробка), кейин есиклер. Атлар P.fold арқалы киши ҳәриплерге келтириледи.
   // «Ламинат»: алдын плинтус ҳәм подложка («ПЛИНТУС ДЛЯ ЛАМИНАТА» — плинтус); «ламинированный» — ламинат емес
-  const DOOR_RE = LAM ? [[2, /плинт|plint/], [1, /подл[оа]ж|пал[оа]ш|podlo[jzg]/], [0, /ламинат|laminat/]] : [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
+  const RE_LAM = [[2, /плинт|plint/], [1, /подл[оа]ж|пал[оа]ш|podlo[jzg]/], [0, /ламинат|laminat/]];
+  const RE_ESIK = [[2, /зам(ок|к)/], [3, /петл/], [4, /короб/], [5, /нали[чш]н/], [6, /планк/], [7, /[дт][оа]бор/],
     [8, /(^|[^а-я])пен[аыу]?([^а-я]|$)/], [0, /наруж|входн/], [1, /меж/]];
-  const dgCache = new Map(), proCache = new Map();
-  function dgOf(it) {
-    const key = (it.cat || '') + '\u0001' + (it.group || '');
-    let v = dgCache.get(key);
+  const catCache = new Map(), proCache = new Map();
+  function catHit(it, re, tag) { // категория, болмаса топар
+    const key = tag + (it.cat || '') + '\u0001' + (it.group || '');
+    let v = catCache.get(key);
     if (v === undefined) {
       v = -1;
-      for (const x of [it.cat, it.group]) { // категория, болмаса топар
+      for (const x of [it.cat, it.group]) {
         const raw = x == null ? '' : String(x);
         const f = raw.trim() && P.fold(raw) + ' | ' + raw.toLowerCase(); // латын ҳәриплери менен жазылса да
-        const hit = f && DOOR_RE.find(([, re]) => re.test(f));
+        const hit = f && re.find(([, r]) => r.test(f));
         if (hit) { v = hit[0]; break; }
       }
-      dgCache.set(key, v);
+      catCache.set(key, v);
     }
-    // «Есиклер»: «Портика» (ямаса «Мардан Эмаль») категориясы — аты бойынша коробка, наличник, ...; болмаса ДВЕРИ МЕЖ-КОМ
-    if (!LAM && v < 0 && specFirm(it)) {
+    return v;
+  }
+  // «Есиклер» бетиндеги категориясы (−1 — бул бетте жоқ)
+  function esikDg(it) {
+    const v = catHit(it, RE_ESIK, 'e');
+    // «Портика» (ямаса «Мардан Эмаль») категориясы — аты бойынша коробка, наличник, ...; болмаса ДВЕРИ МЕЖ-КОМ
+    if (v < 0 && specFirm(it)) {
       const raw = String(it.name || ''), f = raw && P.fold(raw) + ' | ' + raw.toLowerCase();
       if (!f || /двер|dver|полотн/.test(f)) return 1; // есик — ДВЕРИ МЕЖ-КОМ («Дверь Портика ... под замок» де)
-      const hit = DOOR_RE.find(([, re]) => re.test(f));
+      const hit = RE_ESIK.find(([, re]) => re.test(f));
       return hit ? hit[0] : 1;
     }
-    // «Ламинат»: PRO26+ категориясы басқаша жазылса да, атынан ламинат деп танылады
-    if (v < 0 && LAM && it.name) {
+    return v;
+  }
+  // «Ламинат» бетиндеги категориясы; PRO26+ категориясы басқаша жазылса да, атынан ламинат деп танылады
+  function lamDg(it) {
+    const v = catHit(it, RE_LAM, 'l');
+    if (v < 0 && it.name) {
       let w = proCache.get(it.name);
       if (w === undefined) { const raw = String(it.name); w = LB_RE[3].test(P.fold(raw) + ' | ' + raw.toLowerCase()) ? 0 : -1; proCache.set(it.name, w); }
       return w;
     }
     return v;
   }
+  // «Басқа товарлар»: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ товарлар — iBox категориясы (болмаса топары) бойынша; главный складта
+  // бар категориялар ғана; бамбук панель — биринши, кейин әлипбе бойынша, «Категориясыз» — ақырында. Таңланған категория аты бойынша сақланады.
+  let OTH_KEYS = [], othIdx = new Map(), othC = new WeakMap(), othFor = null, othWh = null;
+  const BAMB_RE = reAny('бамбук', 'bambuk', 'bamboo');
+  const othRaw = it => String(it.cat || '').trim() || String(it.group || '').trim();
+  const othKey = it => P.fold(othRaw(it)).replace(/\s+/g, ' '); // «КЛЕЙ» ҳәм «Клей» — бир категория
+  const othOut = it => esikDg(it) >= 0 || lamDg(it) >= 0; // «Есиклер» ямаса «Ламинат» бетинде бар
+  function othDg(it) {
+    let v = othC.get(it);
+    if (v === undefined) { const i = othOut(it) ? undefined : othIdx.get(othKey(it)); v = i === undefined ? -1 : i; othC.set(it, v); }
+    return v;
+  }
+  function othBuild() {
+    if (!S.data || (othFor === S.data && othWh === S.wh)) return;
+    othFor = S.data; othWh = S.wh;
+    const names = new Map(); // гилт → iBox-та жазылған атлары (көп ушырасқаны түймеде көринеди)
+    for (const it of S.data.items) {
+      if (!whOk(it) || othOut(it)) continue;
+      const k = othKey(it), raw = othRaw(it);
+      if (!names.has(k)) names.set(k, new Map());
+      const m = names.get(k); m.set(raw, (m.get(raw) || 0) + 1);
+    }
+    const label = new Map([...names].map(([k, m]) => [k, [...m].sort((x, y) => y[1] - x[1])[0][0]]));
+    const rank = k => (k && BAMB_RE.test(lowF(k)) ? 0 : k ? 1 : 2);
+    OTH_KEYS = [...names.keys()].sort((x, y) => rank(x) - rank(y) || coll.compare(label.get(x), label.get(y)));
+    DOORS = OTH_KEYS.map(k => label.get(k) || t('oth_nocat'));
+    othIdx = new Map(OTH_KEYS.map((k, i) => [k, i]));
+    othC = new WeakMap();
+    const want = LS('dgk' + PSUF, null), i = want === null ? -1 : OTH_KEYS.indexOf(want);
+    S.dg = i >= 0 ? String(i) : '';
+  }
+  const dgOf = it => (LAM ? lamDg(it) : OTH ? othDg(it) : esikDg(it));
   /* ---------- «Ламинат»: ЛАМИНАТ ишинде фирма ҳәм өлшем (қалыңлығы × класы, фаскалысы бөлек) ---------- */
   const LBS = ['Kronostar', 'Egger', 'Eurohome', 'PRO26+'];
   // латын ҳәм кирилл ҳәриплери араласып жазылса да табылыўы ушын P.fold түри де қосылады
@@ -434,7 +489,7 @@
   /* ---------- фирма ҳәм өлшем түймелери: «Ламинат» — ЛАМИНАТ ишинде; «Есиклер» — фирма: ДВЕРИ НАРУЖНЫЕ, ДВЕРИ МЕЖ-КОМ,
      КОРОБКА, НАЛИЧНИК ишинде, өлшем: тек ДВЕРИ НАРУЖНЫЕ ҳәм ДВЕРИ МЕЖ-КОМ ишинде ---------- */
   const SUB_DG = LAM ? ['0'] : ['0', '1', '4', '5'];
-  const subOn = () => DOOR && SUB_DG.includes(S.dg);
+  const subOn = () => DOOR && (OTH ? S.dg !== '' : SUB_DG.includes(S.dg));
   // есиктиң ени (см) атынан: «2000×800», «200х80», «860*2050», «2000/800», «80», «800мм», «70 см». Табылмаса — ''.
   const dwCache = new Map();
   const DW_U = '(?:\\s*(мм|mm|см|cm|sm))?';
@@ -490,8 +545,8 @@
   }
   // фирма: «Ламинат» — атынан (Kronostar, Egger, Eurohome, PRO26+), «Есиклер» — iBox-тағы «Бренд»; жоқ болса — «Басқа фирма»
   const OTHER_B = LAM ? String(LBS.length) : '-';
-  const bOf = it => (LAM ? String(lamOf(it).b) : specFirm(it) || String(it.brand || '').trim() || OTHER_B); // «Портика», «Мардан Эмаль» — өз алдына
-  const sOf = it => (LAM ? lamOf(it).s : dgOf(it) === 0 || dgOf(it) === 1 ? doorFull(it) : '') || '-'; // «Есиклер»: тек есиклерде
+  const bOf = it => (LAM ? String(lamOf(it).b) : (!OTH && specFirm(it)) || String(it.brand || '').trim() || OTHER_B); // «Портика», «Мардан Эмаль» — өз алдына
+  const sOf = it => (LAM ? lamOf(it).s : !OTH && (dgOf(it) === 0 || dgOf(it) === 1) ? doorFull(it) : '') || '-'; // «Есиклер»: тек есиклерде
   const subOk = it => !subOn() || ((S.lb === '' || bOf(it) === S.lb) && (S.ls === '' || sOf(it) === S.ls));
   // фирмалар тәртиби: «Ламинат» — Kronostar, Egger, Eurohome, PRO26+ (ҳәмме ўақыт); «Есиклер» — әлипбе бойынша; «Басқа фирма» ақырында
   // «Мардан Эмаль» — Мардан Дорс-тың қасында
@@ -557,6 +612,7 @@
         if (k) { S.dg = k; break; }
       }
       if (S.dg === '') S.dg = '0';
+      if (OTH && OTH_KEYS[+S.dg] !== undefined) SS('dgk' + PSUF, OTH_KEYS[+S.dg]);
     }
     if (!subOn()) return;
     const inDg = it => String(dgOf(it)) === S.dg;
@@ -577,12 +633,14 @@
   function setBase() {
     if (DOOR) S.wh = mainWh();
     if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
+    if (OTH) othBuild();
     subPick();
     S.base = whMode() || DOOR ? S.data.items.filter(inScope) : S.data.items;
   }
   function setDg(g) {
     S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
     SS('dg' + PSUF, S.dg);
+    if (OTH) SS('dgk' + PSUF, S.dg === '' ? null : OTH_KEYS[+S.dg]);
     if (DOOR) { S.lb = S.ls = ''; SS('lb' + PSUF, ''); SS('ls' + PSUF, ''); }
     setBase();
   }
@@ -967,6 +1025,7 @@
     S.shown = 0;
     list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
     if (!S.view.length) {
+      if (OTH && !S.data.items.some(it => dgOf(it) >= 0)) { $('#rows').innerHTML = `<div class="none">${esc(t('oth_none'))}</div>`; return; }
       if (DOOR && !S.data.items.some(it => dgOf(it) >= 0)) { // категория атлары басқаша болса — не бар екенин көрсетемиз
         const have = [...new Set(S.data.items.map(it => it.cat || it.group).filter(Boolean))].sort(coll.compare);
         $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: DOORS.join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
@@ -1085,8 +1144,8 @@
   // Telegram, Instagram ҳ.т.б. ишиндеги браузерден программаны орнатыўға болмайды — Chrome / Safari-де ашыў керек
   const INAPP = /Telegram/i.test(UA) ? 'Telegram' : /Instagram/.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(UA) ? 'Facebook'
     : (ANDROID && /; wv\)/.test(UA)) || (IOS && !/Safari\//.test(UA)) ? '-' : '';
-  // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер»
-  const PAGE = LAM ? 'laminat' : DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
+  // бетлер: sklad — ийеси, satiw — «Баҳалар», esik — «Есиклер», laminat — «Ламинат», basqa — «Басқа товарлар»
+  const PAGE = LAM ? 'laminat' : OTH ? 'basqa' : DOOR ? 'esik' : SALE ? 'satiw' : 'sklad';
   const pageUrl = pg => LIVE + (pg === 'sklad' ? '' : pg + '.html');
   function qrBlock(pg, title) {
     const url = pageUrl(pg);
@@ -1132,7 +1191,7 @@
         <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>`;
     } else body = `<ul class="phs"><li>${t('dl_and')}</li><li>${t('dl_ios', { s })}</li></ul>`;
     if (!STANDALONE) body += `<p class="soft">${t('dl_after', { a: esc(t('app')) })}${IOS ? ' ' + t('dl_ios_login') : ''}</p>`;
-    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam'));
+    if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('basqa', t('ph_oth'));
     openDlg(t('dl_title'), body,
       `${installEvt ? `<button type="button" class="btn red" data-act="inst">${ic('dl')}<span>${t('dl_btn')}</span></button>` : ''}
        <button type="button" class="btn ${installEvt ? '' : 'red'}" data-act="close">${t('close')}</button>`);
@@ -1142,7 +1201,7 @@
     openDlg(t('ph_title'), `<p class="soft">${t('ph_scan')}</p>${qrBlock(PAGE)}
       <p class="soft">${t('ph_then')}</p>
       <ul class="phs"><li>${t('ph_android')}</li><li>${t('ph_ios')}</li></ul>
-      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) : ''}`,
+      ${!SALE ? qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('basqa', t('ph_oth')) : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
   }
   function doInstall() {
@@ -1217,7 +1276,9 @@
       <div class="fld"><span>${t('door_link')}</span><small>${t('door_link_h')}</small>
         <a class="lnkbox" href="esik.html" target="_blank" rel="noopener">${esc(new URL('esik.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('lam_link')}</span><small>${t('lam_link_h')}</small>
-        <a class="lnkbox" href="laminat.html" target="_blank" rel="noopener">${esc(new URL('laminat.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
+        <a class="lnkbox" href="laminat.html" target="_blank" rel="noopener">${esc(new URL('laminat.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="fld"><span>${t('oth_link')}</span><small>${t('oth_link_h')}</small>
+        <a class="lnkbox" href="basqa.html" target="_blank" rel="noopener">${esc(new URL('basqa.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
