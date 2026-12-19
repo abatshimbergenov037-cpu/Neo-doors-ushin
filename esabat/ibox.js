@@ -441,6 +441,13 @@
   // қатардан майдан: «outlet.name» тегис ямаса {outlet:{name}} ишки болыўы мүмкин
   const fld = (r, k) => (r[k] !== undefined ? r[k] : k.split('.').reduce((a, x) => (a && typeof a === 'object' ? a[x] : undefined), r));
   const ymd2dmy = v => str(v).replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3.$2.$1');
+  // сатыў сәнеси → жергиликли күн 'YYYY-MM-DD' (UTC ўақыт берилсе — өз ўақтымызға аўдарамыз)
+  const dayOf = v => {
+    const s0 = str(v);
+    if (!s0) return '';
+    if (/\d[T ]\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s0)) { const dt = new Date(s0); if (!isNaN(dt)) return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`; }
+    return /^\d{4}-\d{2}-\d{2}/.test(s0) ? s0.slice(0, 10) : '';
+  };
 
   // бир склад бойынша төленбеген сатыўлар (Отгрузки: payment_state 4 — төленбеген, 3 — жартылай) → клиентлер
   async function shipDebts(o, w, cur) {
@@ -466,15 +473,16 @@
         const c = curOf(fld(r, 'currency.code') || fld(r, 'currency_code')) || cur;
         const key = fld(r, 'outlet.id') ?? name;
         let x = by.get(key);
-        if (!x) by.set(key, x = { id: fld(r, 'outlet.id') ?? null, party: name, bal: {}, n: 0, d0: '' });
+        if (!x) by.set(key, x = { id: fld(r, 'outlet.id') ?? null, party: name, bal: {}, n: 0, d0: '', sh: [] });
         x.bal[c] = (x.bal[c] || 0) - un; // минус — бизге қарыз (Должники сыяқлы)
         x.n++;
-        const d = str(fld(r, 'shipment_date') || fld(r, 'date')).slice(0, 10);
+        const d = dayOf(fld(r, 'shipment_date') || fld(r, 'date'));
         if (d && (!x.d0 || d < x.d0)) x.d0 = d;
+        x.sh.push([d, c, Math.round(un * 100) / 100]); // ҳәр төленбеген сатыў: күн, валюта, сумма
         n++;
       }
     }
-    const list = [...by.values()].map(x => { const D = { id: x.id, party: x.party, bal: x.bal, role: 'c', ships: x.n }; if (x.d0) D.date = ymd2dmy(x.d0); return D; });
+    const list = [...by.values()].map(x => { const D = { id: x.id, party: x.party, bal: x.bal, role: 'c', ships: x.n, sh: x.sh }; if (x.d0) D.date = ymd2dmy(x.d0); return D; });
     return { list, n };
   }
 
@@ -690,6 +698,7 @@
           if (v > 0) D.debt[k] = (D.debt[k] || 0) + v; else if (v < 0) D.adv[k] = (D.adv[k] || 0) - v;
         }
         for (const f of ['phone', 'date', 'note', 'ships']) if (d[f]) D[f] = d[f];
+        if (Array.isArray(d.sh)) D.sh = d.sh.map(x => [x[0], x[1] || c, x[2]]);
         return D;
       });
     } else if (x.kind === 'stock') {

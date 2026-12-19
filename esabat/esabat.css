@@ -748,3 +748,29 @@ select.chip.big{height:44px;border-radius:10px;max-width:100%;font-size:15px}
   .dside b .more{font-size:13px}
   .sdl .row.sdr{grid-template-columns:minmax(0,1fr) auto 12px;align-items:center}
 }
+/* қарызлар: магазинлер / күнлер / айлар */
+.dvseg{margin:0 0 10px}
+.dwsts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.dwst{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;font:inherit;color:var(--ink)}
+button.dwst{cursor:pointer}
+.dwst .kl{font-size:12.5px;color:var(--soft);font-weight:600}
+.dwst b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--low)}
+.dwst b .v{display:block;white-space:nowrap}
+.dwst b .v.alt{font-size:12px;font-weight:400;color:var(--soft)}
+.dwst small{font-size:12px;color:var(--soft)}
+.dwst[aria-pressed=true]{border:2px solid var(--low);padding:9px 11px}
+.dwl .row.dwr{grid-template-columns:minmax(0,1fr) auto 14px;width:100%;border:0;border-bottom:1px solid var(--line2);background:none;font:inherit;color:inherit;text-align:left}
+.dwl .row.dwr:last-child{border-bottom:0}
+.dwl .row.dwr[aria-pressed=true]{background:var(--lowb)}
+.dwr .chev{color:var(--soft);font-size:20px;line-height:1}
+.dwl+.btn.more{margin-top:8px}
+.dwn{margin:8px 0 0;font-size:12.5px}
+.dwclr{font-size:13px;margin-left:6px}
+@media (max-width:640px){
+  .dwsts{gap:6px}
+  .dwst{padding:8px 9px}
+  .dwst[aria-pressed=true]{padding:7px 8px}
+  .dwst b{font-size:13.5px}
+  .dwst b .v{white-space:normal}
+  .dwl .row.dwr{grid-template-columns:minmax(0,1fr) auto 12px;align-items:center}
+}
