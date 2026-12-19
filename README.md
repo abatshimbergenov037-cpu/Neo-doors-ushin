@@ -68,6 +68,21 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## WeChat awdarmashı (`tarjima/`)
+
+**Bet:** https://claude.ai/artifact/2pNg1GHJfayptUBkCLQQQN (Claude ishinde ashıladı, API gilt kerek emes: awdarma Claude akkauntıńız arqalı isleydi)
+
+WeChat'tegi xabarlardı qaraqalpaq tiline awdaradı (Kirill yamasa Latın jazıwı), hám kerisinshe — qaraqalpaqsha jazılǵan juwaptı qıtay tiline.
+
+- **Tekst:** WeChat'te xabardı kóshirip, betke qoyıń → «Awdarıw».
+- **Skrinshot:** chattıń skrinshotın qosıń (bir neshe bolsa da boladı) — hár xabar bólek awdarıladı, «Ol» (shep tárep) hám «Men» (oń tárep) bolıp.
+- **Dawıslı xabarlar:** WeChat'te dawıslı xabardı basıp turıń → «转文字» (Convert to Text), keyin tekstti yamasa skrinshottı betke qoyıń. Claude dawıstı tikkeley qabıl etpeydi, sonlıqtan bul eń isenimli jol.
+- **«Dawıs» túymesi (mikrofon):** sóylegendi tekstke aylandıradı (tilin tańlaw: 中文, Русский, English…), toqtatqanda ózi awdaradı. Chrome brauzerinde hám Claude kompyuter qosımshasında isleydi, Claude telefon qosımshasında joq.
+- **Qıtayshaǵa (juwap):** juwaptı qaraqalpaqsha jazıń — qıtaysha teksti hám onıń mánisi (qayta awdarma) shıǵadı, qıtaysha bólimin kóshirip WeChat'ke jiberiń.
+- Sońǵı 12 awdarma usı brauzerde saqlanadı.
+
+`tarjima/index.html` — betiń ózi. Ol tek Claude ishinde isleydi (GitHub Pages'te «claude.ai ishinde ashıń» dep jazadı), sonlıqtan `tools/pages.sh` onı saytqa salmaydı. Ózgertkennen keyin betti Claude arqalı jańalań.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
@@ -112,6 +127,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
+- `tarjima/` — WeChat awdarmashı, Claude ishinde isleytuǵın bet (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)

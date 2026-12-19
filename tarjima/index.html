@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="kaa-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeChat аўдармашы</title>
+<meta name="claude:search" content="A two-pane translator for chat messages: paste a message or add chat screenshots and get a Karakalpak translation, or write a reply in Karakalpak and get it in Chinese with a check translation. A microphone button turns speech into text first. Black header with direction and alphabet switches, white input and output panels on a steel-grey ground. Also known as a Chinese–Karakalpak translator or messenger translation helper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#1f2428);--ink:light-dark(#0b0c0d,#eef1f3);--mut:light-dark(#56606a,#9ba5ae);--line:light-dark(#c2c9cf,#323a40);--soft:light-dark(#eef1f3,#272d32);--me:light-dark(#e2e7eb,#2e353b);--acc:#e8251a;--top:#0b0c0d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--top);color:#fff;padding:14px max(4vw,16px)}
+h1{font:600 clamp(24px,3.4vw,34px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 auto 0 0}
+.seg{display:inline-flex;border:1px solid #3a4248;border-radius:11px;padding:3px;gap:3px}
+.seg button{border:0;background:none;color:#c6cdd3;font:inherit;font-size:15px;padding:0 13px;min-height:40px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--top);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;padding:16px max(4vw,16px);max-width:1240px;margin:0 auto}
+@media(max-width:780px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label,.lbl{font-weight:600;font-size:15px}
+textarea{width:100%;min-height:180px;resize:vertical;font:inherit;font-size:17px;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px}
+button,select{font:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.t,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.t svg{flex:none}
+[hidden]{display:none!important}
+#go{margin-left:auto;background:var(--acc);color:#fff;border:2px solid var(--acc);border-radius:10px;font-weight:600;font-size:17px;padding:0 22px;min-height:48px;cursor:pointer}
+#go.stop{background:none;color:var(--acc)}
+#go:disabled{opacity:.45;cursor:default}
+#mic.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.partial{color:var(--mut);font-style:italic}
+.partial:empty{display:none}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs:empty{display:none}
+.thumbs div{position:relative;width:76px;height:104px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button{position:absolute;top:3px;right:3px;width:30px;height:30px;border-radius:50%;border:0;background:#0b0c0dcc;color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}
+.outhead{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.outhead .lbl{margin-right:auto}
+.tag{font-size:13px;background:var(--soft);color:var(--mut);padding:2px 8px;border-radius:6px}
+.out{font-size:21px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;min-height:150px}
+.out:empty::before{content:attr(data-empty);color:var(--mut);font-size:16px}
+.out.wait{color:var(--mut);font-size:17px}
+.back{border-top:1px solid var(--line);padding-top:10px}
+.back .lbl{color:var(--mut);font-weight:500;font-size:14px}
+.back p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat{display:flex;flex-direction:column;gap:10px}
+.m{max-width:90%;padding:10px 13px;border-radius:12px;background:var(--soft);align-self:flex-start}
+.m.me{align-self:flex-end;background:var(--me)}
+.m b{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.m .tr{font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.m .tr.hint{font-size:15px;color:var(--acc)}
+.m .src{font-size:14px;color:var(--mut);margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg{color:var(--acc);margin:0;font-weight:500}
+.msg:empty{display:none}
+.band{max-width:1240px;margin:0 auto;padding:4px max(4vw,16px) 24px}
+h2{font:600 21px/1.2 "Inter Tight",Inter,sans-serif;margin:8px 0 12px}
+.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;counter-reset:s}
+.steps li{background:var(--card);border-radius:12px;padding:14px 14px 14px 56px;position:relative;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:13px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;font-weight:600;font-size:15px}
+.note{color:var(--mut);font-size:14px;margin:12px 0 0}
+.hist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.hist button{display:block;width:100%;text-align:start;border:0;cursor:pointer;background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px}
+.hist span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist .a{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<claude-header class="top">
+  <h1 data-t="title">WeChat аўдармашы</h1>
+  <div class="seg" id="dirSeg" role="group" aria-label="Direction">
+    <button type="button" data-v="kaa" data-t="dKaa" aria-pressed="true">Қарақалпақшаға</button>
+    <button type="button" data-v="zh" data-t="dZh" aria-pressed="false">Қытайшаға</button>
+  </div>
+  <div class="seg" id="scrSeg" role="group" aria-label="Alphabet">
+    <button type="button" data-v="kir" aria-pressed="true">Кирилл</button>
+    <button type="button" data-v="lat" aria-pressed="false">Latın</button>
+  </div>
+</claude-header>
+
+<main>
+  <section class="card" id="inCard">
+    <label for="src" id="srcLbl">WeChat хабары</label>
+    <textarea id="src" rows="7" spellcheck="false"></textarea>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="tools">
+      <button type="button" class="t" id="img" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg><span data-t="img">Скриншот</span></button>
+      <input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <button type="button" class="t" id="mic" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micTxt">Даўыс</span></button>
+      <select id="slang" hidden></select>
+      <button type="button" class="t" id="clr" data-t="clr">Тазалаў</button>
+      <button type="button" id="go">Аўдарыў</button>
+    </div>
+  </section>
+
+  <section class="card" id="outCard" aria-live="polite">
+    <div class="outhead">
+      <span class="lbl" id="outLbl">Қарақалпақша</span>
+      <span class="tag" id="ex" data-t="ex">Мысал</span>
+      <button type="button" class="t" id="copy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span id="copyTxt">Көширип алыў</span></button>
+    </div>
+    <div class="out" id="out"></div>
+    <div class="chat" id="chat" hidden></div>
+    <div class="back" id="backWrap" hidden><span class="lbl" data-t="backLbl">Мәниси, қайта аўдарма</span><p id="back"></p></div>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+</main>
+
+<section class="band">
+  <h2 data-t="helpT">Даўыслы хабарларды аўдарыў</h2>
+  <ol class="steps">
+    <li data-t="s1">WeChat-та даўыслы хабарды басып турың ҳәм «转文字» (Convert to Text) таңлаң.</li>
+    <li data-t="s2">Шыққан текстти көширип усы жерге қойың ямаса чаттың скриншотын қосың.</li>
+    <li data-t="s3">«Даўыс» түймесин басып, хабарды басқа телефоннан ямаса компьютерден баланд қойың: бет тыңлап, текстке айландырады.</li>
+  </ol>
+  <p class="note" id="micNa" data-t="micNa" hidden></p>
+</section>
+
+<section class="band" id="histBand" hidden>
+  <h2 data-t="histT">Соңғы аўдармалар</h2>
+  <ul class="hist" id="hist"></ul>
+</section>
+
+<script>
+{
+const T = {
+  kir: {
+    title: 'WeChat аўдармашы', dKaa: 'Қарақалпақшаға', dZh: 'Қытайшаға',
+    srcKaa: 'WeChat хабары', srcZh: 'Жуўабыңыз қарақалпақша',
+    phKaa: 'Хабарды көширип усы жерге қойың ямаса скриншот қосың',
+    phZh: 'Қытайлы шерикке не жазыўды қарақалпақша жазың',
+    img: 'Скриншот', mic: 'Даўыс', micOn: 'Тоқтатыў', clr: 'Тазалаў',
+    go: 'Аўдарыў', goShots: 'Скриншотты аўдарыў ({n})', stop: 'Тоқтатыў',
+    outKaa: 'Қарақалпақша', outZh: 'Қытайша — WeChat-қа жибериң', backLbl: 'Мәниси, қайта аўдарма',
+    copy: 'Көширип алыў', copied: 'Көширилди', ex: 'Мысал', wait: 'Аўдарып атыр…',
+    empty: 'Аўдарма усы жерде шығады.', them: 'Ол', me: 'Мен', shots: '{n} скриншот', voice: 'даўыслы хабар',
+    voiceNo: 'Даўыслы хабар. WeChat-та оны басып турың → «转文字», кейин қайта скриншот алың.',
+    helpT: 'Даўыслы хабарларды аўдарыў',
+    s1: 'WeChat-та даўыслы хабарды басып турың ҳәм «转文字» (Convert to Text) таңлаң.',
+    s2: 'Шыққан текстти көширип усы жерге қойың ямаса чаттың скриншотын қосың.',
+    s3: '«Даўыс» түймесин басып, хабарды басқа телефоннан ямаса компьютерден баланд қойың: бет тыңлап, текстке айландырады.',
+    micNa: '«Даўыс» түймеси бул жерде жоқ: ол Chrome браузеринде ҳәм Claude компьютер қосымшасында ислейди, Claude телефон қосымшасында ислемейди.',
+    slang: 'Сөйлеў тили', histT: 'Соңғы аўдармалар',
+    eEmpty: 'Алдын текст жазың ямаса скриншот қосың.',
+    eNone: 'Аўдарма Claude арқалы ислейди: бул бетти claude.ai ишинде ашың.',
+    eGrant: 'Claude-ға руқсат берилмеди.',
+    eRate: 'Сораў көп болды. Бир аз күтип, қайта басың.',
+    eLimit: 'Claude лимити таўсылды. Кейинирек қайта көриң.',
+    eRefused: 'Claude бул текстти аўдармады. Текстти өзгертип көриң.',
+    eImg: 'Бул файл қабыл етилмеди. JPG ямаса PNG скриншот таңлаң.',
+    eNoImg: 'Бул жерде скриншот жибериў мүмкин емес.',
+    eMax: 'Бир рет ең көби {n} скриншот.',
+    eBig: 'Текст жүдә узын. Бөлип жибериң.',
+    eSession: 'Claude-ға қайта кириң.',
+    eNet: 'Байланыс үзилди. Қайта басың.',
+    eTrunc: 'Аўдарма толық емес: текстти бөлип жибериң.',
+    eMicNo: 'Микрофонға руқсат жоқ.',
+    eMicLang: 'Бул тилде даўыс таныў жоқ. Басқа тил таңлаң.',
+    eMic: 'Микрофон ислемеди. Қайта басың.',
+    eCopy: 'Текст белгиленди: көширип алың.'
+  },
+  lat: {
+    title: 'WeChat awdarmashı', dKaa: 'Qaraqalpaqshaǵa', dZh: 'Qıtayshaǵa',
+    srcKaa: 'WeChat xabarı', srcZh: 'Juwabıńız qaraqalpaqsha',
+    phKaa: 'Xabardı kóshirip usı jerge qoyıń yamasa skrinshot qosıń',
+    phZh: 'Qıtaylı sherikke ne jazıwdı qaraqalpaqsha jazıń',
+    img: 'Skrinshot', mic: 'Dawıs', micOn: 'Toqtatıw', clr: 'Tazalaw',
+    go: 'Awdarıw', goShots: 'Skrinshottı awdarıw ({n})', stop: 'Toqtatıw',
+    outKaa: 'Qaraqalpaqsha', outZh: 'Qıtaysha — WeChat-qa jiberiń', backLbl: 'Mánisi, qayta awdarma',
+    copy: 'Kóshirip alıw', copied: 'Kóshirildi', ex: 'Mısal', wait: 'Awdarıp atır…',
+    empty: 'Awdarma usı jerde shıǵadı.', them: 'Ol', me: 'Men', shots: '{n} skrinshot', voice: 'dawıslı xabar',
+    voiceNo: 'Dawıslı xabar. WeChat-ta onı basıp turıń → «转文字», keyin qayta skrinshot alıń.',
+    helpT: 'Dawıslı xabarlardı awdarıw',
+    s1: 'WeChat-ta dawıslı xabardı basıp turıń hám «转文字» (Convert to Text) tańlań.',
+    s2: 'Shıqqan tekstti kóshirip usı jerge qoyıń yamasa chattıń skrinshotın qosıń.',
+    s3: '«Dawıs» túymesin basıp, xabardı basqa telefonnan yamasa kompyuterden baland qoyıń: bet tıńlap, tekstke aylandıradı.',
+    micNa: '«Dawıs» túymesi bul jerde joq: ol Chrome brauzerinde hám Claude kompyuter qosımshasında isleydi, Claude telefon qosımshasında islemeydi.',
+    slang: 'Sóylew tili', histT: 'Sońǵı awdarmalar',
+    eEmpty: 'Aldın tekst jazıń yamasa skrinshot qosıń.',
+    eNone: 'Awdarma Claude arqalı isleydi: bul betti claude.ai ishinde ashıń.',
+    eGrant: 'Claude-ǵa ruqsat berilmedi.',
+    eRate: 'Soraw kóp boldı. Bir az kútip, qayta basıń.',
+    eLimit: 'Claude limiti tawsıldı. Keyinirek qayta kóriń.',
+    eRefused: 'Claude bul tekstti awdarmadı. Tekstti ózgertip kóriń.',
+    eImg: 'Bul fayl qabıl etilmedi. JPG yamasa PNG skrinshot tańlań.',
+    eNoImg: 'Bul jerde skrinshot jiberiw múmkin emes.',
+    eMax: 'Bir ret eń kóbi {n} skrinshot.',
+    eBig: 'Tekst júdá uzın. Bólip jiberiń.',
+    eSession: 'Claude-ǵa qayta kiriń.',
+    eNet: 'Baylanıs úzildi. Qayta basıń.',
+    eTrunc: 'Awdarma tolıq emes: tekstti bólip jiberiń.',
+    eMicNo: 'Mikrofonǵa ruqsat joq.',
+    eMicLang: 'Bul tilde dawıs tanıw joq. Basqa til tańlań.',
+    eMic: 'Mikrofon islemedi. Qayta basıń.',
+    eCopy: 'Tekst belgilendi: kóshirip alıń.'
+  }
+};
+
+// What Claude is told. Karakalpak is a low-resource language: models drift into Uzbek or Kazakh,
+// so the prompt names the alphabet and a few words that differ.
+const ALPHA = {
+  kir: 'Karakalpak Cyrillic. Alphabet: А Ә Б В Г Ғ Д Е Ё Ж З И Й К Қ Л М Н Ң О Ө П Р С Т У Ү Ў Ф Х Ҳ Ц Ч Ш Щ Ъ Ы Ь Э Ю Я. Use ә ғ қ ң ө ү ў ҳ ы wherever Karakalpak has them; ў is the w sound (аўдарма, жуўап, төлеў).',
+  lat: 'Karakalpak Latin (the 2016 alphabet): A Á B D E F G Ǵ H X Í I J K Q L M N Ń O Ó P R S T U Ú V W Y Z, and Sh, Ch. Dotless ı (capital Í) and i are different letters. Example: «Awdarma tayar, erteń jiberemiz.»'
+};
+const WORDS = {
+  kir: 'жоқ (not йўқ), жақсы (not яхши), қашан (not қачон), не ушын, қанша, баҳасы, ҳәзир, бүгин, ертең, керек, емес, менен, болады, жибериў, төлеў, өлшем, реңи, буйыртпа, таяр; infinitives end in -ыў/-иў (барыў, келиў)',
+  lat: 'joq (not yo‘q), jaqsı (not yaxshi), qashan (not qachon), ne ushın, qansha, bahası, házir, búgin, erteń, kerek, emes, menen, boladı, jiberiw, tólew, ólshem, reńi, buyırtpa, tayar; infinitives end in -ıw/-iw (barıw, keliw)'
+};
+const kaaRules = s => `Karakalpak (qaraqalpaq tili) is the Kipchak Turkic language of Karakalpakstan, Uzbekistan. It is NOT Uzbek and NOT Kazakh: never use Uzbek or Kazakh words or spelling. Karakalpak forms: ${WORDS[s]}.`;
+const CTX = 'The messages come from WeChat chats with Chinese business partners: goods, orders, prices, sizes, colours, payment and shipping.';
+const KEEP = 'Keep every number, size, price, date, model code, name and link exactly as written; write 元 or 人民币 as yuan (юань in Cyrillic) and 毫米 as mm (мм in Cyrillic).';
+
+const pText = (s, text) => `Translate the text between the <text> tags into Karakalpak, written in ${ALPHA[s]}
+${kaaRules(s)}
+${CTX} The text is usually Chinese but may be in any language.
+${KEEP}
+Translate the meaning naturally and politely, as a Karakalpak speaker would say it, not word for word. Keep the line breaks: one line of translation for each line of text. A word you cannot understand stays as it is.
+Reply with the translation only: no notes, no quotes, no original text.
+
+<text>
+${text}
+</text>`;
+
+const pReply = (s, text) => `The text between the <text> tags is a message that a Karakalpak speaker wants to send on WeChat to a Chinese business partner. It is written in Karakalpak (Cyrillic or Latin) and may contain Russian or Uzbek words.
+Translate it into Simplified Chinese as a natural, polite WeChat message, the way a Chinese businessperson would write it. Keep every number, size, price, date, model code, name and link exactly.
+Then write a line holding only ---, and after it translate your Chinese back into Karakalpak, written in ${ALPHA[s]}, so the writer can check the meaning.
+${kaaRules(s)}
+Reply with these two parts only, nothing else.
+
+<text>
+${text}
+</text>`;
+
+const pShots = (s, n) => `${n > 1 ? `These ${n} images are screenshots of one WeChat chat, in order` : 'This image is a screenshot of a WeChat chat'}. Read every message from top to bottom. The other person's messages are on the LEFT (white or grey bubbles); the phone owner's own messages are on the RIGHT (green bubbles). Skip the status bar, the chat title, times, dates, system notices and buttons; a message repeated across two screenshots is written once.
+Translate each message into Karakalpak, written in ${ALPHA[s]}
+${kaaRules(s)}
+${CTX}
+${KEEP}
+A voice message is a bubble with a sound icon and seconds (like 5″). If WeChat has converted it, its text is shown under it: translate that text. If it has no text, write src "[voice]" and tr "". For a picture, sticker, file or link write src "[image]", "[file]" or "[link]" and a few words in tr saying what it is.
+Write one JSON object per line and nothing else, no code fence:
+{"who":"them","src":"original text","tr":"Karakalpak translation"}
+who is "them" for messages on the left and "me" for messages on the right.`;
+
+const EX = {
+  zh: '你好！你订的门已经做好了，明天发货。\n请确认一下尺寸：2050×960毫米，白色。',
+  kir: 'Сәлем! Сиз буйыртпа берген есиклер таяр, ертең жибериледи.\nӨлшемин тастыйықлаң: 2050×960 мм, ақ реңде.',
+  lat: 'Sálem! Siz buyırtpa bergen esikler tayar, erteń jiberiledi.\nÓlshemin tastıyıqlań: 2050×960 mm, aq reńde.'
+};
+const LANGS = [['zh', '中文'], ['ru', 'Русский'], ['en', 'English'], ['uz', 'Oʻzbekcha'], ['kk', 'Қазақша'], ['tr', 'Türkçe']];
+
+const $ = i => document.getElementById(i);
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* no storage here */ } };
+
+const src = $('src'), out = $('out'), chat = $('chat'), msg = $('msg'), go = $('go'), mic = $('mic'),
+  slang = $('slang'), file = $('file'), thumbs = $('thumbs'), partial = $('partial'), back = $('back'), backWrap = $('backWrap');
+
+let scr = get('wxt-scr', 'kir'); if (!T[scr]) scr = 'kir';
+let dir = get('wxt-dir', 'kaa'); if (dir !== 'zh') dir = 'kaa';
+let hist = get('wxt-hist', []); if (!Array.isArray(hist)) hist = [];
+let imgs = [], rows = null, example = false, ctl = null, busy = false, copyText = '', heard = false;
+let sample, lim = null, dict = null, dictKnown = false, noClaude = false;
+const t = k => T[scr][k];
+
+slang.innerHTML = LANGS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+slang.value = get('wxt-lang', 'zh');
+if (!slang.value) slang.value = 'zh';
+
+function setGo() {
+  go.textContent = busy ? t('stop') : (dir === 'kaa' && imgs.length ? t('goShots').replace('{n}', imgs.length) : t('go'));
+  go.classList.toggle('stop', busy);
+  go.disabled = noClaude && !busy;
+}
+
+function paint() {
+  document.documentElement.lang = scr === 'kir' ? 'kaa-Cyrl' : 'kaa-Latn';
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+  $('srcLbl').textContent = t(dir === 'kaa' ? 'srcKaa' : 'srcZh');
+  src.placeholder = t(dir === 'kaa' ? 'phKaa' : 'phZh');
+  $('outLbl').textContent = t(dir === 'kaa' ? 'outKaa' : 'outZh');
+  out.dataset.empty = t('empty');
+  if (dir === 'zh') out.lang = 'zh-Hans'; else out.removeAttribute('lang');
+  $('copyTxt').textContent = t('copy');
+  $('micTxt').textContent = dict && dict.active() ? t('micOn') : t('mic');
+  slang.setAttribute('aria-label', t('slang'));
+  for (const b of document.querySelectorAll('#dirSeg button')) b.setAttribute('aria-pressed', b.dataset.v === dir);
+  for (const b of document.querySelectorAll('#scrSeg button')) b.setAttribute('aria-pressed', b.dataset.v === scr);
+  $('img').hidden = !(lim && lim.images) || dir !== 'kaa';
+  mic.hidden = slang.hidden = !dict;
+  $('micNa').hidden = !dictKnown || !!dict;
+  $('ex').hidden = !example;
+  if (example) out.textContent = EX[scr];
+  if (rows) drawChat();
+  if (noClaude) msg.textContent = t('eNone');
+  setGo();
+  drawHist();
+}
+
+function clearOut() {
+  out.textContent = ''; out.hidden = false; out.classList.remove('wait');
+  chat.textContent = ''; chat.hidden = true; rows = null;
+  back.textContent = ''; backWrap.hidden = true;
+  copyText = ''; msg.textContent = noClaude ? t('eNone') : '';
+}
+
+function dropExample() {
+  if (!example) return;
+  example = false; src.value = ''; clearOut(); $('ex').hidden = true;
+}
+
+// ---- screenshots ----
+function addFiles(list) {
+  if (!(lim && lim.images) || dir !== 'kaa') { if (list.length) msg.textContent = t('eNoImg'); return; }
+  const types = lim.images.mediaTypes || [], max = lim.images.maxCount || 1;
+  dropExample();
+  for (const f of list) {
+    if (types.length && !types.includes(f.type)) { msg.textContent = t('eImg'); continue; }
+    if (lim.images.maxInputBytes && f.size > lim.images.maxInputBytes) { msg.textContent = t('eImg'); continue; }
+    if (imgs.length >= max) { msg.textContent = t('eMax').replace('{n}', max); break; }
+    imgs.push(f);
+  }
+  drawThumbs(); setGo();
+}
+
+function drawThumbs() {
+  thumbs.textContent = '';
+  imgs.forEach((f, i) => {
+    const d = document.createElement('div'), im = document.createElement('img'), x = document.createElement('button');
+    im.src = URL.createObjectURL(f); im.alt = '';
+    im.onload = () => URL.revokeObjectURL(im.src);
+    x.type = 'button'; x.setAttribute('aria-label', '×'); x.textContent = '×';
+    x.onclick = () => { imgs.splice(i, 1); drawThumbs(); setGo(); };
+    d.append(im, x); thumbs.append(d);
+  });
+}
+
+function drawChat() {
+  chat.textContent = '';
+  for (const m of rows) {
+    const d = document.createElement('div'), b = document.createElement('b'), tr = document.createElement('div');
+    d.className = 'm ' + m.who;
+    b.textContent = m.who === 'me' ? t('me') : t('them');
+    tr.className = 'tr';
+    if (m.src === '[voice]' && !m.tr) { tr.textContent = t('voiceNo'); tr.classList.add('hint'); } else tr.textContent = m.tr || m.src;
+    d.append(b, tr);
+    if (m.src && !/^\[(voice|image|file|link)\]$/.test(m.src)) {
+      const s = document.createElement('div'); s.className = 'src'; s.lang = 'zh'; s.textContent = m.src; d.append(s);
+    }
+    chat.append(d);
+  }
+}
+
+// ---- history (this browser only) ----
+function save(e) {
+  e.t = Date.now();
+  hist = [e, ...hist.filter(h => !(h.d === e.d && h.s === e.s && h.o === e.o))].slice(0, 12);
+  put('wxt-hist', hist); drawHist();
+}
+
+function drawHist() {
+  const ul = $('hist');
+  ul.textContent = '';
+  $('histBand').hidden = !hist.length;
+  const today = new Date().toDateString();
+  for (const h of hist) {
+    if (!h || typeof h !== 'object') continue;
+    const li = document.createElement('li'), b = document.createElement('button'), a = document.createElement('span'), o = document.createElement('span');
+    const d = new Date(h.t), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const when = d.toDateString() === today ? hm : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`;
+    b.type = 'button'; a.className = 'a';
+    a.textContent = when + ' · ' + String(h.d === 'img' ? t('shots').replace('{n}', h.n || 1) : h.s || '').replace(/\s+/g, ' ');
+    o.textContent = String(h.o || '').replace(/\s+/g, ' ');
+    b.onclick = () => restore(h);
+    b.append(a, o); li.append(b); ul.append(li);
+  }
+}
+
+function restore(h) {
+  if (busy) return;
+  example = false; imgs = []; drawThumbs();
+  dir = h.d === 'zh' ? 'zh' : 'kaa'; put('wxt-dir', dir);
+  clearOut();
+  src.value = h.d === 'img' ? '' : String(h.s || '');
+  out.textContent = String(h.o || ''); copyText = String(h.o || '');
+  if (h.d === 'zh' && h.b) { back.textContent = String(h.b); backWrap.hidden = false; }
+  paint();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---- translating ----
+const split = s => {
+  const m = /\n[ \t]*-{3,}[ \t]*(\n|$)/.exec(s);
+  return m ? [s.slice(0, m.index).trim(), s.slice(m.index + m[0].length).trim()] : [s.trim(), ''];
+};
+
+async function runText(text, signal) {
+  const r = await sample(pText(scr, text), { signal, onText: ({ text: s }) => { out.classList.remove('wait'); out.textContent = s; } });
+  out.classList.remove('wait'); out.textContent = r.text; copyText = r.text.trim();
+  if (r.truncated) msg.textContent = t('eTrunc');
+  save({ d: 'kaa', s: text, o: copyText });
+}
+
+async function runReply(text, signal) {
+  const show = s => { const [zh, kaa] = split(s); out.classList.remove('wait'); out.textContent = zh; back.textContent = kaa; backWrap.hidden = !kaa; };
+  const r = await sample(pReply(scr, text), { signal, onText: ({ text: s }) => show(s) });
+  show(r.text); copyText = split(r.text)[0];
+  if (r.truncated) msg.textContent = t('eTrunc');
+  save({ d: 'zh', s: text, o: copyText, b: back.textContent });
+}
+
+async function runShots(signal) {
+  const n = imgs.length;
+  let pend = '';
+  rows = [];
+  const line = l => {
+    l = l.trim().replace(/,$/, '');
+    if (!l.startsWith('{')) return;
+    try {
+      const o = JSON.parse(l);
+      if (!o || typeof o !== 'object') return;
+      rows.push({ who: o.who === 'me' ? 'me' : 'them', src: String(o.src ?? ''), tr: String(o.tr ?? '') });
+      drawChat();
+    } catch (e) { /* not a whole object yet */ }
+  };
+  const r = await sample(pShots(scr, n), {
+    signal, images: imgs,
+    onText: ({ delta }) => {
+      if (!out.hidden) { out.hidden = true; chat.hidden = false; }
+      const ls = (pend + delta).split('\n'); pend = ls.pop(); ls.forEach(line);
+    }
+  });
+  line(pend);
+  if (!rows.length) {
+    rows = null; chat.hidden = true; out.hidden = false; out.classList.remove('wait');
+    out.textContent = r.text; copyText = r.text.trim();
+  } else {
+    copyText = rows.map(m => (m.who === 'me' ? t('me') : t('them')) + ': ' + (m.tr || (m.src === '[voice]' ? `[${t('voice')}]` : m.src))).join('\n');
+  }
+  if (r.truncated) msg.textContent = t('eTrunc');
+  save({ d: 'img', n, s: '', o: copyText });
+}
+
+const ERR = {
+  none: 'eNone', not_granted: 'eGrant', sampling_disabled: 'eNone', not_declared: 'eNone', capability_disabled: 'eNone',
+  capability_removed: 'eNone', refused: 'eRefused', empty_completion: 'eRefused', image_rejected: 'eImg',
+  images_unavailable: 'eNoImg', prompt_too_large: 'eBig', session_expired: 'eSession'
+};
+
+async function run() {
+  if (busy) { if (ctl) ctl.abort(); return; }
+  const text = src.value.trim(), shots = dir === 'kaa' && imgs.length > 0;
+  if (!shots && !text) { msg.textContent = t('eEmpty'); src.focus(); return; }
+  example = false; $('ex').hidden = true;
+  clearOut();
+  out.textContent = t('wait'); out.classList.add('wait');
+  busy = true; ctl = new AbortController(); setGo();
+  const signal = ctl.signal;
+  try {
+    if (sample === undefined) sample = await sampleP;
+    if (!sample) throw { code: 'none' };
+    if (signal.aborted) throw { code: 'cancelled' };
+    if (shots) await runShots(signal);
+    else if (dir === 'zh') await runReply(text, signal);
+    else await runText(text, signal);
+  } catch (e) {
+    const c = e && e.code, part = e && typeof e.text === 'string' ? e.text : '';
+    out.classList.remove('wait');
+    if (out.textContent === t('wait')) out.textContent = '';
+    if (c === 'refused') { clearOut(); }
+    else if (part && !rows) out.textContent = dir === 'zh' ? split(part)[0] : part;
+    if (c !== 'cancelled') {
+      msg.textContent = t(c === 'rate_limited' ? (e.reason === 'usage_limit' ? 'eLimit' : 'eRate') : (ERR[c] || 'eNet'));
+      if (c === 'images_unavailable' && lim) { lim = { ...lim, images: undefined }; imgs = []; drawThumbs(); paint(); }
+      if (ERR[c] === 'eNone') noClaude = true;
+    }
+  } finally {
+    busy = false; ctl = null; setGo();
+  }
+}
+
+// ---- events ----
+go.onclick = run;
+src.addEventListener('focus', dropExample);
+src.addEventListener('input', () => { if (example) { example = false; $('ex').hidden = true; clearOut(); } });
+src.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
+src.addEventListener('paste', e => {
+  const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => f.type.startsWith('image/'));
+  if (fs.length && lim && lim.images && dir === 'kaa') { e.preventDefault(); addFiles(fs); }
+});
+const inCard = $('inCard');
+inCard.addEventListener('dragover', e => { if (lim && lim.images) e.preventDefault(); });
+inCard.addEventListener('drop', e => {
+  const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])].filter(f => f.type.startsWith('image/'));
+  if (fs.length) { e.preventDefault(); addFiles(fs); }
+});
+$('img').onclick = () => file.click();
+file.onchange = () => { addFiles([...file.files]); file.value = ''; };
+$('clr').onclick = () => {
+  if (busy && ctl) ctl.abort();
+  example = false; src.value = ''; imgs = []; drawThumbs(); clearOut(); $('ex').hidden = true; setGo(); src.focus();
+};
+document.querySelectorAll('#dirSeg button').forEach(b => b.onclick = () => {
+  if (busy || dir === b.dataset.v) return;
+  dir = b.dataset.v; put('wxt-dir', dir);
+  example = false; src.value = '';
+  if (dir === 'zh') { imgs = []; drawThumbs(); }
+  clearOut(); paint();
+});
+document.querySelectorAll('#scrSeg button').forEach(b => b.onclick = () => {
+  scr = b.dataset.v; put('wxt-scr', scr); paint();
+});
+slang.onchange = () => put('wxt-lang', slang.value);
+
+$('copy').onclick = () => {
+  const s = (copyText || (chat.hidden ? out.textContent : chat.innerText) || '').trim();
+  if (!s || out.classList.contains('wait')) return;
+  const done = () => { $('copyTxt').textContent = t('copied'); setTimeout(() => { $('copyTxt').textContent = t('copy'); }, 1600); };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (ok) return done();
+    const r = document.createRange(), sel = getSelection();
+    r.selectNodeContents(chat.hidden ? out : chat); sel.removeAllRanges(); sel.addRange(r);
+    msg.textContent = t('eCopy');
+  };
+  try { navigator.clipboard.writeText(s).then(done, fallback); } catch (e) { fallback(); }
+};
+
+// ---- microphone: the platform listens and hands the page words, never sound ----
+const micMsg = c => {
+  const k = { not_granted: 'eMicNo', unavailable: 'eMicLang', rate_limited: 'eRate', upstream_error: 'eMic', no_gesture: 'eMic', invalid_argument: 'eMicLang' }[c];
+  if (k) msg.textContent = t(k);
+};
+mic.onclick = () => {
+  if (!dict) return;
+  if (dict.active()) { dict.stop().catch(() => {}); return; }
+  heard = false;
+  dict.start({ language: slang.value }).catch(e => micMsg(e && e.code));
+  dropExample();
+  if (msg.textContent && !noClaude) msg.textContent = '';
+};
+function wireDict(d) {
+  d.onPartial(({ text }) => { partial.textContent = text; });
+  d.onFinal(({ text }) => {
+    heard = true;
+    src.value = src.value ? src.value + text : text.replace(/^\s+/, '');
+    partial.textContent = '';
+  });
+  d.onState(({ state, reason }) => {
+    const on = state !== 'idle';
+    mic.classList.toggle('on', on); mic.setAttribute('aria-pressed', on);
+    $('micTxt').textContent = on ? t('micOn') : t('mic');
+    if (on) return;
+    partial.textContent = '';
+    if ((reason === 'stopped' || reason === 'viewer_stopped') && heard && src.value.trim() && !busy) run();
+    else micMsg(reason);
+  });
+}
+
+// ---- capabilities: resolve after load, light features up when they arrive ----
+const use = n => {
+  try { return Promise.resolve(self.claude && typeof self.claude.use === 'function' ? self.claude.use(n) : null).catch(() => null); }
+  catch (e) { return Promise.resolve(null); }
+};
+const sampleP = use('sample').then(s => {
+  sample = s || null;
+  if (!s) { noClaude = true; paint(); return null; }
+  Promise.resolve(s.limits()).then(l => { lim = l; paint(); }, () => {});
+  return s;
+});
+use('dictation').then(d => { dict = d || null; dictKnown = true; if (d) wireDict(d); paint(); });
+
+// opens mid-use: a marked example until the first tap in the box
+if (dir === 'kaa' && !hist.length) { example = true; src.value = EX.zh; }
+paint();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
