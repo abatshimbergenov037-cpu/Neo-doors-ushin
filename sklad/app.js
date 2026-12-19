@@ -350,20 +350,21 @@
   /* ---------- есиклер (esik.html): тек усы категориялар, ҳәр бири бөлек ---------- */
   const DOORS = LAM ? ['ЛАМИНАТ', 'ПОДЛОЖКА', 'ПЛИНТУС'] : ['ДВЕРИ НАРУЖНЫЕ', 'ДВЕРИ МЕЖ-КОМ', 'ЗАМОК', 'ПЕТЛЯ', 'КОРОБКА', 'НАЛИЧНИК', 'ПЛАНКА', 'ДОБОР', 'ПЕНА'];
   // өз алдына фирмалар (аты, бренди, категориясы ямаса топары бойынша; есиклери ДВЕРИ МЕЖ-КОМ ишинде):
-  //  «Портика» — «Портика» / «Portika»; «Мардан Эмаль» — Мардан Дорс-тың эмаль есиклери («Мардан» / «Mardon» ҳәм «эмаль» / «змаль» / «emal»)
-  //  ҳәм 308 модели («Мардан 308»)
+  //  «Портика» — «Портика» / «Portika»; «Мардан Эмаль» — Мардан Дорс-тың эмаль есиклери («Мардан» / «Mardon» ҳәм «эмаль» / «змаль» /
+  //  «замаль» / «emal») ҳәм 308 модели («Мардан 308»); 66 ҳәм 64 моделлери («66», «64», «66.64») — Мардан Дорс-та қалады
   const PORT = 'Портика', EMAL = 'Мардан Эмаль';
   const reAny = (...xs) => new RegExp(xs.concat(xs.map(P.fold)).join('|'));
   const PORT_RE = reAny('портик', 'portik', 'portic');
   const MARD_RE = reAny('мард[ао]н', 'mard[ao]n');
-  const EMAL_RE = new RegExp(`(?:^|[^а-яёa-z])(?:[эез]мал|${['emal', 'zmal', 'enamel'].concat(['emal', 'zmal'].map(P.fold)).join('|')})`);
+  const EMAL_RE = new RegExp(`(?:^|[^а-яёa-z])(?:[эез]мал|замал|${['emal', 'zmal', 'zamal', 'enamel'].concat(['emal', 'zmal', 'zamal'].map(P.fold)).join('|')})`);
   const M308_RE = /(?:^|[^\d.,])308(?!\d|[.,]\d)/; // модель 308 (3080, 1308 емес)
+  const M6664_RE = /(?:^|[^\d.,])6[46](?:[.,]6[46])?(?!\d|[.,]\d)/; // 66 ҳәм 64 моделлери (660, 1664 емес) — эмаль болса да Мардан Дорс
   const lowF = x => P.fold(x) + ' | ' + String(x).toLowerCase();
   const ptCache = new Map();
   function specFirm(it) { // '' — өз алдына фирма емес
     const pk = [it.name, it.brand, it.cat, it.group].filter(Boolean).join(' | ');
     let w = ptCache.get(pk);
-    if (w === undefined) { const f = lowF(pk); w = PORT_RE.test(f) ? PORT : MARD_RE.test(f) && (EMAL_RE.test(f) || M308_RE.test(f)) ? EMAL : ''; ptCache.set(pk, w); }
+    if (w === undefined) { const f = lowF(pk); w = PORT_RE.test(f) ? PORT : MARD_RE.test(f) && (EMAL_RE.test(f) || M308_RE.test(f)) && !M6664_RE.test(f) ? EMAL : ''; ptCache.set(pk, w); }
     return w;
   }
   // Алдын бөлшеклер тексериледи («КОРОБКА МЕЖ-КОМ» — коробка), кейин есиклер. Атлар P.fold арқалы киши ҳәриплерге келтириледи.
@@ -440,13 +441,14 @@
   const DW_PAIR = new RegExp(`(?:^|[^\\d.,])(\\d{2,4})${DW_U}\\s*×\\s*(\\d{2,4})${DW_U}(?!\\d)`);
   const DW_PAIR_M = /(?:^|[^\d])(\d)[.,](\d{1,3})\s*(?:м|m)?\s*×\s*(\d)[.,](\d{1,3})(?!\d)/; // метрде: «2,05×0,86»
   const DW_ONE = new RegExp(`(?:^|[^\\d.,])(\\d{2,4})(?![\\d]|[.,]\\d)${DW_U}${DW_END}`, 'g');
-  // есиктиң ени (см) атынан; lo — ең киши ени (темир есик 80 см-ден кем болмайды)
-  function doorW(it, lo = 40) {
-    const raw = String(it.name || ''), key = lo + '|' + raw;
+  // есиктиң ени (см) атынан; lo — ең киши ени (темир есик 80 см-ден кем болмайды);
+  // m5 — тек 5-ке бөлинетуғын ени (ишки есиклер: 60, 70, 80 …; «64», «66» модель номерлери өлшем емес)
+  function doorW(it, lo = 40, m5 = false) {
+    const raw = String(it.name || ''), key = lo + '|' + m5 + '|' + raw;
     let v = dwCache.get(key);
     if (v !== undefined) return v;
     const low = raw.toLowerCase().replace(/[xх*×\/]/g, '×');
-    const ok = n => n >= lo && n <= 120;
+    const ok = n => n >= lo && n <= 120 && (!m5 || n % 5 === 0);
     const cm = (n, u) => (/^(мм|mm)$/.test(u || '') || (!u && n >= 400) ? n / 10 : n); // мм → см
     let w = 0;
     const m = low.match(DW_PAIR);
@@ -480,7 +482,7 @@
     if (m) v = pair(mm(+m[1], m[2] || m[4]), mm(+m[3], m[4] || m[2]));
     const mt = !v && low.match(DW_PAIR_M);
     if (mt) v = pair(Math.round(+`${mt[1]}.${mt[2]}` * 1000), Math.round(+`${mt[3]}.${mt[4]}` * 1000));
-    if (!v) { const w = doorW(it, g === 0 ? 80 : 40); if (w) v = `${w}×${g === 0 ? 205 : 200}`; }
+    if (!v) { const w = doorW(it, g === 0 ? 80 : 40, g !== 0); if (w) v = `${w}×${g === 0 ? 205 : 200}`; }
     dfCache.set(key, v);
     return v;
   }
