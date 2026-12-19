@@ -85,7 +85,8 @@ Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasınd
 
 - `report/profitability` — hár tovardıń túsimi, ózindik bahası, paydası (hár sklad/magazin bólek)
 - `report/profit-and-loss/v2` — shıǵınlar, basqa kirisler hám taza payda
-- `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları (iBox saytındaǵıday 500 qatardan bet-bet alınadı; klientler dizimine klient, postavshik hám ekewi de bolǵanlar, postavshikler dizimine postavshik hám klientler kiredi)
+- `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları (iBox saytındaǵıday 500 qatardan bet-bet alınadı; klientler dizimine klient, postavshik hám ekewi de bolǵanlar, postavshikler dizimine postavshik hám klientler kiredi). Súzgish penen bos yamasa qáte kelse, súzgishsiz qayta soraladı; dizimdegi kópshilik belgisi kútilgenniń kerisi bolsa (+/−), belgi awdarıladı. iBox qarızlardı magazinge bólmeydi, sonlıqtan olar barlıq magazinler boyınsha kórsetiledi
+- `dashboard/dashboard/daily-statistic` — iBox bas betindegi «Должники» hám «Кредиторы» jámleri; «Қарызлар» betinde salıstırıw ushın, dizim alınbasa — ornına kórsetiledi
 - `report/days-in-stock/by-product` — skladtaǵı qaldıq
 - `report/profitability/by-employee`, `report/profitability/by-outlet` — hár satıwshı hám hár klient boyınsha túsim hám payda («Сатыўшылар», «Клиентлер» betleri)
 - `report/profitability` hár kún (jıl tańlansa — hár ay) ushın bólek — «Күнлер» betindegi diagramma hám keste; ótken kúnler qurılmada 12 saat saqlanadı, qayta jańalaǵanda tek keshe hám búgin soraladı
