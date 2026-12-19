@@ -9,7 +9,7 @@
   const MODE = document.documentElement.dataset.mode || '';
   // laminat.html: сондай бет, тек ламинат, подложка ҳәм плинтус
   const LAM = MODE === 'lam';
-  // basqa.html: сондай бет, «Есиклер» ҳәм «Ламинат» бетлеринде жоқ ҳәмме товарлар (бамбук панель ҳ.т.б.), iBox категориясы бойынша
+  // basqa.html: сондай бет, «Декор» ҳәм «А-Базар бамбук» складларындағы товарлар (бамбук панель ҳ.т.б.), ҳәр склад ҳәм iBox категориясы бойынша
   const OTH = MODE === 'oth';
   const DOOR = MODE === 'door' || LAM || OTH; // бөлек категориялар бети: «Есиклер», «Ламинат» ямаса «Басқа товарлар»
   const SFX = LAM ? 'lam' : OTH ? 'oth' : 'door', PSUF = LAM ? '.lam' : OTH ? '.oth' : ''; // текстлер ҳәм сақлаў гилтлери
@@ -137,10 +137,11 @@
       lam_link: '«Ламинат» бети', ph_lam: '«Ламинат» бети',
       lam_link_h: 'Тек главный склад: ЛАМИНАТ, ПОДЛОЖКА ҳәм ПЛИНТУС — ҳәр бири бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
       app_oth: 'Басқа товарлар', e_title_oth: 'Басқа товарлар', pr_title_oth: 'Басқа товарлар',
-      e_lead_oth: 'Тек главный склад: бамбук панель ҳәм «Есиклер», «Ламинат» бетлеринде жоқ басқа товарлар, ҳәр категория бөлек — саны ҳәм сатыў баҳасы.',
+      e_lead_oth: '«Декор» ҳәм «А-Базар бамбук» складлары: бамбук панель ҳәм басқа товарлар, ҳәр склад ҳәм категория бөлек — саны ҳәм сатыў баҳасы.',
       oth_link: '«Басқа товарлар» бети', ph_oth: '«Басқа товарлар» бети',
-      oth_link_h: 'Тек главный склад: бамбук панель ҳәм «Есиклер», «Ламинат» бетлеринде жоқ басқа ҳәмме товарлар — iBox категориясы бойынша бөлек, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
-      oth_none: 'Главный складта есик ҳәм ламинаттан басқа товар табылмады.', oth_nocat: 'Категориясыз',
+      oth_link_h: '«Декор» ҳәм «А-Базар бамбук» складларындағы ҳәмме товарлар (бамбук панель ҳ.т.б.) — ҳәр склад бөлек, iBox категориясы бойынша, саны ҳәм сатыў баҳасы. Кириўи «Баҳалар» бети менен бир.',
+      oth_none: 'Бул складта товар жоқ.', oth_nocat: 'Категориясыз',
+      oth_wh_none: '«Декор» ҳәм «А-Базар бамбук» складлары табылмады — складты таңлаң:',
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
       lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
@@ -272,10 +273,11 @@
       lam_link: 'Страница «Ламинат»', ph_lam: 'Страница «Ламинат»',
       lam_link_h: 'Только главный склад: ЛАМИНАТ, ПОДЛОЖКА и ПЛИНТУС — каждое отдельно, остатки и цены продажи. Вход общий со страницей «Цены».',
       app_oth: 'Прочие товары', e_title_oth: 'Прочие товары', pr_title_oth: 'Прочие товары',
-      e_lead_oth: 'Только главный склад: бамбуковые панели и другие товары, которых нет на страницах «Двери» и «Ламинат», каждая категория отдельно — остатки и цены продажи.',
+      e_lead_oth: 'Склады «Декор» и «А-Базар бамбук»: бамбуковые панели и другие товары, каждый склад и категория отдельно — остатки и цены продажи.',
       oth_link: 'Страница «Прочие товары»', ph_oth: 'Страница «Прочие товары»',
-      oth_link_h: 'Только главный склад: бамбуковые панели и все остальные товары, которых нет на страницах «Двери» и «Ламинат» — по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
-      oth_none: 'На главном складе нет товаров, кроме дверей и ламината.', oth_nocat: 'Без категории',
+      oth_link_h: 'Все товары складов «Декор» и «А-Базар бамбук» (бамбуковые панели и др.) — каждый склад отдельно, по категориям iBox, остатки и цены продажи. Вход общий со страницей «Цены».',
+      oth_none: 'На этом складе нет товаров.', oth_nocat: 'Без категории',
+      oth_wh_none: 'Склады «Декор» и «А-Базар бамбук» не найдены — выберите склад:',
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
       lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
@@ -425,24 +427,41 @@
     }
     return v;
   }
-  // «Басқа товарлар»: «Есиклер» ҳәм «Ламинат» бетлеринде жоқ товарлар — iBox категориясы (болмаса топары) бойынша; главный складта
-  // бар категориялар ғана; бамбук панель — биринши, кейин әлипбе бойынша, «Категориясыз» — ақырында. Таңланған категория аты бойынша сақланады.
+  // «Басқа товарлар»: «Декор» ҳәм «А-Базар бамбук» складларындағы ҳәмме товарлар (бул складлар «Есиклер», «Ламинат» бетлеринде жоқ —
+  // олар тек главный склад), iBox категориясы (болмаса топары) бойынша; таңланған складта бар категориялар ғана; бамбук панель — биринши,
+  // кейин әлипбе бойынша, «Категориясыз» — ақырында. Таңланған склад ҳәм категория аты бойынша сақланады.
   let OTH_KEYS = [], othIdx = new Map(), othC = new WeakMap(), othFor = null, othWh = null;
   const BAMB_RE = reAny('бамбук', 'bambuk', 'bamboo');
   const othRaw = it => String(it.cat || '').trim() || String(it.group || '').trim();
   const othKey = it => P.fold(othRaw(it)).replace(/\s+/g, ' '); // «КЛЕЙ» ҳәм «Клей» — бир категория
-  const othOut = it => esikDg(it) >= 0 || lamDg(it) >= 0; // «Есиклер» ямаса «Ламинат» бетинде бар
   function othDg(it) {
     let v = othC.get(it);
-    if (v === undefined) { const i = othOut(it) ? undefined : othIdx.get(othKey(it)); v = i === undefined ? -1 : i; othC.set(it, v); }
+    if (v === undefined) { const i = othIdx.get(othKey(it)); v = i === undefined ? -1 : i; othC.set(it, v); }
     return v;
+  }
+  // складлар: аты бойынша («Декор», кейин «А-Базар бамбук»; латын ҳәриплери менен де); табылмаса — главныйдан басқа складлар
+  const OWH_RE = [reAny('декор', 'dekor', 'decor'), reAny('бамбук', 'bambuk', 'bamboo')];
+  const owhRank = w => { const f = lowF(w); return OWH_RE.findIndex(r => r.test(f)); };
+  function othWhs() {
+    const whs = (S.data && S.data.whs) || [];
+    const hit = whs.filter(w => owhRank(w) >= 0).sort((a, b) => owhRank(a) - owhRank(b) || coll.compare(a, b));
+    if (hit.length) return { list: hit, found: true };
+    const rest = whs.filter(w => !MAIN_RE.test(String(w).toLowerCase()));
+    return { list: rest.length ? rest : whs, found: false };
+  }
+  function othWhPick() {
+    const { list } = othWhs();
+    if (S.wh && list.includes(S.wh)) return S.wh;
+    const saved = LS('mainWh' + PSUF, '');
+    if (saved && list.includes(saved)) return saved;
+    return list.find(w => S.data.items.some(it => it.store === w)) || list[0] || '';
   }
   function othBuild() {
     if (!S.data || (othFor === S.data && othWh === S.wh)) return;
     othFor = S.data; othWh = S.wh;
     const names = new Map(); // гилт → iBox-та жазылған атлары (көп ушырасқаны түймеде көринеди)
     for (const it of S.data.items) {
-      if (!whOk(it) || othOut(it)) continue;
+      if (!whOk(it)) continue;
       const k = othKey(it), raw = othRaw(it);
       if (!names.has(k)) names.set(k, new Map());
       const m = names.get(k); m.set(raw, (m.get(raw) || 0) + 1);
@@ -631,7 +650,7 @@
     if (S.ls !== '' && cur.length && !cur.some(it => (S.lb === '' || bOf(it) === S.lb) && sOf(it) === S.ls)) S.ls = '';
   }
   function setBase() {
-    if (DOOR) S.wh = mainWh();
+    if (OTH) S.wh = othWhPick(); else if (DOOR) S.wh = mainWh();
     if (whMode() && S.wh && !S.data.whs.includes(S.wh)) S.wh = '';
     if (OTH) othBuild();
     subPick();
@@ -795,6 +814,13 @@
     // «Склад бойынша» топарлағанда барлық складлар бирден көринеди — таңлаў керек емес
     wb.hidden = !whMode() || (S.tab === 'groups' && S.gby === 'store');
     if (wb.hidden) { wb.innerHTML = ''; return; }
+    if (OTH) { // «Декор», «А-Базар бамбук» — ҳәр бири бөлек түйме
+      const { list, found } = othWhs(), cnt = new Map();
+      for (const it of S.data.items) if (it.store) cnt.set(it.store, (cnt.get(it.store) || 0) + 1);
+      wb.innerHTML = (found ? '' : `<p class="mwl err">${esc(t('oth_wh_none'))}</p>`) + `<div class="seg" role="group" aria-label="${esc(t('f_store'))}">${list.map(w =>
+        `<button type="button" data-wh="${esc(w)}" aria-pressed="${w === S.wh}" ${cnt.get(w) || w === S.wh ? '' : 'disabled'}>${esc(w)}<i>${fmt(cnt.get(w) || 0, 0)}</i></button>`).join('')}</div>`;
+      return;
+    }
     if (DOOR) { // тек главный склад: аты көринеди; табылмаса — таңлаў
       wb.innerHTML = S.wh ? `<p class="mwl">${ic('box')}<span>${esc(S.wh)}</span></p>`
         : `<p class="mwl err">${esc(t('mw_none'))}</p><div class="seg" role="group">${S.data.whs.map(w =>
@@ -1031,7 +1057,7 @@
         $('#rows').innerHTML = `<div class="none">${esc(t('dg_none', { c: DOORS.join(', ') }))}<br><small>${esc(t('dg_have', { c: have.slice(0, 60).join(', ') || '—' }))}</small></div>`;
         return;
       }
-      if (DOOR && whMode() && S.wh && !anyFilter() && !S.base.length) {
+      if (DOOR && !OTH && whMode() && S.wh && !anyFilter() && !S.base.length) {
         const cnt = new Map();
         for (const it of S.data.items) if (it.store && it.store !== S.wh && dgOk(it)) cnt.set(it.store, (cnt.get(it.store) || 0) + 1);
         if (cnt.size) {
@@ -1258,7 +1284,7 @@
     const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
     openDlg(t('settings'), `
       ${ibSection()}
-      ${DOOR && whMode() ? `<label class="fld"><span>${t('mw')}</span><select id="mwSel" class="chip">${S.wh ? '' : '<option value="" selected>—</option>'}${S.data.whs.map(w =>
+      ${DOOR && !OTH && whMode() ? `<label class="fld"><span>${t('mw')}</span><select id="mwSel" class="chip">${S.wh ? '' : '<option value="" selected>—</option>'}${S.data.whs.map(w =>
         `<option value="${esc(w)}" ${w === S.wh ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><small>${t('mw_h')}</small></label>` : ''}
       ${SALE ? ptSection() : `<label class="fld"><span>${t('set_rate')}</span><span class="inp"><em>1 USD =</em><input type="number" inputmode="decimal" min="0" step="any" id="sRate" value="${cfg.rate}"><em>UZS</em></span><small>${t('set_rate_h')}</small></label>`}
       <label class="fld"><span>${t('set_low')}</span><span class="inp"><em>≤</em><input type="number" inputmode="decimal" min="0" step="any" id="sLow" value="${cfg.low}"></span><small>${t('set_low_h')}</small></label>
