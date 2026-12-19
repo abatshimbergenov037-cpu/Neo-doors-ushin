@@ -30,6 +30,7 @@
     cliOld: 'report/profitability/outlet',
     cashBal: 'dashboard/dashboard/cashbox-stock',
     dstat: 'dashboard/dashboard/daily-statistic',
+    ship: 'document/shipment',
     cashBal2: 'report/by-cashbox/stock',
     cashMov: 'report/by-payment/movement-by-cashbox',
   };
@@ -437,6 +438,46 @@
 
   /* ---------- барлығын алыў ---------- */
   // o: {host, token, filial}; per: range(); cur: тийкарғы валюта; whs: складлар; step(name) — ҳәр қадамда
+  // қатардан майдан: «outlet.name» тегис ямаса {outlet:{name}} ишки болыўы мүмкин
+  const fld = (r, k) => (r[k] !== undefined ? r[k] : k.split('.').reduce((a, x) => (a && typeof a === 'object' ? a[x] : undefined), r));
+  const ymd2dmy = v => str(v).replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3.$2.$1');
+
+  // бир склад бойынша төленбеген сатыўлар (Отгрузки: payment_state 4 — төленбеген, 3 — жартылай) → клиентлер
+  async function shipDebts(o, w, cur) {
+    const by = new Map(), ids = new Set();
+    let n = 0;
+    for (const st of [4, 3]) {
+      const f = { payment_state: st };
+      if (w) f['shipment_details.warehouse.id'] = [w.id];
+      const { rows } = await allRows(P.ship, o, { available: 1 }, { filters: f });
+      for (const r of rows) {
+        if (!r || typeof r !== 'object') continue;
+        if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
+        const stt = +fld(r, 'status');
+        if (stt === 21 || stt === 25) continue; // черновик, бийкар етилген
+        let un = num(fld(r, 'unpaid_total'));
+        if (un === null) {
+          const tt = num(fld(r, 'total'));
+          if (tt !== null) un = tt - (num(fld(r, 'return_total')) || 0) + (num(fld(r, 'total_cashback_used')) || 0) - (num(fld(r, 'payment_total')) || 0);
+        }
+        if (!(un > 0.005)) continue;
+        const name = str(fld(r, 'outlet.name') || fld(r, 'outlet_name'));
+        if (!name) continue;
+        const c = curOf(fld(r, 'currency.code') || fld(r, 'currency_code')) || cur;
+        const key = fld(r, 'outlet.id') ?? name;
+        let x = by.get(key);
+        if (!x) by.set(key, x = { id: fld(r, 'outlet.id') ?? null, party: name, bal: {}, n: 0, d0: '' });
+        x.bal[c] = (x.bal[c] || 0) - un; // минус — бизге қарыз (Должники сыяқлы)
+        x.n++;
+        const d = str(fld(r, 'shipment_date') || fld(r, 'date')).slice(0, 10);
+        if (d && (!x.d0 || d < x.d0)) x.d0 = d;
+        n++;
+      }
+    }
+    const list = [...by.values()].map(x => { const D = { id: x.id, party: x.party, bal: x.bal, role: 'c', ships: x.n }; if (x.d0) D.date = ymd2dmy(x.d0); return D; });
+    return { list, n };
+  }
+
   // dashboard/daily-statistic → {debtors:{client:{count,total:[{total,currency_code}]}, supplier}, creditors:{client, supplier}}
   function dashDebts(res, cur) {
     const b = res && typeof res === 'object' ? (res.debtors || res.creditors ? res : res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : null) : null;
@@ -562,6 +603,27 @@
       else diag.push({ part: 'dsum', fail: true, code: 'shape' });
     } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox dashboard', e); diag.push({ part: 'dsum', fail: true, code: e.ib || 'shape', status: e.status, info: e.info }); }
 
+    // 3б) ҳәр магазинниң клиент қарызлары — склад бойынша төленбеген сатыўлардан
+    if (whs.length > 1) {
+      try {
+        const per1 = [];
+        let n = 0;
+        for (const w of whs) {
+          const x = await shipDebts(o, w, cur);
+          n += x.n;
+          per1.push({ w, list: x.list });
+        }
+        // склад сүзгиши исламаса (ҳәммеси бирдей) — магазинлерге бөлмеймиз
+        const sig = l => JSON.stringify(l.map(d => [d.party, d.bal]).sort());
+        const same = per1.length > 1 && per1.every(x => x.list.length && sig(x.list) === sig(per1[0].list));
+        if (same) diag.push({ part: 'sdebt', n, same: true });
+        else {
+          for (const x of per1) if (x.list.length) out.push({ kind: 'debts', store: x.w.name, side: 'c', bs: true, cur, list: x.list });
+          diag.push({ part: 'sdebt', n, m: per1.reduce((a, x) => a + x.list.length, 0) });
+        }
+      } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox магазин қарызлары', e); diag.push({ part: 'sdebt', fail: true, code: e.ib || 'shape', status: e.status, info: e.info }); }
+    }
+
     // 4) склад — ҳәр склад бөлек
     step('stock');
     try {
@@ -617,6 +679,7 @@
       if (x.net !== undefined) out.net = M(x.net, c);
     } else if (x.kind === 'debts') {
       out.side = out.autoSide = x.side;
+      if (x.bs) out.bs = true;
       out.sign = out.autoSign = 1;
       out.signed = false;
       out.parties = x.list.map(d => {
@@ -626,7 +689,7 @@
           const v = n * s, k = cc || c;
           if (v > 0) D.debt[k] = (D.debt[k] || 0) + v; else if (v < 0) D.adv[k] = (D.adv[k] || 0) - v;
         }
-        for (const f of ['phone', 'date', 'note']) if (d[f]) D[f] = d[f];
+        for (const f of ['phone', 'date', 'note', 'ships']) if (d[f]) D[f] = d[f];
         return D;
       });
     } else if (x.kind === 'stock') {
@@ -649,5 +712,5 @@
     return out;
   }
 
-  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, dashDebts, balances, stockItems, addParams, partyList, boxBalances, buckets } };
+  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, dashDebts, shipDebts, balances, stockItems, addParams, partyList, boxBalances, buckets } };
 });
