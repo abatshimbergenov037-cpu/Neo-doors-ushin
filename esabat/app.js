@@ -212,6 +212,9 @@
     cash_partial: 'Операциялар көп — тек дәслепки {n} операция есапқа алынды.', cash_ops: '{n} операция', cash_tot: 'Жәми',
     cash_at: 'қалдық {t} ҳалатына',
     mon: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+    ib_diag: 'Соңғы жаңалаў — ҳәр бөлим', ib_dg_n: '{n} қатар', ib_dg_nm: '{n} қатар, қарызы барлар {m}',
+    ib_d_fail: 'iBox-тан қарызлар алынбады: {e}', ib_d_none: 'iBox-та қарызлар табылмады — клиентлер ҳәм поставщиклер менен есап-ақыбет нол.',
+    ib_d_shape: 'iBox қарызлар дизимин берди ({n} қатар), бирақ суммалар танылмады. Сазлаўлардағы «Соңғы жаңалаў» бөлиминиң скриншотын жибериң.',
   });
   Object.assign(L.ru, {
     ib_connect: 'Подключить iBox', ib_lead: 'Войдите один раз с логином и паролем iBox — продажи, прибыль, расходы, долги и склад загрузятся сами и будут обновляться при каждом открытии.',
@@ -252,6 +255,9 @@
     cash_nobal: 'iBox не отдал остатки касс — показаны только приход и расход за период.', cash_nomov: 'iBox не отдал список операций — показаны только текущие остатки.',
     cash_partial: 'Операций много — учтены только первые {n}.', cash_ops: '{n} операций', cash_tot: 'Итого',
     cash_at: 'остаток на {t}',
+    ib_diag: 'Последнее обновление — по разделам', ib_dg_n: '{n} строк', ib_dg_nm: '{n} строк, с долгом {m}',
+    ib_d_fail: 'Долги из iBox не получены: {e}', ib_d_none: 'В iBox долгов нет — расчёты с клиентами и поставщиками на нуле.',
+    ib_d_shape: 'iBox отдал список долгов ({n} строк), но суммы не распознаны. Пришлите скриншот раздела «Последнее обновление» в настройках.',
   });
   const LS = (k, d) => { try { const v = localStorage.getItem('esabat.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const SS = (k, v) => { try { localStorage.setItem('esabat.' + k, JSON.stringify(v)); } catch (e) { /* жеке режим */ } };
@@ -913,7 +919,13 @@
   }
   function renderDebts() {
     const el = $('#v-debts');
-    if (!S.M.debts.length) { el.innerHTML = needBox('need_debts', true); return; }
+    if (!S.M.debts.length) {
+      const dg = ibOn() ? (ib.diag || []).filter(d => d.part === 'debtors' || d.part === 'creditors') : [];
+      const fail = dg.find(d => d.fail), rows = dg.reduce((a, d) => a + (d.n || 0), 0);
+      const msg = !dg.length ? '' : fail ? t('ib_d_fail', { e: ibMsg(fail) }) : rows ? t('ib_d_shape', { n: fmt(rows, 0) }) : t('ib_d_none');
+      el.innerHTML = msg ? `<div class="info big">${ic('plug')}<p>${esc(msg)}</p><button type="button" class="btn red" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button></div>` : needBox('need_debts', true);
+      return;
+    }
     const { all, list } = debtView();
     S.dview = list;
     const D = debtSum(all);
@@ -1039,7 +1051,8 @@
       ${FRAMED ? '' : `<div class="fld"><span>iBox</span>${ib.token ? `<small>${esc(t('ib_on', { u: ib.user || ib.login || '', h: ib.host || '' }))}${ib.filialName ? ' · ' + esc(ib.filialName) : ''}${ib.at ? ' · ' + t('ib_at', { t: dt(ib.at) }) : ''}</small>
         <div class="acts"><button type="button" class="btn" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button>
         ${(ib.filials || []).length > 1 ? `<button type="button" class="btn" data-act="ibfil">${t('ib_fil')}: ${esc(ib.filialName || '')}</button>` : ''}
-        <button type="button" class="btn ghost-red" data-act="ibout">${t('ib_out')}</button></div>`
+        <button type="button" class="btn ghost-red" data-act="ibout">${t('ib_out')}</button></div>
+        ${(ib.diag || []).length ? `<details class="ibd"><summary>${t('ib_diag')}</summary><ul>${ib.diag.map(d => `<li class="${d.fail ? 'bad' : ''}"><b>${esc(t('ib_part_' + d.part))}</b> — ${d.fail ? esc(ibMsg(d)) : esc(d.m !== undefined ? t('ib_dg_nm', { n: fmt(d.n, 0), m: fmt(d.m, 0) }) : t('ib_dg_n', { n: fmt(d.n, 0) }))}${d.keys ? `<br><code>${esc(d.keys)}</code>` : ''}</li>`).join('')}</ul></details>` : ''}`
         : `<small>${t('ib_off')}</small><div class="acts"><button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button></div>`}</div>`}
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
         <button type="button" data-lang="kk" aria-pressed="${cfg.lang === 'kk'}">Қарақалпақша</button>
@@ -1280,7 +1293,7 @@
   }
 
   function ibMsg(e) {
-    const c = e && e.ib;
+    const c = e && (e.ib || e.code);
     if (!c) return t('ib_e_shape');
     let m = t('ib_e_' + c, { s: (e && e.status) || '' });
     if (m === 'ib_e_' + c) m = t('ib_e_shape');
@@ -1396,9 +1409,10 @@
           try { ib.whs = await IBX.warehouses(ibO()); ib.whsAt = Date.now(); } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox складлар', e); }
         }
         const per = IBX.range(cfg.per);
-        const { files, warn } = await IBX.fetchAll(ibO(), per, { cur: ib.cur || cfg.cur, whs: ib.whs || [], oldProfit: ib.oldProfit });
+        const { files, warn, diag } = await IBX.fetchAll(ibO(), per, { cur: ib.cur || cfg.cur, whs: ib.whs || [], oldProfit: ib.oldProfit });
         if (!files.length) throw warn.length ? Object.assign(new Error('iBox'), { ib: warn[0].code, info: warn[0].info }) : Object.assign(new Error('iBox'), { ib: 'empty' });
         applyIbox(files, { per: per.label });
+        ib.diag = diag || [];
         ib.at = Date.now(); ib.err = '';
         saveIb();
         const wt = warn.length ? t('ib_warn', { p: [...new Set(warn.map(w => t('ib_part_' + w.part)))].join(', ') }) + ' — ' + ibMsg(warn[0]) : '';
@@ -1437,11 +1451,13 @@
       const x = await IBX.fetchDaily(ibO(), per, { cur: ib.cur || cfg.cur, oldProfit: ib.oldProfit, cache });
       SS('dayc', { [fk]: cache });
       dayBusy = false;
+      ib.diag = (ib.diag || []).filter(d => d.part !== 'day').concat({ part: 'day', n: x.days.length }); saveIb();
       applyIbox([x], { only: true });
     } catch (e) {
       if (e && e.ib === 'auth') throw e;
       console.warn('iBox күнлер', e, e && e.info);
       S.dayErr = ibMsg(e);
+      ib.diag = (ib.diag || []).filter(d => d.part !== 'day').concat({ part: 'day', fail: true, code: e && e.ib, status: e && e.status, info: e && e.info }); saveIb();
       if (!S.files.some(f => f.ib && f.r && f.r.kind === 'day' && JSON.stringify(f.r.period) === JSON.stringify(per.label))) {
         S.files = S.files.filter(f => !(f.ib && f.r && f.r.kind === 'day')); saveFiles(); refresh();
         toast(esc(t('day_err', { e: S.dayErr })), 'err', 6000);

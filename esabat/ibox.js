@@ -119,18 +119,18 @@
     return { from: from.toISOString(), to: to.toISOString(), label: { from: dmy(from), to: dmy(to) } };
   }
 
-  // бир неше бетке бөлинген дизим
-  async function allRows(path, o, params, json) {
-    const first = await api(path, { ...o, params: { per_page: -1, ...params }, json });
-    let rows = rowsOf(first);
-    if (!rows) throw err('shape', 0, path + ': ' + (first && typeof first === 'object' ? Object.keys(first).join(', ') : typeof first));
-    const last = first && +first.last_page;
-    if (last > 1 && rows.length) {
-      for (let pg = 2; pg <= Math.min(last, 200); pg++) {
-        const more = rowsOf(await api(path, { ...o, params: { per_page: first.per_page || 100, ...params, page: pg }, json })) || [];
-        if (!more.length) break;
-        rows = rows.concat(more);
-      }
+  // бир неше бетке бөлинген дизим. iBox сайтындағыдай: бетлеп (per_page ≤ 500), per_page=-1 емес —
+  // қарызлар дизими -1 ди қабыл етпейди
+  async function allRows(path, o, params, json, per = 500) {
+    let rows = [], first = null;
+    for (let pg = 1; pg <= 100; pg++) {
+      const res = await api(path, { ...o, params: { ...params, per_page: per, page: pg }, json });
+      const r = rowsOf(res);
+      if (!r) throw err('shape', 0, path + ': ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+      if (!first) first = res;
+      rows = rows.concat(r);
+      const last = res && !Array.isArray(res) ? +res.last_page || (res.total && res.per_page ? Math.ceil(res.total / res.per_page) : 0) : 0;
+      if (!r.length || !(last > pg)) break;
     }
     return { rows, res: first };
   }
@@ -439,9 +439,14 @@
     const cur = opts.cur || 'UZS';
     const whs = opts.whs || [];
     const step = opts.step || (() => {});
-    const out = [], warn = [];
+    const out = [], warn = [], diag = [];
     const period = per.label;
-    const soft = (part, e) => { if (e && e.ib === 'auth') throw e; console.warn('iBox', part, e); warn.push({ part, code: (e && e.ib) || 'shape', info: e && e.info }); };
+    const soft = (part, e) => {
+      if (e && e.ib === 'auth') throw e;
+      console.warn('iBox', part, e);
+      const w = { part, code: (e && e.ib) || 'shape', status: e && e.status, info: e && e.info };
+      warn.push(w); diag.push(Object.assign({ fail: true }, w));
+    };
 
     // 1) сатыў ҳәм пайда — ҳәр склад бөлек
     step('sales');
@@ -455,6 +460,7 @@
     } catch (e) { soft('sales', e); }
     if (total) {
       const all = salesLines(total.rows, cur).lines;
+      diag.push({ part: 'sales', n: all.length });
       let per1 = null;
       if (whs.length > 1) {
         try {
@@ -486,15 +492,22 @@
     try {
       const x = pnlExp(await api(P.pnl, { ...o, params: { date_from: per.from, date_to: per.to } }), cur);
       out.push({ kind: 'exp', store: '', period, cur, list: x.list, net: x.net, gross: x.gross });
+      diag.push({ part: 'pnl', n: x.list.length });
     } catch (e) { soft('pnl', e); }
 
     // 3) қарызлар
     step('debts');
     const seen = new Set();
-    for (const [path, role] of [[P.debtors, 'c'], [P.creditors, 's']]) {
+    // iBox «Должники»: қарым-қатнас 1 тек клиент, 2 тек поставщик, 4 екеўи де; «Кредиторы»: 1 клиент, 2 поставщик
+    const DEBT_Q = { sort_by: 'counter_party.due_date', available: 1 };
+    for (const [path, role, rel] of [[P.debtors, 'c', [1, 2, 4]], [P.creditors, 's', [1, 2]]]) {
       try {
-        const { rows } = await allRows(path, o);
+        const { rows } = await allRows(path, o, DEBT_Q, { filters: { relation_types: rel } });
         const list = debtList(rows, role, cur).filter(d => { if (d.id == null) return true; if (seen.has(d.id)) return false; seen.add(d.id); return true; });
+        const dg = { part: role === 'c' ? 'debtors' : 'creditors', n: rows.length, m: list.length };
+        // қатарлар келип, сумма табылмаса — дизимниң түри (атлары емес, тек бағана атлары)
+        if (rows.length && !list.length && rows[0] && typeof rows[0] === 'object') dg.keys = Object.keys(rows[0]).slice(0, 16).join(', ') + ' | total: ' + str(JSON.stringify(rows[0].total ?? null)).slice(0, 60);
+        diag.push(dg);
         for (const side of ['c', 's']) {
           const part = list.filter(d => d.role === side);
           if (part.length) {
@@ -508,15 +521,19 @@
     // 4) склад — ҳәр склад бөлек
     step('stock');
     try {
+      let n = 0;
       if (whs.length > 1) {
         for (const w of whs) {
           const items = stockItems(await stockRows(o, w.id), cur);
+          n += items.length;
           if (items.length) out.push({ kind: 'stock', store: w.name, cur, items });
         }
       } else {
         const items = stockItems(await stockRows(o, null), cur);
+        n = items.length;
         if (items.length) out.push({ kind: 'stock', store: whs.length === 1 ? whs[0].name : '', cur, items });
       }
+      diag.push({ part: 'stock', n });
     } catch (e) { soft('stock', e); }
 
     // 5) сатыўшылар ҳәм клиентлер (барлық магазинлер бойынша)
@@ -525,14 +542,15 @@
       try {
         const list = partyList(await partyRows(o, per, kind, old));
         if (list.length) out.push({ kind, store: '', period, cur, list });
+        diag.push({ part: kind, n: list.length });
       } catch (e) { soft(kind, e); }
     }
 
     // 6) касса
     step('cash');
-    try { out.push(Object.assign({ kind: 'cash', store: '', period, cur, at: Date.now() }, await cashbox(o, per, cur))); } catch (e) { soft('cash', e); }
+    try { const c = await cashbox(o, per, cur); out.push(Object.assign({ kind: 'cash', store: '', period, cur, at: Date.now() }, c)); diag.push({ part: 'cash', n: c.boxes.length }); } catch (e) { soft('cash', e); }
 
-    return { files: out, warn };
+    return { files: out, warn, diag };
   }
 
   /* ---------- Есабат ушын нәтийже (Report.analyze сыяқлы) ---------- */
