@@ -698,7 +698,9 @@
   }
   const lsName = k => k === '-' ? t('ls_other') : k;
   const lbName = k => (LAM ? LBS[+k] : k !== OTHER_B && k) || t('lb_other');
-  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); setBase(); }
+  // «Барлық товарлар»: категория ямаса фирма түймеси басылса — Категория / Топар / Бренд таңлаўлары тазаланады (товарсыз дизим болмасын)
+  const facetsOff = () => { if (ALL) for (const f of FACETS) S.f[f] = ''; };
+  function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); facetsOff(); setBase(); }
   function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
 
   const dgOk = it => !DOOR || ANY || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
@@ -760,6 +762,7 @@
     SS('dg' + PSUF, S.dg);
     if (OTH) SS('dgk' + PSUF, S.dg === '' ? null : OTH_KEYS[+S.dg]);
     if (DOOR) { S.lb = S.ls = ''; SS('lb' + PSUF, ''); SS('ls' + PSUF, ''); }
+    facetsOff();
     setBase();
   }
   function setWh(w) {
@@ -1042,7 +1045,7 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
       </label>
       <div class="chips">
-        ${DOOR && !ANY ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
+        ${DOOR && !ALL ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
