@@ -8,6 +8,8 @@
 
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
+**Esabat (iBox esabatları: payda-ziyan, qarızlar, barlıq magazinler):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/esabat/
+
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
@@ -68,6 +70,29 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Esabat (`esabat/`)
+
+iBox'tan alınǵan esabatlardı bir jerde kórsetetuǵın programma. iBox'ta esabattı Excel (.xlsx) yamasa CSV etip júklep alıń hám programmaǵa salıń (bir neshe fayldı birden salıwǵa boladı):
+
+- **Анализ продаж** — hár tovardıń túsimi, ózindik bahası, paydası yamasa ziyanı, marjası; ziyanǵa satılǵan tovarlar bólek
+- **Прибыли и убытки**, **Расходы** — shıǵınlar hám taza payda; shıǵındı qolda da qosıwǵa boladı
+- **Долги / Взаиморасчеты** — klientlerdiń bizge qarızı hám bizdiń postavshiklerge qarızımız
+- **Анализ остатков** — skladta qansha tovar bar hám olardıń bahası
+
+Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasında ekinshi valyutadaǵı shaması turadı (`4 950 000 сум ≈ 404 $`), dollar kursı sazlawlarda. Fayllar tek usı qurılmada (brauzerde) saqlanadı, hesh qayaqqa jiberilmeydi. Telefonǵa ornatıwǵa boladı, internetsiz de ashıladı.
+
+- `esabat/report.js` — esabat túrin tanıw (satıw, qarız, payda-ziyan, shıǵın, sklad) hám baǵanalardı oqıw
+- `esabat/parse.js` — Excel/CSV oqıw (sklad programmasınıń parse.js núsqası)
+- `esabat/app.js`, `esabat/esabat.css`, `esabat/index.html` — programmanıń ózi; `esabat/demo.js` — mısal maǵlıwmat
+- `esabat/sw.js` — internetsiz ashılıwı ushın; fayllar ózgerse, `sw.js` ishindegi `V` hám `index.html` ishindegi `?v=` sanın birge úlkeytiń
+
+Saytqa shıǵarıw (gh-pages tarmaǵına tek `esabat/` salınadı, basqa betlerge tiyilmeydi):
+
+```bash
+bash tools/esabat-pages.sh --dry-run
+bash tools/esabat-pages.sh
+```
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
@@ -116,6 +141,8 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)
 - `tools/deploy.py` — saytqa shıǵarıw (Netlify)
+- `tools/esabat-pages.sh` — Esabat programmasın saytqa shıǵarıw (gh-pages, tek `esabat/`)
+- `esabat/` — Esabat programması (joqarıda qarań)
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.

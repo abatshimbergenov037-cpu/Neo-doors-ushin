@@ -1,0 +1,16 @@
+{
+  "name": "Neo Doors — Есабат",
+  "short_name": "Есабат",
+  "description": "iBox есабатлары: пайда-зиян, шығынлар, қарызлар ҳәм барлық магазинлер бир жерде.",
+  "lang": "kk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f1ec",
+  "theme_color": "#1c1714",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
