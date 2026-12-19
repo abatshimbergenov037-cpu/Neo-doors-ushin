@@ -18,6 +18,8 @@
   const PH = [['+998 90 897 33 77', '+998908973377']];
   const HOURS = 'Seysenbi–Jeksenbi: 09:00–18:00';
   const byN = n => IT.find(i => i.n === n);
+  // ads & stats (js/track.js): a door's photo or video opened
+  const track = (name, p) => { try { if (window.NEO_TRACK) window.NEO_TRACK.ev(name, p); } catch (e) { /* ignore */ } };
   const ent = IT.filter(i => i.s === 'entrance');
   const inter = IT.filter(i => i.s !== 'entrance');
   SER.forEach(s => { s.items = IT.filter(i => i.s === s.k); });
@@ -555,7 +557,7 @@
   };
   const openDlg = d => { try { if (!d.open) d.showModal(); } catch (e) { d.setAttribute('open', ''); } };
   const closeDlg = d => { try { d.close(); } catch (e) { d.removeAttribute('open'); } };
-  const openItem = n => { showItem(n); if (auto) toggleAuto(false); openDlg(lb); };
+  const openItem = n => { showItem(n); if (auto) toggleAuto(false); openDlg(lb); const i = byN(n); if (i) track('view', { ids: [i.n], name: i.code }); };
 
   /* ---- a door's video (videolar/neo-doors-NN.mp4: full door, handle close-up, contacts) ---- */
   const vd = $('#vd'), vdV = $('#vdV');
@@ -564,6 +566,7 @@
     if (auto) toggleAuto(false);
     closeDlg(lb);
     const f = 'videolar/neo-doors-' + pad(i.n);
+    track('video', { ids: [i.n], name: i.code });
     $('#vdT').textContent = i.code + ' · № ' + pad(i.n);
     $('#vdDl').href = f + '.mp4';
     $('#vdDl').setAttribute('download', 'Neo-Doors-' + pad(i.n) + '.mp4');

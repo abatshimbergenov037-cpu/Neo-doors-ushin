@@ -90,6 +90,12 @@
   const money = v => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0swm';
   const priceHtml = i => priceOf(i) ? `<b class="pr">${money(priceOf(i))}</b>` : '<span class="pr ask">Baxası soraw boyınsha</span>';
 
+  /* ---------------- ads & stats (js/track.js: Meta Pixel, Yandex Metrika, Google Analytics) ---------------- */
+  const track = (name, p) => { try { if (window.NEO_TRACK) window.NEO_TRACK.ev(name, p); } catch (e) { /* never break the shop */ } };
+  const tItem = (i, q = 1) => ({ ids: [i.n], name: i.name, cat: serT(i), value: priceOf(i) * q, num: q });
+  const tCart = () => ({ ids: cart.map(l => l.n), num: cartCount(), value: cart.reduce((a, l) => a + priceOf(byN(l.n)) * l.q, 0) });
+  const adSource = () => { try { return (window.NEO_TRACK && window.NEO_TRACK.source()) || ''; } catch (e) { return ''; } };
+
   /* ---------------- search: Latin, Karakalpak letters and Cyrillic all match ---------------- */
   const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'q', л: 'l', м: 'm', н: 'n', ң: 'n', о: 'o', ө: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ў: 'w', ф: 'f', х: 'x', ҳ: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ә: 'a', і: 'i' };
   const norm = s => String(s).toLowerCase()
@@ -123,6 +129,7 @@
     const l = cart.find(x => lineKey(x) === n + '|' + size);
     if (l) l.q = Math.min(99, l.q + q); else cart.push({ n: +n, q: Math.min(99, q), size });
     saveCart();
+    const i = byN(n); if (i) track('cart', tItem(i, q));
   };
   const setQ = (key, q) => {
     const l = cart.find(x => lineKey(x) === key);
@@ -132,7 +139,7 @@
   };
   const toggleFav = n => {
     n = +n;
-    if (fav.has(n)) fav.delete(n); else fav.add(n);
+    if (fav.has(n)) fav.delete(n); else { fav.add(n); track('wish', tItem(byN(n))); }
     store.set(K.fav, [...fav]);
     $$(`[data-fav="${n}"]`).forEach(b => b.setAttribute('aria-pressed', fav.has(n)));
     counts();
@@ -451,7 +458,8 @@
       'Alıw: ' + (o.method === 'pickup' ? 'dúkannan alıp ketemen' : 'jetkizip beriw — ' + o.address),
       'Ornatıw: ' + (o.install ? 'kerek' : 'kerek emes'),
       ...(o.pay ? ['Tólew: ' + (o.pay === 'nasiya' ? 'NASIYA' : 'tolıq tólew')] : []),
-      ...(o.note ? ['Pikir: ' + o.note] : [])
+      ...(o.note ? ['Pikir: ' + o.note] : []),
+      ...(o.source ? ['Derek: ' + o.source] : [])
     ].join('\n');
     return links && encodeURIComponent(t).length > 6000 ? orderText(o, id, false) : t;
   };
@@ -496,7 +504,7 @@
       return;
     }
     const order = {
-      name, phone: '+998' + d, method, address: method === 'pickup' ? '' : address, pay,
+      name, phone: '+998' + d, method, address: method === 'pickup' ? '' : address, pay, source: adSource(),
       install: F.install.checked, note: F.note.value.trim(), website: F.website.value, t: Date.now() - formT0,
       items: cart.map(l => { const i = byN(l.n); return { n: i.n, code: i.code, name: i.name, type: typeT(i), series: serT(i), qty: l.q, size: l.size, price: priceOf(i), img: i.src }; })
     };
@@ -504,6 +512,7 @@
     wantPay = '';
     if (tgMode()) {
       const id = shortId(), txt = orderText(order, id), url = tgLink(txt);
+      track('lead', { ...tCart(), id });
       try { sessionStorage.setItem(K.last, JSON.stringify({ id, mode: 'tg', url, txt, phone: order.phone, items: order.items.map(x => x.n), method })); } catch (err) { /* ignore */ }
       cart = []; saveCart();
       // the order page goes into history first, so Back from Telegram lands on it
@@ -528,6 +537,7 @@
     } catch (err) { res = null; }
     sending = false; btn.disabled = false; btn.classList.remove('busy');
     if (res && res.ok) {
+      track('lead', { ...tCart(), id: res.id });
       try { sessionStorage.setItem(K.last, JSON.stringify({ id: res.id, phone: order.phone, items: order.items.map(x => x.n), method })); } catch (err) { /* ignore */ }
       cart = []; saveCart();
       location.hash = '#/raxmet/' + encodeURIComponent(res.id || 'ok');
@@ -646,6 +656,12 @@
     if (!/^\/q\//.test(h)) $('#sq').value = '';
     closeMenu();
     if (v.on) v.on();
+    if (!soft) {
+      let m;
+      if ((m = h.match(/^\/p\/(\d+)$/)) && byN(m[1])) track('view', tItem(byN(m[1])));
+      else if (h === '/buyirtpa' && cart.length) track('checkout', tCart());
+      else if ((m = h.match(/^\/q\/(.+)$/))) track('search', { q: decodeURIComponent(m[1]).slice(0, 80) });
+    }
     if (!soft) {
       const back = stack.length > 1 && stack[stack.length - 2] === h;
       if (back) stack.pop(); else stack.push(h);

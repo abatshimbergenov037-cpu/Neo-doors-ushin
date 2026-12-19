@@ -68,6 +68,51 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Reklama (target) hám statistika
+
+Saytqa (katalog hám dúkan) úsh kod qosılǵan — `js/track.js`. Olardıń ID'sin usı fayldıń basındaǵı úsh qatarǵa jazasız, basqa hesh nárse ózgertilmeydi. ID jazılmaǵan kod júklenbeydi, sayt burınǵısha isleydi.
+
+```js
+window.NEO_TRACK_IDS = {
+  meta: '1234567890123456',  // Meta Pixel
+  yandex: '98765432',        // Yandex Metrika
+  google: 'G-XXXXXXXXXX'     // Google Analytics 4
+};
+```
+
+| Kod | Ne ushın kerek | ID qaydan alınadı |
+|---|---|---|
+| **Meta Pixel** (eń kereklisi) | Instagram/Facebook reklaması saytta ne bolǵanın biledi: kim esikti kórdi, kim sebetke saldı, kim buyırtpa berdi. Sonda Meta reklamanı buyırtpa beretuǵın adamlarǵa kórsetedi (optimizaciya), saytqa kirip ketip qalǵanlarǵa qayta kórsetedi (retargeting) hám olarǵa uqsas jańa adamlardı tabadı (lookalike). | [business.facebook.com](https://business.facebook.com) → **Events Manager** → **Connect data** → **Web** → Pixel → atın jazıń → **Pixel ID** (15–16 san) |
+| **Yandex Metrika** | Biypul statistika: kúnine neshe adam kirdi, qaysı esikler kóbirek kórildi, qaysı reklamadan keldi. **Vebvizor** — klienttiń saytta ne islegeniniń videosı: qay jerde toqtadı, nege buyırtpa bermey ketti. | [metrika.yandex.ru](https://metrika.yandex.ru) → **Esaplaǵısh qosıw** → sayt: `neodoors-uz.github.io` → esaplaǵısh nomeri (8–9 san) |
+| **Google Analytics 4** (qálesez) | Google'dıń statistikası; keyin Google/YouTube reklaması berseńiz kerek boladı. | [analytics.google.com](https://analytics.google.com) → **Admin** → **Data streams** → **Web** → **Measurement ID** (`G-…`) |
+
+ID'lerdi jazǵannan keyin saytqa shıǵarıń: `bash tools/pages.sh`. Lokal kóshirmede (`localhost`) hám PDF/video skriptlerinde kodlar óshik turadı — statistika buzılmaydı.
+
+**Saytta jazılatuǵın háreketler** (Meta / Yandex maqseti):
+
+| Háreket | Meta Pixel | Yandex Metrika maqseti |
+|---|---|---|
+| Esik beti ashıldı (dúkanda) yamasa esik súwreti basıldı (katalogta) | `ViewContent` | `view` |
+| Sebetke qosıldı | `AddToCart` | `cart` |
+| Saylanǵanlarǵa ♡ | `AddToWishlist` | `wish` |
+| Buyırtpa formı ashıldı | `InitiateCheckout` | `checkout` |
+| **Buyırtpa jiberildi** | **`Lead`** | **`lead`** |
+| Telefon nomeri basıldı | `Contact` | `call` |
+| Telegramǵa jazdı | `Contact` | `telegram` |
+| Izlew (dúkanda) | `Search` | `search` |
+| Katalogta esik videosı / PDF / Dúkan / Instagram | `WatchVideo` / `DownloadPDF` / `OpenShop` / `OpenInstagram` | `video` / `pdf` / `shop` / `instagram` |
+
+**Yandex Metrika'da maqsetler:** esaplaǵısh → **Maqsetler** → **Maqset qosıw** → túri **JavaScript-waqıya** → identifikator: `lead` (keyin `call`, `telegram`, `cart`). Sonda «neshe buyırtpa, qaysı reklamadan» kórinedi.
+
+**Meta reklamasın sazlaw (Ads Manager):**
+1. Kampaniya maqseti: **Leads** (yamasa **Sales**), konversiya ornı — **Website**, pixel — ózińiziki, waqıya — **Lead**. Birinshi kúnleri `Lead` az bolsa, `InitiateCheckout` yamasa `AddToCart` saylań, keyin `Lead`'ke ótiń.
+2. Reklamanıń siltemesi: `https://neodoors-uz.github.io/dukan/` (yamasa belgili esik: `…/dukan/#/p/12`, seriya: `…/dukan/#/c/sirtqi`).
+3. **URL parameters** qatarına: `utm_source=instagram&utm_medium=target&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`
+
+**Buyırtpada «Derek» qatarı.** Klient reklamadan kelse (30 kún ishinde), Telegramǵa keletuǵın buyırtpanıń aqırında jazıladı, mısalı `Derek: instagram / target / dekabr-aksiya / video-12` — qaysı reklama buyırtpa ákelgenin kóresiz. Instagram profilinen kelse `Derek: Instagram`, tuwrıdan-tuwrı kirse — qatar bolmaydı.
+
+**Tekseriw:** Events Manager → **Test events** → sayt mánzilin jazıp ashıń, esikti kórip sebetke salıń — waqıyalar sol jerde kórinedi. Kompyuterde Chrome ushın **Meta Pixel Helper** keńeytpesi de kórsetedi.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
@@ -108,6 +153,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `css/catalog.css` — dizayn
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
 - `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
+- `js/track.js` — reklama hám statistika kodları (Meta Pixel, Yandex Metrika, Google Analytics): ID'ler usı fayldıń basında
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)

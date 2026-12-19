@@ -80,6 +80,7 @@ exports.handler = async event => {
   const method = o.method === 'pickup' ? 'pickup' : 'delivery';
   const address = str(o.address, 200);
   const note = str(o.note, 500);
+  const source = str(o.source, 120);
   const install = !!o.install;
   const pay = o.pay === 'nasiya' ? 'nasiya' : o.pay === 'naq' ? 'naq' : '';
   const items = (Array.isArray(o.items) ? o.items : []).slice(0, 40).map(x => ({
@@ -121,7 +122,8 @@ exports.handler = async event => {
     `<b>Tovarlar (${count} dana):</b>`,
     ...lines,
     ...(sum ? ['', `💰 Jámi: <b>${money(sum)}</b>`] : []),
-    ...(note ? ['', `💬 ${esc(note)}`] : [])
+    ...(note ? ['', `💬 ${esc(note)}`] : []),
+    ...(source ? ['', `📣 Derek: ${esc(source)}`] : [])
   ].join('\n').slice(0, 4000);
 
   const sent = await Promise.all(chats.map(chat => post(`${API}/bot${token}/sendMessage`, {
