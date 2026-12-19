@@ -313,7 +313,7 @@ details.alt[open]>summary{margin-bottom:16px}
 #whbar .mwl.err{color:var(--red);font-weight:500;margin-bottom:8px}
 /* «Барлық товарлар»: бөлимлер — «Есиклер», «Ламинат», «Басқа товарлар» */
 #secbar{margin:0 0 12px}
-#secbar .seg{display:flex;width:100%;max-width:560px;background:#e3dcd2;border-radius:12px;padding:3px}
+#secbar .seg{display:flex;width:100%;max-width:720px;background:#e3dcd2;border-radius:12px;padding:3px}
 #secbar .seg button{flex:1 1 0;min-width:0;height:auto;min-height:46px;border-radius:9px;padding:5px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:normal;line-height:1.15;font-size:14.5px;font-weight:600;color:#4a423c}
 #secbar .seg button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
 #secbar .seg i{font-style:normal;font-size:12px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums}
