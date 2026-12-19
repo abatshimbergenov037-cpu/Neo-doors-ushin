@@ -698,8 +698,9 @@
   }
   const lsName = k => k === '-' ? t('ls_other') : k;
   const lbName = k => (LAM ? LBS[+k] : k !== OTHER_B && k) || t('lb_other');
-  // «Барлық товарлар»: категория ямаса фирма түймеси басылса — Категория / Топар / Бренд таңлаўлары тазаланады (товарсыз дизим болмасын)
-  const facetsOff = () => { if (ALL) for (const f of FACETS) S.f[f] = ''; };
+  // «Есиклер», «Ламинат», «Барлық товарлар» ҳ.т.б.: категория ямаса фирма түймеси басылса — Категория / Топар / Бренд таңлаўлары
+  // тазаланады (товарсыз дизим болмасын)
+  const facetsOff = () => { if (DOOR) for (const f of FACETS) S.f[f] = ''; };
   function setLb(b) { S.lb = b == null ? '' : String(b); S.ls = ''; SS('lb' + PSUF, S.lb); SS('ls' + PSUF, ''); facetsOff(); setBase(); }
   function setLs(k) { S.ls = k || ''; SS('ls' + PSUF, S.ls); setBase(); }
 
@@ -1045,7 +1046,7 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
       </label>
       <div class="chips">
-        ${DOOR && !ALL ? '<span id="fx"></span>' : S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
+        ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
@@ -1070,9 +1071,6 @@
       sel.classList.toggle('on', !!S.f[f]);
     }
     for (const b of document.querySelectorAll('#bar [data-st]')) b.setAttribute('aria-pressed', String(b.dataset.st === S.st));
-    const fx = $('#fx');
-    if (fx) fx.innerHTML = S.facets.filter(f => S.f[f]).map(f => `<button type="button" class="chip on" data-fx="${f}" aria-label="${esc(t('clear'))}">` +
-      `<span>${esc(t('f_' + f))}: ${esc(S.f[f] === NONE ? t('none_v') : S.f[f])}</span>${ic('x')}</button>`).join('');
     $('#qx').hidden = !S.q;
   }
 
@@ -2337,7 +2335,6 @@
     const d = el.dataset;
     if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
     if (d.st !== undefined) { S.st = d.st; renderItems(); return; }
-    if (d.fx) { S.f[d.fx] = ''; renderItems(); return; }
     if (d.stGo) { S.st = S.st === d.stGo ? 'all' : d.stGo; renderItems(); return; }
     if (d.sort) {
       S.sort = d.sort === 'qty_d' && S.sort === 'qty_d' ? 'qty_a' : d.sort;
