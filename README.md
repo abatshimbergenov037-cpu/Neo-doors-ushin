@@ -85,7 +85,7 @@ Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasınd
 
 - `report/profitability` — hár tovardıń túsimi, ózindik bahası, paydası (hár sklad/magazin bólek)
 - `report/profit-and-loss/v2` — shıǵınlar, basqa kirisler hám taza payda
-- `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları
+- `outlet/client/debtors`, `outlet/supplier/creditors` — klient hám postavshik qarızları (iBox saytındaǵıday 500 qatardan bet-bet alınadı; klientler dizimine klient, postavshik hám ekewi de bolǵanlar, postavshikler dizimine postavshik hám klientler kiredi)
 - `report/days-in-stock/by-product` — skladtaǵı qaldıq
 - `report/profitability/by-employee`, `report/profitability/by-outlet` — hár satıwshı hám hár klient boyınsha túsim hám payda («Сатыўшылар», «Клиентлер» betleri)
 - `report/profitability` hár kún (jıl tańlansa — hár ay) ushın bólek — «Күнлер» betindegi diagramma hám keste; ótken kúnler qurılmada 12 saat saqlanadı, qayta jańalaǵanda tek keshe hám búgin soraladı
@@ -93,7 +93,7 @@ Hár bir magazin bólek hám barlıǵı birge kórinedi. Hár summanıń qasınd
 
 Bul tórt bet tek iBox'tan alınadı hám barlıq magazinler boyınsha kórsetiledi. Dizim súzgishleri (`filters`) iBox saytınıń ózindegidey JSON qatar bolıp jiberiledi.
 
-Dáwir tańlanadı (búgin, keshe, usı ay, ótken ay, usı jıl yamasa óz dáwiriń); maǵlıwmat 15 minut sayın ózi jańalanadı. Bir bólimdi alıw múmkin bolmasa (ruqsat joq, t.b.), eskertiw shıǵadı hám sol bólimdi Excel arqalı salıwǵa boladı.
+Dáwir tańlanadı (búgin, keshe, usı ay, ótken ay, usı jıl yamasa óz dáwiriń); maǵlıwmat 15 minut sayın ózi jańalanadı. Bir bólimdi alıw múmkin bolmasa (ruqsat joq, t.b.), eskertiw shıǵadı hám sol bólimdi Excel arqalı salıwǵa boladı. Sazlawlardaǵı «Соңғы жаңалаў — ҳәр бөлим» dizimi hár bólimnen neshe qatar kelgenin yamasa iBox qanday qátelik qaytarǵanın kórsetedi.
 
 - `esabat/report.js` — esabat túrin tanıw (satıw, qarız, payda-ziyan, shıǵın, sklad) hám baǵanalardı oqıw
 - `esabat/parse.js` — Excel/CSV oqıw (sklad programmasınıń parse.js núsqası)
