@@ -1412,6 +1412,8 @@
     const d = S.data;
     const colsList = d ? Object.entries(d.cols).map(([f, h]) => `<li><b>${esc(h)}</b> → ${t(MONEYF.includes(f) ? 's_' + f : 'f_' + f)}</li>`).join('') : '';
     openDlg(t('settings'), `
+      ${SALE || FRAMED ? '' : `<div class="fld"><span>${t('inv_t')}</span><small>${t('inv_h')}</small>
+        <div class="acts"><button type="button" class="btn red" data-act="inv">${ic('phone')}<span>${t('inv_btn')}</span></button></div></div>`}
       ${ibSection()}
       ${DOOR && !OWH && !ALL && whMode() ? `<label class="fld"><span>${t('mw')}</span><select id="mwSel" class="chip">${S.wh ? '' : '<option value="" selected>—</option>'}${S.data.whs.map(w =>
         `<option value="${esc(w)}" ${w === S.wh ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><small>${t('mw_h')}</small></label>` : ''}
@@ -1437,9 +1439,7 @@
       <div class="fld"><span>${t('dek_link')}</span><small>${t('dek_link_h')}</small>
         <a class="lnkbox" href="dekor.html" target="_blank" rel="noopener">${esc(new URL('dekor.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
       <div class="fld"><span>${t('all_link')}</span><small>${t('all_link_h')}</small>
-        <a class="lnkbox" href="barliq.html" target="_blank" rel="noopener">${esc(new URL('barliq.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>
-      <div class="fld"><span>${t('inv_t')}</span><small>${t('inv_h')}</small>
-        <div class="acts"><button type="button" class="btn red" data-act="inv">${ic('phone')}<span>${t('inv_btn')}</span></button></div></div>`}
+        <a class="lnkbox" href="barliq.html" target="_blank" rel="noopener">${esc(new URL('barliq.html', location.href).href.replace(/^https?:\/\//, ''))}</a></div>`}
       ${FRAMED ? '' : `<div class="fld"><button type="button" class="btn al" data-act="phone">${ic('phone')}<span>${STANDALONE ? t('ph_done') : t('ph_open')}</span></button></div>`}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     const fil = $('#ibFil'), every = $('#ibEvery'), pts = $('#ptSel'), mw = $('#mwSel');
