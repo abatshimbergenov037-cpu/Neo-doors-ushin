@@ -6,7 +6,10 @@
    Baxalar — MÍSAL. Óz baxalarıńızdı jazıń (sum).
    Tovar: id (ózgermeytuǵın at), name, code, type: 'panel' (list) yamasa 'slat' (3D reyka),
           w — eni (m), l — uzınlıǵı (m), t — qalıńlıǵı (mm), price — 1 dana baxası,
-          tex — kórinisi: k: 'marble' | 'onyx' | 'wood' | 'stone' | 'fabric' | 'solid' | 'mirror', c: reńler, seed: úlgi nomeri */
+          tex — kórinisi: k: 'marble' | 'onyx' | 'wood' | 'stone' | 'fabric' | 'solid' | 'mirror', c: reńler, seed: úlgi nomeri,
+          img — súwreti (fayl jolı yamasa data:...), imgW — súwrette paneldiń bir bólegi ǵana bolsa, onıń eni (m).
+   designs — dúkannıń óz dizaynları, hidePs — kórsetilmeytuǵın tayın dizaynlar ('gold', 'black', ...).
+   Ekewin de «Каталог ҳәм бахалар» → «Файлға сақлаў» berip alǵan fayldan kóshirip qoyıwǵa boladı. */
 window.BAMBUK = {
   shop: { name: 'Бамбук панель', phone: '', address: '' },
 

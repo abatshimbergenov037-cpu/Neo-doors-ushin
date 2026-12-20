@@ -285,7 +285,7 @@ export class Room3D {
 
   // material of a product, cached by everything that changes its look
   mat(p) {
-    const k = JSON.stringify([p.id, p.tex, p.img ? p.img.length : 0, p.w, p.l, p.type]);
+    const k = JSON.stringify([p.id, p.tex, p.img ? p.img.length : 0, p.w, p.l, p.type, p.img && p.imgW]);
     if (this.mats.has(k)) return this.mats.get(k);
     const t = p.tex || {}, stone = t.k === 'marble' || t.k === 'onyx';
     const gloss = t.gloss ?? (stone ? 0.85 : t.k === 'wood' ? 0.35 : t.k === 'fabric' ? 0.05 : 0.3);
@@ -304,7 +304,8 @@ export class Room3D {
     }
     if (p.type === 'slat') {
       const fl = p.flutes || 3;
-      const nm = canvasTex(fluteCanvas(fl), [1 / tw, 1], false), ao = canvasTex(fluteAO(fl), [1 / tw, 1], false);
+      const sw = 1 / (p.w || 1.22); // the relief follows the slat, whatever the photo covers
+      const nm = canvasTex(fluteCanvas(fl), [sw, 1], false), ao = canvasTex(fluteAO(fl), [sw, 1], false);
       m.normalMap = nm; m.normalScale.set(1.4, 1.4);
       m.aoMap = ao; m.aoMapIntensity = 1;
     }
