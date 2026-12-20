@@ -68,6 +68,36 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Bambuk panel — esap hám 3D dizayn (`bambuk/`)
+
+Bambuk (kómir-bambuk) paneller hám 3D reykalar dúkanı ushın programma. Telefonda da, kompyuterde de isleydi, ornatıw kerek emes — brauzerde ashıladı: `bambuk/index.html`.
+
+**Ólshemler** — bólmeniń uzınlıǵı, eni, biyikligi (metrde: `5.2` yamasa santimetrde: `520`). Hár diywalǵa panel saylanadı; diywaldı bólimlerge bóliwge boladı (mısalı ortası mramor, eki shetinde reyka), esik hám ayna qosıladı, panel biyikligin (mısalı 1.2 m) jazıwǵa boladı. Bir esapta bir neshe bólme.
+
+**Esap** — hár diywal panel eni boyınsha qatarlarǵa bólinedi, esik/ayna astındaǵı bóleklerge panel kerek emes, qalǵan kesindiler (mısalı 3.2 m diywaldaǵı 0.4 m bóleklerdi) basqa listlerge jıynaydı. Nátiyjede:
+- neshe list panel / neshe reyka (kesiw kartası menen: qaysı bólek qaysı diywalǵa)
+- birlestiriwshi (H), ishki múyesh hám shet (F) profilleri — profil uzınlıǵı boyınsha neshe dana
+- klej (1 dana neshe m² ge jetetuǵını sazlamada), montaj (1 m² baxası), jetkizip beriw, skidka, zapas %
+- hár qatardıń sanın qolda ózgertiwge boladı («есап бойынша N» qaytaradı)
+
+**Dizayn** — bólmeniń 3D kórinisi: diywaldı basıp, paneldi saylań; profil reńi (altın, kúmis, qara, aq), pol, diywal reńi, mebel (zal, jataq bólme, as úy, kabinet, koridor). «Дайын дизайнлар» — bir basıwda tayın dizayn: saylanǵan diywal akcent boladı (ortası mramor, shetleri reyka), basqa diywallar, profil hám pol oǵan say. Kórinisler: ishinen, joqarıdan, diywalǵa tuwrı. «Сүўрет» — klientke jiberiw ushın súwret.
+
+**Smeta** — baxalar menen, basıp shıǵarıw (dizayn súwreti hám diywal sızılmaları menen birge), Telegram / WhatsApp arqalı jiberiw (klienttiń telefonı jazılsa, WhatsApp tuwrıdan-tuwrı soǵan ashıladı), kóshirip alıw. Esaplar brauzerde saqlanadı («Сақланғанлар»).
+
+**Til** — qaraqalpaqsha (kirill hám latın) hám russha.
+
+**Tovarlar hám baxalar.** `bambuk/config.js` ishindegi baxalar — MÍSAL. Óz tovarlarıńız hám baxalarıńızdı sol faylǵa jazıń (hámme qurılmada birdey boladı) yamasa programmanıń ishinde «Каталог ҳәм бахалар» betinde ózgertiń (sol qurılmada saqlanadı). Sol jerde dúkan atı, telefon, mánzil, profil, klej, montaj baxaları; tovar qosıw, óshiriw, ólshemin, kórinisin ózgertiw. **Paneldiń súwretin júklep** qoyıwǵa boladı — 3D-da sol súwret kórinedi. Katalogtı faylǵa saqlap, basqa telefonǵa júklew múmkin.
+
+- `bambuk/index.html`, `bambuk/style.css` — bet
+- `bambuk/config.js` — dúkan, baxalar, tovarlar
+- `bambuk/js/calc.js` — esap (paneller, kesiw, profiller, smeta)
+- `bambuk/js/room3d.js` — 3D bólme, `bambuk/js/tex.js` — panel hám pol súwretleri (canvas-ta sızıladı)
+- `bambuk/js/app.js` — interfeys, `bambuk/js/i18n.js` — tiller
+- `bambuk/vendor/three.min.js` — [three.js](https://threejs.org) r187 (MIT), OrbitControls, RoomEnvironment, RoundedBoxGeometry menen
+- `tools/bambuk-test.mjs` — esaptı tekseriw: `node tools/bambuk-test.mjs`
+
+Lokal kóriw: `python3 -m http.server 8000`, keyin `http://localhost:8000/bambuk/`.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:

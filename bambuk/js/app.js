@@ -1,0 +1,936 @@
+/* Bambuk panel — interfeys: ólshemler, dizayn (3D), smeta, katalog, saqlanǵan esaplar. */
+import { calcProject, wallLen, zonesOf, r2 } from './calc.js';
+import { t, tx, setLang, getLang, LANGS, latin } from './i18n.js';
+import { swatchURL, productCanvas, FLOORS, floorSwatch, floorCanvas, shrinkPhoto } from './tex.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const byId = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const fm = v => { const n = Math.round(num(v) * 100) / 100; return n.toFixed(2).replace(/\.?0+$/, ''); };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dmy = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang' };
+
+const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  x: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+  plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  door: sv('<path d="M6 21V3h12v18M4 21h16"/><circle cx="14.5" cy="12" r="1"/>'),
+  win: sv('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/>'),
+  split: sv('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 5v14M15 5v14"/>')
+};
+const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
+const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
+const PROFS = { gold: '#c9a45a', silver: '#c8ccd1', black: '#1c1c1e', white: '#f2f2f0' };
+// ready designs: c — centre of the accent wall, s — its sides, b — the other walls
+const PRESETS = [
+  { id: 'gold', c: 'mr-calacatta', s: 'sl-walnut', b: 'sd-sand', prof: 'gold', floor: 'lam-oak', paint: '#efebe4' },
+  { id: 'black', c: 'mr-black', s: 'sl-black', b: 'wd-ash', prof: 'gold', floor: 'tile-grey', paint: '#d2d5d3' },
+  { id: 'white', c: 'mr-white', s: 'sl-white', b: 'sd-white', prof: 'silver', floor: 'lam-oak', paint: '#efebe4' },
+  { id: 'wood', c: 'wd-walnut', s: 'sl-oak', b: 'wd-oak', prof: 'black', floor: 'lam-walnut', paint: '#e4dac9' },
+  { id: 'green', c: 'mr-green', s: 'sl-oak', b: 'sd-sand', prof: 'gold', floor: 'lam-oak', paint: '#efebe4' },
+  { id: 'onyx', c: 'mr-onyx', s: 'wd-walnut', b: 'fb-linen', prof: 'gold', floor: 'tile-white', paint: '#efebe4' },
+  { id: 'mirror', c: 'mi-gold', s: 'mr-black', b: 'sd-graphite', prof: 'gold', floor: 'tile-grey', paint: '#3b4045' }
+];
+
+/* ---------------- settings: config.js + what this device changed ---------------- */
+const DEF = window.BAMBUK || { shop: {}, catalog: [] };
+function loadSettings() {
+  const base = clone(DEF), s = store.get(K.s, null) || {};
+  const out = {
+    shop: { ...base.shop, ...(s.shop || {}) },
+    prof: { len: 2.8, joint: 0, inner: 0, edge: 0, ...base.prof, ...(s.prof || {}) },
+    glue: { price: 0, m2: 2.5, ...base.glue, ...(s.glue || {}) },
+    labor: s.labor ?? base.labor ?? 0,
+    edgeTop: s.edgeTop ?? base.edgeTop ?? true,
+    edgeBottom: s.edgeBottom ?? base.edgeBottom ?? false,
+    del: s.del || [],
+    catalog: s.catalog ? s.catalog.slice() : (base.catalog || [])
+  };
+  // products added to config.js later still show up
+  if (s.catalog) for (const p of base.catalog || []) if (!out.catalog.some(q => q.id === p.id) && !out.del.includes(p.id)) out.catalog.push(p);
+  return out;
+}
+let S = loadSettings();
+const prodById = id => S.catalog.find(p => p.id === id);
+const pname = p => p ? tx(p.name) || p.code || '—' : t('noPanel');
+
+/* ---------------- project ---------------- */
+const newWall = () => ({ zones: [{ mat: '' }], h: '', open: [] });
+function newRoom(type = 'zal') {
+  return { id: uid(), name: t('room_' + type), type, L: '4', W: '3.5', H: '2.8', walls: [newWall(), newWall(), newWall(), newWall()], floor: type === 'as' ? 'tile-white' : 'lam-oak', paint: PAINTS[0] };
+}
+function newProject() {
+  return { id: uid(), date: today(), client: { name: '', phone: '', addr: '' }, rooms: [newRoom('zal')], cur: 0, prof: 'gold', opts: { labor: false, delivery: '', discount: '', reserve: '' }, extras: [], over: {} };
+}
+function sampleProject() {
+  const p = newProject();
+  p.sample = true;
+  p.opts.labor = true;
+  const R = p.rooms[0];
+  Object.assign(R, { L: '5.2', W: '4', H: '2.8', floor: 'lam-oak', paint: '#efebe4' });
+  R.walls = [
+    { zones: [{ w: '1.38', mat: 'sl-walnut' }, { w: '2.44', mat: 'mr-calacatta' }, { mat: 'sl-walnut' }], h: '', open: [] },
+    { zones: [{ mat: 'sd-sand' }], h: '', open: [{ t: 'window', x: '1.3', y: '0.85', w: '1.4', h: '1.5' }] },
+    { zones: [{ mat: 'fb-linen' }], h: '', open: [] },
+    { zones: [{ mat: 'sd-sand' }], h: '', open: [{ t: 'door', x: '2.75', w: '0.9', h: '2.1' }] }
+  ];
+  return p;
+}
+function fixProject(p) {
+  p.id = p.id || uid();
+  p.date = p.date || today();
+  p.client = { name: '', phone: '', addr: '', ...(p.client || {}) };
+  p.rooms = Array.isArray(p.rooms) && p.rooms.length ? p.rooms : [newRoom()];
+  for (const r of p.rooms) {
+    r.id = r.id || uid();
+    r.type = TYPES.includes(r.type) ? r.type : 'bos';
+    r.walls = [0, 1, 2, 3].map(i => {
+      const w = (r.walls && r.walls[i]) || newWall();
+      w.zones = Array.isArray(w.zones) && w.zones.length ? w.zones : [{ mat: '' }];
+      w.open = Array.isArray(w.open) ? w.open : [];
+      return w;
+    });
+    r.floor = FLOORS[r.floor] ? r.floor : 'lam-oak';
+    r.paint = r.paint || PAINTS[0];
+  }
+  p.cur = Math.min(Math.max(0, p.cur | 0), p.rooms.length - 1);
+  p.prof = PROFS[p.prof] ? p.prof : 'gold';
+  p.opts = { labor: false, delivery: '', discount: '', reserve: '', ...(p.opts || {}) };
+  p.extras = Array.isArray(p.extras) ? p.extras : [];
+  p.over = p.over || {};
+  return p;
+}
+
+let prj, view = 'olshem', sel = { wi: 0, zi: -1 }, calc = null, r3d = null, r3dState = '';
+const hist = [];
+let histT = 0;
+const R = () => prj.rooms[prj.cur];
+
+/* ---------------- toast and question ---------------- */
+let toastT = 0;
+function toast(msg) {
+  const el = byId('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('on'), 2400);
+}
+function ask(text, yes) {
+  const d = byId('dlgAsk');
+  byId('askText').textContent = text;
+  byId('askYes').onclick = () => { d.close(); yes(); };
+  d.showModal();
+}
+
+/* ---------------- undo and saving ---------------- */
+function remember() {
+  const now = Date.now(), s = JSON.stringify(prj);
+  if (now - histT > 800 && s !== hist[hist.length - 1]) { hist.push(s); if (hist.length > 60) hist.shift(); }
+  histT = now;
+  byId('undoBtn').disabled = !hist.length;
+}
+function undo() {
+  const s = hist.pop();
+  byId('undoBtn').disabled = !hist.length;
+  if (!s) return;
+  prj = fixProject(JSON.parse(s));
+  histT = 0;
+  sel.zi = -1;
+  renderAll();
+  saveSoon();
+}
+let saveT = 0, warned = false;
+function saveSoon() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (!store.set(K.prj, prj) && !warned) { warned = true; toast(t('storage')); } }, 300);
+}
+let sSaveT = 0;
+function saveSettings() {
+  clearTimeout(sSaveT);
+  sSaveT = setTimeout(() => {
+    const { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, del } = S;
+    if (!store.set(K.s, { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, del })) toast(t('storage'));
+  }, 300);
+}
+
+/* ---------------- views (tabs) ---------------- */
+function setView(v, push) {
+  if (!['olshem', 'dizayn', 'smeta'].includes(v)) v = 'olshem';
+  view = v;
+  document.body.dataset.view = v;
+  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v || (v === 'dizayn' && a.dataset.v === 'olshem' && innerWidth >= 900)));
+  if (push && location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  requestAnimationFrame(ensure3D);
+}
+addEventListener('hashchange', () => setView(location.hash.slice(1)));
+
+/* ---------------- calculation ---------------- */
+function recalc() { calc = calcProject(prj, S); }
+
+function changed(kind) {
+  if (prj.sample) delete prj.sample;
+  recalc();
+  if (kind === 'room') renderRoom();
+  else if (kind === 'walls') renderWalls();
+  renderDerived();
+  if (kind !== 'paint') renderDesign();
+  schedule3D();
+  saveSoon();
+}
+
+/* ---------------- material options ---------------- */
+function matOptions(cur) {
+  const grp = type => S.catalog.filter(p => p.type === type).map(p => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(pname(p))}${p.code ? ' · ' + esc(p.code) : ''}</option>`).join('');
+  return `<option value=""${cur === '' ? ' selected' : ''}>${esc(t('noPanel'))}</option><optgroup label="${esc(t('panels'))}">${grp('panel')}</optgroup><optgroup label="${esc(t('slats'))}">${grp('slat')}</optgroup>`;
+}
+// SVG pattern image for a product: one panel (or one slat) per tile
+const tileCache = new Map();
+function tileURL(p) {
+  if (p.img) return p.img;
+  if (p.type !== 'slat') return swatchURL(p);
+  const k = JSON.stringify([p.id, p.tex, p.w, p.l]);
+  if (!tileCache.has(k)) tileCache.set(k, productCanvas(p, 'sw').toDataURL('image/jpeg', 0.85));
+  return tileCache.get(k);
+}
+
+/* ---------------- Ólshemler: client, rooms, walls ---------------- */
+function unitInput(id, k, label, val, ph = '') {
+  return `<label class="unit" data-u="${esc(t('m'))}"><span>${esc(label)}</span><input id="${id}" data-k="${k}" data-m value="${esc(val)}" inputmode="decimal" placeholder="${esc(ph)}" autocomplete="off"></label>`;
+}
+function renderRoomTabs() {
+  byId('roomTabs').innerHTML = prj.rooms.map((r, i) => `<button type="button" class="chip${i === prj.cur ? ' on' : ''}" data-act="room" data-i="${i}">${esc(r.name || t('room_' + r.type))}</button>`).join('')
+    + `<button type="button" class="chip add" data-act="addroom">${IC.plus}${esc(t('addRoom'))}</button>`;
+}
+function renderRoom() {
+  const r = R();
+  renderRoomTabs();
+  byId('roomForm').innerHTML = `
+    ${prj.sample ? `<p class="hint">${esc(t('sample'))}</p>` : ''}
+    <div class="rform">
+      <label><span>${esc(t('roomName'))}</span><input id="rName" data-k="r.name" value="${esc(r.name)}" autocomplete="off"></label>
+      <label><span>${esc(t('roomType'))}</span><select id="rType" data-k="r.type">${TYPES.map(x => `<option value="${x}"${x === r.type ? ' selected' : ''}>${esc(t('room_' + x))}</option>`).join('')}</select></label>
+    </div>
+    <div class="rdims">
+      ${unitInput('rL', 'r.L', t('L'), r.L)}${unitInput('rW', 'r.W', t('W'), r.W)}${unitInput('rH', 'r.H', t('H'), r.H)}
+    </div>
+    <div class="allw">
+      <label><span>${esc(t('allWalls'))}</span><select id="allMat">${matOptions('-')}</select></label>
+      <button type="button" class="btn" data-act="allw">${esc(t('apply'))}</button>
+    </div>
+    ${prj.rooms.length > 1 ? `<button type="button" class="lnk btn-del" data-act="delroom">${IC.x}${esc(t('delRoom'))}</button>` : ''}`;
+  renderWalls();
+}
+function renderWalls() {
+  const r = R();
+  byId('walls').innerHTML = r.walls.map((w, wi) => {
+    const n = w.zones.length;
+    const zones = w.zones.map((z, zi) => `
+      <div class="zrow${n === 1 ? ' one' : ''}">
+        <label><span>${esc(n > 1 ? t('zone') + ' ' + (zi + 1) : t('t_panel'))}</span><select id="z${wi}_${zi}m" data-k="z.${wi}.${zi}.mat">${matOptions(z.mat || '')}</select></label>
+        ${n > 1 ? (zi === n - 1 ? `<div class="zrest" id="zr${wi}"></div>` : unitInput(`z${wi}_${zi}w`, `z.${wi}.${zi}.w`, t('zoneW'), z.w))
+          + `<button type="button" class="ib" data-act="delzone" data-wi="${wi}" data-zi="${zi}" aria-label="${esc(t('remove'))}">${IC.x}</button>` : ''}
+      </div>`).join('');
+    const opens = w.open.map((o, oi) => `
+      <div class="orow">
+        <div class="ot">${o.t === 'door' ? IC.door : IC.win}${esc(o.t === 'door' ? t('door') : t('window'))} ${oi + 1}</div>
+        ${unitInput(`o${wi}_${oi}w`, `o.${wi}.${oi}.w`, t('ow'), o.w)}
+        ${unitInput(`o${wi}_${oi}h`, `o.${wi}.${oi}.h`, t('oh'), o.h)}
+        ${unitInput(`o${wi}_${oi}x`, `o.${wi}.${oi}.x`, t('ox'), o.x)}
+        ${o.t === 'door' ? '<div></div>' : unitInput(`o${wi}_${oi}y`, `o.${wi}.${oi}.y`, t('oy'), o.y)}
+        <button type="button" class="ib" data-act="delopen" data-wi="${wi}" data-oi="${oi}" aria-label="${esc(t('remove'))}">${IC.x}</button>
+      </div>`).join('');
+    return `<div class="wcard${sel.wi === wi ? ' sel' : ''}" id="wc${wi}">
+      <div class="whead"><b>${esc(t('wall', { n: wi + 1 }))}</b><span class="wlen" id="wl${wi}"></span><span class="wsum" id="ws${wi}"></span></div>
+      <svg class="elev" id="el${wi}" data-act="pickwall" data-wi="${wi}" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet"></svg>
+      ${zones}
+      <div class="wfoot">
+        <div class="ph">${unitInput(`w${wi}h`, `w.${wi}.h`, t('panelH'), w.h, t('toCeil'))}</div>
+        <button type="button" class="lnk" data-act="split" data-wi="${wi}">${IC.split}${esc(t('split'))}</button>
+        <button type="button" class="lnk" data-act="door" data-wi="${wi}">${IC.door}${esc(t('addDoor'))}</button>
+        <button type="button" class="lnk" data-act="win" data-wi="${wi}">${IC.win}${esc(t('addWin'))}</button>
+      </div>
+      ${opens}
+    </div>`;
+  }).join('');
+  renderElevs();
+}
+
+// wall drawing: paint, panels with their picture, profiles, doors and windows, sizes
+function elevSVG(lay, wi, room) {
+  const w = lay.walls[wi], s = 100, W = Math.max(0.1, w.width), H = Math.max(0.1, w.H);
+  const fs = Math.max(W, H) * s * 0.05, m = fs * 1.6;
+  const y = v => (H - v) * s;
+  let defs = '', body = `<rect x="0" y="0" width="${W * s}" height="${H * s}" fill="${esc(room.paint || '#eee')}"/>`;
+  w.zones.forEach(z => {
+    if (!z.prod || w.hc <= 0) return;
+    const p = z.prod, id = `pt${wi}_${z.i}_${Math.random().toString(36).slice(2, 6)}`;
+    defs += `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${z.x0 * s}" y="${H * s}" width="${p.w * s}" height="${p.l * s}"><image href="${tileURL(p)}" width="${p.w * s}" height="${p.l * s}" preserveAspectRatio="none"/></pattern>`;
+    body += `<rect x="${z.x0 * s}" y="${y(w.hc)}" width="${(z.x1 - z.x0) * s}" height="${w.hc * s}" fill="url(#${id})"/>`;
+  });
+  const pc = PROFS[prj.prof] || PROFS.gold;
+  for (const l of w.prof) body += `<line x1="${l.x0 * s}" y1="${y(l.y0)}" x2="${l.x1 * s}" y2="${y(l.y1)}" stroke="${pc}" stroke-width="${fs * 0.22}"/>`;
+  for (const o of w.opens) {
+    const door = o.t === 'door';
+    body += `<rect x="${o.x0 * s}" y="${y(o.y1)}" width="${(o.x1 - o.x0) * s}" height="${(o.y1 - o.y0) * s}" fill="${door ? '#f1ece3' : '#cfe3f1'}" stroke="#7d8781" stroke-width="${fs * 0.12}"/>`;
+    if (door) body += `<circle cx="${(o.x1 - 0.1) * s}" cy="${y(1)}" r="${fs * 0.25}" fill="#7d8781"/>`;
+    else body += `<line x1="${(o.x0 + o.x1) / 2 * s}" y1="${y(o.y1)}" x2="${(o.x0 + o.x1) / 2 * s}" y2="${y(o.y0)}" stroke="#7d8781" stroke-width="${fs * 0.1}"/>`;
+  }
+  const ink = 'currentColor';
+  body += `<text x="${W * s / 2}" y="${H * s + fs * 1.25}" text-anchor="middle" font-size="${fs}" fill="${ink}" font-weight="600">${fm(W)} ${esc(t('m'))}</text>`;
+  body += `<text x="${-fs * 0.5}" y="${H * s / 2}" text-anchor="middle" font-size="${fs}" fill="${ink}" font-weight="600" transform="rotate(-90 ${-fs * 0.5} ${H * s / 2})">${fm(H)}</text>`;
+  if (w.hc > 0 && w.hc < H - 0.005) body += `<text x="${W * s + fs * 0.3}" y="${y(w.hc) + fs * 0.35}" font-size="${fs * 0.85}" fill="${ink}">${fm(w.hc)}</text>`;
+  return { vb: `${-m} ${-fs * 0.6} ${W * s + m * 2} ${H * s + m + fs * 0.6}`, html: `<defs>${defs}</defs>${body}` };
+}
+function renderElevs() {
+  if (!calc) return;
+  const lay = calc.rooms[prj.cur], r = R();
+  lay.walls.forEach((w, wi) => {
+    const el = byId('el' + wi);
+    if (!el) return;
+    const e = elevSVG(lay, wi, r);
+    el.setAttribute('viewBox', e.vb);
+    el.innerHTML = e.html;
+    const n = r.walls[wi].zones.length;
+    if (n > 1) { const zr = byId('zr' + wi), z = w.zones[w.zones.length - 1]; if (zr) zr.textContent = `${t('rest')} ${z && z.i === n - 1 ? fm(z.x1 - z.x0) : 0} ${t('m')}`; }
+    byId('wl' + wi).textContent = `${fm(w.width)} × ${fm(w.H)} ${t('m')}`;
+    byId('ws' + wi).textContent = w.area > 0 ? `${fm(w.area)} ${t('m2')}` : '';
+  });
+}
+
+/* ---------------- Dizayn: material strip and room look ---------------- */
+function targetMat() {
+  const w = R().walls[sel.wi];
+  if (sel.zi >= 0 && w.zones[sel.zi]) return w.zones[sel.zi].mat || '';
+  const m = w.zones.map(z => z.mat || '');
+  return m.every(x => x === m[0]) ? m[0] : null;
+}
+function renderDesign() {
+  const r = R(), w = r.walls[sel.wi];
+  if (sel.zi >= w.zones.length) sel.zi = -1;
+  byId('selTitle').textContent = t('selWall', { w: t('wall', { n: sel.wi + 1 }) });
+  byId('selZones').innerHTML = w.zones.length > 1
+    ? [-1, ...w.zones.map((_, i) => i)].map(i => `<button type="button" class="chip${sel.zi === i ? ' on' : ''}" data-act="selzone" data-zi="${i}">${esc(i < 0 ? t('wholeWall') : t('zone') + ' ' + (i + 1))}</button>`).join('')
+    : '';
+  const cur = targetMat();
+  byId('presets').innerHTML = PRESETS.filter(ps => prodById(ps.c)).map(ps => `<button type="button" data-act="preset" data-v="${ps.id}"><img src="${presetURL(ps)}" alt=""><span>${esc(t('ps_' + ps.id))}</span></button>`).join('');
+  byId('swatches').innerHTML = `<button type="button" data-act="mat" data-id=""${cur === '' ? ' class="on"' : ''}><i class="ns"></i><span>${esc(t('noPanel'))}</span></button>`
+    + S.catalog.map(p => `<button type="button" data-act="mat" data-id="${esc(p.id)}"${cur === p.id ? ' class="on"' : ''} title="${esc(pname(p))}"><img src="${swatchURL(p)}" alt="" loading="lazy"><span>${esc(pname(p))}</span></button>`).join('');
+  byId('profChips').innerHTML = Object.keys(PROFS).map(k => `<button type="button" class="chip${prj.prof === k ? ' on' : ''}" data-act="prof" data-v="${k}"><i style="background:${PROFS[k]}"></i>${esc(t(k))}</button>`).join('');
+  byId('typeChips').innerHTML = TYPES.map(k => `<button type="button" class="chip${r.type === k ? ' on' : ''}" data-act="type" data-v="${k}">${esc(t('room_' + k))}</button>`).join('');
+  byId('floorSw').innerHTML = Object.entries(FLOORS).map(([k, f]) => `<button type="button" data-act="floor" data-v="${k}"${r.floor === k ? ' class="on"' : ''} title="${esc(tx(f.n))}"><img src="${floorSwatch(k)}" alt=""><span>${esc(tx(f.n).split(',')[0])}</span></button>`).join('');
+  byId('paintSw').innerHTML = PAINTS.map(c => `<button type="button" data-act="paint" data-v="${c}"${r.paint === c ? ' class="on"' : ''} aria-label="${c}"><i style="background:${c}"></i></button>`).join('')
+    + `<label class="pick" title="${esc(t('paint'))}"><i></i><input type="color" id="paintPick" data-k="r.paint" value="${esc(r.paint)}" class="sr"></label>`;
+  renderLabels();
+}
+let labelPos = [];
+function renderLabels() {
+  const box = byId('wlabels');
+  if (box.children.length !== 4) box.innerHTML = [0, 1, 2, 3].map(i => `<button type="button" data-act="selwall" data-wi="${i}">${i + 1}</button>`).join('');
+  [...box.children].forEach((b, i) => {
+    const p = labelPos[i];
+    b.hidden = !p || !p.vis;
+    if (p) { b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; }
+    b.classList.toggle('on', i === sel.wi);
+    b.setAttribute('aria-label', t('wall', { n: i + 1 }));
+  });
+}
+function selectWall(wi, zi = -1, scroll) {
+  sel = { wi, zi };
+  $$('.wcard').forEach((c, i) => c.classList.toggle('sel', i === wi));
+  if (scroll) { const c = byId('wc' + wi); if (c && c.offsetParent) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  renderDesign();
+  schedule3D();
+}
+function applyMat(id) {
+  remember();
+  const w = R().walls[sel.wi];
+  if (sel.zi >= 0 && w.zones[sel.zi]) w.zones[sel.zi].mat = id;
+  else w.zones.forEach(z => { z.mat = id; });
+  changed('walls');
+}
+
+const presetCache = new Map();
+function presetURL(ps) {
+  const ids = [ps.s, ps.c, ps.b];
+  const k = JSON.stringify([ps.id, ids.map(id => { const p = prodById(id); return p ? [p.tex, p.type, p.img ? p.img.length : 0] : 0; })]);
+  if (presetCache.has(k)) return presetCache.get(k);
+  const cv = document.createElement('canvas'); cv.width = 264; cv.height = 192;
+  const g = cv.getContext('2d'), H = 156;
+  const fill = (id, x, w) => {
+    const p = prodById(id);
+    if (!p) { g.fillStyle = '#ddd'; g.fillRect(x, 0, w, H); return; }
+    const src = productCanvas(p, 'sw');
+    if (p.type === 'slat') for (let xx = x; xx < x + w; xx += 12) g.drawImage(src, xx, 0, Math.min(12, x + w - xx), H);
+    else g.drawImage(src, 0, 0, src.width, src.height * 0.75, x, 0, w, H);
+  };
+  fill(ps.b, 0, 40); fill(ps.s, 40, 50); fill(ps.c, 90, 84); fill(ps.s, 174, 50); fill(ps.b, 224, 40);
+  g.fillStyle = PROFS[ps.prof];
+  for (const x of [40, 90, 132, 174, 224]) g.fillRect(x - 1.5, 0, 3, H);
+  const fc = floorCanvas(ps.floor);
+  g.drawImage(fc, 0, 0, fc.width, fc.height * 0.3, 0, H, 264, 192 - H);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, H, 264, 3);
+  const url = cv.toDataURL('image/jpeg', 0.85);
+  presetCache.set(k, url);
+  return url;
+}
+function applyPreset(id) {
+  const ps = PRESETS.find(p => p.id === id), r = R();
+  if (!ps) return;
+  remember();
+  const have = x => prodById(x) ? x : '';
+  r.walls.forEach((w, wi) => {
+    const width = wallLen(r, wi);
+    if (wi === sel.wi) {
+      const c = width >= 3.6 ? 2.44 : width >= 2.4 ? 1.22 : 0, side = (width - c) / 2;
+      w.zones = c && side > 0.15 ? [{ w: fm(side), mat: have(ps.s) }, { w: fm(c), mat: have(ps.c) }, { mat: have(ps.s) }] : [{ mat: have(ps.c) }];
+    } else w.zones = [{ mat: have(ps.b) }];
+    w.h = '';
+  });
+  prj.prof = ps.prof; r.floor = ps.floor; r.paint = ps.paint;
+  sel.zi = -1;
+  changed('walls');
+}
+
+/* ---------------- 3D ---------------- */
+const stageShown = () => { const p = byId('p-dizayn'); return p && getComputedStyle(p).display !== 'none'; };
+async function ensure3D() {
+  if (r3d) { r3d.resize(); return; }
+  if (r3dState || !stageShown()) return;
+  r3dState = 'loading';
+  const msg = byId('stageMsg');
+  try {
+    const c = document.createElement('canvas');
+    if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('no webgl');
+    const m = await import('./room3d.js');
+    r3d = new m.Room3D(byId('stage'), {
+      onPick: (wi, zi, x) => {
+        const w = R().walls[wi];
+        if (zi < 0 && w.zones.length > 1 && calc) {
+          const z = calc.rooms[prj.cur].walls[wi].zones.find(z => x >= z.x0 && x <= z.x1);
+          zi = z ? z.i : -1;
+        }
+        selectWall(wi, w.zones.length > 1 ? zi : -1, true);
+      },
+      onLabels: list => { labelPos = list; renderLabels(); }
+    });
+    byId('stage').insertBefore(r3d.r.domElement, byId('stage').firstChild);
+    msg.hidden = true;
+    r3dState = 'ok';
+    update3D();
+  } catch (e) {
+    console.error(e);
+    r3dState = 'fail';
+    msg.hidden = false;
+    msg.textContent = t('noGL');
+  }
+}
+let t3 = 0;
+function schedule3D() { clearTimeout(t3); t3 = setTimeout(update3D, 90); }
+function update3D() {
+  if (!r3d || !calc) return;
+  r3d.update(R(), calc.rooms[prj.cur], { sel: view === 'dizayn' || innerWidth >= 900 ? sel.wi : -1, prof: prj.prof });
+}
+
+/* ---------------- Smeta ---------------- */
+const unitOf = l => l.kind === 'labor' ? t('m2') : t('pcs');
+function lineName(l) {
+  if (l.kind === 'mat') return pname(l.prod);
+  if (l.kind === 'prof') return `${t('p_' + l.t)}, ${t(prj.prof).toLowerCase()}`;
+  if (l.kind === 'glue') return t('glue');
+  if (l.kind === 'labor') return t('labor');
+  if (l.kind === 'deliv') return t('deliv');
+  return l.name || t('extras');
+}
+function lineSub(l) {
+  if (l.kind === 'mat') return [l.prod.code, `${Math.round(l.prod.w * 1000)}×${Math.round(l.prod.l * 1000)} ${latinIf('мм')}`, `${fm(l.area)} ${t('m2')}`].filter(Boolean).join(' · ');
+  if (l.kind === 'prof') return `${fm(l.len)} ${t('m')} · ${fm(S.prof.len)} ${t('m')}`;
+  if (l.kind === 'glue') return `1 / ${fm(S.glue.m2)} ${t('m2')}`;
+  return '';
+}
+const latinIf = s => getLang() === 'kl' ? latin(s) : s;
+let estSig = '';
+function renderEst() {
+  const c = calc, tb = byId('est');
+  const sig = c.lines.map(l => l.key).join('|') + getLang();
+  if (sig !== estSig) {
+    estSig = sig;
+    tb.innerHTML = `<thead><tr><th>${esc(t('name'))}</th><th class="n">${esc(t('qty'))}</th><th></th><th class="n">${esc(t('price'))}</th><th class="n">${esc(t('sum'))}</th></tr></thead><tbody>`
+      + c.lines.map((l, i) => {
+        const pic = l.kind === 'mat' ? `<img src="${swatchURL(l.prod)}" alt="">` : '<i></i>';
+        const nameCell = l.kind === 'extra'
+          ? `<input class="nmi" id="xn${l.i}" data-k="x.${l.i}.name" value="${esc(l.name)}" placeholder="${esc(t('extraName'))}">`
+          : `<div class="nm">${pic}<div><b id="en${i}"></b><small id="eb${i}"></small></div></div>`;
+        const qty = l.kind === 'extra'
+          ? `<input id="xq${l.i}" data-k="x.${l.i}.qty" value="${esc(prj.extras[l.i].qty)}" inputmode="decimal">`
+          : `<input id="eq${i}" data-k="over.${l.key}" inputmode="decimal"><span class="mq" id="em${i}"></span><button type="button" class="rst" id="er${i}" data-act="rst" data-key="${esc(l.key)}"></button>`;
+        const price = l.kind === 'extra'
+          ? `<input class="pr" id="xp${l.i}" data-k="x.${l.i}.price" value="${esc(prj.extras[l.i].price)}" inputmode="numeric">`
+          : `<span id="ep${i}"></span>`;
+        return `<tr><td class="c1">${nameCell}</td><td class="n cq">${qty}</td><td class="cu">${esc(unitOf(l))}</td><td class="n cp">${price}</td><td class="n cs"><b class="sum" id="es${i}"></b>${l.kind === 'extra' ? ` <button type="button" class="rst" data-act="delx" data-i="${l.i}">${esc(t('remove'))}</button>` : ''}</td></tr>`;
+      }).join('') + '</tbody>';
+  }
+  c.lines.forEach((l, i) => {
+    const set = (id, v) => { const e = byId(id); if (e) e.textContent = v; };
+    set('en' + i, lineName(l));
+    set('eb' + i, lineSub(l));
+    set('ep' + i, fmt(l.price));
+    set('es' + i, fmt(l.sum));
+    set('em' + i, `${unitOf(l)} × ${fmt(l.price)}`);
+    const q = byId('eq' + i);
+    if (q) {
+      const over = prj.over[l.key] != null && prj.over[l.key] !== '';
+      if (document.activeElement !== q) q.value = over ? prj.over[l.key] : String(l.calc);
+      q.classList.toggle('ov', over);
+      const r = byId('er' + i);
+      r.hidden = !over;
+      r.textContent = t('calcQ', { n: l.calc });
+    }
+  });
+  byId('estTotal').textContent = fmt(c.total);
+  byId('estCur').textContent = t('cur');
+  byId('tabSum').textContent = c.total ? fmt(c.total) : '';
+  const cl = prj.client;
+  byId('estMeta').textContent = [dmy(prj.date), cl.name].filter(Boolean).join(' · ');
+  const sheets = c.lines.filter(l => l.kind === 'mat' && l.prod.type === 'panel').reduce((s, l) => s + l.qty, 0);
+  const slats = c.lines.filter(l => l.kind === 'mat' && l.prod.type === 'slat').reduce((s, l) => s + l.qty, 0);
+  const profs = c.lines.filter(l => l.kind === 'prof').reduce((s, l) => s + l.qty, 0);
+  byId('facts').innerHTML = [
+    [t('totalArea'), `${fm(c.area)} ${t('m2')}`], [t('panels'), sheets], [t('slats'), slats], [t('prof'), profs]
+  ].filter(f => f[1] !== 0).map(f => `<span>${esc(f[0])}: <b>${esc(f[1])}</b></span>`).join('');
+  const o = prj.opts;
+  const optsBox = byId('opts');
+  if (!optsBox.dataset.lang || optsBox.dataset.lang !== getLang()) {
+    optsBox.dataset.lang = getLang();
+    optsBox.innerHTML = `
+      <label class="ck"><input type="checkbox" id="oLabor" data-k="opts.labor"><span id="oLaborT"></span></label>
+      <label><span>${esc(t('reserve'))}, %</span><input id="oRes" data-k="opts.reserve" inputmode="decimal" placeholder="0"></label>
+      <label><span>${esc(t('discount'))}, %</span><input id="oDisc" data-k="opts.discount" inputmode="decimal" placeholder="0"></label>
+      <label style="grid-column:1/-1"><span>${esc(t('deliv'))}, ${esc(t('cur'))}</span><input id="oDel" data-k="opts.delivery" inputmode="numeric" placeholder="0"></label>`;
+  }
+  const setv = (id, v) => { const e = byId(id); if (e && document.activeElement !== e) { if (e.type === 'checkbox') e.checked = !!v; else e.value = v ?? ''; } };
+  setv('oLabor', o.labor); setv('oRes', o.reserve); setv('oDisc', o.discount); setv('oDel', o.delivery);
+  byId('oLaborT').textContent = `${t('withLabor')} (${fmt(S.labor)} ${t('cur')} / ${t('m2')})`;
+  byId('tot').innerHTML = (c.disc ? `<div><span>${esc(t('subtotal'))}</span><span>${fmt(c.sub)} ${esc(t('cur'))}</span></div><div><span>${esc(t('discount'))} ${esc(fm(o.discount))}%</span><span>−${fmt(c.disc)} ${esc(t('cur'))}</span></div>` : '')
+    + `<div class="big"><span>${esc(t('toPay'))}</span><b>${fmt(c.total)} ${esc(t('cur'))}</b></div>`;
+  const text = shareText();
+  byId('tgBtn').href = 'https://t.me/share/url?url=' + encodeURIComponent(text);
+  const ph = (cl.phone || '').replace(/\D/g, '');
+  byId('waBtn').href = 'https://wa.me/' + (ph.length >= 9 ? (ph.length === 9 ? '998' + ph : ph) : '') + '?text=' + encodeURIComponent(text);
+  renderCut();
+}
+
+// cutting plan: each sheet with its pieces; sheets cut the same way are shown once with ×N
+function sheetSVG(sh, p) {
+  const s = 100, W = sh.W * s, H = sh.H * s, fs = Math.min(W, H) * 0.2;
+  let out = `<svg viewBox="-4 -4 ${W + 8} ${H + 8}" role="img"><defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)"><rect width="14" height="14" fill="#efe8e4"/><line x1="0" y1="0" x2="0" y2="14" stroke="#e0b9a8" stroke-width="5"/></pattern></defs><rect x="0" y="0" width="${W}" height="${H}" fill="url(#hatch)" stroke="#8c958f" stroke-width="3"/>`;
+  for (const it of sh.items) {
+    const x = it.px * s, y = H - (it.py + it.h) * s, w = it.w * s, h = it.h * s;
+    out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${p.type === 'slat' ? '#e7dccb' : '#dfece3'}" stroke="#2f5b45" stroke-width="3"/>`;
+    if (Math.min(w, h) > fs * 0.5) {
+      const vert = h > w * 1.6 && w < fs * 4, lab = it.tag + (h < H * 0.98 ? ' · ' + fm(it.h) : '');
+      out += `<text x="${x + w / 2}" y="${y + h / 2}" font-size="${Math.min(fs, (vert ? h : w) / (lab.length * 0.62), (vert ? w : h) * 0.8)}" text-anchor="middle" dominant-baseline="middle" fill="#173f2e" font-weight="700"${vert ? ` transform="rotate(-90 ${x + w / 2} ${y + h / 2})"` : ''}>${esc(lab)}</text>`;
+    }
+  }
+  return out + '</svg>';
+}
+let cutSig = '';
+function renderCut() {
+  const box = byId('cutList');
+  const sig = JSON.stringify(calc.cut.map(c => [c.prod.id, c.sheets.map(s => s.items.map(i => [i.tag, r2(i.px), r2(i.py), r2(i.w), r2(i.h)]))])) + getLang();
+  if (sig === cutSig) return;
+  cutSig = sig;
+  box.innerHTML = calc.cut.map(c => {
+    const groups = new Map();
+    for (const sh of c.sheets) {
+      const k = sh.items.map(i => [r2(i.px), r2(i.py), r2(i.w), r2(i.h)].join(',')).sort().join(';');
+      if (!groups.has(k)) groups.set(k, { sh, n: 0, tags: [] });
+      const g = groups.get(k); g.n++; g.tags.push(...sh.items.map(i => i.tag));
+    }
+    const waste = c.sheets.reduce((s, sh) => s + sh.W * sh.H - sh.used, 0);
+    return `<div class="cutm"><h3>${esc(pname(c.prod))} — ${c.sheets.length} ${esc(c.prod.type === 'slat' ? t('pcs') : t('sheets').toLowerCase())} <span class="hint">· ${esc(t('waste'))} ${fm(waste)} ${esc(t('m2'))}</span></h3><div class="sheets">`
+      + [...groups.values()].map(g => `<div class="sheet">${sheetSVG(g.sh, c.prod)}<b>×${g.n}</b>${g.n > 1 && g.sh.items.length === 1 ? `<br>${esc(g.tags.slice(0, 6).join(', '))}${g.tags.length > 6 ? '…' : ''}` : ''}</div>`).join('')
+      + '</div></div>';
+  }).join('');
+}
+
+function shareText() {
+  const c = calc, cl = prj.client, L = [];
+  L.push(`${S.shop.name || t('app')} — ${t('smeta')} (${dmy(prj.date)})`);
+  if (cl.name || cl.phone) L.push(`${t('client')}: ${[cl.name, cl.phone].filter(Boolean).join(', ')}`);
+  prj.rooms.forEach(r => L.push(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`));
+  L.push(`${t('totalArea')}: ${fm(c.area)} ${t('m2')}`, '');
+  c.lines.forEach((l, i) => L.push(`${i + 1}. ${lineName(l)} — ${fm(l.qty)} ${unitOf(l)} × ${fmt(l.price)} = ${fmt(l.sum)}`));
+  L.push('');
+  if (c.disc) L.push(`${t('subtotal')}: ${fmt(c.sub)} ${t('cur')}`, `${t('discount')} ${fm(prj.opts.discount)}%: −${fmt(c.disc)} ${t('cur')}`);
+  L.push(`${t('toPay')}: ${fmt(c.total)} ${t('cur')}`);
+  const sh = [S.shop.phone, S.shop.address].filter(Boolean).join(', ');
+  if (sh) L.push('', `${S.shop.name || ''} ${sh}`.trim());
+  return L.join('\n');
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast(t('copied')); return; } catch (e) { /* fall back */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast(t('copied')); } catch (e) { /* nothing more to try */ }
+  ta.remove();
+}
+
+function printEstimate() {
+  const c = calc, cl = prj.client, lay = c.rooms[prj.cur];
+  const pic = r3d ? r3d.shot() : '';
+  const elevs = lay.walls.map((w, wi) => w.area > 0 ? (e => `<svg viewBox="${e.vb}" style="color:#000">${e.html}</svg>`)(elevSVG(lay, wi, R())) : '').join('');
+  byId('printArea').innerHTML = `
+    <div class="ph"><div><h1>${esc(S.shop.name || t('app'))}</h1><div>${esc([S.shop.phone, S.shop.address].filter(Boolean).join(' · '))}</div></div>
+      <div style="text-align:right"><b>${esc(t('smeta'))}</b><br>${esc(dmy(prj.date))}<br>${esc([cl.name, cl.phone].filter(Boolean).join(', '))}${cl.addr ? '<br>' + esc(cl.addr) : ''}</div></div>
+    <div>${prj.rooms.map(r => esc(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`)).join(' · ')} · ${esc(t('totalArea'))}: ${fm(c.area)} ${esc(t('m2'))}</div>
+    ${pic ? `<img class="pic" src="${pic}" alt="">` : ''}
+    <div class="elevs">${elevs}</div>
+    <table><thead><tr><th>№</th><th>${esc(t('name'))}</th><th class="n">${esc(t('qty'))}</th><th class="n">${esc(t('price'))}</th><th class="n">${esc(t('sum'))}</th></tr></thead><tbody>
+    ${c.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(lineName(l))}${lineSub(l) ? `<br><small>${esc(lineSub(l))}</small>` : ''}</td><td class="n">${fm(l.qty)} ${esc(unitOf(l))}</td><td class="n">${fmt(l.price)}</td><td class="n">${fmt(l.sum)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="tt">${c.disc ? `${esc(t('subtotal'))}: ${fmt(c.sub)} · ${esc(t('discount'))} ${fm(prj.opts.discount)}%: −${fmt(c.disc)}<br>` : ''}${esc(t('toPay'))}: <b>${fmt(c.total)} ${esc(t('cur'))}</b></div>`;
+  const imgs = $$('#printArea img');
+  Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => {
+    try { window.print(); } catch (e) { /* sandboxed */ }
+    if (window.top !== window.self) toast(t('printFail'));
+  });
+}
+
+/* ---------------- saved estimates ---------------- */
+function saveToList(quiet) {
+  const list = store.get(K.list, []);
+  const item = { id: prj.id, date: prj.date, title: [prj.client.name, prj.client.phone].filter(Boolean).join(', ') || prj.rooms.map(r => r.name).join(', '), total: calc.total, prj: clone(prj) };
+  const i = list.findIndex(x => x.id === prj.id);
+  if (i >= 0) list[i] = item; else list.unshift(item);
+  if (store.set(K.list, list)) { if (!quiet) toast(t('savedOk')); } else toast(t('storage'));
+}
+function renderSaved() {
+  const list = store.get(K.list, []);
+  byId('savedBody').innerHTML = `<button type="button" class="btn pri" data-act="new">${IC.plus}${esc(t('newPrj'))}</button>`
+    + (list.length ? list.map(x => `<div class="srow"><div><b>${esc(x.title || '—')}</b><small>${esc(dmy(x.date))}</small></div><span class="pp">${fmt(x.total || 0)} ${esc(t('cur'))}</span><div style="display:flex;gap:6px"><button type="button" class="btn" data-act="openp" data-id="${esc(x.id)}">${esc(t('open'))}</button><button type="button" class="ib" data-act="delp" data-id="${esc(x.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div></div>`).join('')
+      : `<p class="hint">${esc(t('nothing'))}</p>`);
+}
+function newPrj() {
+  if (!prj.sample) saveToList(true);
+  remember();
+  prj = newProject();
+  sel = { wi: 0, zi: -1 };
+  byId('dlgSaved').close();
+  renderAll();
+  saveSoon();
+  setView('olshem', true);
+}
+
+/* ---------------- catalog and prices ---------------- */
+let editId = null;
+function prodRow(p) {
+  return `<button type="button" class="prow" data-act="editp" data-id="${esc(p.id)}"><img id="pi-${esc(p.id)}" src="${swatchURL(p)}" alt=""><div><b id="pn-${esc(p.id)}">${esc(pname(p))}</b><small id="ps-${esc(p.id)}">${esc(prodSub(p))}</small></div><span class="pp" id="pp-${esc(p.id)}">${fmt(num(p.price))}</span></button>`
+    + (editId === p.id ? prodEdit(p) : '');
+}
+const prodSub = p => [p.code, t('t_' + p.type), `${Math.round(p.w * 1000)}×${Math.round(p.l * 1000)}×${p.t || ''} ${latinIf('мм')}`].filter(Boolean).join(' · ');
+function prodEdit(p) {
+  const tex = p.tex || { k: 'solid', c: ['#dddddd'] }, cols = (tex.c || []).slice(0, 3);
+  const kinds = ['marble', 'onyx', 'wood', 'stone', 'fabric', 'solid', 'mirror'];
+  const f = (k, label, v, mode = 'decimal') => `<label><span>${esc(label)}</span><input id="pe-${k}" data-p="${esc(p.id)}.${k}" value="${esc(v)}" inputmode="${mode}" autocomplete="off"></label>`;
+  return `<div class="pedit">
+    <div class="kgrid">
+      <label style="grid-column:1/-1"><span>${esc(t('name'))}</span><input id="pe-name" data-p="${esc(p.id)}.name" value="${esc(tx(p.name))}" autocomplete="off"></label>
+      ${f('code', t('code'), p.code || '', 'text')}
+      <label><span>${esc(t('type'))}</span><select id="pe-type" data-p="${esc(p.id)}.type"><option value="panel"${p.type === 'panel' ? ' selected' : ''}>${esc(t('t_panel'))}</option><option value="slat"${p.type === 'slat' ? ' selected' : ''}>${esc(t('t_slat'))}</option></select></label>
+      ${f('price', t('price1'), p.price, 'numeric')}
+      ${f('wmm', t('wmm'), Math.round(p.w * 1000), 'numeric')}
+      ${f('lmm', t('lmm'), Math.round(p.l * 1000), 'numeric')}
+      ${f('t', t('tmm'), p.t || '', 'numeric')}
+    </div>
+    <div class="kgrid">
+      <label><span>${esc(t('look'))}</span><select id="pe-k" data-p="${esc(p.id)}.k">${kinds.map(k => `<option value="${k}"${tex.k === k ? ' selected' : ''}>${esc(t('k_' + k))}</option>`).join('')}</select></label>
+      <div><span class="hint">${esc(t('colors'))}</span><div class="pcols">${[0, 1, 2].map(i => `<input type="color" id="pe-c${i}" data-p="${esc(p.id)}.c${i}" value="${esc(cols[i] || cols[0] || '#cccccc')}" aria-label="${esc(t('colors'))} ${i + 1}">`).join('')}</div></div>
+      <label><span>${esc(t('gloss'))}</span><input type="range" id="pe-g" min="0" max="1" step="0.05" data-p="${esc(p.id)}.gloss" value="${tex.gloss ?? (tex.k === 'marble' ? 0.85 : 0.3)}" style="height:44px;padding:0;background:none;border:0"></label>
+    </div>
+    <p class="hint">${esc(t('photoNote'))}</p>
+    <div class="acts2" style="margin:8px 0 0">
+      <label class="btn">${esc(t('photo'))}<input type="file" accept="image/*" id="pe-photo" data-photo="${esc(p.id)}" class="sr"></label>
+      ${p.img ? `<button type="button" class="btn" data-act="nophoto" data-id="${esc(p.id)}">${esc(t('photoDel'))}</button>` : ''}
+      <button type="button" class="btn del" data-act="delprod" data-id="${esc(p.id)}">${esc(t('remove'))}</button>
+    </div>
+  </div>`;
+}
+function renderKat() {
+  const sh = S.shop, P = S.prof, G = S.glue;
+  const f = (id, k, label, v, mode = 'numeric') => `<label><span>${esc(label)}</span><input id="${id}" data-s="${k}" value="${esc(v)}" inputmode="${mode}" autocomplete="off"></label>`;
+  byId('katBody').innerHTML = `
+    <div class="ksec"><h3>${esc(t('shop'))}</h3><div class="kgrid">
+      ${f('sName', 'shop.name', t('shopName'), sh.name || '', 'text')}${f('sPhone', 'shop.phone', t('cPhone'), sh.phone || '', 'tel')}${f('sAddr', 'shop.address', t('cAddr'), sh.address || '', 'text')}
+    </div></div>
+    <div class="ksec"><h3>${esc(t('accs'))}</h3><p class="hint">${esc(t('samplePrices'))}</p><div class="kgrid">
+      ${f('sPl', 'prof.len', t('profLen'), P.len, 'decimal')}${f('sPj', 'prof.joint', t('pj'), P.joint)}${f('sPi', 'prof.inner', t('pi'), P.inner)}
+      ${f('sPe', 'prof.edge', t('pe'), P.edge)}${f('sGp', 'glue.price', t('glueP'), G.price)}${f('sGm', 'glue.m2', t('glueM2'), G.m2, 'decimal')}
+      ${f('sLb', 'labor', t('laborP'), S.labor)}
+      <label class="ck"><input type="checkbox" id="sEt" data-s="edgeTop"${S.edgeTop ? ' checked' : ''}><span>${esc(t('edgeTop'))}</span></label>
+      <label class="ck"><input type="checkbox" id="sEb" data-s="edgeBottom"${S.edgeBottom ? ' checked' : ''}><span>${esc(t('edgeBottom'))}</span></label>
+    </div></div>
+    <div class="ksec"><h3>${esc(t('panels'))} · ${esc(t('slats'))}</h3><div class="plist" id="plist">${S.catalog.map(prodRow).join('')}</div>
+      <div class="acts2"><button type="button" class="btn pri" data-act="addprod">${IC.plus}${esc(t('newItem'))}</button></div></div>
+    <div class="ksec"><div class="acts2">
+      <button type="button" class="btn" data-act="expcat">${esc(t('exportF'))}</button>
+      <button type="button" class="btn" data-act="copycat">${esc(t('copy'))}</button>
+      <label class="btn">${esc(t('importF'))}<input type="file" accept=".json,application/json,text/plain" id="impcat" class="sr"></label>
+      <button type="button" class="btn del" data-act="resetcat">${esc(t('resetCat'))}</button>
+    </div></div>`;
+}
+function catJSON() { const { shop, prof, glue, labor, edgeTop, edgeBottom, catalog } = S; return JSON.stringify({ shop, prof, glue, labor, edgeTop, edgeBottom, catalog }, null, 1); }
+function catalogChanged(id, look) {
+  saveSettings();
+  recalc();
+  estSig = ''; cutSig = '';
+  renderDerived();
+  if (look) { renderDesign(); renderElevs(); }
+  schedule3D();
+  if (id) {
+    const p = prodById(id);
+    if (p) {
+      const set = (k, v) => { const e = byId(k + id); if (e) e.textContent = v; };
+      set('pn-', pname(p)); set('ps-', prodSub(p)); set('pp-', fmt(num(p.price)));
+      if (look) { const im = byId('pi-' + id); if (im) im.src = swatchURL(p); }
+    }
+  }
+}
+
+/* ---------------- render ---------------- */
+function renderStatic() {
+  document.documentElement.lang = getLang() === 'ru' ? 'ru' : 'kaa';
+  $$('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
+  byId('shopName').textContent = S.shop.name || t('app');
+  document.title = `${S.shop.name || t('app')} — ${t('sub').toLowerCase()}`;
+  const ls = byId('lang');
+  ls.innerHTML = LANGS.map(([k, n]) => `<option value="${k}"${k === getLang() ? ' selected' : ''}>${n}</option>`).join('');
+  byId('cName').value = prj.client.name; byId('cPhone').value = prj.client.phone; byId('cAddr').value = prj.client.addr;
+  $$('.views button').forEach(b => b.classList.toggle('on', r3d && r3d.lastView === b.dataset.view3));
+}
+function renderDerived() { renderElevs(); renderEst(); }
+function renderAll() {
+  recalc();
+  estSig = ''; cutSig = '';
+  byId('opts').dataset.lang = '';
+  renderStatic();
+  renderRoom();
+  renderDerived();
+  renderDesign();
+  schedule3D();
+}
+
+/* ---------------- input ---------------- */
+const M_FIELDS = /^(r\.[LWH]|w\.\d\.h|z\.\d\.\d+\.w|o\.\d\.\d+\.[whxy])$/;
+function setPath(k, v) {
+  const [a, ...p] = k.split('.'), r = R();
+  if (a === 'c') prj.client[p[0]] = v;
+  else if (a === 'r') r[p[0]] = v;
+  else if (a === 'w') r.walls[+p[0]][p[1]] = v;
+  else if (a === 'z') r.walls[+p[0]].zones[+p[1]][p[2]] = v;
+  else if (a === 'o') r.walls[+p[0]].open[+p[1]][p[2]] = v;
+  else if (a === 'opts') prj.opts[p[0]] = v;
+  else if (a === 'x') prj.extras[+p[0]][p[1]] = v;
+  else if (a === 'over') { const key = p.join('.'); if (v === '' || v == null) delete prj.over[key]; else prj.over[key] = v; }
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.k) {
+    remember();
+    setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
+    const k = el.dataset.k;
+    if (k === 'r.name') renderRoomTabs();
+    changed(k === 'r.paint' ? 'paint' : '');
+    if (k.startsWith('c.')) renderEst();
+  } else if (el.dataset.s) {
+    const [a, b] = el.dataset.s.split('.');
+    const v = el.type === 'checkbox' ? el.checked : (a === 'shop' ? el.value : num(el.value));
+    if (b) S[a][b] = v; else S[a] = v;
+    if (a === 'shop') renderStatic();
+    catalogChanged();
+  } else if (el.dataset.p) {
+    const [id, f] = el.dataset.p.split('.'), p = prodById(id);
+    if (!p) return;
+    let look = false;
+    if (f === 'name' || f === 'code') p[f] = el.value;
+    else if (f === 'price' || f === 't') p[f] = num(el.value);
+    else if (f === 'wmm' || f === 'lmm') { const v = num(el.value) / 1000; if (v > 0.02) { p[f === 'wmm' ? 'w' : 'l'] = v; look = true; } }
+    else if (f === 'type') { p.type = el.value; look = true; }
+    else if (f === 'k' || /^c\d$/.test(f) || f === 'gloss') {
+      p.tex = { ...(p.tex || {}), c: (p.tex && p.tex.c ? p.tex.c.slice() : ['#cccccc']) };
+      if (f === 'k') p.tex.k = el.value;
+      else if (f === 'gloss') p.tex.gloss = num(el.value);
+      else { const i = +f[1]; while (p.tex.c.length <= i) p.tex.c.push(p.tex.c[0]); p.tex.c[i] = el.value; }
+      look = true;
+    }
+    catalogChanged(id, look);
+  }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  // sizes typed in centimetres (520) become metres (5.2)
+  if (el.dataset.k && M_FIELDS.test(el.dataset.k) && el.value.trim() !== '') {
+    let v = num(el.value);
+    if (v > 30) v = v / 100;
+    const s = fm(v);
+    if (s !== el.value) { el.value = s; setPath(el.dataset.k, s); changed(); }
+  }
+  if (el.id === 'impcat' && el.files && el.files[0]) {
+    el.files[0].text().then(txt => {
+      const d = JSON.parse(txt);
+      if (!d || !Array.isArray(d.catalog)) throw new Error('catalog');
+      Object.assign(S, { shop: { ...S.shop, ...d.shop }, prof: { ...S.prof, ...d.prof }, glue: { ...S.glue, ...d.glue }, labor: d.labor ?? S.labor, edgeTop: d.edgeTop ?? S.edgeTop, edgeBottom: d.edgeBottom ?? S.edgeBottom, catalog: d.catalog });
+      editId = null;
+      renderKat(); renderStatic(); catalogChanged(null, true); renderWalls();
+      toast(t('loaded'));
+    }).catch(() => toast(t('badFile')));
+  }
+  if (el.dataset.photo && el.files && el.files[0]) {
+    const p = prodById(el.dataset.photo);
+    shrinkPhoto(el.files[0]).then(url => { p.img = url; renderKat(); catalogChanged(p.id, true); }).catch(() => toast(t('badFile')));
+  }
+  if (el.id === 'lang') {
+    setLang(el.value);
+    store.set(K.lang, el.value);
+    renderAll();
+    if (byId('dlgKat').open) renderKat();
+    if (byId('dlgSaved').open) renderSaved();
+  }
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-close],[data-view3]');
+  if (!b) return;
+  if (b.hasAttribute('data-close')) { b.closest('dialog').close(); return; }
+  if (b.dataset.view3) {
+    if (!r3d) return;
+    r3d.view(b.dataset.view3, sel.wi);
+    $$('.views button').forEach(x => x.classList.toggle('on', x === b));
+    return;
+  }
+  const a = b.dataset.act, r = R(), wi = +b.dataset.wi;
+  switch (a) {
+    case 'room': prj.cur = +b.dataset.i; sel = { wi: 0, zi: -1 }; saveSoon(); renderAll(); break;
+    case 'addroom': remember(); prj.rooms.push(newRoom('yatoq')); prj.cur = prj.rooms.length - 1; sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); break;
+    case 'delroom': ask(t('delQ') + ' ' + (r.name || ''), () => { remember(); prj.rooms.splice(prj.cur, 1); prj.cur = Math.max(0, prj.cur - 1); renderAll(); saveSoon(); }); break;
+    case 'allw': { remember(); const m = byId('allMat').value; r.walls.forEach(w => { w.zones = [{ mat: m }]; }); sel.zi = -1; changed('walls'); break; }
+    case 'split': {
+      remember();
+      const w = r.walls[wi], width = wallLen(r, wi), zs = zonesOf(w, width), last = zs[zs.length - 1];
+      const lw = last ? last.x1 - last.x0 : width;
+      w.zones[w.zones.length - 1].w = fm(Math.max(0.1, Math.min(1.22, lw / 2)));
+      w.zones.push({ mat: w.zones[w.zones.length - 1].mat || '' });
+      changed('walls');
+      break;
+    }
+    case 'delzone': { remember(); const w = r.walls[wi]; w.zones.splice(+b.dataset.zi, 1); if (!w.zones.length) w.zones = [{ mat: '' }]; sel.zi = -1; changed('walls'); break; }
+    case 'door': case 'win': {
+      remember();
+      const width = wallLen(r, wi), d = a === 'door';
+      const o = d ? { t: 'door', w: '0.9', h: '2.1', x: fm(Math.max(0, Math.min(width - 0.9, 0.3))) } : { t: 'window', w: '1.4', h: '1.5', y: '0.85', x: fm(Math.max(0, (width - 1.4) / 2)) };
+      r.walls[wi].open.push(o);
+      changed('walls');
+      break;
+    }
+    case 'delopen': remember(); r.walls[wi].open.splice(+b.dataset.oi, 1); changed('walls'); break;
+    case 'pickwall': selectWall(wi, -1); if (r3d && innerWidth >= 900) r3d.view('wall', wi); break;
+    case 'selwall': selectWall(wi, -1, true); break;
+    case 'selzone': sel.zi = +b.dataset.zi; renderDesign(); break;
+    case 'mat': applyMat(b.dataset.id); break;
+    case 'preset': applyPreset(b.dataset.v); break;
+    case 'prof': remember(); prj.prof = b.dataset.v; changed(); break;
+    case 'type': remember(); r.type = b.dataset.v; changed('room'); break;
+    case 'floor': remember(); r.floor = b.dataset.v; changed(); break;
+    case 'paint': remember(); r.paint = b.dataset.v; changed('walls'); break;
+    case 'rst': remember(); delete prj.over[b.dataset.key]; changed(); break;
+    case 'delx': remember(); prj.extras.splice(+b.dataset.i, 1); estSig = ''; changed(); break;
+    case 'new': newPrj(); break;
+    case 'openp': {
+      const x = store.get(K.list, []).find(i => i.id === b.dataset.id);
+      if (x) { if (!prj.sample) saveToList(true); remember(); prj = fixProject(clone(x.prj)); sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); byId('dlgSaved').close(); }
+      break;
+    }
+    case 'delp': ask(t('delQ'), () => { store.set(K.list, store.get(K.list, []).filter(i => i.id !== b.dataset.id)); renderSaved(); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
+    case 'editp': editId = editId === b.dataset.id ? null : b.dataset.id; renderKat(); { const e2 = byId('pi-' + b.dataset.id); if (e2) e2.closest('.prow').scrollIntoView({ block: 'nearest' }); } break;
+    case 'addprod': {
+      const p = { id: 'u' + uid(), name: t('newItem'), code: '', type: 'panel', w: 1.22, l: 2.8, t: 8, price: 0, tex: { k: 'solid', c: ['#d9cbb4'], gloss: 0.3 } };
+      S.catalog.push(p); editId = p.id; renderKat(); catalogChanged(p.id, true);
+      byId('pe-name') && byId('pe-name').focus();
+      break;
+    }
+    case 'delprod': ask(t('delQ') + ' ' + pname(prodById(b.dataset.id)), () => {
+      const id = b.dataset.id;
+      S.catalog = S.catalog.filter(p => p.id !== id);
+      if (!S.del.includes(id)) S.del.push(id);
+      editId = null; renderKat(); catalogChanged(null, true); renderWalls();
+      byId('dlgKat').open || byId('dlgKat').showModal();
+    }); break;
+    case 'nophoto': { const p = prodById(b.dataset.id); delete p.img; renderKat(); catalogChanged(p.id, true); break; }
+    case 'expcat': {
+      try {
+        const a2 = document.createElement('a');
+        a2.href = URL.createObjectURL(new Blob([catJSON()], { type: 'application/json' }));
+        a2.download = 'bambuk-katalog.json';
+        document.body.appendChild(a2); a2.click(); a2.remove();
+        if (window.top !== window.self) toast(t('noFile'));
+      } catch (er) { toast(t('noFile')); }
+      break;
+    }
+    case 'copycat': copyText(catJSON()); break;
+    case 'resetcat': ask(t('resetQ'), () => {
+      try { localStorage.removeItem(K.s); } catch (er) { /* private mode */ }
+      S = loadSettings(); editId = null; renderKat(); renderStatic(); catalogChanged(null, true); renderWalls();
+      byId('dlgKat').open || byId('dlgKat').showModal();
+    }); break;
+  }
+});
+
+byId('undoBtn').addEventListener('click', undo);
+byId('savedBtn').addEventListener('click', () => { renderSaved(); byId('dlgSaved').showModal(); });
+byId('katBtn').addEventListener('click', () => { renderKat(); byId('dlgKat').showModal(); });
+byId('saveBtn').addEventListener('click', () => saveToList());
+byId('copyBtn').addEventListener('click', () => copyText(shareText()));
+byId('printBtn').addEventListener('click', printEstimate);
+byId('addExtra').addEventListener('click', () => { remember(); prj.extras.push({ name: '', qty: '1', price: '' }); changed(); const n = byId('xn' + (prj.extras.length - 1)); if (n) n.focus(); });
+byId('shotBtn').addEventListener('click', () => {
+  if (!r3d) return;
+  const url = r3d.shot(), name = `${(S.shop.name || 'bambuk').replace(/[^\p{L}\d]+/gu, '-')}-${prj.date}.jpg`;
+  byId('shotImg').src = url;
+  byId('shotActs').innerHTML = `<a class="btn pri" href="${url}" download="${esc(name)}">${esc(t('download'))}</a>` + (navigator.canShare ? `<button type="button" class="btn" id="shareShot">${esc(t('share'))}</button>` : '');
+  byId('dlgShot').showModal();
+  const sb = byId('shareShot');
+  if (sb) sb.onclick = async () => {
+    try {
+      const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: 'image/jpeg' });
+      if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: S.shop.name || '' });
+    } catch (er) { /* cancelled or not allowed */ }
+  };
+});
+$$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
+});
+addEventListener('resize', () => { setView(view); });
+
+/* ---------------- start ---------------- */
+function start(d) {
+  setLang(store.get(K.lang, 'kk'));
+  prj = fixProject((d && d.prj) || store.get(K.prj, null) || sampleProject());
+  renderAll();
+  setView(location.hash.slice(1) || (d && d.view) || 'olshem');
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ prj, view }));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
