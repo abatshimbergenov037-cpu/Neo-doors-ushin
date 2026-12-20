@@ -11,7 +11,7 @@
 <link rel="manifest" href="dekor.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="sklad.css?v=53">
+<link rel="stylesheet" href="sklad.css?v=54">
 </head>
 <body>
 <header class="top">
@@ -26,16 +26,25 @@
 
 <main>
   <div id="qbar" class="qbar" hidden></div>
-  <div id="whbar" hidden></div>
-  <div id="dgbar" hidden></div>
-  <section id="empty" hidden></section>
-  <section id="v-items" hidden>
-    <div class="kpis" id="kpis"></div>
-    <div class="bar" id="bar"></div>
-    <div class="list" id="list"></div>
-  </section>
-  <section id="v-groups" hidden></section>
-  <section id="v-changes" hidden></section>
+  <!-- үлкен экранда: шепте — бөлим, склад, категория; ортада — товарлар; оңда — жуўмақ ҳәм фильтрлер -->
+  <div class="cols" id="cols">
+    <aside class="side sl" id="sideL">
+      <div id="whbar" hidden></div>
+      <div id="dgbar" hidden></div>
+    </aside>
+    <aside class="side sr" id="sideR" hidden>
+      <div class="kpis" id="kpis"></div>
+      <div class="bar" id="bar"></div>
+    </aside>
+    <div class="mid">
+      <section id="empty" hidden></section>
+      <section id="v-items" hidden>
+        <div class="list" id="list"></div>
+      </section>
+      <section id="v-groups" hidden></section>
+      <section id="v-changes" hidden></section>
+    </div>
+  </div>
 </main>
 
 <dialog id="dlg"></dialog>
@@ -44,7 +53,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
 
-<script src="parse.js?v=53"></script>
-<script src="app.js?v=53"></script>
+<script src="parse.js?v=54"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
