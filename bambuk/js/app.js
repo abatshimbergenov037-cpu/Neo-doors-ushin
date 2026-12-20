@@ -161,9 +161,13 @@ function undo() {
   saveSoon();
 }
 let saveT = 0, warned = false;
+let syncT = 0;
 function saveSoon() {
   clearTimeout(saveT);
   saveT = setTimeout(() => { if (!store.set(K.prj, prj) && !warned) { warned = true; toast(t('storage')); } }, 300);
+  // an estimate already in the orders keeps its order up to date
+  clearTimeout(syncT);
+  syncT = setTimeout(() => { if (!prj.sample && calc && getOrders().some(x => x.id === prj.id)) saveToList(true); }, 1200);
 }
 let sSaveT = 0;
 function saveSettings() {
@@ -663,6 +667,7 @@ function renderEst() {
   byId('estTotal').textContent = fmt(c.total);
   byId('estCur').textContent = t('cur');
   byId('tabSum').textContent = c.total ? fmt(c.total) : '';
+  renderOrdLine();
   const cl = prj.client;
   byId('estMeta').textContent = [dmy(prj.date), cl.name].filter(Boolean).join(' · ');
   const sheets = c.lines.filter(l => l.kind === 'mat' && l.prod.type === 'panel').reduce((s, l) => s + l.qty, 0);
@@ -897,19 +902,137 @@ async function printEstimate() {
   btn.disabled = false;
 }
 
-/* ---------------- saved estimates ---------------- */
-function saveToList(quiet) {
-  const list = store.get(K.list, []);
-  const item = { id: prj.id, no: prj.no, date: prj.date, title: [prj.client.name, prj.client.phone].filter(Boolean).join(', ') || prj.rooms.map(r => r.name).join(', '), total: calc.total, prj: clone(prj) };
-  const i = list.findIndex(x => x.id === prj.id);
-  if (i >= 0) list[i] = item; else list.unshift(item);
-  if (store.set(K.list, list)) { if (!quiet) toast(t('savedOk')); } else toast(t('storage'));
+/* ---------------- orders: every saved or sent estimate, with its status and payments ---------------- */
+const STS = ['new', 'ok', 'work', 'done', 'lost']; // estimate, agreed, installing, finished, declined
+const OWE = ['ok', 'work', 'done']; // once agreed, the client owes what is not paid yet
+let ordList = null, ordOpen = null, ordFilt = 'all', ordQ = '';
+function fixOrder(x) {
+  x.st = STS.includes(x.st) ? x.st : 'new';
+  x.pays = Array.isArray(x.pays) ? x.pays.filter(p => p && num(p.sum) > 0) : [];
+  return x;
 }
-function renderSaved() {
-  const list = store.get(K.list, []);
-  byId('savedBody').innerHTML = `<button type="button" class="btn pri" data-act="new">${IC.plus}${esc(t('newPrj'))}</button>`
-    + (list.length ? list.map(x => `<div class="srow"><div><b>${esc(x.title || '—')}</b><small>${x.no ? '№ ' + esc(x.no) + ' · ' : ''}${esc(dmy(x.date))}</small></div><span class="pp">${fmt(x.total || 0)} ${esc(t('cur'))}</span><div style="display:flex;gap:6px"><button type="button" class="btn" data-act="openp" data-id="${esc(x.id)}">${esc(t('open'))}</button><button type="button" class="ib" data-act="delp" data-id="${esc(x.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div></div>`).join('')
-      : `<p class="hint">${esc(t('nothing'))}</p>`);
+const getOrders = () => ordList || (ordList = (Array.isArray(store.get(K.list, [])) ? store.get(K.list, []) : []).filter(x => x && x.id).map(fixOrder));
+function setOrders(l) {
+  ordList = l;
+  if (!store.set(K.list, l)) { toast(t('storage')); return false; }
+  return true;
+}
+const paidOf = x => x.pays.reduce((a, p) => a + num(p.sum), 0);
+const leftOf = (x, total = num(x.total)) => OWE.includes(x.st) ? Math.max(0, total - paidOf(x)) : 0;
+const cliOf = x => (x.prj && x.prj.client) || {};
+const nameOf = x => cliOf(x).name || x.title || '—';
+const phoneOf = x => cliOf(x).phone || '';
+const telOf = ph => { const d = String(ph || '').replace(/\D/g, ''); return d.length === 9 ? '998' + d : d.length >= 10 ? d : ''; };
+const dayNum = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5 : null; };
+
+function saveToList(quiet) {
+  const list = getOrders(), i = list.findIndex(x => x.id === prj.id);
+  const item = fixOrder({
+    ...(i >= 0 ? list[i] : {}), // status, payments and notes stay
+    id: prj.id, no: prj.no, date: prj.date,
+    title: prj.client.name || prj.rooms.map(r => r.name).join(', '),
+    total: calc.total, prj: clone(prj), upd: Date.now()
+  });
+  if (i >= 0) list[i] = item; else list.unshift(item);
+  if (setOrders(list) && !quiet) toast(t('savedOk'));
+  renderOrdLine();
+}
+function updOrder(id, fn, again = true) {
+  const list = getOrders(), x = list.find(o => o.id === id);
+  if (!x) return;
+  fn(x);
+  x.upd = Date.now();
+  setOrders(list);
+  if (again) renderOrders();
+  if (id === prj.id) renderOrdLine();
+}
+// installation day: today, tomorrow, or already gone by
+function dayTag(x) {
+  if (!x.day || !['ok', 'work'].includes(x.st)) return '';
+  const k = dayNum(x.day) - dayNum(today());
+  const [cls, txt] = k === 0 ? ['soon', t('mToday')] : k === 1 ? ['soon', t('mTomorrow')] : [k < 0 ? 'late' : '', `${t('st_work')} ${dmy(x.day)}`];
+  return `<em class="${cls}">${esc(txt)}</em>`;
+}
+function ordShown() {
+  const q = ordQ.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  return getOrders().filter(x => (ordFilt === 'all' || x.st === ordFilt)
+    && (!q || nameOf(x).toLowerCase().includes(q) || (qd.length >= 3 && phoneOf(x).replace(/\D/g, '').includes(qd)) || String(x.no || '') === q.replace(/^№\s*/, '')));
+}
+function ordRow(x) {
+  const open = ordOpen === x.id, tot = num(x.total), left = leftOf(x);
+  return `<div class="ord st-${x.st}${open ? ' open' : ''}" id="ord-${esc(x.id)}">
+    <button type="button" class="ohead" data-act="ordx" data-id="${esc(x.id)}" aria-expanded="${open}">
+      <div class="o1"><b>${esc(nameOf(x))}</b><small>${[x.no ? '№ ' + x.no : '', dmy(x.date), phoneOf(x)].filter(Boolean).map(esc).join(' · ')}</small>${dayTag(x)}</div>
+      <div class="o2"><span class="stc">${esc(t('st_' + x.st))}</span><b>${fmt(tot)}</b>${left ? `<small class="lft">${esc(t('left'))} ${fmt(left)}</small>` : OWE.includes(x.st) && tot ? `<small class="okp">${esc(t('paidFull'))}</small>` : ''}</div>
+    </button>
+    ${open ? ordBody(x) : ''}
+  </div>`;
+}
+function ordBody(x) {
+  const id = esc(x.id), tel = telOf(phoneOf(x)), paid = paidOf(x), rest = Math.max(0, num(x.total) - paid);
+  return `<div class="obody">
+    <div class="chips small">${STS.map(s => `<button type="button" class="chip st-${s}${x.st === s ? ' on' : ''}" data-act="ost" data-id="${id}" data-v="${s}">${esc(t('st_' + s))}</button>`).join('')}</div>
+    <div class="ogrid">
+      <label><span>${esc(t('mDay'))}</span><input type="date" id="od-${id}" data-o="${id}.day" value="${esc(x.day || '')}"></label>
+      <div class="osum"><span>${esc(t('sum'))}: <b>${fmt(num(x.total))}</b></span><span>${esc(t('paid'))}: <b>${fmt(paid)}</b></span><span>${esc(t('left'))}: <b class="${rest ? 'lft' : 'okp'}">${fmt(rest)}</b></span></div>
+    </div>
+    <h4>${esc(t('pays'))}</h4>
+    ${x.pays.map((p, i) => `<div class="opay"><span>${esc(dmy(p.d))}</span><b>${fmt(num(p.sum))} ${esc(t('cur'))}</b><button type="button" class="ib" data-act="delpay" data-id="${id}" data-i="${i}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}
+    <div class="oadd">
+      <label><span>${esc(t('paySum'))}</span><input id="oa-${id}" inputmode="numeric" placeholder="${rest ? fmt(rest) : '0'}" autocomplete="off"></label>
+      <label><span>${esc(t('payDate'))}</span><input type="date" id="ob-${id}" value="${today()}"></label>
+      <button type="button" class="btn" data-act="addpay" data-id="${id}">${IC.plus}${esc(t('addPay'))}</button>
+    </div>
+    <label class="onote"><span>${esc(t('oNote'))}</span><textarea id="on-${id}" data-o="${id}.note" rows="2">${esc(x.note || '')}</textarea></label>
+    <div class="acts2">
+      <button type="button" class="btn pri" data-act="openp" data-id="${id}">${esc(t('openEst'))}</button>
+      ${tel ? `<a class="btn" href="tel:+${tel}">${esc(t('call'))}</a><a class="btn wa" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      <button type="button" class="btn del" data-act="delp" data-id="${id}">${esc(t('remove'))}</button>
+    </div>
+  </div>`;
+}
+function renderOrderList() {
+  const shown = ordShown();
+  byId('olist').innerHTML = shown.length ? shown.map(ordRow).join('') : `<p class="hint">${esc(t(getOrders().length ? 'ordNone' : 'ordHint'))}</p>`;
+}
+function renderOrders() {
+  const body = byId('savedBody'), top = body.scrollTop, list = getOrders(), month = today().slice(0, 7);
+  const debt = list.reduce((a, x) => a + leftOf(x), 0);
+  const income = list.reduce((a, x) => a + x.pays.filter(p => String(p.d || '').startsWith(month)).reduce((s, p) => s + num(p.sum), 0), 0);
+  const active = list.filter(x => x.st === 'ok' || x.st === 'work').length;
+  const cnt = st => st === 'all' ? list.length : list.filter(x => x.st === st).length;
+  body.innerHTML = `
+    <div class="ostats">
+      <div class="debt"><span>${esc(t('debtAll'))}</span><b>${fmt(debt)} ${esc(t('cur'))}</b></div>
+      <div><span>${esc(t('incomeMonth'))}</span><b>${fmt(income)}</b></div>
+      <div><span>${esc(t('activeN'))}</span><b>${active}</b></div>
+    </div>
+    <div class="otools"><button type="button" class="btn pri" data-act="new">${IC.plus}${esc(t('newPrj'))}</button><input id="oq" type="search" placeholder="${esc(t('ordSearch'))}" value="${esc(ordQ)}" autocomplete="off"></div>
+    <div class="chips small ofilt">${['all', ...STS].map(st => `<button type="button" class="chip${ordFilt === st ? ' on' : ''}" data-act="ofilt" data-v="${st}">${esc(t(st === 'all' ? 'all' : 'st_' + st))}<i>${cnt(st)}</i></button>`).join('')}</div>
+    <div class="olist" id="olist"></div>
+    <div class="acts2"><button type="button" class="btn" data-act="expord">${IC.down}${esc(t('exportF'))}</button><label class="btn">${esc(t('importF'))}<input type="file" accept=".json,application/json,text/plain" id="imporders" class="sr"></label></div>
+    <p class="hint">${esc(t('ordBackup'))}</p>`;
+  renderOrderList();
+  body.scrollTop = top;
+}
+function openOrders(id) {
+  if (id) { ordOpen = id; ordFilt = 'all'; ordQ = ''; }
+  renderOrders();
+  const d = byId('dlgSaved');
+  d.open || d.showModal();
+  const row = id && byId('ord-' + id);
+  if (row) row.scrollIntoView({ block: 'start' });
+}
+// the order of the open estimate, on the green card of "Smeta"
+function renderOrdLine() {
+  const el = byId('ordLine');
+  if (!el || !calc) return;
+  const x = getOrders().find(o => o.id === prj.id);
+  el.hidden = !x;
+  if (!x) return;
+  const paid = paidOf(x), left = leftOf(x, calc.total);
+  el.className = 'ordline st-' + x.st;
+  el.innerHTML = `<span class="stc">${esc(t('st_' + x.st))}</span>${paid ? `<span>${esc(t('paid'))}: <b>${fmt(paid)}</b></span>` : ''}${left ? `<span>${esc(t('left'))}: <b>${fmt(left)}</b></span>` : ''}${dayTag(x)}<span class="go">${esc(t('saved'))} ›</span>`;
 }
 function newPrj() {
   if (!prj.sample) saveToList(true);
@@ -1081,6 +1204,16 @@ document.addEventListener('input', e => {
       look = true;
     }
     catalogChanged(id, look);
+  } else if (el.dataset.o) {
+    const [id, f] = el.dataset.o.split('.');
+    updOrder(id, x => { x[f] = el.value; }, false);
+    if (f === 'day') { // the row's day mark changes in place: redrawing would close the phone's date picker
+      const o1 = byId('ord-' + id) && byId('ord-' + id).querySelector('.o1'), x = getOrders().find(o => o.id === id);
+      if (o1 && x) { const em = o1.querySelector('em'); if (em) em.remove(); o1.insertAdjacentHTML('beforeend', dayTag(x)); }
+    }
+  } else if (el.id === 'oq') {
+    ordQ = el.value;
+    renderOrderList();
   } else if (el.dataset.dn) {
     const d = S.designs.find(x => x.id === el.dataset.dn);
     if (d) { d.name = el.value; saveSettings(); }
@@ -1132,6 +1265,18 @@ document.addEventListener('change', e => {
     const d = S.designs.find(x => x.id === el.dataset.dimg);
     if (d) designPhoto(d, el.files[0]).then(() => { saveSettings(); renderKat(); renderDesign(); }).catch(() => toast(t('badFile')));
   }
+  if (el.id === 'imporders' && el.files && el.files[0]) {
+    el.files[0].text().then(txt => {
+      const d = JSON.parse(txt), got = (d && Array.isArray(d.orders) ? d.orders : Array.isArray(d) ? d : []).filter(x => x && x.id && x.prj).map(fixOrder);
+      if (!got.length) throw new Error('orders');
+      const list = getOrders().slice();
+      for (const x of got) { const i = list.findIndex(o => o.id === x.id); if (i < 0) list.push(x); else if ((x.upd || 0) >= (list[i].upd || 0)) list[i] = x; }
+      list.sort((a, b2) => (b2.upd || 0) - (a.upd || 0));
+      setOrders(list); renderOrders(); renderOrdLine();
+      toast(`${t('loaded')}: ${got.length}`);
+    }).catch(() => toast(t('badFile')));
+    el.value = '';
+  }
   if (el.dataset.ps) {
     S.hidePs = S.hidePs.filter(x => x !== el.dataset.ps);
     if (!el.checked) S.hidePs.push(el.dataset.ps);
@@ -1142,7 +1287,7 @@ document.addEventListener('change', e => {
     store.set(K.lang, el.value);
     renderAll();
     if (byId('dlgKat').open) renderKat();
-    if (byId('dlgSaved').open) renderSaved();
+    if (byId('dlgSaved').open) renderOrders();
   }
 });
 
@@ -1206,11 +1351,43 @@ document.addEventListener('click', e => {
     case 'delx': remember(); prj.extras.splice(+b.dataset.i, 1); estSig = ''; changed(); break;
     case 'new': newPrj(); break;
     case 'openp': {
-      const x = store.get(K.list, []).find(i => i.id === b.dataset.id);
-      if (x) { if (!prj.sample) saveToList(true); remember(); prj = fixProject(clone(x.prj)); sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); byId('dlgSaved').close(); }
+      const x = getOrders().find(i => i.id === b.dataset.id);
+      if (x && x.prj) { if (!prj.sample && x.id !== prj.id) saveToList(true); remember(); prj = fixProject(clone(x.prj)); sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); byId('dlgSaved').close(); }
       break;
     }
-    case 'delp': ask(t('delQ'), () => { store.set(K.list, store.get(K.list, []).filter(i => i.id !== b.dataset.id)); renderSaved(); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
+    case 'delp': {
+      const x = getOrders().find(i => i.id === b.dataset.id);
+      if (x) ask(`${t('delQ')} ${nameOf(x)}${x.no ? ' № ' + x.no : ''}`, () => { setOrders(getOrders().filter(i => i !== x)); renderOrders(); renderOrdLine(); byId('dlgSaved').open || byId('dlgSaved').showModal(); });
+      break;
+    }
+    case 'ordx': {
+      const id = b.dataset.id;
+      ordOpen = ordOpen === id ? null : id;
+      renderOrders();
+      const row = byId('ord-' + id);
+      if (row && ordOpen) row.scrollIntoView({ block: 'nearest' });
+      break;
+    }
+    case 'ofilt': ordFilt = b.dataset.v; renderOrders(); break;
+    case 'ost': updOrder(b.dataset.id, x => { x.st = b.dataset.v; }); break;
+    case 'addpay': {
+      const id = b.dataset.id, x = getOrders().find(o => o.id === id);
+      if (!x) break;
+      const inp = byId('oa-' + id), raw = inp.value.trim();
+      // empty: the rest of the sum, as the field shows
+      const sum = raw ? num(raw) : Math.max(0, num(x.total) - paidOf(x));
+      if (!(sum > 0)) { inp.focus(); break; }
+      updOrder(id, o => {
+        o.pays.push({ d: byId('ob-' + id).value || today(), sum: Math.round(sum) });
+        o.pays.sort((p, q) => String(p.d).localeCompare(String(q.d)));
+        if (o.st === 'new' || o.st === 'lost') o.st = 'ok';
+      });
+      toast(t('payAdded'));
+      break;
+    }
+    case 'delpay': ask(t('delQ'), () => { updOrder(b.dataset.id, o => { o.pays.splice(+b.dataset.i, 1); }); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
+    case 'gotoord': openOrders(prj.id); break;
+    case 'expord': download(new File([JSON.stringify({ orders: getOrders() })], `bambuk-orders-${today()}.json`, { type: 'application/json' })); break;
     case 'editp': editId = editId === b.dataset.id ? null : b.dataset.id; renderKat(); { const e2 = byId('pi-' + b.dataset.id); if (e2) e2.closest('.prow').scrollIntoView({ block: 'nearest' }); } break;
     case 'addprod': {
       const p = newProd();
@@ -1248,7 +1425,7 @@ document.addEventListener('click', e => {
 });
 
 byId('undoBtn').addEventListener('click', undo);
-byId('savedBtn').addEventListener('click', () => { renderSaved(); byId('dlgSaved').showModal(); });
+byId('savedBtn').addEventListener('click', () => openOrders());
 byId('katBtn').addEventListener('click', () => { renderKat(); byId('dlgKat').showModal(); });
 byId('dlgKat').addEventListener('close', () => { renderDesign(); renderWalls(); });
 byId('saveBtn').addEventListener('click', () => saveToList());
