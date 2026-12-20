@@ -27,7 +27,9 @@ const IC = {
   plus: sv('<path d="M12 5v14M5 12h14"/>'),
   door: sv('<path d="M6 21V3h12v18M4 21h16"/><circle cx="14.5" cy="12" r="1"/>'),
   win: sv('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/>'),
-  split: sv('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 5v14M15 5v14"/>')
+  split: sv('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 5v14M15 5v14"/>'),
+  img: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
+  zoom: sv('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -329,7 +331,10 @@ function renderDesign() {
     : '';
   const cur = targetMat();
   byId('presets').innerHTML = `<button type="button" class="add" data-act="savedesign"><i>${IC.plus}</i><span>${esc(t('saveDesign'))}</span></button>`
-    + S.designs.map(d => `<div class="ps"><button type="button" data-act="design" data-v="${esc(d.id)}"><img src="${esc(d.img || designURL(d))}" alt=""><span>${esc(d.name)}</span></button><button type="button" class="psx" data-act="deldesign" data-v="${esc(d.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')
+    + `<label class="add" title="${esc(t('fromPhotoHint'))}"><i>${IC.img}</i><span>${esc(t('fromPhoto'))}</span><input type="file" accept="image/*" id="dsFromPhoto" class="sr"></label>`
+    + S.designs.map(d => `<div class="ps"><button type="button" data-act="design" data-v="${esc(d.id)}"><img src="${esc(d.img || designURL(d))}" alt=""><span>${esc(d.name)}</span></button>`
+      + (d.photo ? `<button type="button" class="psv" data-act="viewdesign" data-v="${esc(d.id)}" aria-label="${esc(t('view'))}">${IC.zoom}</button>` : '')
+      + `<button type="button" class="psx" data-act="deldesign" data-v="${esc(d.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')
     + PRESETS.filter(ps => prodById(ps.c) && !S.hidePs.includes(ps.id)).map(ps => `<button type="button" data-act="preset" data-v="${ps.id}"><img src="${presetURL(ps)}" alt=""><span>${esc(t('ps_' + ps.id))}</span></button>`).join('');
   byId('swatches').innerHTML = `<label class="add" title="${esc(t('addPanelHint'))}"><i>${IC.plus}</i><span>${esc(t('addPanel'))}</span><input type="file" accept="image/*" id="newPanel" class="sr"></label>`
     + `<button type="button" data-act="mat" data-id=""${cur === '' ? ' class="on"' : ''}><i class="ns"></i><span>${esc(t('noPanel'))}</span></button>`
@@ -478,12 +483,9 @@ function applyDesign(id) {
   sel.zi = -1;
   changed('walls');
 }
-// picture for a design: the 3D view as it is now, cut to the strip size
-function designShot() {
+// a picture cut to the design strip size
+function thumbOf(url) {
   return new Promise(res => {
-    if (!r3d || r3d.photoing) { res(null); return; }
-    let url;
-    try { url = r3d.shot(); } catch (e) { res(null); return; }
     const im = new Image();
     im.onerror = () => res(null);
     im.onload = () => {
@@ -495,12 +497,29 @@ function designShot() {
     im.src = url;
   });
 }
-let draftDesign = null;
-async function saveDesignDlg() {
+// the 3D view as it is now
+function designShot() {
+  if (!r3d || r3d.photoing) return Promise.resolve(null);
+  try { return thumbOf(r3d.shot()); } catch (e) { return Promise.resolve(null); }
+}
+// a picture from the internet or the phone: kept whole to show the client, and as the strip picture
+async function designPhoto(d, file) {
+  const ph = await shrinkPhoto(file, 1000);
+  d.photo = ph.url;
+  d.img = await thumbOf(ph.url) || d.img;
+}
+let draftDesign = null, draftShot = '';
+function draftShow() {
+  const d = draftDesign;
+  byId('dsImg').src = d.photo || d.img;
+  byId('ds3d').hidden = !d.photo;
+}
+async function saveDesignDlg(file) {
   const d = { id: 'd' + uid(), name: '', ...roomDesign() };
-  d.img = await designShot() || designURL(d);
+  draftShot = d.img = await designShot() || designURL(d);
   draftDesign = d;
-  byId('dsImg').src = d.img;
+  if (file) { try { await designPhoto(d, file); } catch (e) { toast(t('badFile')); } }
+  draftShow();
   const name = byId('dsName');
   name.value = t('designN', { n: S.designs.length + 1 });
   byId('dlgDesign').showModal();
@@ -519,6 +538,7 @@ byId('dsSave').addEventListener('click', () => {
   toast(t('designSaved'));
 });
 byId('dsName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('dsSave').click(); } });
+byId('ds3d').addEventListener('click', () => { const d = draftDesign; if (!d) return; delete d.photo; d.img = draftShot; draftShow(); });
 
 /* ---------------- 3D ---------------- */
 const stageShown = () => { const p = byId('p-dizayn'); return p && getComputedStyle(p).display !== 'none'; };
@@ -816,7 +836,7 @@ function renderKat() {
     <div class="ksec"><h3>${esc(t('panels'))} · ${esc(t('slats'))}</h3><div class="plist" id="plist">${S.catalog.map(prodRow).join('')}</div>
       <div class="acts2"><button type="button" class="btn pri" data-act="addprod">${IC.plus}${esc(t('newItem'))}</button></div></div>
     <div class="ksec"><h3>${esc(t('ideas'))}</h3><p class="hint">${esc(t('designsHint'))}</p>
-      <div class="plist">${S.designs.map(d => `<div class="drow2"><img src="${esc(d.img || designURL(d))}" alt=""><label><span>${esc(t('designName'))}</span><input id="dn-${esc(d.id)}" data-dn="${esc(d.id)}" value="${esc(d.name)}" autocomplete="off"></label><button type="button" class="ib" data-act="deldesign" data-v="${esc(d.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}</div>
+      <div class="plist">${S.designs.map(d => `<div class="drow2"><img src="${esc(d.img || designURL(d))}" alt=""><label><span>${esc(t('designName'))}</span><input id="dn-${esc(d.id)}" data-dn="${esc(d.id)}" value="${esc(d.name)}" autocomplete="off"></label><label class="ib pic" title="${esc(t('dPhoto'))}">${IC.img}<input type="file" accept="image/*" data-dimg="${esc(d.id)}" class="sr" aria-label="${esc(t('dPhoto'))}"></label><button type="button" class="ib" data-act="deldesign" data-v="${esc(d.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}</div>
       <div class="kgrid pss" style="margin-top:10px">${PRESETS.map(ps => `<label class="ck"><input type="checkbox" id="hp-${ps.id}" data-ps="${ps.id}"${S.hidePs.includes(ps.id) ? '' : ' checked'}><span>${esc(t('ps_' + ps.id))}</span></label>`).join('')}</div></div>
     <div class="ksec"><div class="acts2">
       <button type="button" class="btn" data-act="expcat">${esc(t('exportF'))}</button>
@@ -953,6 +973,15 @@ document.addEventListener('change', e => {
     }).catch(() => toast(t('badFile')));
     el.value = '';
   }
+  if (el.id === 'dsFromPhoto' && el.files && el.files[0]) { saveDesignDlg(el.files[0]); el.value = ''; }
+  if (el.id === 'dsPhoto' && el.files && el.files[0] && draftDesign) {
+    designPhoto(draftDesign, el.files[0]).then(draftShow).catch(() => toast(t('badFile')));
+    el.value = '';
+  }
+  if (el.dataset.dimg && el.files && el.files[0]) {
+    const d = S.designs.find(x => x.id === el.dataset.dimg);
+    if (d) designPhoto(d, el.files[0]).then(() => { saveSettings(); renderKat(); renderDesign(); }).catch(() => toast(t('badFile')));
+  }
   if (el.dataset.ps) {
     S.hidePs = S.hidePs.filter(x => x !== el.dataset.ps);
     if (!el.checked) S.hidePs.push(el.dataset.ps);
@@ -1009,6 +1038,7 @@ document.addEventListener('click', e => {
     case 'preset': applyPreset(b.dataset.v); break;
     case 'design': applyDesign(b.dataset.v); break;
     case 'savedesign': saveDesignDlg(); break;
+    case 'viewdesign': { const d = S.designs.find(x => x.id === b.dataset.v); if (d && d.photo) showShot(d.photo, d.name, true); break; }
     case 'deldesign': {
       const d = S.designs.find(x => x.id === b.dataset.v), inKat = byId('dlgKat').open;
       if (d) ask(t('delQ') + ' ' + d.name, () => {
@@ -1075,9 +1105,9 @@ byId('saveBtn').addEventListener('click', () => saveToList());
 byId('copyBtn').addEventListener('click', () => copyText(shareText()));
 byId('printBtn').addEventListener('click', printEstimate);
 byId('addExtra').addEventListener('click', () => { remember(); prj.extras.push({ name: '', qty: '1', price: '' }); changed(); const n = byId('xn' + (prj.extras.length - 1)); if (n) n.focus(); });
-function showShot(url, title) {
-  const name = `${(S.shop.name || 'bambuk').replace(/[^\p{L}\d]+/gu, '-')}-${prj.date}.jpg`;
-  byId('shotTitle').textContent = t(title);
+function showShot(url, title, raw) {
+  const name = `${(raw ? title : S.shop.name || 'bambuk').replace(/[^\p{L}\d]+/gu, '-') || 'bambuk'}-${prj.date}.jpg`;
+  byId('shotTitle').textContent = raw ? title : t(title);
   byId('shotImg').src = url;
   byId('shotActs').innerHTML = `<a class="btn pri" href="${url}" download="${esc(name)}">${esc(t('download'))}</a>` + (navigator.canShare ? `<button type="button" class="btn" id="shareShot">${esc(t('share'))}</button>` : '');
   byId('dlgShot').showModal();
