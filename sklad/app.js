@@ -200,6 +200,7 @@
       dl_ios: 'Safari-де төменде {s} белгисин басың (қутыдан жоқарыға стрелка) → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
       dl_after: 'Кейин программаны телефон экранындағы «<b>{a}</b>» белгисинен ашың. Интернет болмаса да ақырғы мағлыўматлар көринеди.',
       dl_ios_login: 'iPhone-да белгиден биринши рет ашқанда iBox-қа бир рет қайта кириў керек болыўы мүмкин.',
+      dl_file: 'Ямаса программаны жүклеп алынатуғын файл арқалы орнатың:', dl_file_btn: 'Файл арқалы орнатыў',
       dl_ok: 'Жүклеп алынды — программа экранда «{a}» белгиси болып тур.', dl_app: 'басқа қосымша',
     },
     ru: {
@@ -367,6 +368,7 @@
       dl_ios: 'В Safari внизу нажмите {s} (квадрат со стрелкой вверх) → «<b>На экран «Домой»</b>» → «<b>Добавить</b>».',
       dl_after: 'Потом открывайте программу иконкой «<b>{a}</b>» на экране телефона. Без интернета будут видны последние данные.',
       dl_ios_login: 'На iPhone при первом открытии с иконки может понадобиться один раз заново войти в iBox.',
+      dl_file: 'Или установите программу через загружаемый файл:', dl_file_btn: 'Установить файлом',
       dl_ok: 'Скачано — программа на экране, иконка «{a}».', dl_app: 'другого приложения',
     },
   };
@@ -1382,7 +1384,8 @@
       const other = !INAPP && /CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS/.test(UA);
       body = `${INAPP ? `<p class="dlw">${t('dl_inapp_ios', { b: esc(INAPP === '-' ? t('dl_app') : INAPP), s })}</p>`
         : other ? `<p class="dlw">${t('ph_ios_safari')}</p>${linkBox(url)}` : ''}
-        <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>`;
+        <ul class="phs"><li>${t('dl_ios', { s })}</li></ul>
+        ${INAPP || other ? '' : `<p class="soft">${t('dl_file')}</p><div class="acts"><a class="btn" href="iphone.html#${PAGE}">${ic('dl')}<span>${t('dl_file_btn')}</span></a></div>`}`;
     } else body = `<ul class="phs"><li>${t('dl_and')}</li><li>${t('dl_ios', { s })}</li></ul>`;
     if (!STANDALONE) body += `<p class="soft">${t('dl_after', { a: esc(t('app')) })}${IOS ? ' ' + t('dl_ios_login') : ''}</p>`;
     if (!SALE) body += qrBlock('satiw', t('ph_sale')) + qrBlock('esik', t('ph_door')) + qrBlock('laminat', t('ph_lam')) + qrBlock('basqa', t('ph_oth')) + qrBlock('dekor', t('ph_dek')) + qrBlock('barliq', t('ph_all'));

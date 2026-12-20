@@ -1,7 +1,7 @@
 /* Neo Doors — Склад: интернетсиз да ашылыўы ушын.
    Алдын тармақтан алады (жаңа версия), болмаса ямаса 2.5 секундтан көп күтсе — кэштен. */
 // V — index.html, satiw.html, esik.html, laminat.html, basqa.html, dekor.html ҳәм barliq.html ишиндеги ?v= пенен бирдей болыўы керек (бет ҳәм программа бир нусқадан болыўы ушын)
-const V = '52';
+const V = '53';
 const CACHE = 'sklad-v' + V;
 const SHELL = ['./', 'index.html', `sklad.css?v=${V}`, `parse.js?v=${V}`, `app.js?v=${V}`, `qrcode.js?v=${V}`, 'manifest.webmanifest', 'satiw.html', 'satiw.webmanifest', 'esik.html', 'esik.webmanifest', 'laminat.html', 'laminat.webmanifest', 'basqa.html', 'basqa.webmanifest', 'dekor.html', 'dekor.webmanifest', 'barliq.html', 'barliq.webmanifest',
   'icons/logo.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
@@ -17,6 +17,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (/\.mobileconfig$/.test(new URL(req.url).pathname)) return; // iPhone орнатыў файлы — тармақтан тиккелей (iPhone өзи ашады)
   const net = fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;

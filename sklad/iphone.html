@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1c1714">
+<title>Neo Doors — iPhone-ға орнатыў</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="sklad.css?v=53">
+<style>
+  .ip{max-width:620px;margin:0 auto}
+  .ip h1{font-size:24px;line-height:1.2;margin:4px 0 8px}
+  .ip .lead{margin:0 0 16px;color:var(--soft);font-size:15.5px}
+  .ip .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+  .ip .main{display:flex;width:100%;justify-content:center;gap:10px;text-decoration:none}
+  .ip .main img{width:34px;height:34px;border-radius:8px}
+  .ip ol{margin:0;padding-left:22px}
+  .ip ol li{margin:0 0 10px;line-height:1.45}
+  .ip ol li:last-child{margin-bottom:0}
+  .ip h2{font-size:16px;margin:0 0 10px}
+  .ip .pages{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ip .pages a{justify-content:flex-start;text-decoration:none;color:var(--ink)}
+  .ip .warn{background:var(--outb);border-color:#f0c4bd}
+  .ip .warn p{margin:0 0 10px}
+  .ip .ipn{font-size:14px;color:var(--soft);margin:0}
+  .ip .qr{display:flex;justify-content:center;margin:10px 0 4px}
+  .ip .lnk{word-break:break-all}
+  @media (max-width:420px){.ip .pages{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="icons/logo.webp" alt="Neo Doors" width="88" height="32">
+  <div class="ttl"><b>iPhone-ға орнатыў</b><small>Neo Doors · склад</small></div>
+  <span class="grow"></span>
+</header>
+<main class="ip">
+  <h1>Программаны iPhone-ға жүклеп алыў</h1>
+  <p class="lead">Файлды жүклеп орнатсаңыз, телефон экранында программаның белгиси пайда болады ҳәм ол қосымша сыяқлы толық экранда ашылады.</p>
+
+  <div class="card warn" id="notSafari" hidden>
+    <p><b>Бул бетти Safari-де ашың</b> — файл тек Safari арқалы орнатылады.</p>
+    <p class="lnk" id="selfLink"></p>
+    <button type="button" class="btn" id="copy">Сілтемени көшириў</button>
+  </div>
+
+  <div class="card" id="desk" hidden>
+    <p style="margin:0">Бул бетти iPhone-да ашың: телефонның камерасын QR-кодқа тутың ҳәм шыққан сілтемени басың.</p>
+    <div class="qr" id="qr"></div>
+  </div>
+
+  <a class="btn red big main" id="main" href="iphone/barliq.mobileconfig"><img src="icons/apple-touch-icon.png" alt=""><span>Жүклеп алыў — «<span class="pn">Барлық товарлар</span>»</span></a>
+  <p class="ipn" style="margin:8px 0 16px;text-align:center">Басқа бет керек болса — төменде «Басқа бетлер».</p>
+
+  <div class="card">
+    <h2>Қалай орнатылады</h2>
+    <ol>
+      <li><b>«Жүклеп алыў»</b> түймесин басың. Safari рухсат сораса — <b>«Разрешить»</b>, кейин <b>«Закрыть»</b>.</li>
+      <li><b>«Настройки»</b>ны ашың. Ең жоқарыда <b>«Профиль загружен»</b> қатары шығады — соны басың.<br><small>Көринбесе: «Настройки» → «Основные» → «VPN и управление устройством».</small></li>
+      <li><b>«Установить»</b> басың, телефонның кодын жазың ҳәм және <b>«Установить»</b> басың. «Не подписан» деген жазыў қәте емес: файлда Apple қолтаңбасы жоқ екенин билдиреди.</li>
+      <li>Экранда <b>«<span class="pn">Барлық товарлар</span>»</b> белгиси пайда болады. Оны ашып, iBox-қа бир рет кириң: логин ҳәм пароль менен ямаса «Сатыўшы сілтемеси менен кириў» қутысына сатыўшы сілтемесин қойып.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Басқа бетлер</h2>
+    <div class="pages">
+      <a class="btn" href="iphone/sklad.mobileconfig">Склад</a>
+      <a class="btn" href="iphone/satiw.mobileconfig">Баҳалар</a>
+      <a class="btn" href="iphone/esik.mobileconfig">Есиклер</a>
+      <a class="btn" href="iphone/laminat.mobileconfig">Ламинат</a>
+      <a class="btn" href="iphone/basqa.mobileconfig">Басқа товарлар</a>
+      <a class="btn" href="iphone/dekor.mobileconfig">Декор, А-Базар</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="ipn">Файлдың ишинде тек сайттың сілтемеси, программаның аты ҳәм белгиси бар. Ол телефонның сазлаўларын өзгертпейди ҳәм телефоннан ҳеш нәрсе оқымайды. Программа сайттың өзи болғаны ушын, жаңа нусқасын өзи алады.</p>
+    <p class="ipn" style="margin-top:8px">Өшириў: белгини басып турып «Удалить» ямаса «Настройки» → «Основные» → «VPN и управление устройством» → «Neo Doors — …» → «Удалить профиль».</p>
+  </div>
+  <p class="ipn" style="text-align:center"><a href="barliq.html">← «Барлық товарлар» бети</a></p>
+</main>
+<script>
+(function () {
+  var UA = navigator.userAgent;
+  var IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  var SAFARI = IOS && /Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|YaBrowser|OPiOS|GSA\/|Instagram|FBAN|FBAV|Telegram|Line\//.test(UA);
+  var url = location.href.replace(/#.*$/, '');
+  // программаның қай бетинен келген болса — сол беттиң файлы биринши
+  var NAMES = { barliq: 'Барлық товарлар', sklad: 'Склад', satiw: 'Баҳалар', esik: 'Есиклер', laminat: 'Ламинат', basqa: 'Басқа товарлар', dekor: 'Декор, А-Базар' };
+  var pg = location.hash.slice(1);
+  if (NAMES[pg]) {
+    document.getElementById('main').href = 'iphone/' + pg + '.mobileconfig';
+    [].forEach.call(document.querySelectorAll('.pn'), function (e) { e.textContent = NAMES[pg]; });
+    [].forEach.call(document.querySelectorAll('.pages a'), function (a) { if (a.getAttribute('href') === 'iphone/' + pg + '.mobileconfig') a.textContent = NAMES.barliq, a.href = 'iphone/barliq.mobileconfig'; });
+  }
+  if (IOS && !SAFARI) {
+    document.getElementById('notSafari').hidden = false;
+    document.getElementById('selfLink').textContent = url;
+    document.getElementById('copy').addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { document.getElementById('copy').textContent = 'Көширилди'; });
+    });
+  }
+  if (!IOS) {
+    document.getElementById('desk').hidden = false;
+    var s = document.createElement('script');
+    s.src = 'qrcode.js';
+    s.onload = function () {
+      var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+      var n = q.getModuleCount(), m = 4, w = n + m * 2, d = '';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+      var px = w * Math.max(4, Math.floor(240 / w));
+      document.getElementById('qr').innerHTML = '<svg style="width:' + px + 'px;height:' + px + 'px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + w + '" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="' + w + '" height="' + w + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+    };
+    document.head.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
