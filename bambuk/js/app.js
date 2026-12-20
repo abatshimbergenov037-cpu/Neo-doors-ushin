@@ -933,7 +933,9 @@ byId('photoBtn').addEventListener('click', async () => {
     });
     if (url) showShot(url, 'real'); else toast(t('realStopped'));
   } catch (e) {
+    // this graphics card could not trace the picture: give the ordinary snapshot instead
     console.error(e);
+    if (r3d && !r3d.photoing) showShot(r3d.shot(), 'shot');
     toast(t('realFail'));
   }
   bar.hidden = true; btn.disabled = false;

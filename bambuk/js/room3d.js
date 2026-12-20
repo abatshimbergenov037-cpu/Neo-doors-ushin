@@ -825,24 +825,48 @@ export class Room3D {
       throw e;
     }
     const max = this.lite ? PHOTO.samplesLite : PHOTO.samples;
-    return new Promise(res => {
-      const end = ok => {
+    return new Promise((res, rej) => {
+      let checked = 0;
+      const end = (ok, err) => {
         cancelAnimationFrame(this.ptRaf);
         let url = null;
-        // stopped early: more grain, so a stronger blur
-        if (ok) { this.clean({ ...PHOTO, t: Math.min(0.6, PHOTO.t * Math.sqrt(max / Math.max(1, pt.samples))) }); url = R.domElement.toDataURL('image/jpeg', 0.92); }
+        if (ok) {
+          // the canvas holds the traced picture as it is; then the denoised one. Some graphics cards give a black
+          // picture: then the plain one is kept, and if that is black too, it is an error (the app shows a snapshot)
+          const raw = this.bright(), rawUrl = R.domElement.toDataURL('image/jpeg', 0.92);
+          // stopped early: more grain, so a stronger blur
+          this.clean({ ...PHOTO, t: Math.min(0.6, PHOTO.t * Math.sqrt(max / Math.max(1, pt.samples))) });
+          const den = this.bright();
+          url = den > 0.03 && den > raw * 0.6 ? R.domElement.toDataURL('image/jpeg', 0.92) : raw > 0.03 ? rawUrl : null;
+          if (!url) err = new Error('dark picture');
+        }
         restore();
-        res(url);
+        if (err) rej(err); else res(url);
       };
-      this.stopPhoto = end;
+      this.stopPhoto = ok => end(ok);
       const step = () => {
-        pt.renderSample();
-        if (onStep) onStep(Math.min(1, pt.samples / max), pt.isCompiling);
-        if (pt.samples >= max) end(true);
-        else this.ptRaf = requestAnimationFrame(step);
+        try {
+          pt.renderSample();
+          if (onStep) onStep(Math.min(1, pt.samples / max), pt.isCompiling);
+          // a picture that stays black after the first samples will not get better
+          if (pt.samples >= 8 && pt.samples - checked >= 8) { checked = pt.samples; if (this.bright() < 0.015) return end(false, new Error('dark picture')); }
+          if (pt.samples >= max) end(true);
+          else this.ptRaf = requestAnimationFrame(step);
+        } catch (e) { end(false, e); }
       };
       step();
     });
+  }
+
+  // average brightness of what the canvas shows now, 0..1
+  bright() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 36;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(this.r.domElement, 0, 0, 64, 36);
+    const d = g.getImageData(0, 0, 64, 36).data;
+    let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722;
+    return s / (d.length / 4) / 255;
   }
 
   // the traced picture onto the canvas through an edge-keeping blur, which takes out most of the grain
