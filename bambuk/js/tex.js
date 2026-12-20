@@ -114,25 +114,36 @@ function paint(cv, tex, mw, mh) {
 }
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
-const key = p => JSON.stringify([p.tex, p.img ? p.img.length + p.img.slice(-40) : 0, p.w, p.l]);
+const key = p => JSON.stringify([p.tex, p.img ? p.img.length + p.img.slice(-40) : 0, p.w, p.l, p.img && p.imgW]);
 const cache = new Map();
 
-// the area one picture covers: a whole panel; slats repeat their picture every slat
-export const texSize = p => [p.w || 1.22, p.l || 2.8];
+// the area one picture covers: a whole panel; slats repeat their picture every slat.
+// A photo of only a piece of the panel says how wide that piece is (imgW, metres) and repeats.
+export const texSize = p => {
+  const w = p.w || 1.22, l = p.l || 2.8;
+  return p.img && p.imgW > 0 ? [p.imgW, p.imgW * (p.imgA || l / w)] : [w, l];
+};
 
 /* product picture: size 'sw' (swatch) or 'full' (3D). Uploaded photos come back as an <img> on a canvas. */
 export function productCanvas(p, size = 'sw', onload) {
   const k = size + key(p);
-  if (cache.has(k)) return cache.get(k);
+  if (cache.has(k)) {
+    const c = cache.get(k);
+    if (onload && c.wait) c.wait.push(onload); // photo still loading: tell this caller too
+    return c;
+  }
   const [mw, mh] = texSize(p);
   const H = size === 'sw' ? 200 : 768, W = Math.max(size === 'sw' ? 24 : 40, Math.round(H * mw / mh));
   const cv = canvas(W, H);
   if (p.img) {
     const im = new Image();
+    cv.wait = onload ? [onload] : [];
     im.onload = () => {
       const g = cv.getContext('2d'), r = Math.max(W / im.width, H / im.height);
       g.drawImage(im, (W - im.width * r) / 2, (H - im.height * r) / 2, im.width * r, im.height * r);
-      onload && onload(cv);
+      const w = cv.wait;
+      delete cv.wait;
+      w.forEach(f => f(cv));
     };
     im.src = p.img;
     cv.getContext('2d').fillStyle = '#ccc';
@@ -161,12 +172,12 @@ export function swatchURL(p) {
   const k = 'url' + key(p);
   if (cache.has(k)) return cache.get(k);
   let url;
-  if (p.type === 'slat') {
+  if (p.img) {
+    url = p.img;
+  } else if (p.type === 'slat') {
     const one = productCanvas(p, 'sw'), cv = canvas(120, 200), g = cv.getContext('2d');
     for (let x = 0; x < 120; x += one.width * 0.5) g.drawImage(one, x, 0, one.width * 0.5, 200);
     url = cv.toDataURL('image/jpeg', 0.85);
-  } else if (p.img) {
-    url = p.img;
   } else {
     url = productCanvas(p, 'sw').toDataURL('image/jpeg', 0.85);
   }
@@ -315,7 +326,7 @@ export function shrinkPhoto(file, max = 900) {
       im.onload = () => {
         const k = Math.min(1, max / Math.max(im.width, im.height)), cv = canvas(im.width * k, im.height * k);
         cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-        res(cv.toDataURL('image/jpeg', 0.82));
+        res({ url: cv.toDataURL('image/jpeg', 0.82), a: cv.height / cv.width });
       };
       im.src = r.result;
     };

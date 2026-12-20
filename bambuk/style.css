@@ -160,7 +160,7 @@ input[type=color]{padding:3px;width:52px}
 @media(min-width:900px){.dtools{max-height:44%}}
 .dsel{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px}
 .dsel b{font-size:15px}
-.sw{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+.sw{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
 .sw button{flex:none;width:74px;border:0;background:none;padding:0;text-align:center;scroll-snap-align:start;font-size:12px;line-height:1.2;color:var(--soft)}
 .sw button img,.sw button .ns{display:block;width:74px;height:96px;border-radius:9px;object-fit:cover;margin-bottom:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1),0 1px 3px rgba(0,0,0,.12);border:3px solid transparent}
 .sw button .ns{background:repeating-linear-gradient(135deg,var(--bg2) 0 8px,var(--line) 8px 9px)}
@@ -172,6 +172,17 @@ input[type=color]{padding:3px;width:52px}
 .sw.presets button{width:132px}
 .sw.presets button img{width:132px;height:96px}
 .sw.presets button span{color:var(--ink);font-weight:600;font-size:13px}
+.sw .add{flex:none;width:74px;cursor:pointer;display:block;text-align:center;scroll-snap-align:start}
+.sw .add i{display:flex;align-items:center;justify-content:center;width:74px;height:96px;border-radius:9px;border:2px dashed var(--acc);background:var(--card);margin-bottom:4px;color:var(--acc)}
+.sw .add i svg{width:30px;height:30px;stroke-width:2.2}
+.sw .add span{display:block;margin:0;font-size:12px;line-height:1.2;color:var(--acc);font-weight:600;white-space:normal}
+.sw .add:hover i,.sw .add:focus-within i{background:var(--bg2)}
+.sw .add:focus-within i{outline:2px solid var(--acc);outline-offset:2px}
+.sw.presets .add,.sw.presets .add i{width:104px}
+.sw .ps{position:relative;flex:none;scroll-snap-align:start}
+.sw.presets .psx{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(20,24,22,.62);color:#fff;display:grid;place-items:center}
+.sw.presets .psx svg{width:16px;height:16px;stroke-width:2.4}
+.sw.presets .psx:hover{background:#c4372a}
 .dtools>.hint{margin:0 0 12px}
 .sw.mini label.pick{flex:none;width:52px;cursor:pointer;display:block}
 .sw.mini label.pick i{display:block;width:52px;height:52px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);background:conic-gradient(#e94b3c,#f2c230,#5cbf5a,#3aa6d9,#6d5bd0,#e94b3c)}
@@ -259,6 +270,14 @@ table.est{width:100%;border-collapse:collapse;font-size:14px}
 .prow .pp{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pedit{border:1.5px solid var(--acc);border-radius:12px;padding:12px;margin:-2px 0 6px}
 .pedit .kgrid{margin-bottom:10px}
+.drow2{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border:1.5px solid var(--line);border-radius:12px}
+.drow2 img{width:88px;height:64px;border-radius:7px;object-fit:cover}
+.dsimg{display:block;width:100%;aspect-ratio:264/192;object-fit:cover;border-radius:10px;margin:12px 0 8px;background:var(--bg2)}
+#dlgDesign h2{font-size:19px}
+#dlgDesign label{display:block;margin-top:10px}
+#dlgDesign .hint{font-size:13px;margin:0}
+.pedit label.wrap>span{white-space:normal}
+.kgrid.pss .ck{grid-column:auto}
 .pcols{display:flex;gap:6px;align-items:end}
 .srow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .srow b{display:block}
