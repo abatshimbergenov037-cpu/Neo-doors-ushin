@@ -22,7 +22,7 @@
   </div>
   <div class="acts">
     <button class="hb" id="undoBtn" type="button" title="Ctrl+Z" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span data-i="undo">Артқа</span></button>
-    <button class="hb" id="savedBtn" type="button"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg><span data-i="saved">Сақланғанлар</span></button>
+    <button class="hb" id="savedBtn" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span data-i="saved">Буйыртпалар</span></button>
     <button class="hb" id="katBtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/><circle cx="18" cy="19" r="2"/></svg><span data-i="katalog">Каталог ҳәм бахалар</span></button>
     <label class="langsel"><span class="sr" data-i="lang">Тил</span><select id="lang"></select></label>
   </div>
@@ -93,6 +93,7 @@
       <div class="sh1"><h2 data-i="estimate">Смета</h2><span id="estMeta"></span></div>
       <div class="total"><b id="estTotal">0</b> <span id="estCur">сўм</span></div>
       <div class="facts" id="facts"></div>
+      <button type="button" class="ordline" id="ordLine" data-act="gotoord" hidden></button>
       <button type="button" class="btn sendtop" id="sendTop"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5L18 7l-7 8 7 5z"/></svg><span data-i="send">Клиентке жибериў</span></button>
     </div>
     <div class="scroll"><table class="est" id="est"></table></div>
@@ -118,7 +119,7 @@
 </dialog>
 
 <dialog id="dlgSaved" class="dlg">
-  <div class="dhead"><h2 data-i="saved">Сақланғанлар</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dhead"><h2 data-i="saved">Буйыртпалар</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dbody" id="savedBody"></div>
 </dialog>
 
