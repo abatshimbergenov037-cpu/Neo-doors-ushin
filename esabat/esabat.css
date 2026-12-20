@@ -796,3 +796,23 @@ button.dwst{cursor:pointer}
 .dlst .row.dtot:hover{background:#f6f2ec}
 .dlst .row.dtot .c-name b{font-size:16px;font-weight:800}
 .dlst .row.dtot .c-d{font-size:16.5px;font-weight:800}
+
+/* телефонға орнатыў */
+.instbar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:10px 10px 10px 12px;margin:0 0 12px}
+.instbar>svg{flex:0 0 auto;width:22px;height:22px;color:var(--red)}
+.instbar p{flex:1 1 auto;margin:0;font-size:14px;line-height:1.35}
+.instbar .btn{flex:0 0 auto;height:38px}
+.instbar .qx{flex:0 0 auto}
+.iqr{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin:4px 0 12px}
+.iqr img{width:200px;height:200px;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;image-rendering:pixelated}
+.iqr p{margin:0;font-weight:600}
+.ilink{display:flex;gap:8px;align-items:center;margin:0 0 14px}
+.ilink code{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12.5px;background:#f6f2ec;border-radius:8px;padding:8px 10px}
+.ilink .btn{flex:0 0 auto}
+.ith{margin:6px 0 8px;font-size:15px}
+.iplat{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.iplat>div>b{display:block;margin-bottom:4px}
+.isteps{margin:0 0 12px;padding-left:22px;line-height:1.45}
+.isteps li{margin:0 0 6px}
+.inote{background:#fff5e8;border:1px solid #f1d6ad;border-radius:10px;padding:9px 12px;margin:0 0 10px}
+@media (max-width:560px){.iplat{grid-template-columns:1fr}}
