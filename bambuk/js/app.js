@@ -19,12 +19,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send' };
+const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send', stock: 'bambuk-stock' };
 
 const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
   x: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
   plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  minus: sv('<path d="M5 12h14"/>'),
+  count: sv('<path d="M9 5H6v16h12V5h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/>'),
   door: sv('<path d="M6 21V3h12v18M4 21h16"/><circle cx="14.5" cy="12" r="1"/>'),
   win: sv('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/>'),
   split: sv('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 5v14M15 5v14"/>'),
@@ -637,7 +639,7 @@ function renderEst() {
         const pic = l.kind === 'mat' ? `<img src="${swatchURL(l.prod)}" alt="">` : '<i></i>';
         const nameCell = l.kind === 'extra'
           ? `<input class="nmi" id="xn${l.i}" data-k="x.${l.i}.name" value="${esc(l.name)}" placeholder="${esc(t('extraName'))}">`
-          : `<div class="nm">${pic}<div><b id="en${i}"></b><small id="eb${i}"></small></div></div>`;
+          : `<div class="nm">${pic}<div><b id="en${i}"></b><small id="eb${i}"></small><em class="stk" id="ek${i}"></em></div></div>`;
         const qty = l.kind === 'extra'
           ? `<input id="xq${l.i}" data-k="x.${l.i}.qty" value="${esc(prj.extras[l.i].qty)}" inputmode="decimal">`
           : `<input id="eq${i}" data-k="over.${l.key}" inputmode="decimal"><span class="mq" id="em${i}"></span><button type="button" class="rst" id="er${i}" data-act="rst" data-key="${esc(l.key)}"></button>`;
@@ -647,8 +649,11 @@ function renderEst() {
         return `<tr><td class="c1">${nameCell}</td><td class="n cq">${qty}</td><td class="cu">${esc(unitOf(l))}</td><td class="n cp">${price}</td><td class="n cs"><b class="sum" id="es${i}"></b>${l.kind === 'extra' ? ` <button type="button" class="rst" data-act="delx" data-i="${l.i}">${esc(t('remove'))}</button>` : ''}</td></tr>`;
       }).join('') + '</tbody>';
   }
+  const hint = stockHinter();
   c.lines.forEach((l, i) => {
     const set = (id, v) => { const e = byId(id); if (e) e.textContent = v; };
+    const ek = byId('ek' + i);
+    if (ek) { const h = hint(l); ek.textContent = h ? h.txt : ''; ek.className = 'stk ' + (h ? h.cls : ''); }
     set('en' + i, lineName(l));
     set('eb' + i, lineSub(l));
     set('ep' + i, fmt(l.price));
@@ -914,6 +919,7 @@ function fixOrder(x) {
 const getOrders = () => ordList || (ordList = (Array.isArray(store.get(K.list, [])) ? store.get(K.list, []) : []).filter(x => x && x.id).map(fixOrder));
 function setOrders(l) {
   ordList = l;
+  stkVer++;
   if (!store.set(K.list, l)) { toast(t('storage')); return false; }
   return true;
 }
@@ -976,6 +982,7 @@ function ordBody(x) {
       <label><span>${esc(t('mDay'))}</span><input type="date" id="od-${id}" data-o="${id}.day" value="${esc(x.day || '')}"></label>
       <div class="osum"><span>${esc(t('sum'))}: <b>${fmt(num(x.total))}</b></span><span>${esc(t('paid'))}: <b>${fmt(paid)}</b></span><span>${esc(t('left'))}: <b class="${rest ? 'lft' : 'okp'}">${fmt(rest)}</b></span></div>
     </div>
+    ${ordStockLine(x)}
     <h4>${esc(t('pays'))}</h4>
     ${x.pays.map((p, i) => `<div class="opay"><span>${esc(dmy(p.d))}</span><b>${fmt(num(p.sum))} ${esc(t('cur'))}</b><button type="button" class="ib" data-act="delpay" data-id="${id}" data-i="${i}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}
     <div class="oadd">
@@ -1043,6 +1050,272 @@ function newPrj() {
   renderAll();
   saveSoon();
   setView('olshem', true);
+}
+
+/* ---------------- stock: what is in the shop, what agreed orders hold ---------------- */
+// moves: in — goods came, out — went without an estimate, fix — counted (items keep the difference).
+// An order takes its goods when it becomes "installing" or "done" (x.stock = that day), and holds them while "agreed".
+const PTYPES = ['joint', 'inner', 'edge'];
+const GROUPS = ['panel', 'slat', 'acc'];
+let stk = null, stkVer = 0, stkMemo = null, stkFilt = 'all', stkQ = '', stkOpen = null, stkForm = null, stkHistN = 20;
+const needCache = new Map();
+function getStock() {
+  if (!stk) {
+    const s = store.get(K.stock, null) || {};
+    stk = {
+      moves: (Array.isArray(s.moves) ? s.moves : []).filter(m => m && m.id && m.items && typeof m.items === 'object'),
+      min: { ...(s.min || {}) }, cost: { ...(s.cost || {}) }
+    };
+  }
+  return stk;
+}
+function setStock() {
+  stkVer++;
+  if (!store.set(K.stock, getStock())) toast(t('storage'));
+}
+const stockOn = () => getStock().moves.length > 0;
+const outSt = st => st === 'work' || st === 'done'; // the goods are at the client's
+const taken = x => outSt(x.st) && typeof x.stock === 'string';
+const lineKey = (l, prof) => l.kind === 'mat' ? 'm:' + l.prod.id : l.kind === 'prof' ? `p:${l.t}:${prof}` : l.kind === 'glue' ? 'glue' : '';
+// what one order takes from the shop, by its estimate as it is now
+function needOf(x) {
+  const c = needCache.get(x.id);
+  if (c && c.prj === x.prj) return c.need;
+  const need = {};
+  try {
+    const p = fixProject(clone(x.prj));
+    for (const l of calcProject(p, S).lines) { const k = lineKey(l, p.prof); if (k && l.qty > 0) need[k] = (need[k] || 0) + l.qty; }
+  } catch (e) { /* a broken old record takes nothing */ }
+  needCache.set(x.id, { prj: x.prj, need });
+  return need;
+}
+function stockState() {
+  if (stkMemo && stkMemo.ver === stkVer) return stkMemo;
+  const have = {}, resv = {}, by = {}, add = (o, k, n) => { o[k] = (o[k] || 0) + n; };
+  for (const m of getStock().moves) for (const [k, n] of Object.entries(m.items)) add(have, k, m.k === 'out' ? -num(n) : num(n));
+  for (const x of getOrders()) {
+    if (taken(x)) for (const [k, n] of Object.entries(needOf(x))) add(have, k, -n);
+    else if (x.st === 'ok') for (const [k, n] of Object.entries(needOf(x))) { add(resv, k, n); (by[k] = by[k] || []).push([x, n]); }
+  }
+  return (stkMemo = { ver: stkVer, have, resv, by });
+}
+// every thing the shop keeps: catalog products, profiles of each colour, glue
+function stockItems() {
+  const out = S.catalog.map(p => ({
+    key: 'm:' + p.id, g: p.type === 'slat' ? 'slat' : 'panel', name: pname(p), code: p.code || '', price: num(p.price),
+    sub: [p.code, `${Math.round(p.w * 1000)}×${Math.round(p.l * 1000)} ${latinIf('мм')}`].filter(Boolean).join(' · '),
+    pic: `<img src="${swatchURL(p)}" alt="">`
+  }));
+  for (const c of Object.keys(PROFS)) for (const tp of PTYPES) out.push({ key: `p:${tp}:${c}`, g: 'acc', name: `${t('p_' + tp)}, ${t(c).toLowerCase()}`, code: '', price: num(S.prof[tp]), sub: `${fm(S.prof.len)} ${t('m')}`, pic: `<i class="pf" style="--pc:${PROFS[c]}"></i>` });
+  out.push({ key: 'glue', g: 'acc', name: t('glue'), code: '', price: num(S.glue.price), sub: '', pic: '<i class="gl"></i>' });
+  return out.sort((a, b) => GROUPS.indexOf(a.g) - GROUPS.indexOf(b.g));
+}
+const itemNames = () => new Map(stockItems().map(it => [it.key, it.name]));
+function itemNums(it, st = stockState()) {
+  const have = st.have[it.key] || 0, resv = st.resv[it.key] || 0, free = have - resv, min = num(getStock().min[it.key]);
+  return { have, resv, free, need: Math.max(0, min - free) };
+}
+const findItem = (it, q) => !q || it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q);
+
+// true when the goods just left the shop; an order already out before the stock was started takes nothing
+function stockOnStatus(x, was) {
+  if (!outSt(x.st)) { delete x.stock; delete x.stockAt; return false; }
+  if (x.stock === undefined && !outSt(was) && stockOn()) { x.stock = today(); x.stockAt = Date.now(); return true; }
+  return false;
+}
+function stockChanged() {
+  if (calc) renderEst();
+  if (byId('dlgStock').open && !stkForm) renderStock();
+}
+// "in stock 12" under a line of the open estimate; goods of other agreed orders are not free
+function stockHinter() {
+  if (!stockOn()) return () => null;
+  const st = stockState(), me = getOrders().find(o => o.id === prj.id);
+  if (me && taken(me)) return () => null;
+  const mine = me && me.st === 'ok' ? needOf(me) : {};
+  return l => {
+    const k = lineKey(l, prj.prof);
+    if (!k) return null;
+    const free = (st.have[k] || 0) - (st.resv[k] || 0) + (mine[k] || 0);
+    return { txt: t('stkInHint', { n: fm(Math.max(0, free)) }), cls: free >= l.qty ? 'ok' : 'bad' };
+  };
+}
+function ordStockLine(x) {
+  if (!stockOn()) return '';
+  if (taken(x)) return `<p class="ostk ok">${esc(t('stkTakenOn', { d: dmy(x.stock) }))}</p>`;
+  if (x.st !== 'new' && x.st !== 'ok') return '';
+  const st = stockState(), names = itemNames(), short = [];
+  for (const [k, n] of Object.entries(needOf(x))) {
+    const free = (st.have[k] || 0) - (st.resv[k] || 0) + (x.st === 'ok' ? n : 0);
+    if (free < n && names.has(k)) short.push(`${names.get(k)} — ${fm(n - Math.max(0, free))} ${t('pcs')}`);
+  }
+  return short.length ? `<p class="ostk bad"><b>${esc(t('stkShortL'))}:</b> ${esc(short.join('; '))}</p>` : `<p class="ostk ok">✓ ${esc(t('stkAll'))}</p>`;
+}
+
+/* the stock window */
+function openStock() {
+  renderStock();
+  const d = byId('dlgStock');
+  d.open || d.showModal();
+}
+function renderStock() {
+  const body = byId('stockBody');
+  if (stkForm) { body.innerHTML = stockFormHTML(); renderFormRows(); return; }
+  const top = body.scrollTop, st = stockState(), items = stockItems(), cost = getStock().cost;
+  let val = 0, valC = 0, anyC = false, resvV = 0, needN = 0;
+  for (const it of items) {
+    const n = itemNums(it, st), c = num(cost[it.key]);
+    if (n.have > 0) { val += n.have * it.price; if (c > 0) { valC += n.have * c; anyC = true; } }
+    resvV += n.resv * it.price;
+    if (n.need > 0) needN++;
+  }
+  const cnt = g => g === 'all' ? items.length : g === 'need' ? needN : items.filter(it => it.g === g).length;
+  body.innerHTML = `
+    <div class="ostats">
+      <div class="debt"><span>${esc(t('stkValue'))}</span><b>${fmt(val)} ${esc(t('cur'))}</b>${anyC ? `<small>${esc(t('stkCost'))}: ${fmt(valC)}</small>` : ''}</div>
+      <div title="${esc(t('stkResvT'))}"><span>${esc(t('stkResv'))}</span><b>${fmt(resvV)}</b></div>
+      <button type="button" class="${needN ? 'bad' : ''}" data-act="sfilt" data-v="need"><span>${esc(t('stkNeed'))}</span><b>${needN}</b></button>
+    </div>
+    <div class="acts2 sacts">
+      <button type="button" class="btn pri" data-act="sform" data-v="in">${IC.plus}${esc(t('stkIn'))}</button>
+      <button type="button" class="btn" data-act="sform" data-v="out">${IC.minus}${esc(t('stkOut'))}</button>
+      <button type="button" class="btn" data-act="sform" data-v="fix">${IC.count}${esc(t('stkFix'))}</button>
+    </div>
+    ${stockOn() ? '' : `<p class="sstart">${esc(t('stkStart'))}</p>`}
+    <div class="otools"><input id="sq" type="search" placeholder="${esc(t('stkSearch'))}" value="${esc(stkQ)}" autocomplete="off"></div>
+    <div class="chips small ofilt">${['all', ...GROUPS, 'need'].map(g => `<button type="button" class="chip${stkFilt === g ? ' on' : ''}" data-act="sfilt" data-v="${g}">${esc(t({ all: 'all', panel: 'panels', slat: 'slats', acc: 'g_acc', need: 'stkNeed' }[g]))}<i>${cnt(g)}</i></button>`).join('')}</div>
+    <div class="olist" id="slist"></div>
+    <div id="sneed"></div>
+    <h3 class="shh">${esc(t('stkHist'))}</h3>
+    <div id="shist"></div>
+    <div class="acts2"><button type="button" class="btn" data-act="expord">${IC.down}${esc(t('exportF'))}</button><label class="btn">${esc(t('importF'))}<input type="file" accept=".json,application/json,text/plain" id="impstock" class="sr"></label></div>
+    <p class="hint">${esc(t('ordBackup'))}</p>`;
+  renderStockList();
+  renderStockHist();
+  body.scrollTop = top;
+}
+function renderStockList() {
+  const st = stockState(), q = stkQ.trim().toLowerCase();
+  const rows = stockItems().map(it => ({ it, n: itemNums(it, st) }))
+    .filter(({ it, n }) => (stkFilt === 'all' || (stkFilt === 'need' ? n.need > 0 : it.g === stkFilt)) && findItem(it, q));
+  byId('slist').innerHTML = rows.length ? rows.map(stockRow).join('') : `<p class="hint">${esc(t(stkFilt === 'need' ? 'stkNeedNone' : 'ordNone'))}</p>`;
+  const nb = byId('sneed');
+  if (stkFilt === 'need' && rows.length) {
+    const txt = wa => [`${wa ? '*' : ''}${S.shop.name || t('app')}${wa ? '*' : ''} — ${t('stkNeedT')} (${dmy(today())}):`, ...rows.map(({ it, n }) => `• ${it.name}${it.code ? ` (${it.code})` : ''} — ${fm(n.need)} ${t('pcs')}`)].join('\n');
+    nb.innerHTML = `<p class="hint" style="margin:12px 0 0">${esc(t('stkSendTo'))}</p><div class="acts2" style="margin-top:8px">
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt(true))}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn tg" href="https://t.me/share/url?url=${encodeURIComponent(txt(false))}" target="_blank" rel="noopener">Telegram</a>
+      <button type="button" class="btn" id="needCopy">${esc(t('copy'))}</button></div>`;
+    byId('needCopy').onclick = () => copyText(txt(false));
+  } else nb.innerHTML = '';
+}
+function stockRow({ it, n }) {
+  const open = stkOpen === it.key, cls = n.free < 0 ? 'bad' : n.need > 0 ? 'low' : n.have <= 0 && !n.resv ? 'zero' : '';
+  const line2 = n.free < 0 ? `<small class="lft">${esc(t('stkShort'))} ${fm(-n.free)}</small>`
+    : n.need > 0 ? `<small class="lowt">${esc(t('stkLow'))}</small>` : '';
+  return `<div class="sit ${cls}${open ? ' open' : ''}" id="si-${esc(it.key)}">
+    <button type="button" class="ohead" data-act="sitx" data-k="${esc(it.key)}" aria-expanded="${open}">
+      <div class="s1">${it.pic}<div><b>${esc(it.name)}</b><small>${esc(it.sub)}</small>${n.resv ? `<small>${esc(t('stkResv'))} ${fm(n.resv)} · ${esc(t('stkFree'))} ${fm(Math.max(0, n.free))}</small>` : ''}</div></div>
+      <div class="o2"><b class="sq">${fm(n.have)}<small> ${esc(t('pcs'))}</small></b>${line2}</div>
+    </button>
+    ${open ? stockBody(it) : ''}
+  </div>`;
+}
+function stockBody(it) {
+  const k = esc(it.key), S2 = getStock(), st = stockState();
+  const by = (st.by[it.key] || []).map(([x, q]) => `<div class="opay"><span>${esc(dmy(x.day || x.date))}</span><button type="button" class="lnk" data-act="sgo" data-id="${esc(x.id)}">${esc(nameOf(x))}${x.no ? ' № ' + x.no : ''} ›</button><b>${fm(q)} ${esc(t('pcs'))}</b></div>`).join('');
+  const hist = stockHist().filter(h => h.items[it.key] != null).slice(0, 8)
+    .map(h => `<div class="opay"><span>${esc(dmy(h.d))}</span><span>${esc(histTitle(h))}</span><b class="${sign(h, it.key) < 0 ? 'lft' : 'okp'}">${qtyTxt(h, it.key)}</b></div>`).join('');
+  return `<div class="obody">
+    <div class="kgrid two" style="margin-top:12px">
+      <label><span>${esc(t('stkMin'))}</span><input id="smin-${k}" data-sm="${k}" value="${esc(S2.min[it.key] ?? '')}" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <label><span>${esc(t('stkCost1'))}</span><input id="scost-${k}" data-sc="${k}" value="${esc(S2.cost[it.key] ?? '')}" inputmode="numeric" placeholder="—" autocomplete="off"></label>
+    </div>
+    ${by ? `<h4>${esc(t('stkResvBy'))}</h4>${by}` : ''}
+    <h4>${esc(t('stkHist'))}</h4>${hist || `<p class="hint">${esc(t('stkNoHist'))}</p>`}
+  </div>`;
+}
+// moves and the orders that took goods, newest first
+function stockHist() {
+  const out = getStock().moves.map(m => ({ ...m, at: m.at || 0 }));
+  for (const x of getOrders()) if (taken(x)) out.push({ id: x.id, k: 'ord', d: x.stock, at: x.stockAt || 0, items: needOf(x), x });
+  return out.sort((a, b) => String(b.d).localeCompare(String(a.d)) || b.at - a.at);
+}
+const histTitle = h => h.k === 'ord' ? `${t('stkOrd')}${h.x.no ? ' № ' + h.x.no : ''} · ${nameOf(h.x)}` : t({ in: 'stkIn', out: 'stkOut', fix: 'stkFix' }[h.k] || 'stkFix');
+const sign = (h, k) => h.k === 'in' ? 1 : h.k === 'fix' ? Math.sign(num(h.items[k])) : -1;
+function qtyTxt(h, k) {
+  const n = num(h.items[k]);
+  if (h.k === 'fix') return `${fm(h.set && h.set[k] != null ? h.set[k] : n)} (${n < 0 ? '−' : '+'}${fm(Math.abs(n))})`;
+  return (h.k === 'in' ? '+' : '−') + fm(Math.abs(n));
+}
+function renderStockHist() {
+  const all = stockHist(), names = itemNames();
+  byId('shist').innerHTML = all.length ? all.slice(0, stkHistN).map(h => {
+    const ks = Object.keys(h.items).filter(k => names.has(k));
+    const list = ks.slice(0, 4).map(k => `${esc(names.get(k))} <b>${qtyTxt(h, k)}</b>`).join(', ') + (ks.length > 4 ? ` +${ks.length - 4}` : '');
+    return `<div class="shrow k-${h.k}"><div><b>${esc(histTitle(h))}</b><small>${[dmy(h.d), h.note].filter(Boolean).map(esc).join(' · ')}</small><p>${list}</p></div><button type="button" class="ib" data-act="delmove" data-id="${esc(h.id)}" data-k="${h.k}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`;
+  }).join('') + (all.length > stkHistN ? `<button type="button" class="btn" data-act="smore" style="margin-top:10px">${esc(t('stkMore'))}</button>` : '')
+    : `<p class="hint">${esc(t('stkNoHist'))}</p>`;
+}
+
+/* goods came / went / counted: one form, a line for every product */
+function stockFormHTML() {
+  const f = stkForm, title = { in: 'stkIn', out: 'stkOut', fix: 'stkFix' }[f.k], hint = { in: 'stkHintIn', out: 'stkHintOut', fix: 'stkHintFix' }[f.k];
+  return `<div class="sform k-${f.k}">
+    <div class="sfh"><button type="button" class="btn" data-act="sback">‹ ${esc(t('back'))}</button><h3>${esc(t(title))}</h3></div>
+    <p class="hint">${esc(t(hint))}</p>
+    <div class="sfmeta${f.k === 'fix' ? ' one' : ''}">
+      <label><span>${esc(t('payDate'))}</span><input type="date" id="sf-d" data-sf="d" value="${esc(f.d)}"></label>
+      ${f.k !== 'fix' ? `<label><span>${esc(t('oNote'))}</span><input id="sf-note" data-sf="note" value="${esc(f.note)}" placeholder="${esc(t(f.k === 'in' ? 'stkNoteIn' : 'stkNoteOut'))}" autocomplete="off"></label>` : ''}
+    </div>
+    <input id="sfq" type="search" placeholder="${esc(t('stkSearch'))}" value="${esc(f.f)}" autocomplete="off">
+    <div class="sfr sfhd"><span></span><span></span><span>${esc(t(f.k === 'fix' ? 'stkCounted' : 'stkQty'))}</span>${f.k === 'in' ? `<span>${esc(t('price'))}</span>` : ''}</div>
+    <div id="sfrows" class="sfrows"></div>
+    <div class="sfoot"><span id="sfsum"></span><button type="button" class="btn pri" data-act="ssave">${esc(t('save'))}</button></div>
+  </div>`;
+}
+function renderFormRows() {
+  const f = stkForm, st = stockState(), q = f.f.trim().toLowerCase(), cost = getStock().cost;
+  let g0 = '';
+  byId('sfrows').innerHTML = stockItems().filter(it => findItem(it, q)).map(it => {
+    const have = st.have[it.key] || 0, k = esc(it.key), v = f.q[it.key] ?? '';
+    const head = it.g !== g0 ? `<h4>${esc(t({ panel: 'panels', slat: 'slats', acc: 'g_acc' }[it.g]))}</h4>` : '';
+    g0 = it.g;
+    return head + `<div class="sfr${String(v).trim() ? ' on' : ''}">${it.pic}<div class="sfn"><b>${esc(it.name)}</b><small>${esc(t('stkHave'))}: ${fm(have)}${it.code ? ' · ' + esc(it.code) : ''}</small></div>
+      <input id="sfq-${k}" data-sq="${k}" value="${esc(v)}" inputmode="decimal" placeholder="${f.k === 'fix' ? fm(have) : '0'}" autocomplete="off" aria-label="${esc(it.name)}: ${esc(t(f.k === 'fix' ? 'stkCounted' : 'stkQty'))}">
+      ${f.k === 'in' ? `<input id="sfc-${k}" data-scf="${k}" value="${esc(f.c[it.key] ?? '')}" inputmode="numeric" placeholder="${cost[it.key] ? fmt(cost[it.key]) : '—'}" autocomplete="off" aria-label="${esc(it.name)}: ${esc(t('price'))}">` : ''}
+    </div>`;
+  }).join('');
+  formSum();
+}
+function formSum() {
+  const f = stkForm, ks = Object.keys(f.q).filter(k => String(f.q[k]).trim() !== '');
+  let q = 0, money = 0;
+  const cost = getStock().cost;
+  for (const k of ks) { const n = num(f.q[k]); q += n; money += n * (num(f.c[k]) || num(cost[k])); }
+  const el = byId('sfsum');
+  if (el) el.textContent = ks.length ? t('stkSumN', { n: ks.length, q: fm(q) }) + (f.k === 'in' && money ? ` · ${fmt(money)} ${t('cur')}` : '') : '';
+}
+function saveStockForm() {
+  const f = stkForm, st = stockState(), items = {}, set = {}, cost = {};
+  for (const [k, raw] of Object.entries(f.q)) {
+    if (String(raw).trim() === '') continue;
+    const n = Math.round(num(raw) * 100) / 100;
+    if (f.k === 'fix') { if (n < 0) continue; set[k] = n; items[k] = Math.round((n - (st.have[k] || 0)) * 100) / 100; }
+    else if (n > 0) { items[k] = n; const c = num(f.c[k]); if (f.k === 'in' && c > 0) cost[k] = Math.round(c); }
+  }
+  if (!Object.keys(items).length) { toast(t('stkEmpty')); return; }
+  const S2 = getStock(), m = { id: uid(), k: f.k, d: f.d || today(), at: Date.now(), items };
+  if (f.note.trim()) m.note = f.note.trim();
+  if (f.k === 'fix') m.set = set;
+  if (Object.keys(cost).length) { m.cost = cost; Object.assign(S2.cost, cost); }
+  S2.moves.push(m);
+  setStock();
+  stkForm = null;
+  renderStock();
+  byId('stockBody').scrollTop = 0;
+  stockChanged();
+  toast(t('savedOk'));
 }
 
 /* ---------------- catalog and prices ---------------- */
@@ -1121,6 +1394,7 @@ function renderKat() {
 function catJSON() { const { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, designs, hidePs } = S; return JSON.stringify({ shop, prof, glue, labor, edgeTop, edgeBottom, catalog, designs, hidePs }, null, 1); }
 function catalogChanged(id, look) {
   saveSettings();
+  needCache.clear(); stkVer++;
   recalc();
   estSig = ''; cutSig = '';
   renderDerived();
@@ -1140,6 +1414,8 @@ function catalogChanged(id, look) {
 function renderStatic() {
   document.documentElement.lang = getLang() === 'ru' ? 'ru' : 'kaa';
   $$('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
+  // on phones the top buttons show only their icons: the name stays for a long press and screen readers
+  $$('.top .hb').forEach(b => { const n = b.querySelector('span'); if (n) { b.title = n.textContent; b.setAttribute('aria-label', n.textContent); } });
   byId('shopName').textContent = S.shop.name || t('app');
   document.title = S.shop.name || t('app');
   const ls = byId('lang');
@@ -1214,6 +1490,25 @@ document.addEventListener('input', e => {
   } else if (el.id === 'oq') {
     ordQ = el.value;
     renderOrderList();
+  } else if (el.id === 'sq') {
+    stkQ = el.value;
+    renderStockList();
+  } else if (stkForm && el.id === 'sfq') {
+    stkForm.f = el.value;
+    renderFormRows();
+  } else if (stkForm && el.dataset.sq) {
+    stkForm.q[el.dataset.sq] = el.value;
+    el.closest('.sfr').classList.toggle('on', el.value.trim() !== '');
+    formSum();
+  } else if (stkForm && el.dataset.scf) {
+    stkForm.c[el.dataset.scf] = el.value;
+    formSum();
+  } else if (stkForm && el.dataset.sf) {
+    stkForm[el.dataset.sf] = el.value;
+  } else if (el.dataset.sm || el.dataset.sc) {
+    const S2 = getStock(), o = el.dataset.sm ? S2.min : S2.cost, k = el.dataset.sm || el.dataset.sc, v = el.value.trim();
+    if (v === '' || !(num(v) > 0)) delete o[k]; else o[k] = num(v);
+    setStock();
   } else if (el.dataset.dn) {
     const d = S.designs.find(x => x.id === el.dataset.dn);
     if (d) { d.name = el.value; saveSettings(); }
@@ -1265,15 +1560,28 @@ document.addEventListener('change', e => {
     const d = S.designs.find(x => x.id === el.dataset.dimg);
     if (d) designPhoto(d, el.files[0]).then(() => { saveSettings(); renderKat(); renderDesign(); }).catch(() => toast(t('badFile')));
   }
-  if (el.id === 'imporders' && el.files && el.files[0]) {
+  if ((el.dataset.sm || el.dataset.sc) && byId('dlgStock').open) renderStock();
+  // one backup file holds the orders and the stock
+  if ((el.id === 'imporders' || el.id === 'impstock') && el.files && el.files[0]) {
     el.files[0].text().then(txt => {
       const d = JSON.parse(txt), got = (d && Array.isArray(d.orders) ? d.orders : Array.isArray(d) ? d : []).filter(x => x && x.id && x.prj).map(fixOrder);
-      if (!got.length) throw new Error('orders');
-      const list = getOrders().slice();
-      for (const x of got) { const i = list.findIndex(o => o.id === x.id); if (i < 0) list.push(x); else if ((x.upd || 0) >= (list[i].upd || 0)) list[i] = x; }
-      list.sort((a, b2) => (b2.upd || 0) - (a.upd || 0));
-      setOrders(list); renderOrders(); renderOrdLine();
-      toast(`${t('loaded')}: ${got.length}`);
+      const gs = d && d.stock && Array.isArray(d.stock.moves) ? d.stock : null;
+      if (!got.length && !gs) throw new Error('orders');
+      if (got.length) {
+        const list = getOrders().slice();
+        for (const x of got) { const i = list.findIndex(o => o.id === x.id); if (i < 0) list.push(x); else if ((x.upd || 0) >= (list[i].upd || 0)) list[i] = x; }
+        list.sort((a, b2) => (b2.upd || 0) - (a.upd || 0));
+        setOrders(list);
+      }
+      if (gs) {
+        const S2 = getStock();
+        for (const m of gs.moves) if (m && m.id && m.items && typeof m.items === 'object' && !S2.moves.some(o => o.id === m.id)) S2.moves.push(m);
+        Object.assign(S2.min, gs.min || {}); Object.assign(S2.cost, gs.cost || {});
+        setStock();
+      }
+      if (byId('dlgSaved').open) renderOrders();
+      renderOrdLine(); stockChanged();
+      toast(`${t('loaded')}: ${got.length || gs.moves.length}`);
     }).catch(() => toast(t('badFile')));
     el.value = '';
   }
@@ -1288,6 +1596,7 @@ document.addEventListener('change', e => {
     renderAll();
     if (byId('dlgKat').open) renderKat();
     if (byId('dlgSaved').open) renderOrders();
+    if (byId('dlgStock').open) renderStock();
   }
 });
 
@@ -1357,7 +1666,10 @@ document.addEventListener('click', e => {
     }
     case 'delp': {
       const x = getOrders().find(i => i.id === b.dataset.id);
-      if (x) ask(`${t('delQ')} ${nameOf(x)}${x.no ? ' № ' + x.no : ''}`, () => { setOrders(getOrders().filter(i => i !== x)); renderOrders(); renderOrdLine(); byId('dlgSaved').open || byId('dlgSaved').showModal(); });
+      if (x) ask(`${t('delQ')} ${nameOf(x)}${x.no ? ' № ' + x.no : ''}`, () => {
+        if (taken(x)) { getStock().moves.push({ id: uid(), k: 'out', d: x.stock, at: x.stockAt || Date.now(), items: { ...needOf(x) }, note: `${t('stkOrd')}${x.no ? ' № ' + x.no : ''} · ${nameOf(x)}` }); setStock(); }
+        setOrders(getOrders().filter(i => i !== x)); renderOrders(); renderOrdLine(); stockChanged(); byId('dlgSaved').open || byId('dlgSaved').showModal();
+      });
       break;
     }
     case 'ordx': {
@@ -1369,7 +1681,13 @@ document.addEventListener('click', e => {
       break;
     }
     case 'ofilt': ordFilt = b.dataset.v; renderOrders(); break;
-    case 'ost': updOrder(b.dataset.id, x => { x.st = b.dataset.v; }); break;
+    case 'ost': {
+      let took = false;
+      updOrder(b.dataset.id, x => { const was = x.st; x.st = b.dataset.v; took = stockOnStatus(x, was); });
+      if (took) toast(t('stkTaken'));
+      if (calc) renderEst();
+      break;
+    }
     case 'addpay': {
       const id = b.dataset.id, x = getOrders().find(o => o.id === id);
       if (!x) break;
@@ -1387,7 +1705,28 @@ document.addEventListener('click', e => {
     }
     case 'delpay': ask(t('delQ'), () => { updOrder(b.dataset.id, o => { o.pays.splice(+b.dataset.i, 1); }); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
     case 'gotoord': openOrders(prj.id); break;
-    case 'expord': download(new File([JSON.stringify({ orders: getOrders() })], `bambuk-orders-${today()}.json`, { type: 'application/json' })); break;
+    case 'expord': download(new File([JSON.stringify({ orders: getOrders(), stock: getStock() })], `bambuk-backup-${today()}.json`, { type: 'application/json' })); break;
+    case 'sfilt': stkFilt = b.dataset.v; stkOpen = null; renderStock(); break;
+    case 'sitx': {
+      const k = b.dataset.k;
+      stkOpen = stkOpen === k ? null : k;
+      renderStock();
+      const row = byId('si-' + k);
+      if (row && stkOpen) row.scrollIntoView({ block: 'nearest' });
+      break;
+    }
+    case 'sform': stkForm = { k: b.dataset.v, d: today(), note: '', q: {}, c: {}, f: '' }; renderStock(); byId('stockBody').scrollTop = 0; break;
+    case 'sback': stkForm = null; renderStock(); byId('stockBody').scrollTop = 0; break;
+    case 'ssave': saveStockForm(); break;
+    case 'smore': stkHistN += 30; renderStockHist(); break;
+    case 'sgo': byId('dlgStock').close(); openOrders(b.dataset.id); break;
+    case 'delmove': {
+      const id = b.dataset.id;
+      const again = () => { stockChanged(); byId('dlgStock').open || byId('dlgStock').showModal(); };
+      if (b.dataset.k === 'ord') ask(t('stkUnQ'), () => { updOrder(id, x => { x.stock = false; }, false); again(); });
+      else ask(t('delQ'), () => { const S2 = getStock(); S2.moves = S2.moves.filter(m => m.id !== id); setStock(); again(); });
+      break;
+    }
     case 'editp': editId = editId === b.dataset.id ? null : b.dataset.id; renderKat(); { const e2 = byId('pi-' + b.dataset.id); if (e2) e2.closest('.prow').scrollIntoView({ block: 'nearest' }); } break;
     case 'addprod': {
       const p = newProd();
@@ -1426,6 +1765,7 @@ document.addEventListener('click', e => {
 
 byId('undoBtn').addEventListener('click', undo);
 byId('savedBtn').addEventListener('click', () => openOrders());
+byId('stockBtn').addEventListener('click', openStock);
 byId('katBtn').addEventListener('click', () => { renderKat(); byId('dlgKat').showModal(); });
 byId('dlgKat').addEventListener('close', () => { renderDesign(); renderWalls(); });
 byId('saveBtn').addEventListener('click', () => saveToList());
