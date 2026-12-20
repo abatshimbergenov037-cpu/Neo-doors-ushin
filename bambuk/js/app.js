@@ -19,7 +19,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send', stock: 'bambuk-stock' };
+const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send', stock: 'bambuk-stock', exp: 'bambuk-exp' };
 
 const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
@@ -62,6 +62,7 @@ function loadSettings() {
     prof: { len: 2.8, joint: 0, inner: 0, edge: 0, ...base.prof, ...(s.prof || {}) },
     glue: { price: 0, m2: 2.5, ...base.glue, ...(s.glue || {}) },
     labor: s.labor ?? base.labor ?? 0,
+    laborCost: s.laborCost ?? base.laborCost ?? 0, // what the shop pays the installer, 1 m²
     edgeTop: s.edgeTop ?? base.edgeTop ?? true,
     edgeBottom: s.edgeBottom ?? base.edgeBottom ?? false,
     del: s.del || [],
@@ -175,8 +176,8 @@ let sSaveT = 0;
 function saveSettings() {
   clearTimeout(sSaveT);
   sSaveT = setTimeout(() => {
-    const { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, del, designs, hidePs } = S;
-    if (!store.set(K.s, { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, del, designs, hidePs })) toast(t('storage'));
+    const { shop, prof, glue, labor, laborCost, edgeTop, edgeBottom, catalog, del, designs, hidePs } = S;
+    if (!store.set(K.s, { shop, prof, glue, labor, laborCost, edgeTop, edgeBottom, catalog, del, designs, hidePs })) toast(t('storage'));
   }, 300);
 }
 
@@ -914,6 +915,7 @@ let ordList = null, ordOpen = null, ordFilt = 'all', ordQ = '';
 function fixOrder(x) {
   x.st = STS.includes(x.st) ? x.st : 'new';
   x.pays = Array.isArray(x.pays) ? x.pays.filter(p => p && num(p.sum) > 0) : [];
+  x.exp = Array.isArray(x.exp) ? x.exp.filter(e => e && num(e.sum) > 0) : [];
   return x;
 }
 const getOrders = () => ordList || (ordList = (Array.isArray(store.get(K.list, [])) ? store.get(K.list, []) : []).filter(x => x && x.id).map(fixOrder));
@@ -990,6 +992,7 @@ function ordBody(x) {
       <label><span>${esc(t('payDate'))}</span><input type="date" id="ob-${id}" value="${today()}"></label>
       <button type="button" class="btn" data-act="addpay" data-id="${id}">${IC.plus}${esc(t('addPay'))}</button>
     </div>
+    ${ordProfit(x)}
     <label class="onote"><span>${esc(t('oNote'))}</span><textarea id="on-${id}" data-o="${id}.note" rows="2">${esc(x.note || '')}</textarea></label>
     <div class="acts2">
       <button type="button" class="btn pri" data-act="openp" data-id="${id}">${esc(t('openEst'))}</button>
@@ -1078,16 +1081,21 @@ const outSt = st => st === 'work' || st === 'done'; // the goods are at the clie
 const taken = x => outSt(x.st) && typeof x.stock === 'string';
 const lineKey = (l, prof) => l.kind === 'mat' ? 'm:' + l.prod.id : l.kind === 'prof' ? `p:${l.t}:${prof}` : l.kind === 'glue' ? 'glue' : '';
 // what one order takes from the shop, by its estimate as it is now
-function needOf(x) {
+const needOf = x => ordCalc(x).need;
+function ordCalc(x) {
   const c = needCache.get(x.id);
-  if (c && c.prj === x.prj) return c.need;
-  const need = {};
+  if (c && c.prj === x.prj) return c;
+  const o = { prj: x.prj, need: {}, labor: 0, sold: {} };
   try {
     const p = fixProject(clone(x.prj));
-    for (const l of calcProject(p, S).lines) { const k = lineKey(l, p.prof); if (k && l.qty > 0) need[k] = (need[k] || 0) + l.qty; }
+    for (const l of calcProject(p, S).lines) {
+      const k = lineKey(l, p.prof);
+      if (k && l.qty > 0) { o.need[k] = (o.need[k] || 0) + l.qty; const s2 = o.sold[k] || (o.sold[k] = { q: 0, sum: 0 }); s2.q += l.qty; s2.sum += l.sum; }
+      if (l.kind === 'labor') o.labor += l.qty;
+    }
   } catch (e) { /* a broken old record takes nothing */ }
-  needCache.set(x.id, { prj: x.prj, need });
-  return need;
+  needCache.set(x.id, o);
+  return o;
 }
 function stockState() {
   if (stkMemo && stkMemo.ver === stkVer) return stkMemo;
@@ -1318,6 +1326,129 @@ function saveStockForm() {
   toast(t('savedOk'));
 }
 
+/* ---------------- profit: what an order leaves after goods, installer and its costs; the month's report ---------------- */
+// An order is sold the day it goes to "installing" or "done" (x.sold); the purchase prices of its goods are kept that day (x.cst),
+// so a later purchase at another price does not change a month that is over.
+let expData = null, prM = '';
+const profOpen = new Set();
+const MONTH_CATS = ['rent', 'salary', 'util', 'tax', 'ads', 'car'];
+function getExp() {
+  if (!expData) { const s = store.get(K.exp, null) || {}; expData = { list: (Array.isArray(s.list) ? s.list : []).filter(e => e && e.id && num(e.sum) > 0) }; }
+  return expData;
+}
+function setExp() { if (!store.set(K.exp, getExp())) toast(t('storage')); }
+const ymOf = d => String(d || '').slice(0, 7);
+const soldDay = x => outSt(x.st) ? (x.sold || x.day || x.date || '') : '';
+const money = v => (v < 0 ? '−' : '') + fmt(Math.abs(v));
+const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
+function saleOnStatus(x, was) {
+  if (!outSt(x.st)) { delete x.sold; delete x.cst; return; }
+  if (outSt(was) || x.sold) return;
+  x.sold = today();
+  const cost = getStock().cost, c = {};
+  for (const k of Object.keys(needOf(x))) if (num(cost[k]) > 0) c[k] = num(cost[k]);
+  x.cst = c;
+}
+function profitOf(x) {
+  const oc = ordCalc(x), cost = getStock().cost, cst = x.cst || {};
+  let mat = 0;
+  const miss = [];
+  for (const [k, n] of Object.entries(oc.need)) { const c = num(cst[k] ?? cost[k]); if (c > 0) mat += n * c; else miss.push(k); }
+  const instAuto = Math.round(oc.labor * num(S.laborCost));
+  const inst = x.inst != null && String(x.inst).trim() !== '' ? num(x.inst) : instAuto;
+  const exp = (x.exp || []).reduce((a, e) => a + num(e.sum), 0), sale = num(x.total);
+  const profit = Math.round(sale - mat - inst - exp);
+  return { sale, mat: Math.round(mat), miss, inst, instAuto, exp, profit, area: oc.labor };
+}
+const missText = keys => { const names = itemNames(); return keys.map(k => names.get(k)).filter(Boolean).join(', '); };
+
+// in the order: one line, the details open on a tap
+function ordProfit(x) {
+  if (x.st === 'lost' || !num(x.total)) return '';
+  const p = profitOf(x), id = esc(x.id);
+  return `<details class="oprof"${profOpen.has(x.id) ? ' open' : ''} data-id="${id}">
+    <summary>${esc(t(outSt(x.st) ? 'profit' : 'prExpected'))}: <b id="opf-${id}" class="${p.profit < 0 ? 'lft' : 'okp'}">${money(p.profit)} (${pctOf(p.profit, p.sale)}%)</b>${p.miss.length ? ' <i class="pw">⚠</i>' : ''}</summary>
+    <div class="oprb">
+      <div class="prl"><span>${esc(t('prSales'))}</span><b>${fmt(p.sale)}</b></div>
+      <div class="prl"><span>−&nbsp;${esc(t('prMat'))}</span><b>${fmt(p.mat)}</b></div>
+      ${p.miss.length ? `<p class="pwarn">⚠ ${esc(t('prMiss', { l: missText(p.miss) }))}</p>` : ''}
+      <label class="prl"><span>−&nbsp;${esc(t('prInstL'))}${p.area ? `<small>${fm(p.area)} ${esc(t('m2'))}${num(S.laborCost) ? ` × ${fmt(num(S.laborCost))}` : ''}</small>` : ''}</span><input id="oi-${id}" data-o="${id}.inst" value="${esc(x.inst ?? '')}" placeholder="${fmt(p.instAuto)}" inputmode="numeric" autocomplete="off"></label>
+      ${x.exp.map((e, i) => `<div class="prl"><span>−&nbsp;${esc(e.name || t('prExp'))}</span><b>${fmt(num(e.sum))}</b><button type="button" class="ib" data-act="delexp" data-id="${id}" data-i="${i}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}
+      <div class="oadd"><label><span>${esc(t('prExpName'))}</span><input id="oxn-${id}" placeholder="${esc(t('prExpPh'))}" autocomplete="off"></label><label><span>${esc(t('paySum'))}</span><input id="oxs-${id}" inputmode="numeric" autocomplete="off"></label><button type="button" class="btn" data-act="addexp" data-id="${id}">${IC.plus}${esc(t('prAddExp'))}</button></div>
+      <div class="prl tot"><span>${esc(t('profit'))}</span><b id="opt-${id}" class="${p.profit < 0 ? 'lft' : ''}">${money(p.profit)} ${esc(t('cur'))}</b></div>
+    </div>
+  </details>`;
+}
+// the installer's sum typed in place: only the numbers change, the field keeps its focus
+function profUpdate(id) {
+  const x = getOrders().find(o => o.id === id);
+  if (!x) return;
+  const p = profitOf(x), a = byId('opf-' + id), b2 = byId('opt-' + id);
+  if (a) { a.textContent = `${money(p.profit)} (${pctOf(p.profit, p.sale)}%)`; a.className = p.profit < 0 ? 'lft' : 'okp'; }
+  if (b2) { b2.textContent = `${money(p.profit)} ${t('cur')}`; b2.className = p.profit < 0 ? 'lft' : ''; }
+}
+
+function monthData(ym) {
+  const ords = getOrders().filter(x => ymOf(soldDay(x)) === ym).map(x => ({ x, p: profitOf(x) }))
+    .sort((a, b) => String(soldDay(b.x)).localeCompare(String(soldDay(a.x))));
+  const sum = f => ords.reduce((a, o) => a + o.p[f], 0);
+  const shop = getExp().list.filter(e => ymOf(e.d) === ym).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const shopSum = shop.reduce((a, e) => a + num(e.sum), 0), ordProfit = sum('profit');
+  const cash = getOrders().reduce((a, x) => a + x.pays.filter(p => ymOf(p.d) === ym).reduce((s, p) => s + num(p.sum), 0), 0);
+  return { ords, shop, shopSum, ordProfit, net: ordProfit - shopSum, cash, sale: sum('sale'), mat: sum('mat'), inst: sum('inst'), exp: sum('exp'), miss: [...new Set(ords.flatMap(o => o.p.miss))] };
+}
+const ymAdd = (ym, k) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const ymName = ym => { const [y, m] = ym.split('-').map(Number); return `${t('mon' + m)} ${y}`; };
+function openProfit() {
+  if (!prM) prM = today().slice(0, 7);
+  renderProfit();
+  const d = byId('dlgProfit');
+  d.open || d.showModal();
+}
+function renderProfit() {
+  const body = byId('profitBody'), top = body.scrollTop, ym = prM, cur = today().slice(0, 7), d = monthData(ym);
+  const row = (label, v, cls = '') => `<tr class="${cls}"><td>${label}</td><td class="n">${money(v)}</td></tr>`;
+  // what sold best this month
+  const sold = {};
+  for (const { x } of d.ords) for (const [k, s] of Object.entries(ordCalc(x).sold)) { const o = sold[k] || (sold[k] = { q: 0, sum: 0 }); o.q += s.q; o.sum += s.sum; }
+  const names = itemNames(), best = Object.entries(sold).filter(([k]) => names.has(k)).sort((a, b) => b[1].sum - a[1].sum).slice(0, 5);
+  const six = [5, 4, 3, 2, 1, 0].map(i => ymAdd(cur, -i)).map(m => ({ m, d: m === ym ? d : monthData(m) }));
+  const dayIn = ym === cur ? today() : `${ym}-01`;
+  body.innerHTML = `
+    <div class="pmon"><button type="button" class="ib" data-act="pm" data-v="${ymAdd(ym, -1)}" aria-label="${esc(ymName(ymAdd(ym, -1)))}">‹</button><b>${esc(ymName(ym))}</b><button type="button" class="ib" data-act="pm" data-v="${ymAdd(ym, 1)}" aria-label="${esc(ymName(ymAdd(ym, 1)))}"${ym >= cur ? ' disabled' : ''}>›</button></div>
+    <div class="ostats pst"><div class="debt${d.net < 0 ? ' neg' : ''}"><span>${esc(t('prNet'))}</span><b>${money(d.net)} ${esc(t('cur'))}</b></div><div><span>${esc(t('prCash'))}</span><b>${fmt(d.cash)}</b></div></div>
+    <table class="ptab">
+      ${row(esc(t('prSalesN', { n: d.ords.length })), d.sale)}
+      ${row('− ' + esc(t('prMat')), -d.mat)}
+      ${d.inst ? row('− ' + esc(t('prInst')), -d.inst) : ''}
+      ${d.exp ? row('− ' + esc(t('prExp')), -d.exp) : ''}
+      ${row(`${esc(t('prOrd'))}${d.sale ? ` <small>${pctOf(d.ordProfit, d.sale)}%</small>` : ''}`, d.ordProfit, 'sub')}
+      ${row('− ' + esc(t('prShop')), -d.shopSum)}
+      ${row(esc(t('prNet')), d.net, 'tot')}
+    </table>
+    ${d.miss.length ? `<p class="pwarn">⚠ ${esc(t('prMiss', { l: missText(d.miss) }))}</p>` : ''}
+    <h3 class="shh">${esc(t('prSoldOrders'))}</h3>
+    ${d.ords.length ? `<div class="olist">${d.ords.map(({ x, p }) => `<button type="button" class="ord pord st-${x.st}" data-act="pgo" data-id="${esc(x.id)}"><div class="o1"><b>${esc(nameOf(x))}${x.no ? ' № ' + x.no : ''}</b><small>${esc(dmy(soldDay(x)))} · ${esc(t('st_' + x.st))}${p.miss.length ? ' · ⚠' : ''}</small></div><div class="o2"><b>${fmt(p.sale)}</b><small class="${p.profit < 0 ? 'lft' : 'okp'}">${esc(t('profit'))} ${money(p.profit)} · ${pctOf(p.profit, p.sale)}%</small></div></button>`).join('')}</div>` : `<p class="hint">${esc(t('prNone'))}</p>`}
+    ${best.length ? `<h3 class="shh">${esc(t('prTop'))}</h3>${best.map(([k, s]) => `<div class="opay"><span>${fm(s.q)} ${esc(t('pcs'))}</span><span>${esc(names.get(k))}</span><b>${fmt(s.sum)}</b></div>`).join('')}` : ''}
+    <h3 class="shh">${esc(t('prShop'))}</h3>
+    <p class="hint">${esc(t('prShopHint'))}</p>
+    ${d.shop.map(e => `<div class="pexp"><span>${esc(dmy(e.d))}</span><b>${esc(e.name)}</b><span>${fmt(num(e.sum))}</span><button type="button" class="ib" data-act="delsexp" data-id="${esc(e.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')}
+    <div class="chips small pcats">${MONTH_CATS.map(c => `<button type="button" class="chip" data-act="pcat" data-v="${esc(t('ex_' + c))}">${esc(t('ex_' + c))}</button>`).join('')}</div>
+    <div class="oadd pnew">
+      <label><span>${esc(t('prExpName'))}</span><input id="pxn" autocomplete="off"></label>
+      <label><span>${esc(t('paySum'))}</span><input id="pxs" inputmode="numeric" autocomplete="off"></label>
+      <label><span>${esc(t('payDate'))}</span><input type="date" id="pxd" value="${dayIn}"></label>
+      <button type="button" class="btn" data-act="addsexp">${IC.plus}${esc(t('prAddExp'))}</button>
+    </div>
+    <h3 class="shh">${esc(t('prMonths'))}</h3>
+    <table class="ptab six"><thead><tr><th>${esc(t('prMonth'))}</th><th class="n">${esc(t('prSales'))}</th><th class="n">${esc(t('prNet'))}</th></tr></thead><tbody>
+      ${six.map(({ m, d: md }) => `<tr class="${m === ym ? 'on' : ''}" data-act="pm" data-v="${m}"><td>${esc(ymName(m))}</td><td class="n">${fmt(md.sale)}</td><td class="n${md.net < 0 ? ' lft' : ''}">${money(md.net)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="acts2"><button type="button" class="btn" data-act="expord">${IC.down}${esc(t('exportF'))}</button><label class="btn">${esc(t('importF'))}<input type="file" accept=".json,application/json,text/plain" id="impprofit" class="sr"></label></div>
+    <p class="hint">${esc(t('ordBackup'))}</p>`;
+  body.scrollTop = top;
+}
+
 /* ---------------- catalog and prices ---------------- */
 let editId = null;
 const newProd = () => ({ id: 'u' + uid(), name: t('newItem'), code: '', type: 'panel', w: 1.22, l: 2.8, t: 8, price: 0, tex: { k: 'solid', c: ['#d9cbb4'], gloss: 0.3 } });
@@ -1375,7 +1506,7 @@ function renderKat() {
     <div class="ksec"><h3>${esc(t('accs'))}</h3><p class="hint">${esc(t('samplePrices'))}</p><div class="kgrid">
       ${f('sPl', 'prof.len', t('profLen'), P.len, 'decimal')}${f('sPj', 'prof.joint', t('pj'), P.joint)}${f('sPi', 'prof.inner', t('pi'), P.inner)}
       ${f('sPe', 'prof.edge', t('pe'), P.edge)}${f('sGp', 'glue.price', t('glueP'), G.price)}${f('sGm', 'glue.m2', t('glueM2'), G.m2, 'decimal')}
-      ${f('sLb', 'labor', t('laborP'), S.labor)}
+      ${f('sLb', 'labor', t('laborP'), S.labor)}${f('sLc', 'laborCost', t('laborCost'), S.laborCost)}
       <label class="ck"><input type="checkbox" id="sEt" data-s="edgeTop"${S.edgeTop ? ' checked' : ''}><span>${esc(t('edgeTop'))}</span></label>
       <label class="ck"><input type="checkbox" id="sEb" data-s="edgeBottom"${S.edgeBottom ? ' checked' : ''}><span>${esc(t('edgeBottom'))}</span></label>
     </div></div>
@@ -1391,7 +1522,7 @@ function renderKat() {
       <button type="button" class="btn del" data-act="resetcat">${esc(t('resetCat'))}</button>
     </div></div>`;
 }
-function catJSON() { const { shop, prof, glue, labor, edgeTop, edgeBottom, catalog, designs, hidePs } = S; return JSON.stringify({ shop, prof, glue, labor, edgeTop, edgeBottom, catalog, designs, hidePs }, null, 1); }
+function catJSON() { const { shop, prof, glue, labor, laborCost, edgeTop, edgeBottom, catalog, designs, hidePs } = S; return JSON.stringify({ shop, prof, glue, labor, laborCost, edgeTop, edgeBottom, catalog, designs, hidePs }, null, 1); }
 function catalogChanged(id, look) {
   saveSettings();
   needCache.clear(); stkVer++;
@@ -1483,6 +1614,7 @@ document.addEventListener('input', e => {
   } else if (el.dataset.o) {
     const [id, f] = el.dataset.o.split('.');
     updOrder(id, x => { x[f] = el.value; }, false);
+    if (f === 'inst') profUpdate(id);
     if (f === 'day') { // the row's day mark changes in place: redrawing would close the phone's date picker
       const o1 = byId('ord-' + id) && byId('ord-' + id).querySelector('.o1'), x = getOrders().find(o => o.id === id);
       if (o1 && x) { const em = o1.querySelector('em'); if (em) em.remove(); o1.insertAdjacentHTML('beforeend', dayTag(x)); }
@@ -1527,7 +1659,7 @@ document.addEventListener('change', e => {
     el.files[0].text().then(txt => {
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.catalog)) throw new Error('catalog');
-      Object.assign(S, { shop: { ...S.shop, ...d.shop }, prof: { ...S.prof, ...d.prof }, glue: { ...S.glue, ...d.glue }, labor: d.labor ?? S.labor, edgeTop: d.edgeTop ?? S.edgeTop, edgeBottom: d.edgeBottom ?? S.edgeBottom, catalog: d.catalog,
+      Object.assign(S, { shop: { ...S.shop, ...d.shop }, prof: { ...S.prof, ...d.prof }, glue: { ...S.glue, ...d.glue }, labor: d.labor ?? S.labor, laborCost: d.laborCost ?? S.laborCost, edgeTop: d.edgeTop ?? S.edgeTop, edgeBottom: d.edgeBottom ?? S.edgeBottom, catalog: d.catalog,
         designs: Array.isArray(d.designs) ? okDesigns(d.designs) : S.designs, hidePs: Array.isArray(d.hidePs) ? d.hidePs : S.hidePs });
       editId = null;
       renderKat(); renderStatic(); catalogChanged(null, true); renderWalls();
@@ -1562,11 +1694,12 @@ document.addEventListener('change', e => {
   }
   if ((el.dataset.sm || el.dataset.sc) && byId('dlgStock').open) renderStock();
   // one backup file holds the orders and the stock
-  if ((el.id === 'imporders' || el.id === 'impstock') && el.files && el.files[0]) {
+  if (['imporders', 'impstock', 'impprofit'].includes(el.id) && el.files && el.files[0]) {
     el.files[0].text().then(txt => {
       const d = JSON.parse(txt), got = (d && Array.isArray(d.orders) ? d.orders : Array.isArray(d) ? d : []).filter(x => x && x.id && x.prj).map(fixOrder);
       const gs = d && d.stock && Array.isArray(d.stock.moves) ? d.stock : null;
-      if (!got.length && !gs) throw new Error('orders');
+      const ge = d && d.exp && Array.isArray(d.exp.list) ? d.exp : null;
+      if (!got.length && !gs && !ge) throw new Error('orders');
       if (got.length) {
         const list = getOrders().slice();
         for (const x of got) { const i = list.findIndex(o => o.id === x.id); if (i < 0) list.push(x); else if ((x.upd || 0) >= (list[i].upd || 0)) list[i] = x; }
@@ -1579,9 +1712,15 @@ document.addEventListener('change', e => {
         Object.assign(S2.min, gs.min || {}); Object.assign(S2.cost, gs.cost || {});
         setStock();
       }
+      if (ge) {
+        const E = getExp();
+        for (const e of ge.list) if (e && e.id && num(e.sum) > 0 && !E.list.some(o => o.id === e.id)) E.list.push(e);
+        setExp();
+      }
       if (byId('dlgSaved').open) renderOrders();
+      if (byId('dlgProfit').open) renderProfit();
       renderOrdLine(); stockChanged();
-      toast(`${t('loaded')}: ${got.length || gs.moves.length}`);
+      toast(`${t('loaded')}: ${got.length || (gs ? gs.moves.length : ge.list.length)}`);
     }).catch(() => toast(t('badFile')));
     el.value = '';
   }
@@ -1597,6 +1736,7 @@ document.addEventListener('change', e => {
     if (byId('dlgKat').open) renderKat();
     if (byId('dlgSaved').open) renderOrders();
     if (byId('dlgStock').open) renderStock();
+    if (byId('dlgProfit').open) renderProfit();
   }
 });
 
@@ -1683,7 +1823,7 @@ document.addEventListener('click', e => {
     case 'ofilt': ordFilt = b.dataset.v; renderOrders(); break;
     case 'ost': {
       let took = false;
-      updOrder(b.dataset.id, x => { const was = x.st; x.st = b.dataset.v; took = stockOnStatus(x, was); });
+      updOrder(b.dataset.id, x => { const was = x.st; x.st = b.dataset.v; took = stockOnStatus(x, was); saleOnStatus(x, was); });
       if (took) toast(t('stkTaken'));
       if (calc) renderEst();
       break;
@@ -1705,7 +1845,32 @@ document.addEventListener('click', e => {
     }
     case 'delpay': ask(t('delQ'), () => { updOrder(b.dataset.id, o => { o.pays.splice(+b.dataset.i, 1); }); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
     case 'gotoord': openOrders(prj.id); break;
-    case 'expord': download(new File([JSON.stringify({ orders: getOrders(), stock: getStock() })], `bambuk-backup-${today()}.json`, { type: 'application/json' })); break;
+    case 'expord': download(new File([JSON.stringify({ orders: getOrders(), stock: getStock(), exp: getExp() })], `bambuk-backup-${today()}.json`, { type: 'application/json' })); break;
+    case 'addexp': {
+      const id = b.dataset.id, nm = byId('oxn-' + id), sm = byId('oxs-' + id), v = num(sm.value);
+      if (!(v > 0)) { sm.focus(); break; }
+      updOrder(id, x => { x.exp.push({ name: nm.value.trim(), sum: Math.round(v) }); });
+      toast(t('savedOk'));
+      break;
+    }
+    case 'delexp': ask(t('delQ'), () => { updOrder(b.dataset.id, x => { x.exp.splice(+b.dataset.i, 1); }); byId('dlgSaved').open || byId('dlgSaved').showModal(); }); break;
+    case 'pm': prM = b.dataset.v; renderProfit(); byId('profitBody').scrollTop = 0; break;
+    case 'pgo': byId('dlgProfit').close(); profOpen.add(b.dataset.id); openOrders(b.dataset.id); break;
+    case 'pcat': { const n = byId('pxn'); n.value = b.dataset.v; byId('pxs').focus(); break; }
+    case 'addsexp': {
+      const n = byId('pxn'), sm = byId('pxs'), v = num(sm.value);
+      if (!n.value.trim()) { n.focus(); break; }
+      if (!(v > 0)) { sm.focus(); break; }
+      const e2 = { id: uid(), d: byId('pxd').value || today(), name: n.value.trim(), sum: Math.round(v) };
+      getExp().list.push(e2); setExp();
+      prM = ymOf(e2.d); renderProfit(); toast(t('savedOk'));
+      break;
+    }
+    case 'delsexp': {
+      const e2 = getExp().list.find(e => e.id === b.dataset.id);
+      if (e2) ask(`${t('delQ')} ${e2.name} ${fmt(e2.sum)}`, () => { getExp().list = getExp().list.filter(e => e !== e2); setExp(); renderProfit(); byId('dlgProfit').open || byId('dlgProfit').showModal(); });
+      break;
+    }
     case 'sfilt': stkFilt = b.dataset.v; stkOpen = null; renderStock(); break;
     case 'sitx': {
       const k = b.dataset.k;
@@ -1766,6 +1931,9 @@ document.addEventListener('click', e => {
 byId('undoBtn').addEventListener('click', undo);
 byId('savedBtn').addEventListener('click', () => openOrders());
 byId('stockBtn').addEventListener('click', openStock);
+byId('profitBtn').addEventListener('click', openProfit);
+// an order's profit stays open while the list is redrawn
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('oprof')) { if (d.open) profOpen.add(d.dataset.id); else profOpen.delete(d.dataset.id); } }, true);
 byId('katBtn').addEventListener('click', () => { renderKat(); byId('dlgKat').showModal(); });
 byId('dlgKat').addEventListener('close', () => { renderDesign(); renderWalls(); });
 byId('saveBtn').addEventListener('click', () => saveToList());
