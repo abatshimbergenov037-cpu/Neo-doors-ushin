@@ -390,6 +390,68 @@ a.btn{text-decoration:none}
 #drop .i{width:44px;height:44px}
 #print{display:none}
 
+/* ---------- үлкен экран: товарлар ортада, түймелер еки қапталда ----------
+   шепте — бөлим, склад, категория/фирма/өлшем; оңда — жуўмақ карточкалары ҳәм фильтрлер.
+   Киши экранда (телефон) — бурынғыдай бир бағана: қапталлар `display:contents` (қутысы жоқ) */
+.side,.mid{display:contents}
+.cols{--slw:215px;--srw:255px}
+@media (min-width:900px){
+  .cols.on{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
+  .cols.on .mid{display:block;grid-column:2;grid-row:1;min-width:0}
+  .cols.on .side{
+    display:block;grid-row:1;position:sticky;top:var(--qh,62px);box-sizing:border-box;
+    max-height:calc(100vh - var(--qh,62px));max-height:calc(100dvh - var(--qh,62px));
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 16px
+  }
+  .cols.on .sl{grid-column:1;width:var(--slw);margin-right:16px}
+  .cols.on .sr{grid-column:3;width:var(--srw);margin-left:16px}
+  /* шеп қаптал: түймелер бири-бириниң астында, саны оң жақта */
+  .cols.on #secbar .seg{flex-direction:column;max-width:none;gap:2px}
+  .cols.on #secbar .seg button{flex:none;flex-direction:row;justify-content:space-between;align-items:center;min-height:42px;padding:6px 12px;text-align:left}
+  .cols.on #whbar .seg{flex-direction:column;width:100%;overflow:visible;border-radius:12px;gap:2px}
+  .cols.on #whbar .seg button{display:flex;justify-content:space-between;align-items:center;gap:8px;height:auto;min-height:38px;padding:6px 12px;white-space:normal;text-align:left;line-height:1.25;border-radius:9px}
+  .cols.on #whbar .mwl{align-items:flex-start;line-height:1.3}
+  .cols.on #dgbar .seg{flex-direction:column;align-items:stretch;gap:5px}
+  .cols.on #dgbar .seg button{display:flex;justify-content:space-between;align-items:center;gap:8px;height:auto;min-height:36px;padding:6px 14px;white-space:normal;text-align:left;line-height:1.25}
+  .cols.on #dgbar .seg.sub{display:grid;grid-template-columns:1fr 1fr}
+  .cols.on #dgbar .seg.sub button{min-height:34px;padding:5px 10px}
+  .cols.on #dgbar .seg.sub button:first-child{grid-column:1/-1}
+  /* оң қаптал: карточкалар еки бағанада, фильтрлер бири-бириниң астында */
+  .cols.on .kpis{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .cols.on .kpi{min-width:0;padding:9px 11px 8px}
+  .cols.on .kpi b{font-size:16.5px;white-space:normal;overflow-wrap:anywhere}
+  .cols.on .bar{position:static;padding:0}
+  .cols.on .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+  .cols.on .chips>*{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
+  .cols.on select.chip{max-width:none;height:38px}
+  .cols.on .chips .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:14px}
+  .cols.on .chips .seg button{min-width:0;padding:0 8px;height:32px}
+  .cols.on .chips .chip.act{justify-content:center;height:38px}
+  /* орта: ҳәр товар — карточка (аты ҳәм саны, астында белгилер ҳәм баҳалар) */
+  .cols.on .lh{display:none}
+  .cols.on .row{grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;padding:12px 16px;align-items:start}
+  .cols.on .c-name{grid-column:1;grid-row:1}
+  .cols.on .c-qty{grid-column:2;grid-row:1}
+  .cols.on .c-meta{display:flex;flex-wrap:wrap;gap:4px;grid-column:1/-1;grid-row:2}
+  .cols.on .c-meta:not(:has(.mt:not(.nil))){display:none}
+  .cols.on .mt{display:inline-block;font-size:12px;background:#f3efe9;border-radius:6px;padding:1px 7px;color:#4a423c;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+  .cols.on .mt.nil{display:none}
+  .cols.on .c-money{display:flex;flex-wrap:wrap;gap:1px 16px;grid-column:1/-1;grid-row:3}
+  .cols.on .c-money:not(:has(.v)){display:none}
+  .cols.on .mn{text-align:left;font-size:13px}
+  .cols.on .mn:empty{display:none}
+  .cols.on .mn::before{content:attr(data-l) ': ';color:var(--soft)}
+  .cols.on .mn .v{display:inline}
+  .cols.on .mn .v+.v{font-size:12.5px}
+  .cols.on .mn .v+.v::before{content:' + '}
+}
+@media (min-width:1200px){
+  .cols{--slw:250px;--srw:300px}
+  .cols.on .sl{margin-right:20px}
+  .cols.on .sr{margin-left:20px}
+  .cols.on .chips .chip.act{grid-column:auto;padding:0 8px;gap:5px}
+}
+
 /* ---------- телефон ---------- */
 @media (max-width:760px){
   .top{gap:10px;padding-top:8px;padding-bottom:8px}

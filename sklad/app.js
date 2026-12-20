@@ -945,10 +945,19 @@
     renderSec();
     renderWh();
     renderDg();
+    sides();
     if (!has) return renderEmpty();
     if (S.tab === 'items') renderItems();
     else if (S.tab === 'groups') renderGroups();
     else renderChanges();
+  }
+
+  // үлкен экранда товарлар ортада, түймелер еки қапталда: шепте — бөлим, склад, категория; оңда — жуўмақ ҳәм фильтрлер
+  function sides() {
+    const on = !!S.data && S.tab === 'items', sl = $('#sideL');
+    $('#sideR').hidden = !on;
+    sl.hidden = [...sl.children].every(c => c.hidden);
+    $('#cols').classList.toggle('on', on);
   }
 
   /* ---------- склад таңлаў ---------- */
@@ -2533,7 +2542,7 @@
       renderItems();
       return;
     }
-    if (d.gby) { S.gby = d.gby; renderWh(); renderGroups(); return; }
+    if (d.gby) { S.gby = d.gby; renderWh(); sides(); renderGroups(); return; }
     if (d.gk !== undefined) {
       if (S.gby === 'store' && whMode()) setWh(d.gk); else S.f[S.gby] = d.gk;
       S.tab = 'items'; render(); scrollTo(0, 0); return;
