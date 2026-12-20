@@ -1,10 +1,10 @@
 /* Neo Doors — Есабат: интернетсиз да ашылыўы ушын.
    Алдын тармақтан алады (жаңа версия), болмаса ямаса 2.5 секундтан көп күтсе — кэштен. */
 // V — index.html ишиндеги ?v= пенен бирдей болыўы керек (бет ҳәм программа бир нусқадан болыўы ушын)
-const V = '10';
+const V = '11';
 const CACHE = 'esabat-v' + V;
 const SHELL = ['./', 'index.html', `esabat.css?v=${V}`, `parse.js?v=${V}`, `report.js?v=${V}`, `demo.js?v=${V}`, `ibox.js?v=${V}`, `app.js?v=${V}`,
-  'manifest.webmanifest', 'icons/logo.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'manifest.webmanifest', 'icons/logo.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/qr.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

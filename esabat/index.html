@@ -7,12 +7,14 @@
 <meta name="theme-color" content="#1c1714">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Есабат">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Neo Doors — Есабат</title>
 <meta name="claude:search" content="Shop report viewer for iBox exports: upload sales, profit and loss, expenses, customer and supplier debt, and stock reports as Excel or CSV, then see revenue, gross and net profit, loss-making goods, who owes money and whom the shop owes, for every shop and all shops together. Phone-friendly app with a dark header and red accents, in Karakalpak and Russian, with a built-in example.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="esabat.css?v=10">
+<link rel="stylesheet" href="esabat.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -28,6 +30,7 @@
 <div class="scope" id="scope" hidden></div>
 
 <main>
+  <div id="instBar" class="instbar" hidden></div>
   <div id="ibar" class="ibar" hidden></div>
   <div id="demo" class="demo" hidden></div>
   <section id="empty" hidden></section>
@@ -51,10 +54,10 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.htm,.html" multiple hidden>
 
-<script src="parse.js?v=10"></script>
-<script src="report.js?v=10"></script>
-<script src="demo.js?v=10"></script>
-<script src="ibox.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="parse.js?v=11"></script>
+<script src="report.js?v=11"></script>
+<script src="demo.js?v=11"></script>
+<script src="ibox.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

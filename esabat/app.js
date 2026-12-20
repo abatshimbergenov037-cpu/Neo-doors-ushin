@@ -221,6 +221,15 @@
     ds_only: 'Ҳәр адамның қарызы алынбады, тек iBox бас бетиндеги жәмлер көрсетилген.',
     ib_d_list: 'iBox ҳәр адамның қарызын бермеди (дизим бос келди). Сазлаўлардағы «Соңғы жаңалаў — ҳәр бөлим» бөлиминиң скриншотын жибериң.',
     d_glob: 'iBox қарызларды магазинге бөлмейди — барлық магазинлер бойынша', ver: 'Есабат нусқасы {v}',
+    inst_open: 'Телефонда ашыў', inst_t: 'Есабатты телефонға орнатыў', inst_qr: 'Телефон камерасын усы кодқа қаратың — Есабат ашылады.',
+    inst_link: 'Ямаса бул сілтемени телефонға жибериң (Telegram арқалы):', inst_then: 'Телефонда ашылғаннан кейин:',
+    inst_ios: ['<b>Safari</b> браузеринде ашың.', 'Төмендеги <b>«Бөлисиў»</b> түймесин басың (квадрат ҳәм ↑ белгиси).', '<b>«На экран „Домой“»</b> (Басқы экранға қосыў) таңлаң.', '<b>«Добавить»</b> түймесин басың.'],
+    inst_and: ['<b>Chrome</b> браузеринде ашың.', 'Жоқарыдағы <b>⋮</b> (үш ноқат) түймесин басың.', '<b>«Установить приложение»</b> ямаса <b>«Добавить на главный экран»</b> таңлаң.', '<b>«Установить»</b> түймесин басың.'],
+    inst_done: 'Телефон экранында «Есабат» белгиси пайда болады. Оны басқанда Есабат қолданба сыяқлы толық экранда ашылады.',
+    inst_login: 'Биринши ашқанда iBox логин ҳәм паролин бир рет киргизиң.', inst_go: 'Орнатыў', inst_pc: 'Компьютерге орнатыў',
+    inst_bar: 'Есабатты телефон экранына қосың — қолданба сыяқлы ашылады.', inst_ok: 'Есабат телефонға орнатылды',
+    inst_ios_nb: 'iPhone\'да Есабатты тек Safari арқалы орнатыўға болады. Сілтемени көширип алып, Safari\'да ашың.',
+    inst_inapp: 'Егер Telegram ямаса Instagram ишинде ашылса: жоқарыдағы ⋮ ямаса ··· түймесин басып, «Браузерде ашыў» таңлаң.',
     sd_h: 'Магазинлер бойынша — клиентлердиң қарызы', d_date_bs: 'Ең ески төленбеген сатыў',
     d_c2: 'Клиентлер бизге қарыз', d_c_in: '{s} клиентлери бизге қарыз', d_s2: 'Биз поставщиклерге қарыз', d_n_c: '{n} клиент', d_n_s: '{n} поставщик',
     sd_h2: 'Ҳәр магазин бойынша', sd_rest: 'Басқа қарызлар', sd_rest_s: 'магазин сатыўына байланыспаған (ески қалдық ҳәм т.б.)',
@@ -284,6 +293,15 @@
     ds_only: 'Долги по людям не получены, показаны только итоги с главной iBox.',
     ib_d_list: 'iBox не отдал долги по людям (список пустой). Пришлите снимок раздела «Последнее обновление — по разделам» в настройках.',
     d_glob: 'iBox не делит долги по магазинам — по всем магазинам', ver: 'Версия Есабата {v}',
+    inst_open: 'Открыть на телефоне', inst_t: 'Установить Есабат на телефон', inst_qr: 'Наведите камеру телефона на код — откроется Есабат.',
+    inst_link: 'Или отправьте ссылку на телефон (через Telegram):', inst_then: 'Когда откроется на телефоне:',
+    inst_ios: ['Откройте в <b>Safari</b>.', 'Нажмите внизу <b>«Поделиться»</b> (квадрат со стрелкой ↑).', 'Выберите <b>«На экран „Домой“»</b>.', 'Нажмите <b>«Добавить»</b>.'],
+    inst_and: ['Откройте в <b>Chrome</b>.', 'Нажмите вверху <b>⋮</b> (три точки).', 'Выберите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.', 'Нажмите <b>«Установить»</b>.'],
+    inst_done: 'На экране телефона появится значок «Есабат». Он открывается на весь экран, как приложение.',
+    inst_login: 'При первом запуске один раз введите логин и пароль iBox.', inst_go: 'Установить', inst_pc: 'Установить на компьютер',
+    inst_bar: 'Добавьте Есабат на экран телефона — откроется как приложение.', inst_ok: 'Есабат установлен',
+    inst_ios_nb: 'На iPhone Есабат устанавливается только через Safari. Скопируйте ссылку и откройте её в Safari.',
+    inst_inapp: 'Если открылось внутри Telegram или Instagram: нажмите ⋮ или ··· вверху и выберите «Открыть в браузере».',
     sd_h: 'По магазинам — долги клиентов', d_date_bs: 'Самая старая неоплаченная отгрузка',
     d_c2: 'Клиенты должны нам', d_c_in: 'Клиенты магазина {s} должны нам', d_s2: 'Мы должны поставщикам', d_n_c: 'клиентов: {n}', d_n_s: 'поставщиков: {n}',
     sd_h2: 'По магазинам', sd_rest: 'Прочие долги', sd_rest_s: 'не связаны с продажами магазинов (старые остатки и др.)',
@@ -608,9 +626,7 @@
     bf.hidden = !d;
     bf.innerHTML = ic('files') + `<span>${t('files')}</span><i class="bd gray">${S.files.length}</i>`;
     bf.title = t('files');
-    const bi = $('#btnInst');
-    bi.innerHTML = ic('phone') + `<span>${t('install')}</span>`;
-    bi.title = t('install');
+    instUI();
     $('#btnSet').innerHTML = ic('gear');
     $('#btnSet').setAttribute('aria-label', t('settings'));
     $('#btnSet').title = t('settings');
@@ -1253,6 +1269,7 @@
         <button type="button" data-lang="ru" aria-pressed="${cfg.lang === 'ru'}">Русский</button></div></div>
       ${hasData() ? `<div class="fld"><span>${t('set_data')}</span><small>${t('set_n', { n: S.files.length, m: S.manual.length })}</small>
         <button type="button" class="btn ghost-red" data-act="wipe">${t('set_clear')}</button></div>` : ''}
+      ${standalone() ? '' : `<div class="fld"><span>${t(onPhone && !FRAMED ? 'inst_t' : 'inst_open')}</span><div class="acts"><button type="button" class="btn" data-act="inst">${ic('phone')}<span>${t(onPhone && !FRAMED ? 'inst_go' : 'inst_open')}</span></button></div></div>`}
       ${VER ? `<p class="soft ver">${t('ver', { v: VER })}</p>` : ''}`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     $('#sRate').addEventListener('input', e => { cfg.rate = Math.max(0, +e.target.value || 0); SS('rate', cfg.rate); if (hasData()) { refresh(); render(); } });
@@ -1852,14 +1869,50 @@
   $('#btnSet').addEventListener('click', openSettings);
 
   /* ---------- сайттағы нусқа: телефонға орнатыў ҳәм интернетсиз ашылыў ---------- */
+  const UA = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAnd = /Android/i.test(UA);
+  const onPhone = isIOS || isAnd;
+  const iosSafari = isIOS && /Safari/.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|Instagram|FBAN|FBAV|Telegram|Line\//.test(UA);
+  const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
   let installEvt = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#btnInst').hidden = false; });
-  addEventListener('appinstalled', () => { installEvt = null; $('#btnInst').hidden = true; });
-  $('#btnInst').addEventListener('click', () => {
+  // жоқарыдағы түйме ҳәм телефондағы еслетпе
+  function instUI() {
+    const bi = $('#btnInst'), phone = onPhone && !FRAMED;
+    bi.hidden = standalone();
+    bi.innerHTML = ic('phone') + `<span>${t(phone ? 'install' : 'inst_open')}</span>`;
+    bi.title = t(phone ? 'inst_t' : 'inst_open');
+    const bar = $('#instBar');
+    bar.hidden = !(phone && !standalone() && !LS('instHide', false));
+    if (!bar.hidden) bar.innerHTML = `${ic('phone')}<p>${t('inst_bar')}</p><button type="button" class="btn red" data-act="inst">${t('inst_go')}</button>
+      <button type="button" class="qx" data-act="insthide" aria-label="${esc(t('close'))}">${ic('x')}</button>`;
+  }
+  function askInstall() {
     if (!installEvt) return;
-    installEvt.prompt();
-    installEvt.userChoice.finally(() => { installEvt = null; $('#btnInst').hidden = true; });
-  });
+    const e = installEvt;
+    e.prompt();
+    e.userChoice.then(r => { if (r && r.outcome === 'accepted') { SS('instHide', true); toast(esc(t('inst_ok')), 'ok'); } }).finally(() => { installEvt = null; if (dlg.open) dlg.close(); instUI(); });
+  }
+  function openInstall() {
+    if (onPhone && !FRAMED && installEvt) { askInstall(); return; }
+    const steps = k => `<ol class="isteps">${t(k).map(x => `<li>${x}</li>`).join('')}</ol>`;
+    const pc = !onPhone || FRAMED;
+    dlg._copy = SITE;
+    const link = `<div class="ilink"><code>${esc(SITE)}</code><button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button></div>`;
+    const body = pc
+      ? `<div class="iqr"><img src="icons/qr.svg" alt="QR" width="200" height="200"><p>${t('inst_qr')}</p></div>
+         <p class="soft">${t('inst_link')}</p>${link}
+         <h4 class="ith">${t('inst_then')}</h4>
+         <div class="iplat"><div><b>Android</b>${steps('inst_and')}</div><div><b>iPhone</b>${steps('inst_ios')}</div></div>`
+      : (isIOS ? (iosSafari ? '' : `<p class="inote">${t('inst_ios_nb')}</p>${link}`) + steps('inst_ios') : steps('inst_and')) +
+        `<p class="soft">${t('inst_inapp')}</p>`;
+    openDlg(t('inst_t'), body + `<p class="soft">${t('inst_done')}</p><p class="soft">${t('inst_login')}</p>`,
+      (installEvt && !FRAMED ? `<button type="button" class="btn" data-act="instgo">${ic('dl')}<span>${t(onPhone ? 'inst_go' : 'inst_pc')}</span></button>` : '') +
+      `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; instUI(); });
+  addEventListener('appinstalled', () => { installEvt = null; SS('instHide', true); instUI(); });
+  $('#btnInst').addEventListener('click', openInstall);
   if (!FRAMED && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
@@ -1949,6 +2002,9 @@
     if (el.id === 'qx') { S.it.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
     switch (d.act) {
       case 'cal': openCal(); break;
+      case 'inst': openInstall(); break;
+      case 'instgo': askInstall(); break;
+      case 'insthide': SS('instHide', true); instUI(); break;
       case 'pick': if (dlg.open) dlg.close(); fileIn.click(); break;
       case 'paste': openPaste(); break;
       case 'demo': loadDemo(); break;
