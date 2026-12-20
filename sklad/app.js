@@ -721,6 +721,9 @@
   const dgOk = it => !DOOR || ANY || (dgOf(it) >= 0 && (S.dg === '' || String(dgOf(it)) === S.dg) && subOk(it));
   const whOk = it => !whMode() || (it.store || '') === S.wh;
   const inScope = it => whOk(it) && dgOk(it);
+  // излеў жазылса — беттеги барлық товарлар ишинен излейди (таңланған бөлим, категория, фирма ҳәм өлшемге қарамай; склад сақланады)
+  const wide = () => DOOR && !ANY && !!S.q.trim();
+  const pageOk = it => ALL || dgOf(it) >= 0;
   const PV = () => (DOOR ? null : S.prev); // «Есиклер» бетинде өзгерислер көрсетилмейди
   const prevOk = () => !!PV() && (!whMode() || !S.wh || !!S.prev.whs);
   const baseKey = it => P.fold(it.sku) + '|' + P.fold(it.name);
@@ -771,6 +774,7 @@
     if (OTH) othBuild();
     subPick();
     S.base = whMode() || DOOR ? S.data.items.filter(inScope) : S.data.items;
+    S.wide = DOOR && !ANY ? S.data.items.filter(it => whOk(it) && pageOk(it)) : null;
   }
   function setDg(g) {
     S.dg = g === '' || g == null || !DOORS[+g] ? '' : String(+g);
@@ -873,7 +877,8 @@
     setBase();
   }
 
-  function filtered(except, list = S.base) {
+  function filtered(except, list) {
+    if (!list) list = wide() && S.wide ? S.wide : S.base;
     const toks = P.fold(S.q).split(' ').filter(Boolean);
     return list.filter(it => {
       for (const tk of toks) if (!it._s.includes(tk)) return false;
@@ -983,7 +988,7 @@
   function renderSec() {
     const el = $('#secbar');
     if (!el) return;
-    el.hidden = !ALL || !S.data;
+    el.hidden = !ALL || !S.data || (S.tab === 'items' && wide());
     if (el.hidden) { el.innerHTML = ''; return; }
     const cnt = [0, 0, 0, 0]; // «Ҳәммеси», «Есиклер», «Ламинат», «Басқа товарлар»
     for (const it of S.data.items) { if (!whOk(it)) continue; cnt[0]++; secOf(it).forEach((v, i) => { if (v) cnt[i + 1]++; }); }
@@ -994,7 +999,7 @@
   function renderDg() {
     const el = $('#dgbar');
     if (!el) return;
-    el.hidden = !DOOR || ANY || !S.data;
+    el.hidden = !DOOR || ANY || !S.data || (S.tab === 'items' && wide());
     if (el.hidden) { el.innerHTML = ''; return; }
     const cnt = DOORS.map(() => 0);
     for (const it of S.data.items) { if (!whOk(it)) continue; const g = dgOf(it); if (g >= 0) cnt[g]++; }
@@ -1102,7 +1107,8 @@
     S.view = filtered().sort(SORTS[S.sort] || SORTS.name);
     // бөлимлер: фирма ишинде — өлшемлер (айтылған тәртипте)
     S.sec = null;
-    if (DOOR && !ANY && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
+    if (wide()) { if (!ALL) S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g }; } // излеў: категориялар бойынша (атын басса — сол категория)
+    else if (DOOR && !ANY && S.dg === '') S.sec = { of: dgOf, name: g => DOORS[g], attr: 'data-dg', val: g => g };
     else if (subOn() && S.la && S.lb !== '') { // фирмалар қатарында «Ҳәммеси»: дизим фирма бойынша бөлинеди (атын басса — сол фирма)
       const ord = lbOrder(new Set(S.view.map(bOf)));
       S.sec = { of: it => ord.indexOf(bOf(it)), name: i => lbName(ord[i]), attr: 'data-lb', val: i => ord[i] };
@@ -2469,7 +2475,8 @@
   }
 
   function printList() {
-    const f = [ALL && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && (S.la ? t('lb_all') : lbName(S.lb)), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
+    const w = wide();
+    const f = [ALL && !w && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), !w && DOOR && S.dg !== '' && DOORS[+S.dg], !w && subOn() && S.lb !== '' && (S.la ? t('lb_all') : lbName(S.lb)), !w && subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
       <table><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th>${S.facets.includes('cat') ? `<th>${t('f_cat')}</th>` : ''}<th>${t('f_qty')}</th>${SALE ? `<th>${t('pr_price')}</th>` : ''}<th>${t('pr_count')}</th></tr></thead>
@@ -2484,11 +2491,19 @@
   $('#btnSet').addEventListener('click', openSettings);
 
   let qT;
+  // излеў өзгерсе: есик/ламинат/басқа бетлеринде категория ҳәм фирма қатарлары жасырылады ямаса қайта шығады
+  function qRedraw() {
+    if (S.tab !== 'items' || !S.data) return;
+    if (DOOR && !ANY) { const y = scrollY; render(); scrollTo(0, Math.min(y, document.documentElement.scrollHeight)); return; }
+    updateBar(); S.view = filtered().sort(SORTS[S.sort]); renderKpis(S.view); renderList();
+  }
+  // бөлим / категория / фирма / өлшем таңланса — излеў тазаланады (сол таңлаў көринсин)
+  const qOff = () => { if (!S.q) return; S.q = ''; const q = $('#q'); if (q) q.value = ''; };
   document.addEventListener('input', e => {
     if (e.target.id === 'q') {
       S.q = e.target.value;
       clearTimeout(qT);
-      qT = setTimeout(() => { if (S.tab === 'items') { updateBar(); S.view = filtered().sort(SORTS[S.sort]); renderKpis(S.view); renderList(); } }, 120);
+      qT = setTimeout(qRedraw, 120);
     }
   });
   document.addEventListener('change', e => {
@@ -2498,7 +2513,7 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('#q') && !dlg.open) { e.preventDefault(); $('#q').focus(); }
-    if (e.key === 'Escape' && e.target.id === 'q' && S.q) { e.preventDefault(); e.target.value = ''; S.q = ''; renderItems(); }
+    if (e.key === 'Escape' && e.target.id === 'q' && S.q) { e.preventDefault(); e.target.value = ''; S.q = ''; qRedraw(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.row[role=button]')) { e.preventDefault(); e.target.click(); }
   });
 
@@ -2532,15 +2547,15 @@
     if (d.shareurl) { navigator.share({ title: document.title, url: d.shareurl }).catch(() => {}); return; }
     if (d.invshow) { showInvite(d.invshow); return; }
     if (d.invdel) { delInvite(d.invdel); return; }
-    if (d.sec) { setSec(d.sec); render(); scrollTo(0, 0); return; }
+    if (d.sec) { qOff(); setSec(d.sec); render(); scrollTo(0, 0); return; }
     if (d.wh !== undefined) { setWh(d.wh); render(); scrollTo(0, 0); return; }
-    if (d.dg !== undefined) { setDg(d.dg); render(); scrollTo(0, 0); return; }
-    if (d.lba !== undefined) { setLbAll(); render(); scrollTo(0, 0); return; }
-    if (d.lb !== undefined) { setLb(d.lb); render(); scrollTo(0, 0); return; }
-    if (d.ls !== undefined) { setLs(d.ls); render(); scrollTo(0, 0); return; }
+    if (d.dg !== undefined) { qOff(); setDg(d.dg); render(); scrollTo(0, 0); return; }
+    if (d.lba !== undefined) { qOff(); setLbAll(); render(); scrollTo(0, 0); return; }
+    if (d.lb !== undefined) { qOff(); setLb(d.lb); render(); scrollTo(0, 0); return; }
+    if (d.ls !== undefined) { qOff(); setLs(d.ls); render(); scrollTo(0, 0); return; }
     if (d.whgo !== undefined) { dlg.close(); setWh(d.whgo); S.tab = 'items'; render(); scrollTo(0, 0); return; }
     if (d.lang) { cfg.lang = d.lang; SS('lang', cfg.lang); render(); openSettings(); return; }
-    if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); renderItems(); return; }
+    if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); qRedraw(); return; }
     if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
       case 'pick': if (fileIn) fileIn.click(); break;

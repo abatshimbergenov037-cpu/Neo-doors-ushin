@@ -159,7 +159,7 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 
 Imkaniyatları:
 
-- Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri. Izlew qutısı hámme betlerde eń joqarıda turadı (`#qbar`): bólim, sklad, kategoriya hám firma túymelerinen, «Жүклеп алыў» kartochkasınan da joqarıda; tómenge aylandırǵanda ekrannıń joqarısında qaladı, filtrler qatarı onıń astında. «Kategoriyalar» bóliminde izlew kórinbeydi. Izlew sol waqıtta tańlanǵan bólim / sklad / kategoriya / firma ishinde izleydi
+- Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri. Izlew qutısı hámme betlerde eń joqarıda turadı (`#qbar`): bólim, sklad, kategoriya hám firma túymelerinen, «Жүклеп алыў» kartochkasınan da joqarıda; tómenge aylandırǵanda ekrannıń joqarısında qaladı, filtrler qatarı onıń astında. «Kategoriyalar» bóliminde izlew kórinbeydi. Izlew bettegi barlıq tovarlar ishinen izleydi: «Esikler», «Laminat», «Basqa tovarlar», «Dekor» betlerinde tańlanǵan kategoriya, firma hám ólshemge, «Barlıq tovarlar»da tańlanǵan bólimge qaramaydı (tańlanǵan sklad saqlanadı; betke tiyisli emes tovarlar shıqpaydı). Izlew jazılıp turǵanda bólim, kategoriya hám firma qatarları jasırınadı, nátiyjeler kategoriya boyınsha bólinedi («Barlıq tovarlar»da bólinbeydi); kategoriya atın bassa — sol kategoriya ashıladı hám izlew tazalanadı. Izlew tazalansa, burınǵı tańlaw qaytadı
 - Hálatı: bar / az qalǵan / joq (shegi sazlawlarda), tártiplew (atı, sanı, ózindik bahası, túsim)
 - Joqarıda jámi: pozitsiya, sanı, ózindik bahası (USD + UZS, dollar kursı menen bir valyutada), kútilgen túsim
 - «Kategoriyalar»: hár kategoriya / gruppa / brend boyınsha jámi
