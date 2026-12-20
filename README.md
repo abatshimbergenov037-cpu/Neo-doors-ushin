@@ -80,7 +80,9 @@ Bambuk (kómir-bambuk) paneller hám 3D reykalar dúkanı ushın programma. Tele
 - klej (1 dana neshe m² ge jetetuǵını sazlamada), montaj (1 m² baxası), jetkizip beriw, skidka, zapas %
 - hár qatardıń sanın qolda ózgertiwge boladı («есап бойынша N» qaytaradı)
 
-**Dizayn** — bólmeniń 3D kórinisi: diywaldı basıp, paneldi saylań; profil reńi (altın, kúmis, qara, aq), pol, diywal reńi, mebel (zal, jataq bólme, as úy, kabinet, koridor). «Дайын дизайнлар» — bir basıwda tayın dizayn: saylanǵan diywal akcent boladı (ortası mramor, shetleri reyka), basqa diywallar, profil hám pol oǵan say. Kórinisler: ishinen, joqarıdan, diywalǵa tuwrı. «Сүўрет» — klientke jiberiw ushın súwret.
+**Dizayn** — bólmeniń 3D kórinisi: diywaldı basıp, paneldi saylań; profil reńi (altın, kúmis, qara, aq), pol, diywal reńi, mebel (zal, jataq bólme, as úy, kabinet, koridor). «Дайын дизайнлар» — bir basıwda tayın dizayn: saylanǵan diywal akcent boladı (ortası mramor, shetleri reyka), basqa diywallar, profil hám pol oǵan say. Kórinisler: ishinen, joqarıdan, diywalǵa tuwrı.
+
+3D shın kórinedi: aynadan túsken kún nurı hám onıń sayası, potoloktaǵı spot shıraqlar diywaldı jarıqlandıradı, jumsaq sayalar, mramor hám aynada bólmeniń ózi shaǵılısadı, perde, ósimlik, plintus. «Сүўрет» — tez súwret. **«Реал фото»** — sol kórinis nurlardı esaplap (path tracing) sızıladı: jaqtılıq diywallardan qaytadı, nátiyje fotoǵa jaqın. Kompyuterde shama menen 15–40 sekund, telefonda kóbirek; «Болды» basılsa, sol waqıtqa shekemgi súwret alınadı, kameranı qozǵaltsa toqtaydı.
 
 **Smeta** — baxalar menen, basıp shıǵarıw (dizayn súwreti hám diywal sızılmaları menen birge), Telegram / WhatsApp arqalı jiberiw (klienttiń telefonı jazılsa, WhatsApp tuwrıdan-tuwrı soǵan ashıladı), kóshirip alıw. Esaplar brauzerde saqlanadı («Сақланғанлар»).
 
@@ -93,7 +95,8 @@ Bambuk (kómir-bambuk) paneller hám 3D reykalar dúkanı ushın programma. Tele
 - `bambuk/js/calc.js` — esap (paneller, kesiw, profiller, smeta)
 - `bambuk/js/room3d.js` — 3D bólme, `bambuk/js/tex.js` — panel hám pol súwretleri (canvas-ta sızıladı)
 - `bambuk/js/app.js` — interfeys, `bambuk/js/i18n.js` — tiller
-- `bambuk/vendor/three.min.js` — [three.js](https://threejs.org) r187 (MIT), OrbitControls, RoomEnvironment, RoundedBoxGeometry menen
+- `bambuk/vendor/three.min.js` — [three.js](https://threejs.org) r187 (MIT), OrbitControls, RoomEnvironment, RoundedBoxGeometry, GTAO hám postprocessing menen
+- `bambuk/vendor/pathtracer.min.js` — [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.24 hám three-mesh-bvh 0.9.18 (MIT), «Реал фото» ushın; tek sol túyme basılǵanda júklenedi
 - `tools/bambuk-test.mjs` — esaptı tekseriw: `node tools/bambuk-test.mjs`
 
 Lokal kóriw: `python3 -m http.server 8000`, keyin `http://localhost:8000/bambuk/`.

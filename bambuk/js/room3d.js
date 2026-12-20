@@ -1,8 +1,10 @@
 /* Bambuk panel — bólmeniń 3D kórinisi (three.js): diywallar, paneller, profiller, esik/ayna, pol, mebel.
    Bólmeniń ortası — (0, 0, 0). 1-diywal artta (z = -W/2), 2-diywal oń tárepte (x = +L/2),
-   3-diywal aldında (z = +W/2), 4-diywal shep tárepte (x = -L/2). Kamera sırtta bolsa, aldındaǵı diywal jasırınadı. */
+   3-diywal aldında (z = +W/2), 4-diywal shep tárepte (x = -L/2). Kamera sırtta bolsa, aldındaǵı diywal jasırınadı.
+   Shınlıq ushın: aynadan túsken kún nurı hám onıń sayası, potoloktaǵı spot shıraqlar, bólmeniń ózinen
+   alınǵan shaǵılısıw (cube camera → PMREM, eki ret — jaqtılıq diywallardan qaytadı), kompyuterde GTAO. */
 import * as THREE from '../vendor/three.min.js';
-import { productCanvas, texSize, fluteCanvas, fluteAO, floorCanvas, FLOORS } from './tex.js';
+import { productCanvas, texSize, fluteCanvas, fluteAO, floorCanvas, FLOORS, texCanvas, skyCanvas } from './tex.js';
 import { subtract, EPS } from './calc.js';
 
 export const PROFILE = {
@@ -13,6 +15,11 @@ export const PROFILE = {
 };
 
 const PT = 0.008, ST = 0.018; // panel / slat thickness in the scene
+
+// light strengths: downlight (candela), sun, light from above, window daylight (per m²), sky fill, bounced light
+export const LIGHT = { spot: 10, sun: 4.5, top: 0.4, fill: 5, hemi: 0.2, env: 0.9, exp: 1.05 };
+// "Real photo": samples (computer / phone), exposure (light bounces for real, so the room is brighter), denoiser
+export const PHOTO = { samples: 200, samplesLite: 100, exp: 0.8, sigma: 2.5, k: 2, t: 0.2 };
 
 // the free rectangles of [x0,x1]×[y0,y1] once the openings are taken out
 function rects(x0, x1, y0, y1, holes) {
@@ -50,75 +57,140 @@ class Quads {
   }
 }
 
-function gradientTex(top, bottom) {
-  const c = document.createElement('canvas'); c.width = 4; c.height = 128;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, top); gr.addColorStop(1, bottom);
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+// the same random numbers every time, so the plants do not change shape on each redraw
+function rnd(seed) {
+  let a = seed | 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function canvasTex(cv, rep = [1, 1], srgb = true) {
+  const t = new THREE.CanvasTexture(cv);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rep[0], rep[1]);
+  t.anisotropy = 8;
   return t;
+}
+
+// one slightly bent leaf, 13 cm long, growing along +y
+let LEAF = null;
+function leafGeo() {
+  if (LEAF) return LEAF;
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.quadraticCurveTo(0.042, 0.05, 0, 0.13); s.quadraticCurveTo(-0.042, 0.05, 0, 0);
+  const g = new THREE.ShapeGeometry(s, 5), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, -((p.getY(i) / 0.13) ** 2) * 0.03 + Math.abs(p.getX(i)) * 0.3);
+  g.computeVertexNormals();
+  return (LEAF = g);
 }
 
 export class Room3D {
   constructor(host, hooks = {}) {
     this.host = host; this.hooks = hooks;
-    const R = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // phones and tablets get a lighter picture: no GTAO, fewer lights, smaller maps
+    this.lite = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+    const R = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lite ? 1.75 : 2));
     R.outputColorSpace = THREE.SRGBColorSpace;
-    R.toneMapping = THREE.ACESFilmicToneMapping;
-    R.toneMappingExposure = 1.0;
+    R.toneMapping = THREE.NeutralToneMapping;
+    R.toneMappingExposure = 1;
     R.shadowMap.enabled = true;
     R.shadowMap.type = THREE.PCFShadowMap;
+    R.shadowMap.autoUpdate = false; // the lights never move with the camera: shadows are drawn once per change
     host.appendChild(R.domElement);
     const S = this.scene = new THREE.Scene();
-    S.background = new THREE.Color('#dedad3');
-    const pm = new THREE.PMREMGenerator(R);
-    S.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    S.background = new THREE.Color('#e8e5df');
+    this.pm = new THREE.PMREMGenerator(R);
+    this.envBase = this.pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    S.environment = this.envBase;
     S.environmentIntensity = 0.5;
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
-    this.hemi = new THREE.HemisphereLight('#ffffff', '#a89c8b', 1.1);
-    this.sun = new THREE.DirectionalLight('#fff4e6', 1.7);
-    this.sun.castShadow = true;
-    const small = Math.min(screen.width, screen.height) < 700;
-    this.sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.02;
-    this.lamp = new THREE.PointLight('#ffe3bf', 6, 0, 2);
-    S.add(this.hemi, this.sun, this.sun.target, this.lamp);
-    this.mats = new Map();
-    this.M = {
-      paint: new THREE.MeshStandardMaterial({ color: '#efebe4', roughness: 0.92 }),
-      ceil: new THREE.MeshStandardMaterial({ color: '#f7f6f3', roughness: 0.95 }),
-      light: new THREE.MeshBasicMaterial({ color: '#fffaf0' }),
-      door: new THREE.MeshStandardMaterial({ color: '#efe9df', roughness: 0.5 }),
-      frame: new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.45 }),
-      metal: new THREE.MeshStandardMaterial({ color: '#c9a45a', metalness: 1, roughness: 0.3 }),
-      glass: new THREE.MeshStandardMaterial({ color: '#cfe2ee', roughness: 0.05, transparent: true, opacity: 0.25 }),
-      sky: new THREE.MeshBasicMaterial({ map: gradientTex('#9fc6e6', '#f4f7f6') }),
-      sel: new THREE.MeshBasicMaterial({ color: '#ff6a2b' }),
-      fabric: new THREE.MeshStandardMaterial({ color: '#9b958c', roughness: 0.95 }),
-      fabric2: new THREE.MeshStandardMaterial({ color: '#c8a24c', roughness: 0.9 }),
-      linen: new THREE.MeshStandardMaterial({ color: '#f3f1ec', roughness: 0.9 }),
-      blanket: new THREE.MeshStandardMaterial({ color: '#6d7c88', roughness: 0.95 }),
-      rug: new THREE.MeshStandardMaterial({ color: '#d6cdbf', roughness: 1 }),
-      wood: new THREE.MeshStandardMaterial({ color: '#6b4a33', roughness: 0.55 }),
-      gloss: new THREE.MeshStandardMaterial({ color: '#f3f2ef', roughness: 0.18 }),
-      black: new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.2, metalness: 0.2 }),
-      pot: new THREE.MeshStandardMaterial({ color: '#e6e1d8', roughness: 0.7 }),
-      leaf: new THREE.MeshStandardMaterial({ color: '#5a7d4c', roughness: 0.8, flatShading: true }),
-      shade: new THREE.MeshStandardMaterial({ color: '#f6eddc', roughness: 0.8, emissive: '#ffd9a0', emissiveIntensity: 0.6 })
+
+    // lights. Hidden (cut away) walls sit on layer 1: the camera does not see them, the shadows still do.
+    const shadowed = (l, size, radius) => {
+      l.castShadow = true;
+      l.shadow.mapSize.set(size, size);
+      l.shadow.radius = radius;
+      l.shadow.camera.layers.enable(1);
+      return l;
     };
+    this.hemi = new THREE.HemisphereLight('#fffdf8', '#b9ab93', LIGHT.hemi);
+    this.sun = shadowed(new THREE.DirectionalLight('#fff0d8', 0), this.lite ? 1024 : 2048, 2);
+    this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.015;
+    this.top = shadowed(new THREE.DirectionalLight('#fff8ee', LIGHT.top), 512, 4);
+    this.top.shadow.bias = -0.001; this.top.shadow.normalBias = 0.03;
+    this.spots = new THREE.Group();
+    this.wfill = new THREE.Group();
+    S.add(this.hemi, this.sun, this.sun.target, this.top, this.top.target, this.spots, this.wfill);
+
+    const std = o => new THREE.MeshStandardMaterial(o);
+    const weave = canvasTex(texCanvas({ k: 'fabric', c: ['#ffffff', '#cfcfcf'], seed: 3 }, 0.3, 0.3, 256), [3, 3]);
+    const fabric = (color, sheen = 0.6) => new THREE.MeshPhysicalMaterial({ color, map: weave, roughness: 0.92, sheen, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') });
+    const wood = canvasTex(texCanvas({ k: 'wood', c: ['#7b5a3e', '#4a2f1e'], seed: 9 }, 0.7, 0.7, 512));
+    const marble = canvasTex(texCanvas({ k: 'marble', c: ['#efede9', '#9a9da2', '#c7c9cc'], seed: 17 }, 0.8, 0.8, 512));
+    this.M = {
+      paint: std({ color: '#efebe4', roughness: 0.9 }),
+      ceil: std({ color: '#f7f6f3', roughness: 0.95 }),
+      light: std({ color: '#000000', emissive: '#fff4e2', emissiveIntensity: 8 }),
+      trim: std({ color: '#f3f1ed', roughness: 0.45, metalness: 0.1 }),
+      door: std({ color: '#ece6dc', roughness: 0.42 }),
+      frame: std({ color: '#f2f0ec', roughness: 0.4 }),
+      metal: std({ color: '#c9a45a', metalness: 1, roughness: 0.3 }),
+      chrome: std({ color: '#d8dadc', metalness: 1, roughness: 0.15 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: '#e6eef2', roughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false }),
+      sky: std({ color: '#000000', emissive: '#ffffff', emissiveIntensity: 2.2, emissiveMap: canvasTex(skyCanvas()) }),
+      sel: new THREE.MeshBasicMaterial({ color: '#ff6a2b', toneMapped: false }),
+      fabric: fabric('#b3a999'),
+      fabric2: fabric('#c79f4a', 0.8),
+      linen: fabric('#f2efe9', 0.3),
+      blanket: fabric('#5f7080', 0.7),
+      curtain: new THREE.MeshPhysicalMaterial({ color: '#efe9df', map: weave, roughness: 1, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }),
+      rug: std({ color: '#ffffff', map: canvasTex(texCanvas({ k: 'fabric', c: ['#d8cfc1', '#b9ad9b'], seed: 21 }, 1, 1, 512), [2, 2]), roughness: 1 }),
+      wood: new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
+      stone: new THREE.MeshPhysicalMaterial({ map: marble, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
+      gloss: new THREE.MeshPhysicalMaterial({ color: '#f3f2ef', roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.08 }),
+      black: std({ color: '#141416', roughness: 0.35, metalness: 0.3 }),
+      screen: new THREE.MeshPhysicalMaterial({ color: '#050607', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02 }),
+      ceramic: new THREE.MeshPhysicalMaterial({ color: '#e9e4da', roughness: 0.35, clearcoat: 0.6 }),
+      ceramic2: new THREE.MeshPhysicalMaterial({ color: '#2f3a33', roughness: 0.3, clearcoat: 0.6 }),
+      soil: std({ color: '#3b2c22', roughness: 1 }),
+      stem: std({ color: '#5d4630', roughness: 0.9 }),
+      leaf: std({ color: '#4f7340', roughness: 0.55, side: THREE.DoubleSide }),
+      leaf2: std({ color: '#38562d', roughness: 0.6, side: THREE.DoubleSide }),
+      book: [std({ color: '#c8b89a', roughness: 0.8 }), std({ color: '#3d4a56', roughness: 0.8 }), std({ color: '#9a5a3c', roughness: 0.8 })],
+      shade: new THREE.MeshPhysicalMaterial({ color: '#f6eddc', roughness: 0.85, emissive: '#ffd49a', emissiveIntensity: 0.8, side: THREE.DoubleSide, sheen: 0.3 })
+    };
+    this.mats = new Map();
     this.unit = new THREE.BoxGeometry(1, 1, 1);
     this.group = null;
     this.walls = [];
     this.pick = [];
-    this.sel = -1;
+    this.skies = [];
+
+    // ambient occlusion: dark corners, contact shadows under furniture and along the profiles (computers only)
+    if (!this.lite) {
+      try {
+        const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+        const fx = new THREE.EffectComposer(R, rt);
+        fx.addPass(new THREE.RenderPass(S, this.cam));
+        const ao = new THREE.GTAOPass(S, this.cam, 1, 1);
+        ao.output = THREE.GTAOPass.OUTPUT.Default;
+        ao.blendIntensity = 0.9;
+        ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 1.5, distanceFallOff: 1, scale: 1.1, samples: 16 });
+        ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 8, rings: 2, samples: 16 });
+        fx.addPass(ao);
+        fx.addPass(new THREE.OutputPass());
+        this.fx = fx;
+      } catch (e) { this.fx = null; }
+    }
+
     const C = this.ctl = new THREE.OrbitControls(this.cam, R.domElement);
     C.enableDamping = false;
     C.rotateSpeed = 0.6;
     C.zoomSpeed = 0.8;
     C.maxPolarAngle = Math.PI * 0.62;
     C.addEventListener('change', () => this.draw());
+    C.addEventListener('start', () => { if (this.stopPhoto) this.stopPhoto(false); });
     // a tap (not a drag) on a wall selects it
     let down = null;
     R.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -128,7 +200,7 @@ export class Room3D {
       const r = R.domElement.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.cam);
-      const hit = ray.intersectObjects(this.pick, false).find(h => h.object.parent && h.object.parent.visible);
+      const hit = ray.intersectObjects(this.pick, false)[0]; // hidden walls are on layer 1, the ray does not see them
       if (hit && this.hooks.onPick) this.hooks.onPick(hit.object.userData.wi, hit.object.userData.zi, hit.object.parent.worldToLocal(hit.point.clone()).x);
     });
     this.ro = new ResizeObserver(() => this.resize());
@@ -137,9 +209,11 @@ export class Room3D {
   }
 
   resize() {
+    if (this.stopPhoto) this.stopPhoto(false);
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
     this.r.setSize(w, h);
+    if (this.fx) { this.fx.setPixelRatio(this.r.getPixelRatio()); this.fx.setSize(w, h); }
     this.cam.aspect = w / h;
     this.cam.fov = w / h < 1 ? 72 : 58;
     this.cam.updateProjectionMatrix();
@@ -151,14 +225,25 @@ export class Room3D {
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });
   }
 
+  // which walls the camera sees (null — all of them, for the reflections)
+  cut(vis) {
+    const k = vis ? vis.join() : 'all';
+    if (k === this.cutKey) return;
+    this.cutKey = k;
+    const set = (o, on) => o.traverse(x => x.layers.set(on ? 0 : 1));
+    this.walls.forEach((w, i) => set(w, !vis || vis[i]));
+    if (this.ceil) set(this.ceil, !vis || vis[4]);
+    // the view behind the windows is only for looking out from inside
+    this.skies.forEach(s => { s.visible = !vis || vis[4]; });
+  }
+
   render() {
-    if (!this.dims) return;
+    if (!this.dims || this.photoing) return;
     const c = this.cam.position, { L, W, H } = this.dims;
     if (c.y < 0.15) { c.y = 0.15; }
-    const vis = [c.z > -W / 2, c.x < L / 2, c.z < W / 2, c.x > -L / 2];
-    this.walls.forEach((w, i) => { w.visible = vis[i]; });
-    this.ceil.visible = c.y < H - 0.02;
-    this.r.render(this.scene, this.cam);
+    const vis = [c.z > -W / 2, c.x < L / 2, c.z < W / 2, c.x > -L / 2, c.y < H - 0.02];
+    this.cut(vis);
+    if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
     if (this.hooks.onLabels) {
       const r = this.r.domElement, v = new THREE.Vector3();
       this.hooks.onLabels(this.walls.map((w, i) => {
@@ -168,29 +253,58 @@ export class Room3D {
     }
   }
 
+  /* reflections and bounced light: the room photographs itself from its middle, twice —
+     the second time already lit by the first, so light comes back from the walls */
+  bake() {
+    clearTimeout(this.bakeT); this.bakeT = 0;
+    if (!this.group) return;
+    const R = this.r, S = this.scene;
+    if (!this.cube) {
+      this.cubeRT = new THREE.WebGLCubeRenderTarget(this.lite ? 128 : 256, { type: THREE.HalfFloatType });
+      this.cube = new THREE.CubeCamera(0.03, 80, this.cubeRT);
+      this.envRT = [null, null];
+    }
+    this.cut(null);
+    const sel = [];
+    this.group.traverse(o => { if (o.userData.sel && o.visible) { o.visible = false; sel.push(o); } });
+    this.cube.position.set(0, Math.min(1.4, this.dims.H * 0.5), 0);
+    this.cube.updateMatrixWorld();
+    R.shadowMap.needsUpdate = true;
+    S.environment = this.envBase; // first pass: almost only the direct light
+    S.environmentIntensity = 0.15;
+    for (let i = 0; i < 2; i++) {
+      this.cube.update(R, S);
+      this.envRT[i] = this.pm.fromCubemap(this.cubeRT.texture, this.envRT[i]);
+      S.environment = this.envRT[i].texture;
+      S.environmentIntensity = LIGHT.env;
+    }
+    sel.forEach(o => { o.visible = true; });
+    this.cutKey = null;
+    this.draw();
+  }
+
   // material of a product, cached by everything that changes its look
   mat(p) {
     const k = JSON.stringify([p.id, p.tex, p.img ? p.img.length : 0, p.w, p.l, p.type]);
     if (this.mats.has(k)) return this.mats.get(k);
-    const t = p.tex || {}, gloss = t.gloss ?? (t.k === 'marble' || t.k === 'onyx' ? 0.85 : t.k === 'wood' ? 0.35 : 0.3);
-    const m = new THREE.MeshStandardMaterial({ roughness: 1 - gloss * 0.88, metalness: 0 });
+    const t = p.tex || {}, stone = t.k === 'marble' || t.k === 'onyx';
+    const gloss = t.gloss ?? (stone ? 0.85 : t.k === 'wood' ? 0.35 : t.k === 'fabric' ? 0.05 : 0.3);
+    const m = new THREE.MeshPhysicalMaterial({ roughness: Math.min(0.95, 1 - gloss * 0.9), metalness: 0 });
+    if (stone || gloss > 0.6) { m.clearcoat = 1; m.clearcoatRoughness = 0.05; m.roughness = Math.max(m.roughness, 0.28); }
+    else if (t.k === 'wood') { m.clearcoat = 0.25; m.clearcoatRoughness = 0.3; }
+    if (t.k === 'fabric') { m.sheen = 0.6; m.sheenRoughness = 0.6; m.sheenColor.set('#ffffff'); }
     const [tw, th] = texSize(p);
     if (t.k === 'mirror' && !p.img) {
       m.color.set(t.c && t.c[0] || '#dfe6ea');
-      m.metalness = 1; m.roughness = 0.06;
+      m.metalness = 1; m.roughness = 0.02; m.clearcoat = 0;
     } else {
       const cv = productCanvas(p, 'full', () => { tx.needsUpdate = true; this.draw(); });
-      const tx = new THREE.CanvasTexture(cv);
-      tx.colorSpace = THREE.SRGBColorSpace;
-      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-      tx.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy());
-      tx.repeat.set(1 / tw, 1 / th);
+      const tx = canvasTex(cv, [1 / tw, 1 / th]);
       m.map = tx;
     }
     if (p.type === 'slat') {
       const fl = p.flutes || 3;
-      const nm = new THREE.CanvasTexture(fluteCanvas(fl)), ao = new THREE.CanvasTexture(fluteAO(fl));
-      for (const x of [nm, ao]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(1 / tw, 1); }
+      const nm = canvasTex(fluteCanvas(fl), [1 / tw, 1], false), ao = canvasTex(fluteAO(fl), [1 / tw, 1], false);
       m.normalMap = nm; m.normalScale.set(1.4, 1.4);
       m.aoMap = ao; m.aoMapIntensity = 1;
     }
@@ -208,18 +322,34 @@ export class Room3D {
     const k = 'floor' + id + (this.dims ? this.dims.L + 'x' + this.dims.W : '');
     if (this.mats.has(k)) return this.mats.get(k);
     const F = FLOORS[id] || FLOORS['lam-oak'];
-    const tx = new THREE.CanvasTexture(floorCanvas(id));
-    tx.colorSpace = THREE.SRGBColorSpace;
-    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-    tx.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy());
-    tx.repeat.set(this.dims.L / F.size[0], this.dims.W / F.size[1]);
-    const m = new THREE.MeshStandardMaterial({ map: tx, roughness: id.startsWith('tile') ? 0.25 : id === 'carpet' ? 1 : 0.5 });
+    const cv = floorCanvas(id), rep = [this.dims.L / F.size[0], this.dims.W / F.size[1]];
+    const tile = id.startsWith('tile'), carpet = id === 'carpet';
+    // the picture is also the relief: dark seams between planks and tiles become grooves
+    const tx = canvasTex(cv, rep);
+    const m = new THREE.MeshPhysicalMaterial({
+      map: tx, bumpMap: tx, bumpScale: carpet ? 1.5 : tile ? 0.6 : 0.9,
+      roughness: tile ? 0.2 : carpet ? 1 : 0.42, clearcoat: tile ? 0.6 : carpet ? 0 : 0.15, clearcoatRoughness: 0.12
+    });
     this.mats.set(k, m);
     return m;
   }
 
+  // downlights: a ring half a metre from the walls, so they also wash the panels with light
+  spotsAt(L, W) {
+    const max = this.lite ? 6 : 10, inset = Math.min(0.55, L / 4, W / 4), ax = L - inset * 2, az = W - inset * 2;
+    let step = 1.3, pts;
+    for (;;) {
+      pts = [];
+      const nx = Math.max(1, Math.round(ax / step)), nz = Math.max(1, Math.round(az / step));
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (i === 0 || j === 0 || i === nx || j === nz) pts.push([-ax / 2 + ax * i / nx, -az / 2 + az * j / nz]);
+      if (pts.length <= max || step > 5) return pts;
+      step *= 1.2;
+    }
+  }
+
   /* rebuild the room: room — the stored room, lay — its layout from calc.js */
   update(room, lay, opt = {}) {
+    if (this.stopPhoto) this.stopPhoto(false);
     const first = !this.dims;
     const L = Math.max(0.5, lay.L || 0.5), W = Math.max(0.5, lay.W || 0.5), H = Math.max(1, lay.H || 1);
     const same = this.dims && this.dims.L === L && this.dims.W === W && this.dims.H === H && this.dims.type === room.type;
@@ -230,23 +360,28 @@ export class Room3D {
     }
     const g = this.group = new THREE.Group();
     this.scene.add(g);
-    this.pick = [];
+    this.pick = []; this.wins = []; this.skies = [];
     this.M.paint.color.set(room.paint || '#efebe4');
 
-    // floor and ceiling
+    // floor
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), this.floorMat(room.floor || 'lam-oak'));
     fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true;
     g.add(fl);
-    const ce = this.ceil = new THREE.Mesh(new THREE.PlaneGeometry(L, W), this.M.ceil);
+    // ceiling with its downlights
+    const spots = this.spotsAt(L, W);
+    const cg = this.ceil = new THREE.Group();
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(L, W), this.M.ceil);
     ce.rotation.x = Math.PI / 2; ce.position.y = H;
-    const nx = Math.max(1, Math.round(L / 1.6)), nz = Math.max(1, Math.round(W / 1.6)), dl = new THREE.CircleGeometry(0.045, 20);
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const d = new THREE.Mesh(dl, this.M.light);
-      d.rotation.x = Math.PI / 2;
-      d.position.set(-L / 2 + (i + 0.5) * L / nx, H - 0.003, -W / 2 + (j + 0.5) * W / nz);
-      g.add(d);
+    ce.castShadow = true; // the sun comes in only through the windows
+    cg.add(ce);
+    const disc = new THREE.CircleGeometry(0.035, 24), ring = new THREE.RingGeometry(0.035, 0.05, 24);
+    for (const [x, z] of spots) {
+      const d = new THREE.Mesh(disc, this.M.light), r = new THREE.Mesh(ring, this.M.chrome);
+      d.rotation.x = r.rotation.x = Math.PI / 2;
+      d.position.set(x, H - 0.003, z); r.position.set(x, H - 0.002, z);
+      cg.add(d, r);
     }
-    g.add(ce);
+    g.add(cg);
 
     // walls
     const place = [
@@ -263,18 +398,59 @@ export class Room3D {
     });
 
     g.add(this.furniture(room.type, L, W, H));
+    g.updateMatrixWorld(true);
+    this.lights(L, W, H, spots);
 
-    // lights follow the room
-    this.sun.position.set(L * 0.35, H * 2.4, W * 0.9);
-    this.sun.target.position.set(0, 0, -W * 0.1);
-    const sc = this.sun.shadow.camera, ext = Math.max(L, W) * 0.85;
-    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 0.5; sc.far = H * 4 + Math.max(L, W) * 2;
-    sc.updateProjectionMatrix();
-    this.lamp.position.set(0, H - 0.35, 0);
-    this.lamp.intensity = 2.2 * Math.max(L * W, 6) / 6;
-
+    this.cutKey = null;
     if (first || !same) this.view(this.lastView || 'in', null, true);
+    this.r.shadowMap.needsUpdate = true;
+    clearTimeout(this.bakeT);
+    if (first) this.bake(); else this.bakeT = setTimeout(() => this.bake(), 180);
     this.draw();
+  }
+
+  lights(L, W, H, spots) {
+    // downlights: warm, soft-edged cones
+    this.spots.clear();
+    const cd = LIGHT.spot;
+    this.r.toneMappingExposure = LIGHT.exp;
+    this.hemi.intensity = LIGHT.hemi;
+    this.top.intensity = LIGHT.top;
+    for (const [x, z] of spots) {
+      const s = new THREE.SpotLight('#ffe7c8', cd, 0, 0.9, 0.9, 2);
+      s.position.set(x, H - 0.03, z);
+      s.target.position.set(x, 0, z);
+      this.spots.add(s, s.target);
+    }
+    // daylight: a soft cone in from every window, and the sun through the biggest one
+    this.wfill.clear();
+    const wins = this.wins.sort((a, b) => b.area - a.area).slice(0, 3);
+    const up = new THREE.Vector3(0, 1, 0);
+    wins.forEach(({ wg, o, area }, i) => {
+      const c = wg.localToWorld(new THREE.Vector3((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, 0));
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(wg.matrixWorld);
+      const s = new THREE.SpotLight('#eaf1ff', LIGHT.fill * area, 0, 1.2, 1, 2);
+      s.position.copy(c).addScaledVector(n, 0.05);
+      s.target.position.copy(c).addScaledVector(n, 2.5).addScaledVector(up, -1.3);
+      this.wfill.add(s, s.target);
+      if (i) return;
+      const t = new THREE.Vector3(1, 0, 0).transformDirection(wg.matrixWorld), el = 0.6, az = 0.45;
+      const dir = n.clone().multiplyScalar(Math.cos(el) * Math.cos(az)).addScaledVector(t, Math.cos(el) * Math.sin(az)).addScaledVector(up, -Math.sin(el)).normalize();
+      this.sun.target.position.set(0, H * 0.3, 0);
+      this.sun.position.copy(this.sun.target.position).addScaledVector(dir, -14);
+    });
+    this.sun.intensity = wins.length ? LIGHT.sun : 0;
+    this.sun.castShadow = wins.length > 0;
+    const sc = this.sun.shadow.camera, e = Math.hypot(L, W, H) / 2 + 0.3;
+    sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 14 - e - 1; sc.far = 14 + e + 1;
+    sc.updateProjectionMatrix();
+    // straight from above, weak: soft shadows under the furniture, as from the ceiling lights.
+    // Its shadow starts just under the ceiling, so the ceiling itself does not block it.
+    this.top.position.set(0.3, H + 6, 0.2);
+    this.top.target.position.set(0, 0, 0);
+    const tc = this.top.shadow.camera, f = Math.max(L, W) / 2 + 0.3;
+    tc.left = -f; tc.right = f; tc.top = f; tc.bottom = -f; tc.near = 6.08; tc.far = H + 7;
+    tc.updateProjectionMatrix();
   }
 
   buildWall(wg, w, wi, room, opt) {
@@ -290,51 +466,65 @@ export class Room3D {
       if (o.y0 > EPS) q.quad([[o.x0, o.y0, -D], [o.x0, o.y0, 0], [o.x1, o.y0, 0], [o.x1, o.y0, -D]], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     const paint = new THREE.Mesh(q.geo(), this.M.paint);
-    paint.receiveShadow = true;
+    paint.receiveShadow = paint.castShadow = true;
     paint.userData = { wi, zi: -1 };
     wg.add(paint);
     this.pick.push(paint);
 
     // panel zones
+    let tmax = 0;
     zones.forEach(z => {
       if (!z.prod || hc <= EPS) return;
       const zq = new Quads(), t = z.prod.type === 'slat' ? ST : PT;
+      tmax = Math.max(tmax, t);
       const holes = opens.map(o => ({ ...o, x0: Math.max(o.x0, z.x0), x1: Math.min(o.x1, z.x1) })).filter(o => o.x1 - o.x0 > EPS);
       for (const [a, b, s, e] of rects(z.x0, z.x1, 0, hc, holes)) zq.front(a, b, s, e, t, (x, y) => [x - z.x0, y]);
       // the panel's own edge along its top, when it stops below the ceiling
       if (hc < H - EPS) zq.quad([[z.x0, hc, t], [z.x1, hc, t], [z.x1, hc, 0], [z.x0, hc, 0]], [0, 1, 0], [[0, 0], [1, 0], [1, 0.01], [0, 0.01]]);
       const m = new THREE.Mesh(zq.geo(), this.mat(z.prod));
-      m.receiveShadow = true;
+      m.receiveShadow = m.castShadow = true;
       m.userData = { wi, zi: z.i };
       wg.add(m);
       this.pick.push(m);
     });
 
-    // profiles
+    // profiles: thin boxes merged into one mesh
     const lines = w.prof;
     if (lines.length) {
-      const im = new THREE.InstancedMesh(this.unit, this.profMat(opt.prof || 'gold'), lines.length);
-      const o = new THREE.Object3D();
       const zt = zones.some(z => z.prod && z.prod.type === 'slat') ? ST : PT;
-      lines.forEach((l, i) => {
+      const geos = lines.map(l => {
         const len = Math.hypot(l.x1 - l.x0, l.y1 - l.y0), vert = Math.abs(l.x1 - l.x0) < 1e-6;
-        if (l.corner) { o.position.set(l.x0 - 0.007, (l.y0 + l.y1) / 2, zt + 0.004); o.scale.set(0.016, len, 0.016); }
-        else if (vert) { o.position.set(l.x0, (l.y0 + l.y1) / 2, zt + 0.004); o.scale.set(0.011, len, 0.01); }
-        else { o.position.set((l.x0 + l.x1) / 2, l.y0, zt + 0.004); o.scale.set(len, 0.011, 0.01); }
-        o.updateMatrix();
-        im.setMatrixAt(i, o.matrix);
+        let b;
+        if (l.corner) b = new THREE.BoxGeometry(0.016, len, 0.016).translate(l.x0 - 0.007, (l.y0 + l.y1) / 2, zt + 0.004);
+        else if (vert) b = new THREE.BoxGeometry(0.011, len, 0.01).translate(l.x0, (l.y0 + l.y1) / 2, zt + 0.004);
+        else b = new THREE.BoxGeometry(len, 0.011, 0.01).translate((l.x0 + l.x1) / 2, l.y0, zt + 0.004);
+        return b;
       });
-      im.instanceMatrix.needsUpdate = true;
-      im.userData.keepGeo = true;
-      wg.add(im);
+      const pm = new THREE.Mesh(THREE.mergeGeometries(geos), this.profMat(opt.prof || 'gold'));
+      geos.forEach(x => x.dispose());
+      pm.castShadow = pm.receiveShadow = true;
+      wg.add(pm);
     }
 
+    // skirting board, in front of the panels, broken by the doors
+    const doors = opens.filter(o => o.y0 < EPS).map(o => [o.x0 - 0.07, o.x1 + 0.07]).sort((a, b) => a[0] - b[0]);
+    let x = 0;
+    const board = (a, b) => {
+      if (b - a < 0.03) return;
+      const m = new THREE.Mesh(this.unit, this.M.trim);
+      m.scale.set(b - a, 0.07, 0.014); m.position.set((a + b) / 2, 0.035, tmax + 0.007);
+      m.castShadow = m.receiveShadow = true; m.userData.keepGeo = true;
+      wg.add(m);
+    };
+    for (const [a, b] of doors) { board(x, Math.max(x, a)); x = Math.max(x, b); }
+    board(x, width);
+
     // doors and windows
-    for (const op of opens) this.opening(wg, op, hc, zones);
+    for (const op of opens) this.opening(wg, op, width, H);
 
     // selection frame
     if (opt.sel === wi) {
-      const f = 0.025, z = 0.05;
+      const f = 0.018, z = 0.05;
       for (const [x, y, sx, sy] of [[width / 2, f / 2, width, f], [width / 2, H - f / 2, width, f], [f / 2, H / 2, f, H], [width - f / 2, H / 2, f, H]]) {
         const b = new THREE.Mesh(this.unit, this.M.sel);
         b.position.set(x, y, z); b.scale.set(sx, sy, 0.01);
@@ -344,7 +534,7 @@ export class Room3D {
     }
   }
 
-  opening(wg, o, hc, zones) {
+  opening(wg, o, width, H) {
     const w = o.x1 - o.x0, h = o.y1 - o.y0, cx = (o.x0 + o.x1) / 2;
     const box = (sx, sy, sz, x, y, z, m) => { const b = new THREE.Mesh(this.unit, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.userData.keepGeo = true; b.castShadow = true; b.receiveShadow = true; wg.add(b); return b; };
     const t = PT + 0.008, cw = 0.07;
@@ -353,12 +543,22 @@ export class Room3D {
       box(cw, h + cw, 0.016, o.x1 + cw / 2, (h + cw) / 2, t, this.M.frame);
       box(w + cw * 2, cw, 0.016, cx, h + cw / 2, t, this.M.frame);
       box(w - 0.02, h - 0.01, 0.04, cx, h / 2, -0.05, this.M.door);
-      box(0.02, 0.16, 0.03, o.x1 - 0.09, 1.0, -0.02, this.M.metal);
+      // two shallow panels on the leaf
+      const pw = w - 0.22;
+      if (pw > 0.2 && h > 1.4) {
+        box(pw, h * 0.36, 0.006, cx, h * 0.27, -0.028, this.M.door);
+        box(pw, h * 0.36, 0.006, cx, h * 0.71, -0.028, this.M.door);
+      }
+      box(0.05, 0.05, 0.012, o.x1 - 0.08, 1.0, -0.024, this.M.chrome);
+      box(0.14, 0.018, 0.018, o.x1 - 0.13, 1.0, -0.005, this.M.chrome);
     } else {
+      this.wins.push({ wg, o, area: w * h });
       const d = -0.07;
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.6, h + 1.6), this.M.sky);
-      s.position.set(cx, o.y0 + h / 2, -0.6);
+      // the view outside: far enough out that it moves a little as you walk past
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(w + 4, h + 2.6), this.M.sky);
+      s.position.set(cx, o.y0 + h / 2, -2);
       wg.add(s);
+      this.skies.push(s);
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.M.glass);
       gl.position.set(cx, o.y0 + h / 2, d);
       wg.add(gl);
@@ -369,58 +569,127 @@ export class Room3D {
       box(f, h, 0.07, o.x1 - f / 2, o.y0 + h / 2, d, this.M.frame);
       if (w > 0.9) box(f, h, 0.07, cx, o.y0 + h / 2, d, this.M.frame);
       box(w + 0.12, 0.03, 0.22, cx, o.y0 - 0.015, -0.03, this.M.frame);
+      // curtains on a rod, pushed to the sides
+      const cwid = Math.min(0.7, 0.3 + w * 0.18), top = Math.min(H - 0.04, o.y1 + 0.2);
+      const left = Math.max(0.03 + cwid / 2, o.x0 - cwid * 0.3), right = Math.min(width - 0.03 - cwid / 2, o.x1 + cwid * 0.3);
+      if (top > 1 && right - left > cwid * 0.8) {
+        for (const x of [left, right]) this.curtain(wg, x, cwid, top);
+        const rl = right - left + cwid + 0.16, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, rl, 12), this.M.black);
+        rod.rotation.z = Math.PI / 2; rod.position.set((left + right) / 2, top + 0.02, 0.17);
+        wg.add(rod);
+      }
     }
   }
 
-  /* simple furniture, so the client sees the scale of the room */
+  curtain(wg, x, w, top) {
+    const folds = Math.max(3, Math.round(w / 0.1)), h = top - 0.015;
+    const geo = new THREE.PlaneGeometry(w, h, folds * 8, 1), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / w + 0.5) * folds * Math.PI * 2) * 0.028);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, this.M.curtain);
+    m.position.set(x, 0.015 + h / 2, 0.17);
+    m.castShadow = m.receiveShadow = true;
+    wg.add(m);
+  }
+
+  // a potted plant: a few stems and a crown of single leaves
+  plant(g, x, z, s = 1, seed = 1) {
+    const M = this.M, r = rnd(seed);
+    const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const pot = new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.15, 0.02], [0.18, 0.4], [0.19, 0.42], [0.17, 0.42], [0.16, 0.38], [0, 0.38]].map(([a, b]) => new THREE.Vector2(a * s, b * s)), 40);
+    add(pot, seed % 2 ? M.ceramic : M.ceramic2, x, 0, z);
+    add(new THREE.CircleGeometry(0.165 * s, 32).rotateX(-Math.PI / 2), M.soil, x, 0.385 * s, z);
+    const crown = new THREE.Vector3(x, 1.12 * s, z), leaves = [[], []], Y = new THREE.Vector3(0, 1, 0);
+    const base = leafGeo(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+    for (let i = 0; i < 3; i++) {
+      const tip = crown.clone().add(new THREE.Vector3((r() - 0.5) * 0.3 * s, (r() - 0.3) * 0.2 * s, (r() - 0.5) * 0.3 * s));
+      const from = new THREE.Vector3(x + (r() - 0.5) * 0.06, 0.38 * s, z + (r() - 0.5) * 0.06), len = from.distanceTo(tip);
+      const st = add(new THREE.CylinderGeometry(0.008 * s, 0.014 * s, len, 6), M.stem, (from.x + tip.x) / 2, (from.y + tip.y) / 2, (from.z + tip.z) / 2);
+      st.quaternion.setFromUnitVectors(Y, tip.clone().sub(from).normalize());
+    }
+    for (let i = 0; i < 150; i++) {
+      const u = r() * 2 - 1, a = r() * Math.PI * 2, rr = Math.cbrt(0.25 + r() * 0.75);
+      const dir = new THREE.Vector3(Math.sqrt(1 - u * u) * Math.cos(a), u, Math.sqrt(1 - u * u) * Math.sin(a));
+      const pos = crown.clone().add(new THREE.Vector3(dir.x * 0.32 * s * rr, dir.y * 0.42 * s * rr, dir.z * 0.32 * s * rr));
+      const out = dir.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize();
+      q.setFromUnitVectors(Y, out);
+      q2.setFromAxisAngle(out, r() * Math.PI * 2);
+      q.premultiply(q2);
+      const k = s * (0.8 + r() * 0.5);
+      m4.compose(pos, q, new THREE.Vector3(k, k, k));
+      leaves[i % 2].push(base.clone().applyMatrix4(m4));
+    }
+    leaves.forEach((list, i) => {
+      const o = new THREE.Mesh(THREE.mergeGeometries(list), i ? M.leaf2 : M.leaf);
+      list.forEach(x => x.dispose());
+      o.castShadow = o.receiveShadow = true;
+      g.add(o);
+    });
+  }
+
+  /* furniture, so the client sees the scale of the room */
   furniture(type, L, W, H) {
     const g = new THREE.Group(), M = this.M;
     const rb = (w, h, d, r = 0.03) => new THREE.RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
     const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     const cyl = (r1, r2, h, n = 32) => new THREE.CylinderGeometry(r1, r2, h, n);
+    const legs = (w, d, h, x, z, m = M.black, r = 0.016) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(cyl(r, r * 0.7, h, 12), m, x + a * w / 2, h / 2, z + b * d / 2); };
     const back = -W / 2 + 0.03, front = W / 2 - 0.03;
-    const plant = (x, z, s = 1) => {
-      add(cyl(0.17 * s, 0.13 * s, 0.42 * s), M.pot, x, 0.21 * s, z);
-      [[0, 0.75, 0, 0.26], [0.12, 0.95, 0.05, 0.2], [-0.1, 1.05, -0.04, 0.2], [0.03, 1.22, 0.02, 0.16], [-0.12, 0.8, 0.1, 0.18]].forEach(([dx, y, dz, r]) => add(new THREE.IcosahedronGeometry(r * s, 1), M.leaf, x + dx * s, y * s, z + dz * s));
-    };
+    const vase = (x, y, z, s = 1) => add(new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.075, 0.06], [0.07, 0.16], [0.035, 0.24], [0.04, 0.27], [0.034, 0.27], [0, 0.25]].map(([a, b]) => new THREE.Vector2(a * s, b * s)), 32), M.ceramic, x, y, z);
+    const books = (x, y, z) => [0.03, 0.025, 0.035].reduce((h0, t, i) => { add(rb(0.24 - i * 0.02, t, 0.17 - i * 0.01, 0.003), M.book[i], x, h0 + t / 2, z, (i - 1) * 0.12); return h0 + t; }, y);
     if (type === 'zal') {
       const cw = Math.min(2.0, L * 0.55);
       add(rb(cw, 0.34, 0.4, 0.012), M.gloss, 0, 0.42, back + 0.22);
-      add(rb(Math.min(1.45, L * 0.45), Math.min(0.82, L * 0.26), 0.035, 0.008), M.black, 0, Math.min(1.36, H * 0.5), back + 0.035);
+      if (cw > 1.1) { vase(-cw / 2 + 0.18, 0.59, back + 0.24); books(cw / 2 - 0.26, 0.59, back + 0.24); }
+      const tw = Math.min(1.45, L * 0.45), th = Math.min(0.82, L * 0.26), ty = Math.min(1.36, H * 0.5);
+      add(rb(tw, th, 0.03, 0.006), M.black, 0, ty, back + 0.03);
+      add(new THREE.PlaneGeometry(tw - 0.02, th - 0.02), M.screen, 0, ty, back + 0.0455);
       if (W >= 2.8) {
         const sw = Math.min(2.4, L - 1.0), z = front - 0.48;
-        add(rb(sw, 0.36, 0.95, 0.05), M.fabric, 0, 0.26, z);
+        add(rb(sw, 0.3, 0.95, 0.05), M.fabric, 0, 0.27, z);
+        legs(sw - 0.16, 0.8, 0.12, 0, z);
         const n = sw > 2 ? 3 : 2, cw2 = (sw - 0.4) / n;
-        for (let i = 0; i < n; i++) add(rb(cw2 - 0.02, 0.14, 0.72, 0.05), M.fabric, -sw / 2 + 0.2 + cw2 * (i + 0.5), 0.51, z - 0.1);
-        add(rb(sw - 0.4, 0.44, 0.22, 0.07), M.fabric, 0, 0.68, z + 0.35);
-        add(rb(0.2, 0.62, 0.95, 0.06), M.fabric, -sw / 2 + 0.1, 0.36, z);
-        add(rb(0.2, 0.62, 0.95, 0.06), M.fabric, sw / 2 - 0.1, 0.36, z);
-        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, -sw / 2 + 0.45, 0.72, z + 0.18, 0.15);
-        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, sw / 2 - 0.45, 0.72, z + 0.18, -0.15);
+        for (let i = 0; i < n; i++) add(rb(cw2 - 0.02, 0.14, 0.72, 0.06), M.fabric, -sw / 2 + 0.2 + cw2 * (i + 0.5), 0.49, z - 0.1);
+        add(rb(sw - 0.4, 0.44, 0.22, 0.08), M.fabric, 0, 0.66, z + 0.35);
+        add(rb(0.2, 0.58, 0.95, 0.07), M.fabric, -sw / 2 + 0.1, 0.41, z);
+        add(rb(0.2, 0.58, 0.95, 0.07), M.fabric, sw / 2 - 0.1, 0.41, z);
+        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, -sw / 2 + 0.45, 0.7, z + 0.18, 0.15);
+        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, sw / 2 - 0.45, 0.7, z + 0.18, -0.15);
         const rz = (back + 0.45 + z - 0.5) / 2;
-        add(new THREE.BoxGeometry(Math.min(2.8, L - 1.0), 0.012, Math.max(1, Math.min(2.0, z - 0.5 - back - 0.6))), M.rug, 0, 0.006, rz);
+        add(rb(Math.min(2.8, L - 1.0), 0.012, Math.max(1, Math.min(2.0, z - 0.5 - back - 0.6)), 0.005), M.rug, 0, 0.006, rz);
         if (W >= 3.4) {
-          add(cyl(0.36, 0.36, 0.035, 48), M.wood, 0, 0.4, z - 0.95);
-          add(cyl(0.12, 0.16, 0.38, 32), M.black, 0, 0.19, z - 0.95);
+          add(cyl(0.38, 0.38, 0.025, 64), M.stone, 0, 0.4, z - 0.95);
+          add(cyl(0.12, 0.17, 0.39, 32), M.black, 0, 0.195, z - 0.95);
+          vase(0.1, 0.4125, z - 0.98, 0.7);
+        }
+        // a floor lamp beside the sofa
+        if (L - sw >= 1.0) {
+          const lx = -sw / 2 - 0.3;
+          add(cyl(0.14, 0.15, 0.02, 32), M.black, lx, 0.01, z - 0.1);
+          add(cyl(0.012, 0.012, 1.45, 8), M.black, lx, 0.735, z - 0.1);
+          add(new THREE.CylinderGeometry(0.17, 0.21, 0.28, 40, 1, true), M.shade, lx, 1.5, z - 0.1);
         }
       }
-      if (L >= 3) plant(L / 2 - 0.4, back + 0.4);
+      if (L >= 3) this.plant(g, L / 2 - 0.4, back + 0.4, 1, 1);
     } else if (type === 'yatoq') {
       const bw = Math.min(1.8, L - 1.3), bl = Math.min(2.05, W - 0.8);
       if (bw > 0.8 && bl > 1.4) {
         add(rb(bw + 0.12, 1.15, 0.1, 0.04), M.fabric, 0, 0.575, back + 0.05);
-        add(rb(bw + 0.1, 0.3, bl, 0.03), M.fabric, 0, 0.2, back + 0.1 + bl / 2);
-        add(rb(bw, 0.22, bl - 0.08, 0.07), M.linen, 0, 0.45, back + 0.12 + bl / 2);
-        add(rb(bw + 0.04, 0.05, bl * 0.5, 0.02), M.blanket, 0, 0.57, back + 0.1 + bl * 0.73);
-        for (const s of [-1, 1]) add(rb(bw / 2 - 0.12, 0.15, 0.38, 0.07), M.linen, s * (bw / 4), 0.63, back + 0.35);
+        add(rb(bw + 0.1, 0.28, bl, 0.03), M.fabric, 0, 0.22, back + 0.1 + bl / 2);
+        legs(bw - 0.05, bl - 0.15, 0.08, 0, back + 0.1 + bl / 2);
+        add(rb(bw, 0.22, bl - 0.08, 0.07), M.linen, 0, 0.46, back + 0.12 + bl / 2);
+        add(rb(bw + 0.04, 0.05, bl * 0.5, 0.02), M.blanket, 0, 0.58, back + 0.1 + bl * 0.73);
+        for (const s of [-1, 1]) add(rb(bw / 2 - 0.12, 0.15, 0.38, 0.07), M.linen, s * (bw / 4), 0.64, back + 0.35);
         if (L - bw >= 1.4) for (const s of [-1, 1]) {
           const x = s * (bw / 2 + 0.38);
-          add(rb(0.5, 0.45, 0.4, 0.015), M.wood, x, 0.225, back + 0.22);
-          add(cyl(0.05, 0.07, 0.25), M.black, x, 0.575, back + 0.22);
-          add(cyl(0.13, 0.17, 0.2, 32), M.shade, x, 0.78, back + 0.22);
+          add(rb(0.5, 0.42, 0.4, 0.015), M.wood, x, 0.29, back + 0.22);
+          legs(0.42, 0.32, 0.08, x, back + 0.22);
+          add(cyl(0.05, 0.07, 0.25), M.ceramic2, x, 0.625, back + 0.22);
+          add(new THREE.CylinderGeometry(0.13, 0.17, 0.2, 32, 1, true), M.shade, x, 0.83, back + 0.22);
         }
-        add(new THREE.BoxGeometry(Math.min(bw + 1.2, L - 0.4), 0.012, Math.min(1.6, W - bl - 0.2) + bl * 0.4), M.rug, 0, 0.006, back + 0.1 + bl * 0.85);
+        add(rb(Math.min(bw + 1.2, L - 0.4), 0.012, Math.min(1.6, W - bl - 0.2) + bl * 0.4, 0.005), M.rug, 0, 0.006, back + 0.1 + bl * 0.85);
       }
+      if (L >= 3.4 && W >= 3) this.plant(g, -L / 2 + 0.35, front - 0.35, 0.9, 2);
     } else if (type === 'as') {
       const tw = Math.min(1.6, L - 1.6), td = 0.9;
       if (tw > 0.8 && W > 2.4) {
@@ -431,40 +700,45 @@ export class Room3D {
           const s = new THREE.Mesh(rb(0.44, 0.05, 0.44, 0.02), M.fabric); s.position.y = 0.46;
           const b = new THREE.Mesh(rb(0.44, 0.42, 0.04, 0.02), M.fabric); b.position.set(0, 0.7, 0.2);
           c.add(s, b);
-          for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.03), M.black); l.position.set(lx * 0.19, 0.225, lz * 0.19); c.add(l); }
+          for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.45, 10), M.black); l.position.set(lx * 0.19, 0.225, lz * 0.19); c.add(l); }
           c.traverse(o => { o.castShadow = o.receiveShadow = true; });
           c.position.set(x, 0, z); c.rotation.y = ry; g.add(c);
         };
         const n = tw > 1.3 ? 2 : 1;
         for (let i = 0; i < n; i++) { const x = n === 1 ? 0 : (i - 0.5) * tw / 2; chair(x, -td / 2 - 0.3, Math.PI); chair(x, td / 2 + 0.3, 0); }
-        add(new THREE.SphereGeometry(0.17, 32, 16), M.shade, 0, H - 0.75, 0);
+        vase(0, 0.77, 0, 0.9);
+        add(new THREE.SphereGeometry(0.17, 40, 20), M.shade, 0, H - 0.75, 0);
         add(cyl(0.004, 0.004, 0.6, 6), M.black, 0, H - 0.35, 0);
       }
-      if (L >= 2.6) plant(-L / 2 + 0.4, back + 0.4, 0.9);
+      if (L >= 2.6) this.plant(g, -L / 2 + 0.4, back + 0.4, 0.9, 3);
     } else if (type === 'ofis') {
       const dw = Math.min(1.5, L - 1);
       if (dw > 0.8) {
         add(rb(dw, 0.04, 0.7, 0.01), M.wood, 0, 0.75, back + 0.37);
         for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.73, 0.66), M.black, s * (dw / 2 - 0.04), 0.365, back + 0.37);
         add(rb(0.62, 0.36, 0.025, 0.008), M.black, 0, 1.03, back + 0.2);
+        add(new THREE.PlaneGeometry(0.6, 0.34), M.screen, 0, 1.03, back + 0.2135);
         add(new THREE.BoxGeometry(0.06, 0.18, 0.06), M.black, 0, 0.84, back + 0.2);
+        books(dw / 2 - 0.25, 0.77, back + 0.3);
         add(rb(0.5, 0.08, 0.5, 0.03), M.fabric, 0, 0.48, back + 0.98);
         add(rb(0.48, 0.55, 0.06, 0.03), M.fabric, 0, 0.83, back + 1.22);
-        add(cyl(0.025, 0.025, 0.42), M.black, 0, 0.23, back + 0.98);
+        add(cyl(0.025, 0.025, 0.42), M.chrome, 0, 0.23, back + 0.98);
         add(cyl(0.28, 0.28, 0.03, 5), M.black, 0, 0.03, back + 0.98);
       }
-      if (L >= 2.6) plant(L / 2 - 0.4, back + 0.4);
+      if (L >= 2.6) this.plant(g, L / 2 - 0.4, back + 0.4, 1, 4);
     } else if (type === 'koridor') {
       const cw = Math.min(1.2, L * 0.4);
       add(rb(cw, 0.06, 0.32, 0.01), M.wood, 0, 0.82, back + 0.17);
       for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.8, 0.28), M.black, s * (cw / 2 - 0.05), 0.4, back + 0.17);
-      if (L >= 2.2) plant(-L / 2 + 0.35, back + 0.35, 0.8);
+      if (cw > 0.7) vase(-cw / 2 + 0.16, 0.85, back + 0.17, 0.9);
+      if (L >= 2.2) this.plant(g, -L / 2 + 0.35, back + 0.35, 0.8, 5);
     }
     return g;
   }
 
   /* camera presets: 'in' — standing in the room, 'top' — from above, 'wall' — straight at wall wi */
   view(kind, wi, now) {
+    if (this.stopPhoto) this.stopPhoto(false);
     const { L, W, H } = this.dims;
     let pos, tgt;
     this.lastView = kind === 'wall' ? 'in' : kind;
@@ -479,8 +753,8 @@ export class Room3D {
       pos = new THREE.Vector3(c[0] + n[0] * d, H / 2, c[1] + n[2] * d);
     } else {
       // from the front right corner, so the main wall and the left wall are both in view
-      pos = new THREE.Vector3(L / 2 - 0.3, Math.min(1.7, H * 0.6), W / 2 - 0.3);
-      tgt = new THREE.Vector3(-L * 0.1, H * 0.4, -W * 0.25);
+      pos = new THREE.Vector3(L / 2 - 0.3, Math.min(1.6, H * 0.57), W / 2 - 0.3);
+      tgt = new THREE.Vector3(-L * 0.1, H * 0.42, -W * 0.25);
     }
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.cam.position.copy(pos); this.ctl.target.copy(tgt); this.ctl.update(); this.draw();
@@ -495,6 +769,90 @@ export class Room3D {
       if (k < 1) requestAnimationFrame(step);
     };
     step();
+  }
+
+  /* "Photo": the same view, path traced — light really bounces between the walls, shadows are soft.
+     onStep(part 0..1, compiling) on every frame. Resolves with a JPEG data URL; stopPhoto(true) ends it early
+     with the picture so far, stopPhoto(false) (moving the camera, a change) cancels it with null. */
+  async photo(onStep) {
+    if (this.photoing || !this.group) return null;
+    this.photoing = true;
+    const R = this.r, S = this.scene, { L, W, H } = this.dims, c = this.cam.position;
+    const vis = [c.z > -W / 2, c.x < L / 2, c.z < W / 2, c.x > -L / 2, c.y < H - 0.02];
+    // the tracer does not know layers: what the camera must not see leaves the scene for a while
+    const off = [], hide = o => { if (o.visible) { o.visible = false; off.push(o); } };
+    const keep = [S.environment, S.environmentIntensity, R.toneMappingExposure, this.M.light.emissiveIntensity];
+    const sided = [];
+    const restore = () => {
+      sided.forEach(m => { m.side = THREE.FrontSide; });
+      off.forEach(o => { o.visible = true; });
+      S.environment = keep[0]; S.environmentIntensity = keep[1];
+      R.toneMappingExposure = keep[2]; this.M.light.emissiveIntensity = keep[3];
+      this.photoing = false; this.stopPhoto = null; this.cutKey = null;
+      this.draw();
+    };
+    let pt;
+    try {
+      const { WebGLPathTracer, GradientEquirectTexture, DenoiseMaterial } = await import('../vendor/pathtracer.min.js');
+      this.Denoise = DenoiseMaterial;
+      if (!this.photoing) return null;
+      this.walls.forEach((w, i) => { if (!vis[i]) hide(w); });
+      if (!vis[4]) hide(this.ceil);
+      this.group.traverse(o => { if (o.userData.sel) hide(o); });
+      // stand-ins for bounced light and daylight: the tracer bounces light for real, the window view lights the room
+      hide(this.top); hide(this.hemi); hide(this.wfill);
+      this.M.light.emissiveIntensity = 2; // small bright discs only add speckles
+      // the tracer lets light through the back of one-sided surfaces: the sun would shine through the ceiling
+      S.traverse(o => { if (o.isMesh && o.material.side === THREE.FrontSide && !sided.includes(o.material)) { o.material.side = THREE.DoubleSide; sided.push(o.material); } });
+      R.toneMappingExposure = PHOTO.exp;
+      if (!this.skyEnv) {
+        this.skyEnv = new GradientEquirectTexture();
+        this.skyEnv.topColor.set('#9fc3e6'); this.skyEnv.bottomColor.set('#e9e4da'); this.skyEnv.update();
+      }
+      S.environment = this.skyEnv; S.environmentIntensity = 1;
+      pt = this.pt;
+      if (!pt) {
+        pt = this.pt = new WebGLPathTracer(R);
+        pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1;
+        pt.bounces = 6; pt.filterGlossyFactor = 0.5;
+        pt.rasterizeSceneCallback = () => (this.fx ? this.fx.render() : R.render(S, this.cam));
+      }
+      pt.renderScale = Math.min(1, (this.lite ? 800 : 1600) / R.domElement.width);
+      pt.tiles.set(this.lite ? 3 : 2, this.lite ? 3 : 2);
+      pt.setScene(S, this.cam);
+    } catch (e) {
+      restore();
+      throw e;
+    }
+    const max = this.lite ? PHOTO.samplesLite : PHOTO.samples;
+    return new Promise(res => {
+      const end = ok => {
+        cancelAnimationFrame(this.ptRaf);
+        let url = null;
+        // stopped early: more grain, so a stronger blur
+        if (ok) { this.clean({ ...PHOTO, t: Math.min(0.6, PHOTO.t * Math.sqrt(max / Math.max(1, pt.samples))) }); url = R.domElement.toDataURL('image/jpeg', 0.92); }
+        restore();
+        res(url);
+      };
+      this.stopPhoto = end;
+      const step = () => {
+        pt.renderSample();
+        if (onStep) onStep(Math.min(1, pt.samples / max), pt.isCompiling);
+        if (pt.samples >= max) end(true);
+        else this.ptRaf = requestAnimationFrame(step);
+      };
+      step();
+    });
+  }
+
+  // the traced picture onto the canvas through an edge-keeping blur, which takes out most of the grain
+  clean(o = PHOTO) {
+    if (!this.pt || !this.Denoise) return;
+    if (!this.dnq) this.dnq = new THREE.FullScreenQuad(new this.Denoise());
+    const m = this.dnq.material;
+    m.map = this.pt.target.texture; m.sigma = o.sigma; m.kSigma = o.k; m.threshold = o.t; m.opacity = 1;
+    this.r.setRenderTarget(null);
+    this.dnq.render(this.r);
   }
 
   // picture of the current view, without the selection frame

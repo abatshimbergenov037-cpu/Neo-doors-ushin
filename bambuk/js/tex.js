@@ -254,6 +254,46 @@ export function floorCanvas(id) {
   return cv;
 }
 
+/* any texture from the shaders above, mw × mh metres on a canvas W pixels wide (furniture, rugs) */
+export function texCanvas(tex, mw, mh, W = 512) {
+  const k = 'tx' + JSON.stringify([tex, mw, mh, W]);
+  if (cache.has(k)) return cache.get(k);
+  const cv = paint(canvas(W, W * mh / mw), tex, mw, mh);
+  cache.set(k, cv);
+  return cv;
+}
+
+/* the view behind a window: sky, clouds, far houses and trees */
+export function skyCanvas() {
+  if (cache.has('sky')) return cache.get('sky');
+  const W = 1024, H = 640, hz = H * 0.62, cv = canvas(W, H), g = cv.getContext('2d'), r = rng(11);
+  let gr = g.createLinearGradient(0, 0, 0, hz);
+  gr.addColorStop(0, '#78a9d8'); gr.addColorStop(0.65, '#b9d3e8'); gr.addColorStop(1, '#eef2f2');
+  g.fillStyle = gr; g.fillRect(0, 0, W, hz + 2);
+  for (let i = 0; i < 28; i++) {
+    const x = r() * W, y = r() * hz * 0.7, s = 30 + r() * 80, c = g.createRadialGradient(x, y, 0, x, y, s * 1.6);
+    c.addColorStop(0, 'rgba(255,255,255,.6)'); c.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = c; g.beginPath(); g.ellipse(x, y, s * 1.6, s * 0.55, 0, 0, Math.PI * 2); g.fill();
+  }
+  for (let x = -20; x < W;) {
+    const bw = 28 + r() * 70, bh = 18 + r() * 95, t = 150 + r() * 25 | 0;
+    g.fillStyle = `rgb(${t},${t + 12},${t + 24})`; g.fillRect(x, hz - bh, bw, bh + 6);
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    for (let wy = hz - bh + 6; wy < hz - 6; wy += 9) for (let wx = x + 4; wx < x + bw - 6; wx += 8) g.fillRect(wx, wy, 4, 4);
+    x += bw + r() * 12;
+  }
+  gr = g.createLinearGradient(0, hz, 0, H);
+  gr.addColorStop(0, '#93a283'); gr.addColorStop(1, '#b3ab9b');
+  g.fillStyle = gr; g.fillRect(0, hz + 4, W, H - hz);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = hz + 14 - r() * 34, s = 18 + r() * 34;
+    g.fillStyle = `rgb(${62 + r() * 34 | 0},${92 + r() * 34 | 0},${58 + r() * 22 | 0})`;
+    g.beginPath(); g.ellipse(x, y, s, s * 1.2, 0, 0, Math.PI * 2); g.fill();
+  }
+  cache.set('sky', cv);
+  return cv;
+}
+
 export function floorSwatch(id) {
   const k = 'fsw' + id;
   if (cache.has(k)) return cache.get(k);

@@ -904,9 +904,9 @@ byId('saveBtn').addEventListener('click', () => saveToList());
 byId('copyBtn').addEventListener('click', () => copyText(shareText()));
 byId('printBtn').addEventListener('click', printEstimate);
 byId('addExtra').addEventListener('click', () => { remember(); prj.extras.push({ name: '', qty: '1', price: '' }); changed(); const n = byId('xn' + (prj.extras.length - 1)); if (n) n.focus(); });
-byId('shotBtn').addEventListener('click', () => {
-  if (!r3d) return;
-  const url = r3d.shot(), name = `${(S.shop.name || 'bambuk').replace(/[^\p{L}\d]+/gu, '-')}-${prj.date}.jpg`;
+function showShot(url, title) {
+  const name = `${(S.shop.name || 'bambuk').replace(/[^\p{L}\d]+/gu, '-')}-${prj.date}.jpg`;
+  byId('shotTitle').textContent = t(title);
   byId('shotImg').src = url;
   byId('shotActs').innerHTML = `<a class="btn pri" href="${url}" download="${esc(name)}">${esc(t('download'))}</a>` + (navigator.canShare ? `<button type="button" class="btn" id="shareShot">${esc(t('share'))}</button>` : '');
   byId('dlgShot').showModal();
@@ -917,7 +917,28 @@ byId('shotBtn').addEventListener('click', () => {
       if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: S.shop.name || '' });
     } catch (er) { /* cancelled or not allowed */ }
   };
+}
+byId('shotBtn').addEventListener('click', () => { if (r3d && !r3d.photoing) showShot(r3d.shot(), 'shot'); });
+// the path traced picture: progress on the stage, "Done" keeps what is there so far
+byId('photoBtn').addEventListener('click', async () => {
+  if (!r3d || r3d.photoing) return;
+  const bar = byId('ptBar'), txt = byId('ptText'), prog = byId('ptProg'), done = byId('ptDone'), btn = byId('photoBtn');
+  bar.hidden = false; btn.disabled = true; done.disabled = true;
+  txt.textContent = t('realWait') + '…'; prog.style.width = '0%';
+  try {
+    const url = await r3d.photo(k => {
+      prog.style.width = (k * 100).toFixed(1) + '%';
+      txt.textContent = `${t('realWait')}… ${Math.round(k * 100)}%`;
+      done.disabled = k < 0.25;
+    });
+    if (url) showShot(url, 'real'); else toast(t('realStopped'));
+  } catch (e) {
+    console.error(e);
+    toast(t('realFail'));
+  }
+  bar.hidden = true; btn.disabled = false;
 });
+byId('ptDone').addEventListener('click', () => { if (r3d && r3d.stopPhoto) r3d.stopPhoto(true); });
 $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
