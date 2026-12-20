@@ -714,7 +714,7 @@ function renderStatic() {
   document.documentElement.lang = getLang() === 'ru' ? 'ru' : 'kaa';
   $$('[data-i]').forEach(e => { e.textContent = t(e.dataset.i); });
   byId('shopName').textContent = S.shop.name || t('app');
-  document.title = `${S.shop.name || t('app')} — ${t('sub').toLowerCase()}`;
+  document.title = S.shop.name || t('app');
   const ls = byId('lang');
   ls.innerHTML = LANGS.map(([k, n]) => `<option value="${k}"${k === getLang() ? ' selected' : ''}>${n}</option>`).join('');
   byId('cName').value = prj.client.name; byId('cPhone').value = prj.client.phone; byId('cAddr').value = prj.client.addr;
