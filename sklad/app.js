@@ -191,6 +191,7 @@
       dg_other: 'Бул складта жоқ. Басқа складларда бар — таңлаң:',
       lb_all: 'Барлық фирмалар', lb_other: 'Басқа фирма', ls_all: 'Барлық өлшемлер', ls_other: 'Басқа', f_lb: 'Фирма', f_ls: 'Өлшем',
       dl_btn: 'Жүклеп алыў', dl_title: 'Телефонға жүклеп алыў', dl_hide: 'Кейин',
+      side_l: 'Склад', side_l_t: 'Склад ҳәм категория', side_l_t1: 'Склад', side_r: 'Фильтр', side_r_t: 'Жуўмақ ҳәм фильтр', side_go: 'Товарларды көриў',
       dl_bar: '«{a}» программасын телефонға жүклеп алың — экранда белгише болып турады ҳәм бирден ашылады.',
       dl_inapp: 'Бул бет <b>{b}</b> ишинде ашылған — бул жерде жүклеп алыў ислемейди. Алдын <b>Chrome</b>-да ашың: төмендеги түймени басың ямаса жоқарыдағы <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
       dl_chrome: 'Chrome-да ашыў', dl_link: 'Болмаса сілтемени көширип, Chrome-ға қойың:',
@@ -359,6 +360,7 @@
       dg_other: 'На этом складе нет. Есть на других складах — выберите:',
       lb_all: 'Все фирмы', lb_other: 'Другая фирма', ls_all: 'Все размеры', ls_other: 'Другие', f_lb: 'Фирма', f_ls: 'Размер',
       dl_btn: 'Скачать', dl_title: 'Скачать на телефон', dl_hide: 'Позже',
+      side_l: 'Склад', side_l_t: 'Склад и категория', side_l_t1: 'Склад', side_r: 'Фильтр', side_r_t: 'Итоги и фильтры', side_go: 'Показать товары',
       dl_bar: 'Скачайте программу «{a}» на телефон — она будет иконкой на экране и сразу открываться.',
       dl_inapp: 'Страница открыта внутри <b>{b}</b> — здесь скачать нельзя. Сначала откройте её в <b>Chrome</b>: нажмите кнопку ниже или вверху <b>⋮</b> → «<b>Открыть в браузере</b>» (Chrome).',
       dl_chrome: 'Открыть в Chrome', dl_link: 'Или скопируйте ссылку и вставьте в Chrome:',
@@ -398,6 +400,7 @@
     phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16m0 5v-5h-5"/>',
     plug: '<path d="M9 7V3m6 4V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
     out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
@@ -956,8 +959,77 @@
   function sides() {
     const on = !!S.data && S.tab === 'items', sl = $('#sideL');
     $('#sideR').hidden = !on;
-    sl.hidden = [...sl.children].every(c => c.hidden);
+    sl.hidden = [...sl.querySelectorAll('#secbar, #whbar, #dgbar')].every(c => c.hidden);
     $('#cols').classList.toggle('on', on);
+    if (!on || sl.hidden && sideOpen === 'L') closeSide();
+  }
+  // телефонда (тик) ҳәм киши планшетте: товарлар толық экранда; шеп түйме — склад ҳәм категория панели (шептен шығады),
+  // оң түйме — жуўмақ ҳәм фильтр панели (оңнан шығады)
+  // var: render() бул қатардан алдын шақырылса да қәте болмасын
+  var NARROW = window.matchMedia ? matchMedia('(max-width:899px)') : { matches: false };
+  var sideOpen = '';
+  function sideInit() {
+    for (const x of ['L', 'R']) {
+      const el = $('#side' + x);
+      el.insertAdjacentHTML('afterbegin', `<div class="sh"><b id="sh${x}"></b><button type="button" class="sx" data-act="sidex">${ic('x')}</button></div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="sf"><button type="button" class="btn red" data-act="sidex"><span></span> <i class="sfn"></i></button></div>`);
+    }
+    const bg = document.createElement('div');
+    bg.id = 'sideBg'; bg.hidden = true; bg.dataset.act = 'sidex';
+    document.body.appendChild(bg);
+    const off = () => { if (!NARROW.matches) closeSide(); };
+    if (NARROW.addEventListener) NARROW.addEventListener('change', off); else if (NARROW.addListener) NARROW.addListener(off);
+    addEventListener('popstate', () => { if (sideOpen) closeSide(true); });
+  }
+  function openSide(x) {
+    const el = $('#side' + x);
+    if (!NARROW.matches || !$('#cols').classList.contains('on') || !el || el.hidden) return;
+    closeSide();
+    el.classList.add('open'); el.scrollTop = 0;
+    $('#sideBg').hidden = false;
+    document.body.classList.add('sideopen');
+    sideOpen = x;
+    try { history.pushState({ side: x }, ''); } catch (e) { /* тарийх жоқ */ }
+    const sx = el.querySelector('.sx');
+    if (sx) setTimeout(() => { try { sx.focus({ preventScroll: true }); } catch (e) { /* ескі браузер */ } }, 30);
+  }
+  // quiet — «Артқа» түймеси басылған (тарийх өзи қайтты)
+  function closeSide(quiet) {
+    if (!sideOpen) return;
+    const el = $('#side' + sideOpen);
+    if (el) el.classList.remove('open');
+    $('#sideBg').hidden = true;
+    document.body.classList.remove('sideopen');
+    const was = sideOpen;
+    sideOpen = '';
+    if (!quiet && history.state && history.state.side === was) history.back();
+    const b = $('#sb' + was);
+    if (b && NARROW.matches) try { b.focus({ preventScroll: true }); } catch (e) { /* ескі браузер */ }
+  }
+  // қаптал түймелериниң жазыўлары: шепте — таңланған склад/категория/фирма, оңда — неше фильтр қосылған
+  function sideBtns() {
+    const bl = $('#sbL'), br = $('#sbR'), sl = $('#sideL');
+    if (!bl || !br) return;
+    bl.hidden = sl.hidden;
+    const txt = b => [...b.childNodes].filter(n => n.nodeName !== 'I').map(n => n.textContent).join('').trim();
+    const parts = [];
+    for (const b of sl.querySelectorAll('.seg [aria-pressed=true]:not([data-lba]):not([data-ls=""])')) parts.push(txt(b));
+    // есиклер бетиндей склад бирден-бир болса (тек аты жазылған) — түймеде категория ҳәм фирма көринсин, склад аты тек басқа таңлаў болмаса
+    const mw = sl.querySelector('#whbar .mwl:not(.err) span');
+    if (mw && !parts.length) parts.push(mw.textContent.trim());
+    const lt = parts.filter(Boolean).join(' · ') || t('side_l');
+    bl.querySelector('span').textContent = lt;
+    bl.title = lt;
+    const nf = S.facets.filter(f => S.f[f]).length + (S.st !== 'all' ? 1 : 0);
+    br.querySelector('span').textContent = t('side_r');
+    const bd = br.querySelector('.bd');
+    bd.textContent = nf ? String(nf) : ''; bd.hidden = !nf;
+    br.classList.toggle('on', !!nf);
+    $('#shL').textContent = t(sl.querySelector('#dgbar:not([hidden]), #secbar:not([hidden])') ? 'side_l_t' : 'side_l_t1');
+    $('#shR').textContent = t('side_r_t');
+    for (const e of document.querySelectorAll('.side .sx')) e.setAttribute('aria-label', t('close'));
+    for (const e of document.querySelectorAll('.side .sf span')) e.textContent = t('side_go');
+    for (const e of document.querySelectorAll('.side .sfn')) e.textContent = fmt(S.view ? S.view.length : 0, 0);
   }
 
   /* ---------- склад таңлаў ---------- */
@@ -1081,7 +1153,11 @@
       <label class="srch">${ic('search')}
         <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
-      </label>`;
+      </label>
+      <div class="sbtns">
+        <button type="button" class="sbtn" id="sbL" data-side="L" aria-haspopup="dialog">${ic('box')}<span></span></button>
+        <button type="button" class="sbtn" id="sbR" data-side="R" aria-haspopup="dialog">${ic('filter')}<span></span><i class="bd" hidden></i></button>
+      </div>`;
     $('#bar').innerHTML = `
       <div class="chips">
         ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
@@ -1135,6 +1211,7 @@
     }
     renderKpis(S.view);
     renderList();
+    sideBtns();
   }
 
   function kpi(label, main, sub, cls = '', act = '') {
@@ -2507,7 +2584,7 @@
   function qRedraw() {
     if (S.tab !== 'items' || !S.data) return;
     if (DOOR && !ANY) { const y = scrollY; render(); scrollTo(0, Math.min(y, document.documentElement.scrollHeight)); return; }
-    updateBar(); S.view = filtered().sort(SORTS[S.sort]); renderKpis(S.view); renderList();
+    updateBar(); S.view = filtered().sort(SORTS[S.sort]); renderKpis(S.view); renderList(); sideBtns();
   }
   // бөлим / категория / фирма / өлшем таңланса — излеў тазаланады (сол таңлаў көринсин)
   const qOff = () => { if (!S.q) return; S.q = ''; const q = $('#q'); if (q) q.value = ''; };
@@ -2524,6 +2601,7 @@
     else if (el.id === 'sort') { S.sort = el.value; renderItems(); }
   });
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && sideOpen && !dlg.open) { e.preventDefault(); closeSide(); return; }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('#q') && !dlg.open) { e.preventDefault(); $('#q').focus(); }
     if (e.key === 'Escape' && e.target.id === 'q' && S.q) { e.preventDefault(); e.target.value = ''; S.q = ''; qRedraw(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.row[role=button]')) { e.preventDefault(); e.target.click(); }
@@ -2533,6 +2611,11 @@
     const el = e.target.closest('button, .row, [data-act]');
     if (!el) return;
     const d = el.dataset;
+    if (d.side) { openSide(d.side); return; }
+    if (d.act === 'sidex') { closeSide(); return; }
+    // панельде соңғы таңлаў басылса — панель жабылып, товарлар көринеди
+    if (sideOpen && el.closest('.side') && ((el.matches('#whbar [data-wh]') && !$('#sideL').querySelector('#dgbar:not([hidden]), #secbar:not([hidden])')) ||
+      el.matches('#dgbar [data-ls], [data-act=csv], [data-act=print]'))) closeSide();
     if (d.tab) { S.tab = d.tab; render(); scrollTo(0, 0); return; }
     if (d.st !== undefined) { S.st = d.st; renderItems(); return; }
     if (d.stGo) { S.st = S.st === d.stGo ? 'all' : d.stGo; renderItems(); return; }
@@ -2677,6 +2760,7 @@
   };
 
   /* ---------- баслаў ---------- */
+  sideInit();
   (async () => {
     try {
       const [cur, prev] = await Promise.all([DB.get('cur'), DB.get('prev')]);
