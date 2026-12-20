@@ -922,7 +922,7 @@
     tabs.hidden = !d;
     if (d) {
       const chg = prevOk() ? changeRows().length : 0;
-      tabs.innerHTML = (DOOR ? ['items', 'groups'] : ['items', 'groups', 'changes']).concat(XTABS).map(k =>
+      tabs.innerHTML = (DOOR ? ['items', 'groups'] : ['items', 'groups', 'changes']).map(k =>
         `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" aria-current="${S.tab === k}">${t('tab_' + k)}${k === 'changes' && chg ? ` <i class="bd">${fmt(chg, 0)}</i>` : ''}</button>`).join('');
     }
   }
@@ -933,15 +933,14 @@
     renderHead();
     const has = !!S.data;
     $('#empty').hidden = has;
-    if (!['items', 'groups', 'changes'].concat(XTABS).includes(S.tab)) S.tab = 'items';
-    for (const v of ['items', 'groups', 'changes'].concat(XTABS)) { const e = $('#v-' + v); if (e) e.hidden = !has || S.tab !== v; }
+    for (const v of ['items', 'groups', 'changes']) $('#v-' + v).hidden = !has || S.tab !== v;
+    $('#qbar').hidden = !has || S.tab !== 'items';
     renderSec();
     renderWh();
     renderDg();
     if (!has) return renderEmpty();
     if (S.tab === 'items') renderItems();
     else if (S.tab === 'groups') renderGroups();
-    else if (XTABS.includes(S.tab)) renderX();
     else renderChanges();
   }
 
@@ -1061,18 +1060,19 @@
   function buildBar() {
     const st = ['all', 'ok', 'low', 'out'].concat(PV() ? ['chg'] : []);
     const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? (SALE ? ['price_d'] : ['cost', 'rev']) : [], PV() ? ['delta'] : []);
-    $('#bar').innerHTML = `
+    // излеў — беттиң ең жоқарысында (бөлим, склад ҳәм фирма қатарларынан жоқарыда)
+    $('#qbar').innerHTML = `
       <label class="srch">${ic('search')}
         <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
-      </label>
+      </label>`;
+    $('#bar').innerHTML = `
       <div class="chips">
         ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
         <select class="chip" id="sort" aria-label="${esc(t('sort'))}">${sorts.map(s => `<option value="${s}">${t('sort_' + s)}</option>`).join('')}</select>
         <button type="button" class="chip act" data-act="csv" title="CSV">${ic('dl')}<span>${t('csv')}</span></button>
-        ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>
-        <button type="button" class="chip act" data-xa="lb_list" title="${esc(t('lb_title'))}">${ic('tag')}<span>${t('lb_btn')}</span></button>`}
+        ${FRAMED ? '' : `<button type="button" class="chip act" data-act="print">${ic('print')}<span>${t('print')}</span></button>`}
       </div>`;
     if (!sorts.includes(S.sort)) S.sort = 'name';
     $('#sort').value = S.sort;
@@ -1349,7 +1349,7 @@
   function renderDl() {
     let el = $('#dlbar');
     if (!MOBILE || FRAMED || STANDALONE || installed || dlHidden()) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'dlbar'; $('main').prepend(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'dlbar'; $('#qbar').after(el); } // излеўден кейин — излеў ең жоқарыда турады
     el.innerHTML = `<img src="icons/icon-192.png" width="44" height="44" alt=""><p>${esc(t('dl_bar', { a: t('app') }))}</p>
       <div class="acts"><button type="button" class="btn red" data-act="dl">${ic('dl')}<span>${t('dl_btn')}</span></button>
       <button type="button" class="btn" data-act="dlhide">${t('dl_hide')}</button></div>`;
@@ -1439,7 +1439,7 @@
     if (it.x && S.data.extraCols) S.data.extraCols.forEach((h, i) => add(esc(h), esc(it.x[i])));
     let delta = '';
     if (gone) delta = `<p class="dl dn">${t('d_gone')}<br>${t('d_prev', { d: dt(S.prev.at), v: `${fmt(it.qty, 3)} ${esc(it.unit || '')}` })}</p>`;
-    else if (S.prevMap && !it._ghost) {
+    else if (S.prevMap) {
       const p = S.prevMap.get(it.k);
       delta = p ? `<p class="dl">${t('d_prev', { d: dt(S.prev.at), v: `${fmt(p.qty, 3)} ${esc(p.unit || '')}` })} ${deltaHtml(it)}</p>`
         : `<p class="dl up">${t('d_new')}</p>`;
@@ -1451,11 +1451,10 @@
     openDlg(esc(it.name), `
       <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
       ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
-      ${delta}${xItemExtra(it)}${whl}
+      ${delta}${whl}
       <dl class="kv">${rows.join('')}</dl>`,
-      `${xItemBtns(it)}<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
+      `<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
-    dlg._it = it;
     dlg._copy = `${it.name}${it.sku ? ` (${t('f_sku')}: ${it.sku})` : ''} — ${fmt(qty, 3).replace(/\u00a0/g, ' ')} ${it.unit || ''}`.trim();
   }
 
@@ -1630,7 +1629,6 @@
     } catch (e) { console.warn('IndexedDB', e); }
     if (prev) S.prev = prev;
     S.data = snap;
-    ledgerAdd(snap).catch(e => console.warn('ledger', e));
     resetView();
     prepare();
     if (dlg.open) dlg.close();
@@ -2398,7 +2396,6 @@
     } catch (e) { console.warn('IndexedDB', e); }
     S.data = snap;
     S.prev = prev;
-    ledgerAdd(snap).catch(e => console.warn('ledger', e));
     prepare();
     if (!old || old.src !== 'iBox') {
       resetView();
@@ -2433,967 +2430,6 @@
   if (SALE) addEventListener('storage', e => { if (e.key === 'sklad.ibox' && !ib.token && adoptOwner()) { render(); sync(false); } });
   addEventListener('online', autoSync);
   setInterval(() => autoSync({ type: 'tick' }), 5000);
-
-  /* ======================================================================
-     «Склад» бетиниң қосымша бөлимлери: «Санаў» (инвентаризация), «Заказ», «Сатыў» (сатыў тезлиги)
-     ҳәм баҳа этикеткасы (этикетка — ҳәмме бетлерде). Ҳәммеси тек усы қурылмада сақланады,
-     iBox-қа ҳеш нәрсе жазылмайды (сатыў есабаты да тек GET).
-     ====================================================================== */
-  const OWN = !SALE;
-  const XTABS = OWN ? ['count', 'order', 'sales'] : [];
-  Object.assign(L.kk, {
-    tab_count: 'Санаў', tab_order: 'Заказ', tab_sales: 'Сатыў',
-    // санаў
-    c_title: 'Санаў (инвентаризация)', c_lead: 'Складтағы товарларды санап, санын жазың — программа iBox-тағы сан менен салыстырып, артық ҳәм кем товарларды көрсетеди. Санаў усы қурылмада сақланады; басқа бетке өтсеңиз ямаса программаны жапсаңыз да жоғалмайды.',
-    c_since: 'Санаў басланды {d}', c_none: 'Еле ҳеш нәрсе саналмады', c_res: 'Нәтийже', c_new: 'Жаңа санаў',
-    c_new_q: 'Ҳәзирги санаўдағы ҳәмме санлар өшириледи. Даўам етесизбе?', c_new_ok: 'Ҳа, жаңасын баслаў', c_new_no: 'Жоқ',
-    c_search: 'Товар, артикул, штрихкод излеў…', c_scan: 'Сканер',
-    c_st_all: 'Ҳәммеси', c_st_no: 'Саналмаған', c_st_eq: 'Сәйкес', c_st_more: 'Артық', c_st_less: 'Кем',
-    c_k_done: 'Саналды', c_k_of: '{n} ишинен', c_k_eq: 'Сәйкес', c_k_more: 'Артық', c_k_less: 'Кем', c_k_pos: '{n} позиция',
-    c_prog: 'Программада', c_now: 'ҳәзир {v}', c_counted: 'Саналды', c_eqb: 'Программадағыдай', c_more_btn: 'Тағы көрсетиў ({n})',
-    c_r_title: 'Санаў нәтийжеси', c_r_zero: 'Саналмағанларды «0» деп есаплаў (ҳәммеси кем болып шығады)',
-    c_r_diff: 'Айырмалар', c_r_nodiff: 'Айырма жоқ — саналған товарлардың ҳәммеси программа менен сәйкес.',
-    c_r_cost_less: 'Кемшилик (өзиндик баҳа)', c_r_cost_more: 'Артықша (өзиндик баҳа)', c_r_wh: 'Склад', c_r_left: 'Саналмаған',
-    c_r_more_rows: 'Ҳәм тағы {n} — толық дизим Excel файлда.',
-    c_f_diff: 'Айырма', c_f_cnt: 'Саналды', c_f_prog: 'Программада', c_f_st: 'Ҳалаты', c_f_costd: 'Айырма суммасы', c_f_ucost: 'Өзиндик баҳа (1 дана)',
-    sc_title: 'Сканер', sc_hint: 'Камераны штрихкодқа ямаса этикеткадағы QR-ға қаратың. Ҳәр оқылғанда санына 1 қосылады.',
-    sc_err: 'Камера ашылмады. Браузерде камераға рухсат бериң.', sc_none: 'Табылмады: {c}', sc_cnt: 'Саналды: {n}',
-    // заказ
-    o_title: 'Заказ дизими', o_mode_s: 'Есап: соңғы {d} күндеги сатыў ({src}). Заказ — {c} күнге жетерликтей.',
-    o_mode_t: 'Сатыў мағлыўматы жоқ: «Аз қалған» ҳәм «Жоқ» товарлар. Ҳәр бирин {t} данаға шекем толтырыў.',
-    o_mode_f: 'Сатыў мағлыўматы еле аз ({n} күн): әзирше «Аз қалған» ҳәм «Жоқ» товарлар, ҳәр бири {t} данаға шекем. 7 күннен кейин сатыў тезлиги бойынша есапланады.',
-    o_cover: 'Неше күнге', o_target: 'Неше данаға шекем', o_days: '{n} күн', o_load: 'Сатыўды есапқа алыў',
-    o_only: 'Тек сатылғанлар', o_all: 'Ҳәммеси', o_hidden: 'Жасырылғанлар ({n})', o_hide_back: 'Заказ дизимине қайтарыў',
-    o_hide: 'Заказдан алып таслаў', o_sold: 'сатылды {n}', o_nosale: 'сатыў жоқ', o_left: 'Қалдық', o_q: 'Заказ',
-    o_k_pos: 'Позиция', o_k_qty: 'Жәми саны', o_k_cost: 'Өзиндик баҳасы', o_none: 'Заказ керек товар жоқ.',
-    o_send: 'Жибериў', o_brand_none: 'Бренди жоқ', o_reset: 'Санларды қайта есаплаў',
-    o_txt: 'Neo Doors — заказ {d}', o_txt_tot: 'Жәми: {p} позиция, {q}', o_add: 'Заказға қосыў', o_in: 'Заказда',
-    o_added: 'Заказ дизимине қосылды', o_removed: 'Заказдан алынды',
-    // сатыў
-    s_title: 'Сатыў тезлиги', s_per: '{n} күн', s_src_ib: 'iBox «Прибыльность» есабаты · {a} – {b}',
-    s_src_loc: 'Бул қурылмадағы жаңалаўлар бойынша ({d} баслап): қалдық азайса — сатылды деп есапланады.',
-    s_loc_why: 'iBox-тағы сатыў есабаты алынбады', s_loc_short: 'Мағлыўмат еле аз ({n} күн) — бир-еки ҳәптеден кейин анығырақ болады.',
-    s_busy: 'iBox-тан сатыў есабаты алынып атыр…', s_upd: 'Жаңалаў',
-    s_v_top: 'Көп сатылған', s_v_stale: 'Сатылмай турған', s_v_fast: 'Тез таўсылатуғын',
-    s_k_qty: 'Сатылды', s_k_pos: 'Сатылған товар', s_k_rev: 'Түсим', s_k_pr: 'Пайда', s_k_stale: 'Сатылмай турған', s_k_stale_s: '{v} пул турып қалған',
-    s_sold: 'Сатылды', s_day: 'Күнине', s_left: 'Қалдық', s_cover: 'Жетеди', s_cover_v: '~{n} күн', s_cover_0: 'таўсылған',
-    s_none_top: 'Бул дәўирде сатыў жоқ.', s_none_stale: 'Қалдығы бар ҳәмме товар сатылған.', s_none_fast: 'Тез таўсылатуғын товар жоқ.',
-    s_fast_h: 'Сатыў тезлиги бойынша қалдығы 14 күнге жетпейтуғын товарлар.', s_stale_h: 'Складта бар, бирақ соңғы {n} күнде бир де сатылмаған товарлар — пулы турып қалған.',
-    s_item: 'Соңғы {d} күнде сатылды: <b>{n}</b>', s_item_day: 'күнине {v}', s_ghost: 'складта жоқ',
-    // этикетка
-    lb_btn: 'Этикетка', lb_title: 'Баҳа этикеткасы', lb_hint: '{n} товар ушын этикетка. Штрихкоды бар товарда штрихкод (кассадағы сканер оқыйды), болмаса QR (артикул) басылады.',
-    lb_size: 'Өлшеми', lb_sz_th: '58×40 мм (термопринтер)', lb_sz_a24: 'A4 · 24 дана (70×37)', lb_sz_a8: 'A4 · 8 дана (105×74)',
-    lb_copies: 'Ҳәр товардан', lb_pcs: 'дана', lb_byqty: 'Складтағы саны бойынша (ең көби 50)', lb_price: 'Баҳасын жазыў',
-    lb_total: 'Жәми {n} этикетка басылады.', lb_max: 'Бир рет ең көби {n} этикетка басылады.', lb_noprice: 'баҳа жоқ', lb_sum: 'сўм',
-  });
-  Object.assign(L.ru, {
-    tab_count: 'Пересчёт', tab_order: 'Заказ', tab_sales: 'Продажи',
-    c_title: 'Пересчёт (инвентаризация)', c_lead: 'Пересчитайте товары на складе и впишите количество — программа сравнит с остатком в iBox и покажет излишки и недостачу. Пересчёт хранится на этом устройстве и не пропадёт, если перейти на другую страницу или закрыть программу.',
-    c_since: 'Пересчёт начат {d}', c_none: 'Пока ничего не посчитано', c_res: 'Итоги', c_new: 'Новый пересчёт',
-    c_new_q: 'Все числа текущего пересчёта будут удалены. Продолжить?', c_new_ok: 'Да, начать новый', c_new_no: 'Нет',
-    c_search: 'Поиск: товар, артикул, штрихкод…', c_scan: 'Сканер',
-    c_st_all: 'Все', c_st_no: 'Не посчитаны', c_st_eq: 'Совпадает', c_st_more: 'Излишек', c_st_less: 'Недостача',
-    c_k_done: 'Посчитано', c_k_of: 'из {n}', c_k_eq: 'Совпадает', c_k_more: 'Излишек', c_k_less: 'Недостача', c_k_pos: '{n} позиций',
-    c_prog: 'В программе', c_now: 'сейчас {v}', c_counted: 'Посчитано', c_eqb: 'Как в программе', c_more_btn: 'Показать ещё ({n})',
-    c_r_title: 'Итоги пересчёта', c_r_zero: 'Непосчитанные считать «0» (все попадут в недостачу)',
-    c_r_diff: 'Расхождения', c_r_nodiff: 'Расхождений нет — все посчитанные товары совпадают с программой.',
-    c_r_cost_less: 'Недостача (себестоимость)', c_r_cost_more: 'Излишек (себестоимость)', c_r_wh: 'Склад', c_r_left: 'Не посчитаны',
-    c_r_more_rows: 'И ещё {n} — полный список в файле Excel.',
-    c_f_diff: 'Разница', c_f_cnt: 'Посчитано', c_f_prog: 'В программе', c_f_st: 'Статус', c_f_costd: 'Сумма разницы', c_f_ucost: 'Себестоимость (1 шт)',
-    sc_title: 'Сканер', sc_hint: 'Наведите камеру на штрихкод или QR на этикетке. Каждое считывание добавляет 1.',
-    sc_err: 'Камера не открылась. Разрешите доступ к камере в браузере.', sc_none: 'Не найден: {c}', sc_cnt: 'Посчитано: {n}',
-    o_title: 'Список заказа', o_mode_s: 'Расчёт: продажи за последние {d} дн. ({src}). Заказ — чтобы хватило на {c} дн.',
-    o_mode_t: 'Нет данных о продажах: товары «Мало» и «Нет». Пополнять каждый до {t} шт.',
-    o_mode_f: 'Данных о продажах пока мало ({n} дн.): пока товары «Мало» и «Нет», каждый до {t} шт. Через 7 дней расчёт пойдёт по скорости продаж.',
-    o_cover: 'На сколько дней', o_target: 'До скольких штук', o_days: '{n} дн.', o_load: 'Учесть продажи',
-    o_only: 'Только продаваемые', o_all: 'Все', o_hidden: 'Скрытые ({n})', o_hide_back: 'Вернуть в заказ',
-    o_hide: 'Убрать из заказа', o_sold: 'продано {n}', o_nosale: 'нет продаж', o_left: 'Остаток', o_q: 'Заказ',
-    o_k_pos: 'Позиций', o_k_qty: 'Всего', o_k_cost: 'Себестоимость', o_none: 'Нечего заказывать.',
-    o_send: 'Отправить', o_brand_none: 'Без бренда', o_reset: 'Пересчитать количества',
-    o_txt: 'Neo Doors — заказ {d}', o_txt_tot: 'Итого: {p} поз., {q}', o_add: 'В заказ', o_in: 'В заказе',
-    o_added: 'Добавлено в заказ', o_removed: 'Убрано из заказа',
-    s_title: 'Скорость продаж', s_per: '{n} дн.', s_src_ib: 'Отчёт iBox «Прибыльность» · {a} – {b}',
-    s_src_loc: 'По обновлениям на этом устройстве (с {d}): остаток уменьшился — значит продано.',
-    s_loc_why: 'Отчёт о продажах из iBox не получен', s_loc_short: 'Данных пока мало ({n} дн.) — через неделю-две будет точнее.',
-    s_busy: 'Загружаю отчёт о продажах из iBox…', s_upd: 'Обновить',
-    s_v_top: 'Хиты продаж', s_v_stale: 'Не продаются', s_v_fast: 'Скоро закончатся',
-    s_k_qty: 'Продано', s_k_pos: 'Продано товаров', s_k_rev: 'Выручка', s_k_pr: 'Прибыль', s_k_stale: 'Не продаются', s_k_stale_s: '{v} заморожено',
-    s_sold: 'Продано', s_day: 'В день', s_left: 'Остаток', s_cover: 'Хватит', s_cover_v: '~{n} дн.', s_cover_0: 'закончился',
-    s_none_top: 'За этот период продаж нет.', s_none_stale: 'Все товары с остатком продавались.', s_none_fast: 'Нет товаров, которые скоро закончатся.',
-    s_fast_h: 'Товары, остатка которых при текущих продажах хватит меньше чем на 14 дней.', s_stale_h: 'Есть на складе, но за последние {n} дн. не продано ни одного — деньги заморожены.',
-    s_item: 'Продано за {d} дн.: <b>{n}</b>', s_item_day: 'в день {v}', s_ghost: 'нет на складе',
-    lb_btn: 'Этикетки', lb_title: 'Ценники', lb_hint: 'Ценники для {n} товаров. Если у товара есть штрихкод — печатается штрихкод (читает сканер кассы), иначе QR (артикул).',
-    lb_size: 'Размер', lb_sz_th: '58×40 мм (термопринтер)', lb_sz_a24: 'A4 · 24 шт (70×37)', lb_sz_a8: 'A4 · 8 шт (105×74)',
-    lb_copies: 'Каждого товара', lb_pcs: 'шт', lb_byqty: 'По остатку на складе (не больше 50)', lb_price: 'Печатать цену',
-    lb_total: 'Всего будет напечатано {n} ценников.', lb_max: 'За раз можно напечатать не больше {n} ценников.', lb_noprice: 'нет цены', lb_sum: 'сум',
-  });
-  Object.assign(I, {
-    tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-    scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/>',
-    cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11h10.8L21 7H6"/>',
-    send: '<path d="M21 3 3 10.5l7 2.5 2.5 7zM21 3 10 13"/>',
-    check: '<path d="M5 12.5 10 17 19 7"/>',
-    list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
-  });
-
-  /* ---------- жәрдемшилер ---------- */
-  const dayStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const dmy = ms => { const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
-  const txt = s => String(s == null ? '' : s).replace(/[\u00a0\u202f]/g, ' ');
-  const qtyTxt = (n, u) => txt(fmt(n, 3)) + (u ? ' ' + u : '');
-  function numIn(v) {
-    const s = String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(',', '.');
-    if (s === '') return null;
-    const n = parseFloat(s);
-    return Number.isFinite(n) && n >= 0 ? r3(n) : null;
-  }
-  const numOf = v => (typeof v === 'number' ? (Number.isFinite(v) ? v : null) : v == null || v === '' ? null : P.parseNum(String(v)));
-  // бир данасының сатыў баҳасы ҳәм өзиндик баҳасы (саны 0 болса — басқа складтағы сол товардан)
-  let unitFor = null, unitP = null, unitC = null;
-  function unitMaps() {
-    if (unitFor === S.data) return;
-    unitFor = S.data; unitP = new Map(); unitC = new Map();
-    for (const x of S.data.items) {
-      const b = baseKey(x);
-      if (!unitP.has(b)) {
-        if (x.price) unitP.set(b, x.price);
-        else if (x.revenue && x.qty > 0) { const p = {}; for (const c in x.revenue) p[c] = x.revenue[c] / x.qty; unitP.set(b, p); }
-      }
-      if (!SALE && !unitC.has(b)) {
-        if (x.avg) unitC.set(b, x.avg);
-        else if (x.cost && x.qty > 0) { const p = {}; for (const c in x.cost) p[c] = x.cost[c] / x.qty; unitC.set(b, p); }
-      }
-    }
-  }
-  const priceOf = it => { if (it.price) return it.price; unitMaps(); return unitP.get(baseKey(it)) || null; };
-  const ucostOf = it => { if (SALE) return null; if (it.avg) return it.avg; unitMaps(); return unitC.get(baseKey(it)) || null; };
-  const xmoneyText = m => (m && curs(m).length ? txt(moneyText(m)) : '');
-  const xkpi = (label, main, sub, cls, attr) => (attr ? `<button type="button" class="kpi ${cls}" ${attr}><span class="kl">${label}</span><b>${main}</b><small>${sub || '&nbsp;'}</small></button>` : kpi(label, main, sub, cls));
-  const csvNum = n => (n === undefined || n === null || n === '' ? '' : String(r3(n)).replace('.', ','));
-
-  function csvSave(rows, base) {
-    const csv = '\uFEFF' + rows.map(r => r.map(c => {
-      c = String(c == null ? '' : c);
-      return /[;"\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
-    }).join(';')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `${base}-${dayStr(new Date())}.csv`;
-    document.body.append(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  }
-  function copyText(s, ok) {
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(() => toast(esc(ok || t('copied')), 'ok', 2200), () => toast(esc(t('x_fail')), 'err'));
-    else toast(esc(t('x_fail')), 'err');
-  }
-  const tsvOf = rows => rows.map(r => r.map(c => String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
-  // Telegram ҳ.т.б.: телефонда — «Бөлисиў» айнасы, компьютерде — Telegram-ның жибериў бети
-  function shareText(s) {
-    if (navigator.share && MOBILE) { navigator.share({ text: s }).catch(() => {}); return; }
-    window.open('https://t.me/share/url?url=' + encodeURIComponent(s.slice(0, 3500)), '_blank', 'noopener');
-  }
-  // басып шығарыў: page — @page қағыйдасы (этикетка өлшеми); keyin ески тәртип қайтады
-  function prReset() { const s = $('#prstyle'); if (s) s.remove(); $('#print').className = ''; }
-  function printDoc(html, cls = '', page = '') {
-    prReset();
-    $('#print').className = cls;
-    $('#print').innerHTML = html;
-    if (page) {
-      const st = document.createElement('style');
-      st.id = 'prstyle';
-      st.textContent = `@media print{${page}}`;
-      document.head.appendChild(st);
-    }
-    const done = () => { removeEventListener('afterprint', done); prReset(); };
-    addEventListener('afterprint', done);
-    window.print();
-  }
-  const scopeName = () => (whMode() ? S.wh || t('wh_all') : '');
-  const stOf = it => (it.store && !(whMode() && S.wh) ? String(it.store) : ''); // бир товар бир неше складта болса — қай склад
-
-  /* ---------- «Санаў» (инвентаризация) ---------- */
-  const CNT = { st: 'all', q: '', n: 150, zero: false, map: new Map() };
-  let cqT;
-  let cnt = LS('cnt', null);
-  if (!cnt || typeof cnt !== 'object' || !cnt.by || typeof cnt.by !== 'object') cnt = null;
-  const cntSave = () => SS('cnt', cnt);
-  const cOf = it => (cnt && cnt.by[it.k]) || null;
-  function cntSet(it, c) {
-    if (!cnt) cnt = { at: Date.now(), by: {} };
-    if (c === null) delete cnt.by[it.k];
-    else { const o = cnt.by[it.k]; cnt.by[it.k] = { c, e: o ? o.e : it.qty, t: Date.now() }; }
-    cntSave();
-  }
-  const cDiff = it => { const o = cOf(it); return o ? r3(o.c - o.e) : CNT.zero ? r3(-Math.max(0, it.qty)) : null; };
-  function cSt(it) {
-    const o = cOf(it);
-    if (!o) return 'no';
-    const d = r3(o.c - o.e);
-    return d > 0 ? 'more' : d < 0 ? 'less' : 'eq';
-  }
-  function cntStats(list) {
-    const s = { n: list.length, done: 0, eq: 0, more: 0, less: 0, no: 0, um: [], ul: [], vm: {}, vl: {} };
-    const m = [], l = [];
-    for (const it of list) {
-      const st = cSt(it);
-      s[st]++;
-      if (st !== 'no') s.done++;
-      const d = st === 'no' ? (CNT.zero && it.qty > 0 ? -it.qty : 0) : cDiff(it);
-      if (!d) continue;
-      (d > 0 ? m : l).push({ unit: it.unit, d: Math.abs(d) });
-      const uc = ucostOf(it);
-      if (uc) addM(d > 0 ? s.vm : s.vl, uc, Math.abs(d));
-    }
-    s.um = unitsOf(m, x => x.d);
-    s.ul = unitsOf(l, x => x.d);
-    return s;
-  }
-  function cntView() {
-    const toks = P.fold(CNT.q).split(' ').filter(Boolean);
-    const v = S.base.filter(it => toks.every(tk => it._s.includes(tk)) && (CNT.st === 'all' || cSt(it) === CNT.st));
-    if (CNT.st === 'more' || CNT.st === 'less') v.sort((a, b) => Math.abs(cDiff(b)) - Math.abs(cDiff(a)) || coll.compare(a.name, b.name));
-    else v.sort((a, b) => coll.compare(a.name, b.name));
-    return v;
-  }
-  function cntBadge(it) {
-    const o = cOf(it);
-    if (!o) return '';
-    const d = r3(o.c - o.e);
-    return d ? `<i class="d ${d > 0 ? 'new' : 'dn'}">${d > 0 ? '+' : ''}${fmt(d, 3)}</i>` : `<i class="d up">${ic('check')}</i>`;
-  }
-  function cntRow(it) {
-    const o = cOf(it);
-    const e = o ? o.e : it.qty;
-    const now = o && r3(o.e) !== r3(it.qty) ? ` <small class="cnow">(${t('c_now', { v: fmt(it.qty, 3) })})</small>` : '';
-    return `<div class="crow c-${cSt(it)}" data-ck="${esc(it.k)}">
-      <div class="c-name"><b>${esc(it.name)}</b>${it.sku || it.barcode || stOf(it) ? `<small>${[stOf(it) && `<span class="xst">${esc(stOf(it))}</span>`, it.sku && `${t('f_sku')}: ${esc(it.sku)}`, it.barcode && esc(it.barcode)].filter(Boolean).join(' · ')}</small>` : ''}</div>
-      <div class="cprog"><span>${t('c_prog')}</span><b>${fmt(e, 3)}</b> <small>${esc(it.unit || '')}</small>${now}</div>
-      <div class="cin">
-        <button type="button" class="cb" data-cm="-" aria-label="−1">−</button>
-        <input class="cnum" type="text" inputmode="decimal" autocomplete="off" value="${o ? esc(fmt(o.c, 3).replace(/\u00a0/g, '')) : ''}" placeholder="—" aria-label="${esc(t('c_counted'))}">
-        <button type="button" class="cb" data-cm="+" aria-label="+1">+</button>
-        <button type="button" class="cb ok" data-cm="=" title="${esc(t('c_eqb'))}" aria-label="${esc(t('c_eqb'))}">${ic('check')}</button>
-      </div>
-      <div class="cdif">${cntBadge(it)}</div>
-    </div>`;
-  }
-  function cntKpis() {
-    const s = cntStats(S.base);
-    const pct = s.n ? Math.round(s.done / s.n * 100) : 0;
-    const vl = curs(s.vl).length ? `<br>${esc(xmoneyText(s.vl))}` : '', vm = curs(s.vm).length ? `<br>${esc(xmoneyText(s.vm))}` : '';
-    return kpi(t('c_k_done'), `${fmt(s.done, 0)} <small class="pc">${pct}%</small>`, t('c_k_of', { n: fmt(s.n, 0) })) +
-      xkpi(t('c_k_eq'), fmt(s.eq, 0), t('c_k_pos', { n: fmt(s.eq, 0) }), 'k-in' + (CNT.st === 'eq' ? ' on' : ''), 'data-st-x="eq"') +
-      xkpi(t('c_k_more'), s.um.length ? '+' + unitsText(s.um)[0] : '0', t('c_k_pos', { n: fmt(s.more, 0) }) + vm, 'k-new' + (CNT.st === 'more' ? ' on' : ''), 'data-st-x="more"') +
-      xkpi(t('c_k_less'), s.ul.length ? '−' + unitsText(s.ul)[0] : '0', t('c_k_pos', { n: fmt(s.less, 0) }) + vl, 'k-out' + (CNT.st === 'less' ? ' on' : ''), 'data-st-x="less"');
-  }
-  function renderCount() {
-    const el = $('#v-count');
-    const s = cntStats(S.base);
-    const seg = ['all', 'no', 'eq', 'more', 'less'].map(k =>
-      `<button type="button" data-cst="${k}" aria-pressed="${CNT.st === k}" class="s-c${k}">${t('c_st_' + k)}<i>${fmt(k === 'all' ? s.n : s[k], 0)}</i></button>`).join('');
-    el.innerHTML = `
-      <div class="xhead">
-        <div><h2>${t('c_title')}</h2><p class="soft">${cnt && Object.keys(cnt.by).length ? esc(t('c_since', { d: dt(cnt.at) })) : esc(t('c_none'))}${scopeName() ? ` · ${t('f_store')}: <b>${esc(scopeName())}</b>` : ''}</p></div>
-        <div class="acts"><button type="button" class="btn red" data-xa="c_res">${ic('list')}<span>${t('c_res')}</span></button>
-          <button type="button" class="btn" data-xa="c_new">${t('c_new')}</button></div>
-      </div>
-      ${cnt && Object.keys(cnt.by).length ? '' : `<p class="xlead">${esc(t('c_lead'))}</p>`}
-      <div class="kpis" id="ckpis">${cntKpis()}</div>
-      <div class="bar xbar">
-        <div class="srow2"><label class="srch">${ic('search')}
-          <input id="cq" type="search" placeholder="${esc(t('c_search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(CNT.q)}">
-          <button type="button" class="qx" data-xa="cqx" aria-label="${esc(t('clear'))}" ${CNT.q ? '' : 'hidden'}>${ic('x')}</button></label>
-          ${CAN_SCAN ? `<button type="button" class="btn red scanb" data-xa="scan">${ic('scan')}<span>${t('c_scan')}</span></button>` : ''}</div>
-        <div class="chips"><div class="seg sc" role="group">${seg}</div></div>
-      </div>
-      <div class="list xlist" id="clist"></div>`;
-    renderCountList();
-  }
-  function renderCountList() {
-    const box = $('#clist');
-    if (!box) return;
-    const v = cntView();
-    CNT.map = new Map(S.base.map(it => [it.k, it]));
-    if (!v.length) { box.innerHTML = `<div class="none">${t('nothing')}</div>`; return; }
-    const n = Math.min(v.length, CNT.n);
-    box.innerHTML = v.slice(0, n).map(cntRow).join('') +
-      (v.length > n ? `<div class="none"><button type="button" class="btn" data-xa="c_more">${esc(t('c_more_btn', { n: fmt(v.length - n, 0) }))}</button></div>` : '');
-  }
-  function cntRefresh(row, it, keepInput) {
-    if (row) {
-      row.className = `crow c-${cSt(it)}`;
-      row.querySelector('.cdif').innerHTML = cntBadge(it);
-      const inp = row.querySelector('.cnum'), o = cOf(it);
-      if (!keepInput) inp.value = o ? fmt(o.c, 3).replace(/\u00a0/g, '') : '';
-    }
-    const k = $('#ckpis');
-    if (k) k.innerHTML = cntKpis();
-    const s = cntStats(S.base);
-    for (const b of document.querySelectorAll('[data-cst] i')) { const key = b.parentNode.dataset.cst; b.textContent = fmt(key === 'all' ? s.n : s[key], 0); }
-  }
-  // нәтийже: таңланған складтағы товарлар
-  function cntRows(all) {
-    const out = [];
-    for (const it of S.base) {
-      const o = cOf(it), st = cSt(it);
-      if (!all && st !== 'more' && st !== 'less' && !(CNT.zero && st === 'no' && it.qty > 0)) continue;
-      const c = o ? o.c : CNT.zero ? 0 : null, e = o ? o.e : it.qty;
-      const d = c === null ? null : r3(c - e);
-      out.push({ it, c, e, d, st: st === 'no' && CNT.zero && it.qty > 0 ? 'less' : st });
-    }
-    out.sort((a, b) => Math.abs(b.d || 0) - Math.abs(a.d || 0) || coll.compare(a.it.name, b.it.name));
-    return out;
-  }
-  function openCountRes() {
-    const s = cntStats(S.base), rows = cntRows(false), max = 40;
-    const kv = [
-      scopeName() && [t('c_r_wh'), esc(scopeName())],
-      [t('k_pos'), fmt(s.n, 0)], [t('c_k_done'), fmt(s.done, 0)], [t('c_r_left'), fmt(s.n - s.done, 0)], [t('c_k_eq'), fmt(s.eq, 0)],
-      [t('c_k_more'), `${t('c_k_pos', { n: fmt(s.more, 0) })}${s.um.length ? ' · +' + unitsText(s.um).join(', +') : ''}`],
-      [t('c_k_less'), `${t('c_k_pos', { n: fmt(s.less, 0) })}${s.ul.length ? ' · −' + unitsText(s.ul).join(', −') : ''}`],
-      curs(s.vl).length && [t('c_r_cost_less'), moneyHtml(s.vl, true)], curs(s.vm).length && [t('c_r_cost_more'), moneyHtml(s.vm, true)],
-    ].filter(Boolean).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
-    openDlg(t('c_r_title'), `
-      <p class="soft">${cnt ? esc(t('c_since', { d: dt(cnt.at) })) : ''}</p>
-      <dl class="kv sm">${kv}</dl>
-      <label class="chk"><input type="checkbox" data-xa="c_zero" ${CNT.zero ? 'checked' : ''}> ${esc(t('c_r_zero'))}</label>
-      <h3 class="xh3">${t('c_r_diff')}</h3>
-      ${rows.length ? `<div class="rtab">${rows.slice(0, max).map(r => `<div class="rr"><span>${esc(r.it.name)}${r.it.sku || stOf(r.it) ? ` <small>${esc([r.it.sku, stOf(r.it)].filter(Boolean).join(' · '))}</small>` : ''}</span>
-        <span class="rn">${r.c === null ? '—' : fmt(r.c, 3)} / ${fmt(r.e, 3)}</span><i class="d ${r.d > 0 ? 'new' : 'dn'}">${r.d > 0 ? '+' : ''}${fmt(r.d, 3)}</i></div>`).join('')}</div>
-        ${rows.length > max ? `<p class="soft">${esc(t('c_r_more_rows', { n: fmt(rows.length - max, 0) }))}</p>` : ''}` : `<p class="dl up">${esc(t('c_r_nodiff'))}</p>`}`,
-      `${FRAMED ? '' : `<button type="button" class="btn" data-xa="c_csv">${ic('dl')}<span>Excel</span></button>
-       <button type="button" class="btn" data-xa="c_print">${ic('print')}<span>${t('print')}</span></button>`}
-       <button type="button" class="btn" data-xa="c_copy">${ic('copy')}<span>${t('copy')}</span></button>
-       <button type="button" class="btn red" data-xa="c_share">${ic('send')}<span>${t('o_send')}</span></button>`);
-  }
-  function cntCsv() {
-    const own = !SALE;
-    const st = whMode() || S.base.some(it => it.store);
-    const head = [t('f_name'), t('f_sku'), t('f_barcode')].concat(st ? [t('f_store')] : [],
-      [t('c_f_prog'), t('c_f_cnt'), t('c_f_diff'), t('f_unit'), t('c_f_st')], own ? [t('c_f_ucost'), t('c_f_costd')] : []);
-    const rows = cntRows(true).map(r => {
-      const uc = own ? ucostOf(r.it) : null, cs = uc ? curs(uc) : [];
-      return [r.it.name, r.it.sku || '', r.it.barcode || ''].concat(st ? [r.it.store || t('wh_all')] : [],
-        [csvNum(r.e), csvNum(r.c), csvNum(r.d), r.it.unit || '', t('c_st_' + r.st)],
-        own ? [cs.length ? txt(money1(uc[cs[0]], cs[0], true)) : '', cs.length && r.d ? csvNum(uc[cs[0]] * r.d) : ''] : []);
-    });
-    csvSave([head].concat(rows), 'sanaw');
-  }
-  function cntText() {
-    const s = cntStats(S.base), rows = cntRows(false);
-    const L1 = [`Neo Doors — ${t('c_r_title').toLowerCase()} ${dmy(Date.now())}`];
-    if (scopeName()) L1.push(`${t('c_r_wh')}: ${scopeName()}`);
-    L1.push(`${t('c_k_done')}: ${s.done} / ${s.n} · ${t('c_k_eq')}: ${s.eq}`);
-    if (s.more) L1.push(`${t('c_k_more')}: ${t('c_k_pos', { n: s.more })}${s.um.length ? ' (+' + txt(unitsText(s.um).join(', +')) + ')' : ''}`);
-    if (s.less) L1.push(`${t('c_k_less')}: ${t('c_k_pos', { n: s.less })}${s.ul.length ? ' (−' + txt(unitsText(s.ul).join(', −')) + ')' : ''}`);
-    if (curs(s.vl).length) L1.push(`${t('c_r_cost_less')}: ${xmoneyText(s.vl)}`);
-    if (rows.length) {
-      L1.push('', t('c_r_diff') + ':');
-      rows.slice(0, 60).forEach((r, i) => L1.push(`${i + 1}. ${r.it.name}${r.it.sku ? ` (${r.it.sku})` : ''}${stOf(r.it) ? ` [${stOf(r.it)}]` : ''}: ${r.d > 0 ? '+' : '−'}${qtyTxt(Math.abs(r.d), r.it.unit)} [${r.c === null ? '—' : txt(fmt(r.c, 3))} / ${txt(fmt(r.e, 3))}]`));
-      if (rows.length > 60) L1.push(`… +${rows.length - 60}`);
-    }
-    return L1.join('\n');
-  }
-  function cntPrint() {
-    const s = cntStats(S.base), rows = cntRows(false);
-    printDoc(`<h1>Neo Doors — ${esc(t('c_r_title'))}</h1>
-      <p>${dt(Date.now())}${scopeName() ? ' · ' + esc(scopeName()) : ''} · ${esc(t('c_k_done'))}: ${s.done} / ${s.n} · ${esc(t('c_k_eq'))}: ${s.eq} · ${esc(t('c_k_more'))}: ${s.more} · ${esc(t('c_k_less'))}: ${s.less}${curs(s.vl).length ? ' · ' + esc(t('c_r_cost_less')) + ': ' + esc(xmoneyText(s.vl)) : ''}</p>
-      <table class="pt"><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th><th>${t('c_f_prog')}</th><th>${t('c_f_cnt')}</th><th>${t('c_f_diff')}</th></tr></thead>
-      <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.it.name)}${stOf(r.it) ? ` <small>[${esc(stOf(r.it))}]</small>` : ''}</td><td>${esc(r.it.sku)}</td><td class="r">${fmt(r.e, 3)} ${esc(r.it.unit)}</td><td class="r">${r.c === null ? '—' : fmt(r.c, 3)}</td><td class="r"><b>${r.d > 0 ? '+' : ''}${fmt(r.d, 3)}</b></td></tr>`).join('')}</tbody></table>`, 'pr-t');
-  }
-
-  /* ---------- сканер (Android Chrome: BarcodeDetector) ---------- */
-  const CAN_SCAN = 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !FRAMED;
-  let scanStop = null;
-  async function openScan() {
-    openDlg(t('sc_title'), `<div class="scan"><video playsinline muted autoplay></video></div><p class="scr" id="scr">${esc(t('sc_hint'))}</p>`,
-      `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
-    const v = dlg.querySelector('video');
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { const r = $('#scr'); if (r) { r.className = 'scr err'; r.textContent = t('sc_err'); } return; }
-    if (!dlg.open) { stream.getTracks().forEach(tr => tr.stop()); return; }
-    v.srcObject = stream;
-    v.play().catch(() => {});
-    let det;
-    try { det = new window.BarcodeDetector(); } catch (e) { stream.getTracks().forEach(tr => tr.stop()); return; }
-    let alive = true, last = '', lastAt = 0;
-    scanStop = () => { alive = false; stream.getTracks().forEach(tr => tr.stop()); scanStop = null; };
-    const loop = async () => {
-      if (!alive) return;
-      if (!dlg.open) { scanStop && scanStop(); return; }
-      try {
-        const codes = await det.detect(v);
-        const c = codes && codes[0] && codes[0].rawValue;
-        const now = Date.now();
-        if (c && (c !== last || now - lastAt > 1600)) { last = c; lastAt = now; scanHit(c.trim()); }
-      } catch (e) { /* кадр еле таяр емес */ }
-      setTimeout(loop, 160);
-    };
-    loop();
-  }
-  function findCode(code) {
-    const f = P.fold(code);
-    return S.base.find(x => x.barcode && String(x.barcode).trim() === code) || S.base.find(x => x.sku && P.fold(x.sku) === f) || S.base.find(x => P.fold(x.name) === f) || null;
-  }
-  function scanHit(code) {
-    const out = $('#scr');
-    const it = findCode(code);
-    if (!it) { if (out) { out.className = 'scr err'; out.textContent = t('sc_none', { c: code }); } if (navigator.vibrate) navigator.vibrate([60, 50, 60]); return; }
-    const o = cOf(it);
-    cntSet(it, r3((o ? o.c : 0) + 1));
-    if (out) { out.className = 'scr ok'; out.innerHTML = `<b>${esc(it.name)}</b><br>${esc(t('sc_cnt', { n: fmt(cOf(it).c, 3) }))} / ${t('c_prog')} ${fmt(cOf(it).e, 3)}`; }
-    if (navigator.vibrate) navigator.vibrate(40);
-  }
-  dlg.addEventListener('close', () => { if (scanStop) { scanStop(); if (S.tab === 'count') renderCount(); } });
-
-  /* ---------- сатыў: iBox «Прибыльность» есабаты; болмаса — усы қурылмадағы жаңалаўлар (қалдық азайса — сатылды) ---------- */
-  const PROFIT = 'report/profitability', PROFIT_OLD = 'report/profitability/share';
-  IB_READ.add(PROFIT); IB_READ.add(PROFIT_OLD); // сатыў есабаты — тек оқыў (GET)
-  const SL = { per: [7, 30, 90].includes(LS('slPer', 30)) ? LS('slPer', 30) : 30, view: 'top', n: 150, busy: false };
-  const salesMem = new Map();
-  let slCur = null;
-  const slKey = () => [SL.per, S.wh || '', S.data ? S.data.src : '', S.data && S.data.src === 'iBox' ? ib.filial || '' : ''].join('|');
-  // ҳәр жаңалаўда қалдықтың азайыўы (iBox ямаса файл) — күнлер бойынша, 120 күн сақланады
-  let ledger, ledgerP = null;
-  const ledgerLoad = () => ledgerP || (ledgerP = DB.get('ledger').then(x => { ledger = x && x.days ? x : null; return ledger; }, () => { ledger = null; return null; }));
-  async function ledgerAdd(snap) {
-    if (!OWN || !snap || !snap.items) return;
-    await ledgerLoad();
-    const fil = snap.src === 'iBox' ? 'ib:' + String(snap.filial == null ? '' : snap.filial) : 'file';
-    if (!ledger || ledger.fil !== fil) ledger = { fil, start: snap.at, last: null, days: {} };
-    const now = {};
-    for (const it of snap.items) now[it.k] = it.qty;
-    if (ledger.last) {
-      const day = dayStr(new Date(snap.at));
-      const d = ledger.days[day] || {};
-      let any = false;
-      for (const k in now) { const a = ledger.last[k]; if (typeof a === 'number' && now[k] < a) { d[k] = r3((d[k] || 0) + a - now[k]); any = true; } }
-      if (any) ledger.days[day] = d;
-    }
-    ledger.last = now;
-    ledger.at = snap.at;
-    const old = dayStr(new Date(Date.now() - 120 * 864e5));
-    for (const day of Object.keys(ledger.days)) if (day < old) delete ledger.days[day];
-    try { await DB.put('ledger', ledger); } catch (e) { console.warn('IndexedDB', e); }
-    for (const [k, v] of salesMem) if (v.src === 'local') salesMem.delete(k);
-    if (slCur && slCur.src === 'local') slCur = null;
-  }
-  function perRange(days) {
-    const n = new Date();
-    const a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - days + 1, 0, 0, 0, 0);
-    const b = new Date(n.getFullYear(), n.getMonth(), n.getDate(), 23, 59, 59, 999);
-    return { a, b };
-  }
-  async function fetchProfit(days, wid) {
-    const { a, b } = perRange(days);
-    const filters = { date: { from: a.toISOString(), to: b.toISOString() } };
-    if (wid != null) filters.warehouse_ids = [wid];
-    let path = PROFIT, res;
-    try { res = await api(path, { params: { filters } }); } catch (e) {
-      if (e.ib !== 'http') throw e;
-      path = PROFIT_OLD;
-      res = await api(path, { params: { filters } });
-    }
-    let rows = pickRows(res);
-    if (!rows) throw ibErr('shape', 0, 'profitability: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
-    const last = res && +res.last_page;
-    if (last > 1) for (let pg = 2; pg <= Math.min(last, 100); pg++) {
-      const more = pickRows(await api(path, { params: { filters, page: pg, per_page: res.per_page || 100 } })) || [];
-      if (!more.length) break;
-      rows = rows.concat(more);
-    }
-    const map = new Map();
-    for (const r of rows) {
-      if (!r || typeof r !== 'object') continue;
-      const p = r.product && typeof r.product === 'object' ? r.product : {};
-      const name = String(r.name ?? r.product_name ?? p.name ?? '').replace(/\s+/g, ' ').trim();
-      if (!name) continue;
-      const sku = String(r.sku ?? r.vendor_code ?? p.sku ?? '').trim();
-      const k = P.fold(sku) + '|' + P.fold(name);
-      const o = map.get(k) || { name, sku, unit: String(r.storage_unit ?? r.unit_short_name ?? p.unit_short_name ?? '').trim(), qty: 0, rev: 0, pr: 0 };
-      o.qty = r3(o.qty + (numOf(r.quantity) || 0));
-      const rev = numOf(r.net_sale), cost = numOf(r.net_cost);
-      let pr = numOf(r.profit);
-      if (pr === null && rev !== null && cost !== null) pr = rev - cost;
-      o.rev += rev || 0; o.pr += pr || 0;
-      map.set(k, o);
-    }
-    return { src: 'ibox', days, a, b, map, cur: ib.cur || '' };
-  }
-  async function localSales(days) {
-    await ledgerLoad();
-    const from = dayStr(new Date(Date.now() - (days - 1) * 864e5));
-    const byK = new Map();
-    if (ledger) for (const day in ledger.days) if (day >= from) for (const k in ledger.days[day]) byK.set(k, r3((byK.get(k) || 0) + ledger.days[day][k]));
-    const since = ledger ? ledger.start : Date.now();
-    const have = Math.max(1, Math.ceil((Date.now() - since) / 864e5));
-    return { src: 'local', days, eff: Math.min(days, have), since, byK };
-  }
-  const whId = name => { const w = name && (ib.whs || []).find(x => x.name === name); return w ? w.id : null; };
-  function loadSales(force) {
-    const key = slKey();
-    if (!force && slCur && slCur.key === key) return Promise.resolve(slCur);
-    const m = salesMem.get(key);
-    if (!force && m && Date.now() - m.at < 20 * 60000) { slCur = m; return Promise.resolve(m); }
-    if (SL.busy) return SL.busy;
-    SL.busy = (async () => {
-      let r, why = null;
-      if (ibOn() && S.data && S.data.src === 'iBox') {
-        try { r = await fetchProfit(SL.per, whMode() && S.wh ? whId(S.wh) : null); } catch (e) { why = e; console.warn('iBox сатыў', e); }
-      }
-      if (!r) r = await localSales(SL.per);
-      r.key = key; r.at = Date.now(); r.why = why;
-      if (r.src === 'ibox') r.eff = SL.per;
-      salesMem.set(key, r);
-      if (slKey() === key) slCur = r;
-      return r;
-    })().finally(() => { SL.busy = false; });
-    return SL.busy;
-  }
-  const slOk = () => !!(slCur && slCur.key === slKey());
-  function slGet(it) { // { qty, rev, pr } ямаса null
-    if (!slOk()) return null;
-    if (slCur.src === 'ibox') return slCur.map.get(baseKey(it)) || null;
-    const q = slCur.byK.get(it.k);
-    return q ? { qty: q } : null;
-  }
-  // сатыў бойынша есап исенимли ме: iBox есабаты ямаса кеминде 7 күнлик жаңалаўлар
-  const slFirm = () => slOk() && (slCur.src === 'ibox' || slCur.eff >= 7);
-  function slRows() {
-    const days = slCur.eff || SL.per;
-    const rows = [], seen = new Set();
-    for (const it of S.base) {
-      const s = slGet(it), sold = s ? s.qty : 0;
-      if (slCur.src === 'ibox') seen.add(baseKey(it));
-      rows.push({ it, sold, rev: s ? s.rev : 0, pr: s ? s.pr : 0, per: sold / days });
-    }
-    if (slCur.src === 'ibox' && !(whMode() && S.wh)) { // складта жоқ, бирақ сатылған товарлар
-      for (const [k, o] of slCur.map) if (!seen.has(k) && o.qty > 0) rows.push({ it: { k: 'ghost:' + k, name: o.name, sku: o.sku, unit: o.unit, qty: 0, _ghost: 1 }, sold: o.qty, rev: o.rev, pr: o.pr, per: o.qty / days });
-    }
-    return rows;
-  }
-  const coverOf = r => (r.per > 0 ? Math.max(0, r.it.qty) / r.per : Infinity);
-  function slView() {
-    const rows = slRows();
-    if (SL.view === 'top') return rows.filter(r => r.sold > 0).sort((a, b) => b.sold - a.sold || b.rev - a.rev || coll.compare(a.it.name, b.it.name));
-    if (SL.view === 'fast') return rows.filter(r => r.sold > 0 && !r.it._ghost && coverOf(r) < 14).sort((a, b) => coverOf(a) - coverOf(b) || b.sold - a.sold);
-    const val = r => { const uc = ucostOf(r.it); return uc ? toUSD(uc) * r.it.qty : 0; };
-    return rows.filter(r => r.it.qty > 0 && !r.sold).sort((a, b) => val(b) - val(a) || b.it.qty - a.it.qty || coll.compare(a.it.name, b.it.name));
-  }
-  function slRow(r, i) {
-    const cv = coverOf(r);
-    const cov = r.per > 0 ? (r.it.qty <= 0 ? t('s_cover_0') : t('s_cover_v', { n: fmt(Math.round(cv), 0) })) : '—';
-    const uc = SL.view === 'stale' ? ucostOf(r.it) : null;
-    const cell = (l, v, cls = '') => `<div class="sn ${cls}"><span>${l}</span><b>${v}</b></div>`;
-    return `<div class="srow" data-si="${i}" tabindex="0" role="button">
-      <div class="c-name"><b>${esc(r.it.name)}</b><small>${[stOf(r.it) && `<span class="xst">${esc(stOf(r.it))}</span>`, r.it.sku && `${t('f_sku')}: ${esc(r.it.sku)}`, r.it._ghost && t('s_ghost')].filter(Boolean).join(' · ')}</small></div>
-      ${SL.view !== 'stale' ? cell(t('s_sold'), `${fmt(r.sold, 3)} <small>${esc(r.it.unit || '')}</small>`) + cell(t('s_day'), fmt(r.per, r.per < 1 ? 2 : 1)) : ''}
-      ${cell(t('s_left'), `${fmt(r.it.qty, 3)} <small>${esc(r.it.unit || '')}</small>`, 'q-' + (r.it._ghost ? 'out' : status(r.it)))}
-      ${SL.view !== 'stale' ? cell(t('s_cover'), cov, cv < 7 ? 'warn' : '') : ''}
-      ${SL.view === 'stale' && uc ? cell(t('k_cost'), moneyHtml(addM({}, uc, r.it.qty))) : ''}
-      ${SL.view === 'top' && OWN && r.rev ? cell(t('s_k_rev'), esc(txt(money1(r.rev, slCur.cur)))) : ''}
-    </div>`;
-  }
-  function renderSales() {
-    const el = $('#v-sales');
-    const per = `<div class="seg" role="group">${[7, 30, 90].map(n => `<button type="button" data-slp="${n}" aria-pressed="${SL.per === n}">${t('s_per', { n })}</button>`).join('')}</div>`;
-    const head = `<div class="xhead"><div><h2>${t('s_title')}</h2>${scopeName() ? `<p class="soft">${t('f_store')}: <b>${esc(scopeName())}</b></p>` : ''}</div>
-      <div class="acts">${per}<button type="button" class="btn" data-xa="s_upd" ${SL.busy ? 'disabled' : ''}>${ic('sync')}<span>${t('s_upd')}</span></button></div></div>`;
-    if (!slOk()) {
-      el.innerHTML = head + `<div class="info"><p>${esc(t('s_busy'))}</p></div>`;
-      loadSales().then(() => { if (S.tab === 'sales') renderSales(); });
-      return;
-    }
-    if (Date.now() - slCur.at > 20 * 60000 && !SL.busy) loadSales(true).then(() => { if (S.tab === 'sales') renderSales(); });
-    const c = slCur, rows = slRows(), sold = rows.filter(r => r.sold > 0);
-    const src = c.src === 'ibox' ? esc(t('s_src_ib', { a: dmy(c.a), b: dmy(c.b) }))
-      : `${esc(t('s_src_loc', { d: dmy(c.since) }))}${c.why ? `<br>${esc(t('s_loc_why'))}: ${esc(ibMsg(c.why))}` : ''}${c.eff < 7 ? `<br><b>${esc(t('s_loc_short', { n: c.eff }))}</b>` : ''}`;
-    const stale = rows.filter(r => r.it.qty > 0 && !r.sold), sv = {};
-    for (const r of stale) { const uc = ucostOf(r.it); if (uc) addM(sv, uc, r.it.qty); }
-    const rev = sold.reduce((a, r) => a + (r.rev || 0), 0), pr = sold.reduce((a, r) => a + (r.pr || 0), 0);
-    const us = unitsText(unitsOf(sold.map(r => ({ unit: r.it.unit, q: r.sold })), x => x.q));
-    const kp = kpi(t('s_k_qty'), us[0] || '0', us.slice(1, 3).join(' · ')) + kpi(t('s_k_pos'), fmt(sold.length, 0), t('k_of', { n: fmt(rows.length, 0) })) +
-      (OWN && c.src === 'ibox' && rev ? kpi(t('s_k_rev'), esc(txt(money1(rev, c.cur))), '') + kpi(t('s_k_pr'), esc(txt(money1(pr, c.cur))), '') : '') +
-      xkpi(t('s_k_stale'), fmt(stale.length, 0), curs(sv).length ? esc(t('s_k_stale_s', { v: xmoneyText(sv) })) : '', 'k-out' + (SL.view === 'stale' ? ' on' : ''), 'data-slv="stale"');
-    const views = ['top', 'fast', 'stale'].map(v => `<button type="button" data-slv="${v}" aria-pressed="${SL.view === v}">${t('s_v_' + v)}</button>`).join('');
-    SL.rows = slView();
-    const n = Math.min(SL.rows.length, SL.n);
-    const hint = SL.view === 'fast' ? t('s_fast_h') : SL.view === 'stale' ? t('s_stale_h', { n: c.eff || SL.per }) : '';
-    el.innerHTML = head + `<p class="soft xsrc">${src}</p><div class="kpis">${kp}</div>
-      <div class="chips xchips"><div class="seg" role="group">${views}</div></div>
-      ${hint ? `<p class="soft">${esc(hint)}</p>` : ''}
-      <div class="list xlist slist">${n ? SL.rows.slice(0, n).map(slRow).join('') : `<div class="none">${t('s_none_' + SL.view)}</div>`}
-      ${SL.rows.length > n ? `<div class="none"><button type="button" class="btn" data-xa="s_more">${esc(t('c_more_btn', { n: fmt(SL.rows.length - n, 0) }))}</button></div>` : ''}</div>`;
-  }
-
-  /* ---------- «Заказ» ---------- */
-  const ORD = { only: false, hid: false };
-  let ord = LS('ord', null);
-  if (!ord || typeof ord !== 'object') ord = {};
-  for (const k of ['q', 'off', 'add']) if (!ord[k] || typeof ord[k] !== 'object') ord[k] = {};
-  if (![14, 30, 60, 90].includes(ord.cover)) ord.cover = 30;
-  if (!(ord.target > 0)) ord.target = 5;
-  const ordSave = () => SS('ord', ord);
-  function ordCalc() {
-    const firm = slFirm(), days = slOk() ? slCur.eff || SL.per : 0;
-    const out = [], hid = [];
-    for (const it of S.base) {
-      const s = slGet(it), sold = s ? s.qty : 0, per = days ? sold / days : 0;
-      const byT = Math.max(1, Math.ceil(ord.target - Math.max(0, it.qty)));
-      // сатыў мағлыўматы исенимли болса — сатыў тезлиги бойынша; сатылмаған «аз/жоқ» товарлар — белгиленген санға шекем
-      let need = null;
-      if (firm && per > 0) { need = Math.ceil(per * ord.cover - Math.max(0, it.qty)); if (need <= 0) need = null; } else if (status(it) !== 'ok') need = byT;
-      if (need === null) { if (!ord.add[it.k]) continue; need = firm && per > 0 ? 1 : byT; }
-      const q = ord.q[it.k] !== undefined ? ord.q[it.k] : need;
-      (ord.off[it.k] ? hid : out).push({ it, sold, per, need, q });
-    }
-    return { out, hid, firm, days };
-  }
-  const brandOf = it => String(it.brand || '').trim() || t('o_brand_none');
-  function ordGroups(list) {
-    const m = new Map();
-    for (const r of list) { const b = brandOf(r.it); if (!m.has(b)) m.set(b, []); m.get(b).push(r); }
-    const none = t('o_brand_none');
-    return [...m].sort((a, b) => (a[0] === none) - (b[0] === none) || coll.compare(a[0], b[0]))
-      .map(([b, rs]) => [b, rs.sort((x, y) => (y.sold > 0) - (x.sold > 0) || coll.compare(x.it.name, y.it.name))]);
-  }
-  function ordTot(list) {
-    const on = list.filter(r => r.q > 0), cost = {};
-    for (const r of on) { const uc = ucostOf(r.it); if (uc) addM(cost, uc, r.q); }
-    return { pos: on.length, us: unitsOf(on.map(r => ({ unit: r.it.unit, q: r.q })), x => x.q), cost };
-  }
-  function ordRow(r) {
-    const off = !!ord.off[r.it.k];
-    return `<div class="orow${r.q > 0 ? '' : ' zero'}" data-ok="${esc(r.it.k)}">
-      <div class="c-name"><b>${esc(r.it.name)}</b><small>${[stOf(r.it) && `<span class="xst">${esc(stOf(r.it))}</span>`, r.it.sku && `${t('f_sku')}: ${esc(r.it.sku)}`, r.sold > 0 ? t('o_sold', { n: fmt(r.sold, 3) }) : slOk() ? t('o_nosale') : ''].filter(Boolean).join(' · ')}</small></div>
-      <div class="cprog q-${status(r.it)}"><span>${t('o_left')}</span><b>${fmt(r.it.qty, 3)}</b> <small>${esc(r.it.unit || '')}</small></div>
-      ${off ? `<button type="button" class="btn sm" data-oon="${esc(r.it.k)}">${t('o_hide_back')}</button>` : `<div class="cin">
-        <button type="button" class="cb" data-om="-" aria-label="−1">−</button>
-        <input class="onum" type="text" inputmode="decimal" autocomplete="off" value="${esc(fmt(r.q, 3).replace(/\u00a0/g, ''))}" aria-label="${esc(t('o_q'))}">
-        <button type="button" class="cb" data-om="+" aria-label="+1">+</button></div>
-      <button type="button" class="ox" data-ooff="${esc(r.it.k)}" title="${esc(t('o_hide'))}" aria-label="${esc(t('o_hide'))}">${ic('x')}</button>`}
-    </div>`;
-  }
-  function ordText(list, brand) {
-    const L1 = [t('o_txt', { d: dmy(Date.now()) })];
-    if (scopeName()) L1.push(`${t('f_store')}: ${scopeName()}`);
-    for (const [b, rs] of ordGroups(list.filter(r => r.q > 0))) {
-      if (brand !== undefined && b !== brand) continue;
-      L1.push('', `▪ ${b}`);
-      rs.forEach((r, i) => L1.push(`${i + 1}. ${r.it.name}${r.it.sku ? ` (${r.it.sku})` : ''}${stOf(r.it) ? ` [${stOf(r.it)}]` : ''} — ${qtyTxt(r.q, r.it.unit)}`));
-    }
-    const tt = ordTot(brand === undefined ? list : list.filter(r => brandOf(r.it) === brand));
-    L1.push('', t('o_txt_tot', { p: tt.pos, q: txt(unitsText(tt.us).join(', ')) || '0' }));
-    return L1.join('\n');
-  }
-  function ordCsv(list) {
-    const own = !SALE;
-    const st = whMode() || list.some(r => r.it.store);
-    const head = [t('f_brand'), t('f_name'), t('f_sku'), t('f_barcode')].concat(st ? [t('f_store')] : [], [t('o_left'), t('s_sold'), t('o_q'), t('f_unit')], own ? [t('c_f_ucost'), t('k_cost')] : []);
-    const rows = [];
-    for (const [b, rs] of ordGroups(list.filter(r => r.q > 0))) for (const r of rs) {
-      const uc = own ? ucostOf(r.it) : null, cs = uc ? curs(uc) : [];
-      rows.push([b, r.it.name, r.it.sku || '', r.it.barcode || ''].concat(st ? [r.it.store || t('wh_all')] : [], [csvNum(r.it.qty), csvNum(r.sold), csvNum(r.q), r.it.unit || ''],
-        own ? [cs.length ? txt(money1(uc[cs[0]], cs[0], true)) : '', cs.length ? csvNum(uc[cs[0]] * r.q) : ''] : []));
-    }
-    csvSave([head].concat(rows), 'zakaz');
-  }
-  function ordPrint(list) {
-    const tt = ordTot(list);
-    printDoc(`<h1>${esc(t('o_txt', { d: dmy(Date.now()) }))}</h1>
-      <p>${scopeName() ? esc(t('f_store')) + ': ' + esc(scopeName()) + ' · ' : ''}${esc(t('o_txt_tot', { p: tt.pos, q: txt(unitsText(tt.us).join(', ')) || '0' }))}${curs(tt.cost).length ? ' · ' + esc(t('k_cost')) + ': ' + esc(xmoneyText(tt.cost)) : ''}</p>
-      ${ordGroups(list.filter(r => r.q > 0)).map(([b, rs]) => `<h2>${esc(b)}</h2><table class="pt"><thead><tr><th>№</th><th>${t('f_name')}</th><th>${t('f_sku')}</th><th>${t('o_left')}</th><th>${t('o_q')}</th></tr></thead>
-      <tbody>${rs.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.it.name)}${stOf(r.it) ? ` <small>[${esc(stOf(r.it))}]</small>` : ''}</td><td>${esc(r.it.sku)}</td><td class="r">${fmt(r.it.qty, 3)}</td><td class="r"><b>${fmt(r.q, 3)} ${esc(r.it.unit)}</b></td></tr>`).join('')}</tbody></table>`).join('')}`, 'pr-t');
-  }
-  function renderOrder() {
-    const el = $('#v-order');
-    if (!slOk() && !SL.busy) loadSales().then(() => { if (S.tab === 'order') renderOrder(); });
-    const c = ordCalc();
-    let list = c.out;
-    if (ORD.only) list = list.filter(r => r.sold > 0);
-    ORD.list = c.out;
-    const tt = ordTot(list);
-    const srcName = slOk() ? (slCur.src === 'ibox' ? 'iBox' : t('s_src_loc', { d: dmy(slCur.since) }).split(':')[0]) : '';
-    const mode = c.firm
-      ? `${esc(t('o_mode_s', { d: c.days, src: srcName, c: ord.cover }))} <label class="osel">${t('o_cover')}: <select class="chip" data-oset="cover">${[14, 30, 60, 90].map(n => `<option value="${n}" ${ord.cover === n ? 'selected' : ''}>${t('o_days', { n })}</option>`).join('')}</select></label>`
-      : `${esc(t(slOk() && slCur.src === 'local' && slCur.byK.size ? 'o_mode_f' : 'o_mode_t', { t: ord.target, n: slOk() ? slCur.eff : 0 }))} <label class="osel">${t('o_target')}: <input class="chip onum2" data-oset="target" type="number" min="1" max="999" inputmode="numeric" value="${ord.target}"></label>${SL.busy ? ` <span class="soft">${esc(t('s_busy'))}</span>` : ''}`;
-    const groups = ordGroups(list);
-    el.innerHTML = `
-      <div class="xhead"><div><h2>${t('o_title')}</h2>${scopeName() ? `<p class="soft">${t('f_store')}: <b>${esc(scopeName())}</b></p>` : ''}</div>
-        <div class="acts"><button type="button" class="btn red" data-xa="o_share" ${tt.pos ? '' : 'disabled'}>${ic('send')}<span>${t('o_send')}</span></button>
-        ${FRAMED ? '' : `<button type="button" class="btn" data-xa="o_csv" ${tt.pos ? '' : 'disabled'}>${ic('dl')}<span>Excel</span></button>
-        <button type="button" class="btn" data-xa="o_print" ${tt.pos ? '' : 'disabled'}>${ic('print')}<span>${t('print')}</span></button>`}
-        <button type="button" class="btn" data-xa="o_copy" ${tt.pos ? '' : 'disabled'}>${ic('copy')}<span>${t('copy')}</span></button></div></div>
-      <p class="soft xsrc">${mode}</p>
-      <div class="kpis">${kpi(t('o_k_pos'), fmt(tt.pos, 0), t('k_of', { n: fmt(list.length, 0) }))}${kpi(t('o_k_qty'), unitsText(tt.us)[0] || '0', unitsText(tt.us).slice(1, 3).join(' · '))}${curs(tt.cost).length ? moneyKpi(t('o_k_cost'), tt.cost) : ''}</div>
-      <div class="chips xchips"><div class="seg" role="group"><button type="button" data-oonly="0" aria-pressed="${!ORD.only}">${t('o_all')}</button><button type="button" data-oonly="1" aria-pressed="${ORD.only}" ${slOk() ? '' : 'disabled'}>${t('o_only')}</button></div>
-        ${Object.keys(ord.q).length ? `<button type="button" class="chip act" data-xa="o_reset">${ic('sync')}<span>${t('o_reset')}</span></button>` : ''}
-        ${c.hid.length ? `<button type="button" class="chip act${ORD.hid ? ' on' : ''}" data-xa="o_hid">${esc(t('o_hidden', { n: c.hid.length }))}</button>` : ''}</div>
-      <div class="xlist">${groups.length ? groups.map(([b, rs]) => {
-        const gt = ordTot(rs);
-        return `<div class="list ogrp"><div class="ogh"><div><b>${esc(b)}</b><small>${esc(t('o_txt_tot', { p: gt.pos, q: txt(unitsText(gt.us).join(', ')) || '0' }))}${curs(gt.cost).length ? ' · ' + esc(xmoneyText(gt.cost)) : ''}</small></div>
-          <button type="button" class="btn sm" data-obr="${esc(b)}" ${gt.pos ? '' : 'disabled'}>${ic('send')}<span>${t('o_send')}</span></button></div>${rs.map(ordRow).join('')}</div>`;
-      }).join('') : `<div class="list"><div class="none">${t('o_none')}</div></div>`}
-      ${ORD.hid && c.hid.length ? `<h3 class="xh3">${esc(t('o_hidden', { n: c.hid.length }))}</h3><div class="list ogrp">${c.hid.map(ordRow).join('')}</div>` : ''}</div>`;
-  }
-  function ordUpd(k, q) {
-    if (q === null) delete ord.q[k]; else ord.q[k] = q;
-    ordSave();
-  }
-
-  /* ---------- баҳа этикеткасы ---------- */
-  // Code 128: ҳәр символ — 6 сызық/бос орын ениси (11 модуль), STOP — 7 (13 модуль)
-  const C128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 ' +
-    '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 ' +
-    '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
-    '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 ' +
-    '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 ' +
-    '114131 311141 411131 211412 211214 211232 2331112').split(' ');
-  function c128(s) {
-    const v = [];
-    if (/^\d{2,}$/.test(s)) { // тек санлар: C жыйнағы (еки цифр — бир символ); тақ болса ақырғысы B жыйнағында
-      const odd = s.length % 2;
-      v.push(105);
-      for (let i = 0; i < s.length - odd; i += 2) v.push(+s.substr(i, 2));
-      if (odd) v.push(100, s.charCodeAt(s.length - 1) - 32);
-    } else {
-      v.push(104);
-      for (const ch of s) { const c = ch.charCodeAt(0); if (c < 32 || c > 126) return null; v.push(c - 32); }
-    }
-    let sum = v[0];
-    for (let i = 1; i < v.length; i++) sum += v[i] * i;
-    v.push(sum % 103, 106);
-    return v;
-  }
-  function c128Svg(s) {
-    const v = c128(s);
-    if (!v) return '';
-    let x = 10, d = '';
-    for (const c of v) { const p = C128[c]; for (let i = 0; i < p.length; i++) { const w = +p[i]; if (!(i % 2)) d += `M${x} 0h${w}v10h-${w}z`; x += w; } }
-    return `<svg class="bc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} 10" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${esc(s)}"><rect width="${x + 10}" height="10" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
-  }
-  function qrSmall(text) {
-    if (!window.qrcode) return '';
-    const q = window.qrcode(0, 'M');
-    q.addData(unescape(encodeURIComponent(text))); // UTF-8
-    q.make();
-    const n = q.getModuleCount(), m = 2, w = n + m * 2;
-    let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
-    return `<svg class="lq" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="${w}" height="${w}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
-  }
-  const LBL = { size: ['th', 'a24', 'a8'].includes(LS('lblSize', 'th')) ? LS('lblSize', 'th') : 'th', copies: 1, byQty: false, price: LS('lblPrice', true) !== false, items: [] };
-  const LBL_MAX = 1000;
-  const LBL_PAGE = { th: '@page{size:58mm 40mm;margin:0}', a24: '@page{size:A4;margin:0}', a8: '@page{size:A4;margin:0}' };
-  const LBL_PER = { th: 1, a24: 24, a8: 8 };
-  function lblPrice(it) {
-    const p = priceOf(it);
-    if (!p) return '';
-    const cs = curs(p);
-    const c = cs.includes('UZS') ? 'UZS' : cs[0];
-    const v = p[c];
-    if (!(v > 0)) return '';
-    return c === 'USD' ? `$${fmt(v, v >= 100 ? 0 : 2)}` : `${fmt(v, c === 'UZS' ? 0 : 2)}<small>${c === 'UZS' ? esc(t('lb_sum')) : esc(c)}</small>`;
-  }
-  // штрихкод бар болса — Code 128 (кассадағы сканер оқыйды), болмаса — QR (артикул ямаса аты; «Санаў» бетиндеги сканер табады)
-  function lblHtml(it) {
-    const pr = LBL.price ? lblPrice(it) || `<small>${esc(t('lb_noprice'))}</small>` : '';
-    const top = `<div class="lt"><b>NEO DOORS</b><span>${dmy(Date.now())}</span></div><div class="ln">${esc(it.name)}</div>`;
-    const sku = `<span class="ls">${it.sku ? `${esc(t('f_sku'))}: ${esc(it.sku)}` : ''}</span>`;
-    const bc = String(it.barcode || '').trim();
-    const bsvg = bc && /^[\x20-\x7e]{1,48}$/.test(bc) ? c128Svg(bc) : '';
-    if (bsvg) return `<div class="lbl">${top}<div class="lmid">${sku}${pr ? `<span class="lp">${pr}</span>` : ''}</div><div class="lcode">${bsvg}<span>${esc(bc)}</span></div></div>`;
-    const q = String(it.sku || '').trim() || it.name;
-    return `<div class="lbl lbq">${top}<div class="lbm">${q ? qrSmall(q) : ''}<div class="lpx">${sku}${pr ? `<span class="lp">${pr}</span>` : ''}</div></div></div>`;
-  }
-  function lblList() {
-    const out = [];
-    for (const it of LBL.items) {
-      const n = LBL.byQty ? Math.min(50, Math.max(1, Math.round(it.qty))) : LBL.copies;
-      for (let i = 0; i < n && out.length < LBL_MAX; i++) out.push(it);
-    }
-    return out;
-  }
-  function lblTotal() {
-    let n = 0;
-    for (const it of LBL.items) n += LBL.byQty ? Math.min(50, Math.max(1, Math.round(it.qty))) : LBL.copies;
-    return n;
-  }
-  function openLabels(items) {
-    const m = new Map(); // бир товар бир неше складта болса — бир этикетка (саны қосылады)
-    for (const it of items) {
-      if (it._ghost) continue;
-      const k = baseKey(it), o = m.get(k);
-      if (o) o.qty = r3(o.qty + Math.max(0, it.qty)); else m.set(k, { ...it, qty: Math.max(0, it.qty) });
-    }
-    LBL.items = [...m.values()];
-    loadQr().catch(() => {}).then(renderLabels);
-  }
-  function renderLabels() {
-    const n = lblTotal();
-    const first = LBL.items[0];
-    openDlg(t('lb_title'), `
-      <p class="soft">${esc(t('lb_hint', { n: fmt(LBL.items.length, 0) }))}</p>
-      <div class="fld"><span>${t('lb_size')}</span><div class="seg wrap" role="group">${['th', 'a24', 'a8'].map(k => `<button type="button" data-lsz="${k}" aria-pressed="${LBL.size === k}">${t('lb_sz_' + k)}</button>`).join('')}</div></div>
-      <div class="fld"><span>${t('lb_copies')}</span><div class="inp sm"><input id="lbc" type="number" min="1" max="50" inputmode="numeric" value="${LBL.copies}" ${LBL.byQty ? 'disabled' : ''}><em>${t('lb_pcs')}</em></div>
-        <label class="chk"><input type="checkbox" data-lopt="byQty" ${LBL.byQty ? 'checked' : ''}> ${esc(t('lb_byqty'))}</label></div>
-      <label class="chk"><input type="checkbox" data-lopt="price" ${LBL.price ? 'checked' : ''}> ${esc(t('lb_price'))}</label>
-      ${first ? `<div class="lprev lsz-${LBL.size}">${lblHtml(first)}</div>` : ''}
-      <p class="soft" id="lbn">${esc(t('lb_total', { n: fmt(Math.min(n, LBL_MAX), 0) }))}${n > LBL_MAX ? ' ' + esc(t('lb_max', { n: LBL_MAX })) : ''}</p>`,
-      `<button type="button" class="btn red" data-xa="lb_print" ${LBL.items.length ? '' : 'disabled'}>${ic('print')}<span>${t('print')}</span></button>`);
-  }
-  function printLabels() {
-    const all = lblList(), per = LBL_PER[LBL.size];
-    let html = '';
-    if (LBL.size === 'th') html = all.map(lblHtml).join('');
-    else for (let i = 0; i < all.length; i += per) html += `<div class="lsheet">${all.slice(i, i + per).map(lblHtml).join('')}</div>`;
-    dlg.close();
-    printDoc(html, 'pr-l lsz-' + LBL.size, LBL_PAGE[LBL.size]);
-  }
-
-  /* ---------- бөлимлерди сызыў ---------- */
-  function renderX() {
-    const ae = document.activeElement;
-    if (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && ae.closest('#v-' + S.tab)) { // жазып атырғанда (өзи жаңаланса) — тек санлар
-      if (S.tab === 'count') { CNT.map = new Map(S.base.map(it => [it.k, it])); cntRefresh(null); }
-      return;
-    }
-    if (S.tab === 'count') renderCount();
-    else if (S.tab === 'order') renderOrder();
-    else if (S.tab === 'sales') renderSales();
-  }
-  function xItemExtra(it) { // товар айнасы: сатыў мағлыўматы
-    if (!OWN || !slOk()) return '';
-    const s = slGet(it), days = slCur.eff || SL.per, n = s ? s.qty : 0;
-    return `<p class="dl">${t('s_item', { d: days, n: `${fmt(n, 3)} ${esc(it.unit || '')}` })}${n ? ` · ${esc(t('s_item_day', { v: fmt(n / days, n / days < 1 ? 2 : 1) }))}` : ''}</p>`;
-  }
-  function xItemBtns(it) {
-    return (FRAMED ? '' : `<button type="button" class="btn" data-xa="lb_one">${ic('tag')}<span>${t('lb_btn')}</span></button>`) +
-      (OWN && !it._ghost ? `<button type="button" class="btn" data-xa="o_tog">${ic('cart')}<span>${ord.add[it.k] ? t('o_in') + ' ✓' : t('o_add')}</span></button>` : '');
-  }
-  function xWipe() {
-    cnt = null; SS('cnt', null);
-    ord = { q: {}, off: {}, add: {}, cover: 30, target: 5 }; ordSave();
-    ledger = null; ledgerP = null; salesMem.clear(); slCur = null;
-    DB.del('ledger').catch(() => {});
-  }
-
-  /* ---------- ўақыялар ---------- */
-  document.addEventListener('click', e => {
-    const el = e.target.closest('[data-xa], [data-cst], [data-cm], [data-slp], [data-slv], [data-si], [data-om], [data-ooff], [data-oon], [data-oonly], [data-obr], [data-lsz], [data-st-x]');
-    if (!el) return;
-    const d = el.dataset;
-    if (d.cst) { CNT.st = d.cst; CNT.n = 150; renderCount(); return; }
-    if (d.stX) { CNT.st = CNT.st === d.stX ? 'all' : d.stX; CNT.n = 150; renderCount(); return; }
-    if (d.cm) {
-      const row = el.closest('.crow'), it = row && CNT.map.get(row.dataset.ck);
-      if (!it) return;
-      const o = cOf(it);
-      // «+» — нолден санаў; «−» еле саналмаған товарда программадағы саннан бир кем (бир дана жоқ болса)
-      const v = d.cm === '=' ? it.qty : d.cm === '+' ? r3((o ? o.c : 0) + 1) : r3((o ? o.c : Math.max(0, it.qty)) - 1);
-      cntSet(it, Math.max(0, v));
-      cntRefresh(row, it);
-      return;
-    }
-    if (d.slp) { SL.per = +d.slp; SS('slPer', SL.per); SL.n = 150; renderSales(); return; }
-    if (d.slv) { SL.view = d.slv; SL.n = 150; renderSales(); return; }
-    if (d.si !== undefined) { const r = SL.rows && SL.rows[+d.si]; if (r) openItem(r.it); return; }
-    if (d.om) {
-      const row = el.closest('.orow'), r = row && ORD.list.find(x => x.it.k === row.dataset.ok);
-      if (!r) return;
-      const q = Math.max(0, r3(r.q + (d.om === '+' ? 1 : -1)));
-      ordUpd(r.it.k, q);
-      renderOrder();
-      return;
-    }
-    if (d.ooff) { ord.off[d.ooff] = 1; ordSave(); renderOrder(); return; }
-    if (d.oon) { delete ord.off[d.oon]; ordSave(); renderOrder(); return; }
-    if (d.oonly !== undefined) { ORD.only = d.oonly === '1'; renderOrder(); return; }
-    if (d.obr !== undefined) { shareText(ordText(ORD.list, d.obr)); return; }
-    if (d.lsz) { LBL.size = d.lsz; SS('lblSize', LBL.size); renderLabels(); return; }
-    switch (d.xa) {
-      case 'c_res': openCountRes(); break;
-      case 'c_new':
-        el.parentNode.outerHTML = `<div class="wipe"><p>${t('c_new_q')}</p><button type="button" class="btn ghost-red" data-xa="c_new2">${t('c_new_ok')}</button>
-          <button type="button" class="btn" data-xa="c_new0">${t('c_new_no')}</button></div>`;
-        break;
-      case 'c_new0': renderCount(); break;
-      case 'c_new2': cnt = null; SS('cnt', null); CNT.st = 'all'; CNT.q = ''; CNT.n = 150; renderCount(); break;
-      case 'c_more': CNT.n += 300; renderCountList(); break;
-      case 'cqx': CNT.q = ''; renderCount(); $('#cq').focus(); break;
-      case 'scan': openScan(); break;
-      case 'c_zero': CNT.zero = el.checked; openCountRes(); break;
-      case 'c_csv': cntCsv(); break;
-      case 'c_print': dlg.close(); cntPrint(); break;
-      case 'c_copy': copyText(cntText()); break;
-      case 'c_share': shareText(cntText()); break;
-      case 's_upd': salesMem.clear(); slCur = null; loadSales(true).then(() => { if (S.tab === 'sales') renderSales(); else if (S.tab === 'order') renderOrder(); }); renderSales(); break;
-      case 's_more': SL.n += 300; renderSales(); break;
-      case 'o_share': shareText(ordText(ORD.list.filter(r => !ORD.only || r.sold > 0))); break;
-      case 'o_copy': copyText(ordText(ORD.list.filter(r => !ORD.only || r.sold > 0))); break;
-      case 'o_csv': ordCsv(ORD.list.filter(r => !ORD.only || r.sold > 0)); break;
-      case 'o_print': ordPrint(ORD.list.filter(r => !ORD.only || r.sold > 0)); break;
-      case 'o_reset': ord.q = {}; ordSave(); renderOrder(); break;
-      case 'o_hid': ORD.hid = !ORD.hid; renderOrder(); break;
-      case 'o_tog': {
-        const it = dlg._it;
-        if (!it) break;
-        if (ord.add[it.k]) { delete ord.add[it.k]; toast(esc(t('o_removed')), 'ok', 1800); } else { ord.add[it.k] = 1; delete ord.off[it.k]; toast(esc(t('o_added')), 'ok', 1800); }
-        ordSave();
-        el.lastElementChild.textContent = ord.add[it.k] ? t('o_in') + ' ✓' : t('o_add');
-        if (S.tab === 'order') renderOrder();
-        break;
-      }
-      case 'lb_one': if (dlg._it) openLabels([dlg._it]); break;
-      case 'lb_list': openLabels(S.view); break;
-      case 'lb_print': printLabels(); break;
-    }
-  });
-  document.addEventListener('input', e => {
-    const el = e.target;
-    if (el.id === 'cq') {
-      CNT.q = el.value; CNT.n = 150;
-      const x = el.parentNode.querySelector('.qx');
-      if (x) x.hidden = !CNT.q;
-      clearTimeout(cqT); cqT = setTimeout(renderCountList, 120);
-      return;
-    }
-    if (el.classList.contains('cnum')) {
-      const row = el.closest('.crow'), it = row && CNT.map.get(row.dataset.ck);
-      if (!it) return;
-      const v = numIn(el.value);
-      if (v === null && el.value.trim() !== '') return; // жазылып атыр
-      cntSet(it, v);
-      cntRefresh(row, it, true);
-      return;
-    }
-    if (el.classList.contains('onum')) {
-      const row = el.closest('.orow');
-      if (!row) return;
-      const v = numIn(el.value);
-      if (v === null && el.value.trim() !== '') return;
-      ordUpd(row.dataset.ok, v === null ? 0 : v);
-      row.classList.toggle('zero', !(v > 0));
-      return;
-    }
-    if (el.id === 'lbc') {
-      const v = Math.round(numIn(el.value) || 0);
-      if (v >= 1) { LBL.copies = Math.min(50, v); const n = lblTotal(); $('#lbn').textContent = t('lb_total', { n: fmt(Math.min(n, LBL_MAX), 0) }) + (n > LBL_MAX ? ' ' + t('lb_max', { n: LBL_MAX }) : ''); }
-    }
-  });
-  document.addEventListener('change', e => {
-    const el = e.target, d = el.dataset;
-    if (el.classList.contains('onum')) { renderOrder(); return; }
-    if (d.oset === 'cover') { ord.cover = +el.value; ordSave(); renderOrder(); return; }
-    if (d.oset === 'target') { const v = Math.round(numIn(el.value) || 0); if (v >= 1) { ord.target = Math.min(999, v); ordSave(); } renderOrder(); return; }
-    if (d.lopt) { LBL[d.lopt] = el.checked; if (d.lopt === 'price') SS('lblPrice', el.checked); renderLabels(); }
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cnum')) e.target.blur();
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.srow[role=button]')) { e.preventDefault(); e.target.click(); }
-  });
-
 
   /* ---------- экспорт ---------- */
   function exportRows() {
@@ -3433,7 +2469,6 @@
   }
 
   function printList() {
-    prReset();
     const f = [ALL && t(ANY ? 'sec_all' : 'app_' + SEC), S.wh || (ALL && whMode() && t('wh_all')), DOOR && S.dg !== '' && DOORS[+S.dg], subOn() && S.lb !== '' && (S.la ? t('lb_all') : lbName(S.lb)), subOn() && S.ls !== '' && lsName(S.ls), S.q && `«${S.q}»`, ...S.facets.filter(k => S.f[k]).map(k => `${t('f_' + k)}: ${S.f[k] === NONE ? t('none_v') : S.f[k]}`), S.st !== 'all' && t('st_' + S.st)].filter(Boolean);
     $('#print').innerHTML = `<h1>Neo Doors — ${t('pr_title')}</h1>
       <p>${dt(Date.now())}${S.data.reportDate ? ' · ' + t('rep', { d: esc(S.data.reportDate) }) : ''} · ${esc(S.data.src)}${f.length ? ' · ' + f.map(esc).join(' · ') : ''} · ${fmt(S.view.length, 0)} ${t('k_pos').toLowerCase()}</p>
@@ -3536,7 +2571,6 @@
       case 'wipe0': openSettings(); break;
       case 'wipe2':
         Promise.all([DB.del('cur'), DB.del('prev')]).catch(() => {});
-        xWipe();
         S.data = S.prev = S.prevMap = null; S.tab = 'items';
         dlg.close(); render();
         break;
@@ -3569,7 +2603,12 @@
 
   // жабысқақ панельдиң бийиклиги (кесте баслығы соның астында турады)
   if ('ResizeObserver' in window) {
-    new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+    const ro = new ResizeObserver(() => {
+      const qh = $('#qbar').offsetHeight;
+      document.documentElement.style.setProperty('--qh', qh + 'px');
+      document.documentElement.style.setProperty('--barh', qh + $('#bar').offsetHeight + 'px');
+    });
+    ro.observe($('#bar')); ro.observe($('#qbar'));
   }
 
   // телефонға орнатыў
