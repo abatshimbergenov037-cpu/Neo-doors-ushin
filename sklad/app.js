@@ -934,6 +934,7 @@
     const has = !!S.data;
     $('#empty').hidden = has;
     for (const v of ['items', 'groups', 'changes']) $('#v-' + v).hidden = !has || S.tab !== v;
+    $('#qbar').hidden = !has || S.tab !== 'items';
     renderSec();
     renderWh();
     renderDg();
@@ -1059,11 +1060,13 @@
   function buildBar() {
     const st = ['all', 'ok', 'low', 'out'].concat(PV() ? ['chg'] : []);
     const sorts = ['name', 'qty_d', 'qty_a'].concat(S.money.length ? (SALE ? ['price_d'] : ['cost', 'rev']) : [], PV() ? ['delta'] : []);
-    $('#bar').innerHTML = `
+    // излеў — беттиң ең жоқарысында (бөлим, склад ҳәм фирма қатарларынан жоқарыда)
+    $('#qbar').innerHTML = `
       <label class="srch">${ic('search')}
         <input id="q" type="search" placeholder="${esc(t('search'))}" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(S.q)}">
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
-      </label>
+      </label>`;
+    $('#bar').innerHTML = `
       <div class="chips">
         ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
         <div class="seg" role="group">${st.map(s => `<button type="button" data-st="${s}" class="s-${s}">${t('st_' + s)}</button>`).join('')}</div>
@@ -1346,7 +1349,7 @@
   function renderDl() {
     let el = $('#dlbar');
     if (!MOBILE || FRAMED || STANDALONE || installed || dlHidden()) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'dlbar'; $('main').prepend(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'dlbar'; $('#qbar').after(el); } // излеўден кейин — излеў ең жоқарыда турады
     el.innerHTML = `<img src="icons/icon-192.png" width="44" height="44" alt=""><p>${esc(t('dl_bar', { a: t('app') }))}</p>
       <div class="acts"><button type="button" class="btn red" data-act="dl">${ic('dl')}<span>${t('dl_btn')}</span></button>
       <button type="button" class="btn" data-act="dlhide">${t('dl_hide')}</button></div>`;
@@ -2600,7 +2603,12 @@
 
   // жабысқақ панельдиң бийиклиги (кесте баслығы соның астында турады)
   if ('ResizeObserver' in window) {
-    new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+    const ro = new ResizeObserver(() => {
+      const qh = $('#qbar').offsetHeight;
+      document.documentElement.style.setProperty('--qh', qh + 'px');
+      document.documentElement.style.setProperty('--barh', qh + $('#bar').offsetHeight + 'px');
+    });
+    ro.observe($('#bar')); ro.observe($('#qbar'));
   }
 
   // телефонға орнатыў

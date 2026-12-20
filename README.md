@@ -159,7 +159,7 @@ iBox-taǵı «Отчеты → Анализ остатков» esabatın qolayl�
 
 Imkaniyatları:
 
-- Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri
+- Izlew (atı, artikul, kategoriya; latın «M» hám kirill «М» birdey dep esaplanadı), Kategoriya / Gruppa / Brend / Sklad filtrleri. Izlew qutısı hámme betlerde eń joqarıda turadı (`#qbar`): bólim, sklad, kategoriya hám firma túymelerinen, «Жүклеп алыў» kartochkasınan da joqarıda; tómenge aylandırǵanda ekrannıń joqarısında qaladı, filtrler qatarı onıń astında. «Kategoriyalar» bóliminde izlew kórinbeydi. Izlew sol waqıtta tańlanǵan bólim / sklad / kategoriya / firma ishinde izleydi
 - Hálatı: bar / az qalǵan / joq (shegi sazlawlarda), tártiplew (atı, sanı, ózindik bahası, túsim)
 - Joqarıda jámi: pozitsiya, sanı, ózindik bahası (USD + UZS, dollar kursı menen bir valyutada), kútilgen túsim
 - «Kategoriyalar»: hár kategoriya / gruppa / brend boyınsha jámi
