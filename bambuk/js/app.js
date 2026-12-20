@@ -19,7 +19,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang' };
+const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send' };
 
 const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
@@ -29,7 +29,10 @@ const IC = {
   win: sv('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/>'),
   split: sv('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 5v14M15 5v14"/>'),
   img: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
-  zoom: sv('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/>')
+  zoom: sv('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/>'),
+  pdf: sv('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'),
+  down: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+  share: sv('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -573,11 +576,33 @@ async function ensure3D() {
     msg.textContent = t('noGL');
   }
 }
-let t3 = 0;
-function schedule3D() { clearTimeout(t3); t3 = setTimeout(update3D, 90); }
+let t3 = 0, pend3D = false;
+function schedule3D() { clearTimeout(t3); pend3D = true; t3 = setTimeout(update3D, 90); }
 function update3D() {
+  pend3D = false;
   if (!r3d || !calc) return;
   r3d.update(R(), calc.rooms[prj.cur], { sel: view === 'dizayn' || innerWidth >= 900 ? sel.wi : -1, prof: prj.prof });
+}
+
+// pictures of the rooms for the estimate: taken when leaving a room, a "real photo" is kept while the room stays the same
+const roomShots = new Map();
+const roomSig = r => JSON.stringify([r, prj.prof]);
+function shot3D() {
+  if (!r3d || r3dState !== 'ok' || r3d.photoing || !calc) return null;
+  if (pend3D) { clearTimeout(t3); update3D(); }
+  try { return r3d.shot(); } catch (e) { return null; }
+}
+function keepShot() {
+  const r = R(), k = roomShots.get(r.id), sig = roomSig(r);
+  if (k && k.real && k.sig === sig) return;
+  const url = shot3D();
+  if (url) roomShots.set(r.id, { url, sig });
+}
+function shotOf(r) {
+  const k = roomShots.get(r.id), ok = k && k.sig === roomSig(r);
+  if (ok && k.real) return k.url;
+  if (r === R()) return shot3D() || (ok ? k.url : null);
+  return ok ? k.url : null;
 }
 
 /* ---------------- Smeta ---------------- */
@@ -661,10 +686,6 @@ function renderEst() {
   byId('oLaborT').textContent = `${t('withLabor')} (${fmt(S.labor)} ${t('cur')} / ${t('m2')})`;
   byId('tot').innerHTML = (c.disc ? `<div><span>${esc(t('subtotal'))}</span><span>${fmt(c.sub)} ${esc(t('cur'))}</span></div><div><span>${esc(t('discount'))} ${esc(fm(o.discount))}%</span><span>−${fmt(c.disc)} ${esc(t('cur'))}</span></div>` : '')
     + `<div class="big"><span>${esc(t('toPay'))}</span><b>${fmt(c.total)} ${esc(t('cur'))}</b></div>`;
-  const text = shareText();
-  byId('tgBtn').href = 'https://t.me/share/url?url=' + encodeURIComponent(text);
-  const ph = (cl.phone || '').replace(/\D/g, '');
-  byId('waBtn').href = 'https://wa.me/' + (ph.length >= 9 ? (ph.length === 9 ? '998' + ph : ph) : '') + '?text=' + encodeURIComponent(text);
   renderCut();
 }
 
@@ -702,20 +723,153 @@ function renderCut() {
   }).join('');
 }
 
-function shareText() {
-  const c = calc, cl = prj.client, L = [];
-  L.push(`${S.shop.name || t('app')} — ${t('smeta')} (${dmy(prj.date)})`);
-  if (cl.name || cl.phone) L.push(`${t('client')}: ${[cl.name, cl.phone].filter(Boolean).join(', ')}`);
-  prj.rooms.forEach(r => L.push(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`));
-  L.push(`${t('totalArea')}: ${fm(c.area)} ${t('m2')}`, '');
-  c.lines.forEach((l, i) => L.push(`${i + 1}. ${lineName(l)} — ${fm(l.qty)} ${unitOf(l)} × ${fmt(l.price)} = ${fmt(l.sum)}`));
-  L.push('');
-  if (c.disc) L.push(`${t('subtotal')}: ${fmt(c.sub)} ${t('cur')}`, `${t('discount')} ${fm(prj.opts.discount)}%: −${fmt(c.disc)} ${t('cur')}`);
-  L.push(`${t('toPay')}: ${fmt(c.total)} ${t('cur')}`);
-  const sh = [S.shop.phone, S.shop.address].filter(Boolean).join(', ');
-  if (sh) L.push('', `${S.shop.name || ''} ${sh}`.trim());
-  return L.join('\n');
+// texts for the client in another language than the screen: switch, take the words, switch back
+function withLang(l, fn) {
+  const old = getLang();
+  setLang(l || old);
+  try { return fn(); } finally { setLang(old); }
 }
+// o: { lang, wa } — wa: WhatsApp shows *text* in bold
+function shareText(o = {}) {
+  return withLang(o.lang, () => {
+    const c = calc, cl = prj.client, L = [], b = x => o.wa ? `*${x}*` : x;
+    L.push(`${b(S.shop.name || t('app'))} — ${t('smeta')}${prj.no ? ' № ' + prj.no : ''} (${dmy(prj.date)})`);
+    if (cl.name || cl.phone) L.push(`${t('client')}: ${[cl.name, cl.phone].filter(Boolean).join(', ')}`);
+    prj.rooms.forEach(r => L.push(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`));
+    L.push(`${t('totalArea')}: ${fm(c.area)} ${t('m2')}`, '');
+    c.lines.forEach((l, i) => L.push(`${i + 1}. ${lineName(l)} — ${fm(l.qty)} ${unitOf(l)} × ${fmt(l.price)} = ${fmt(l.sum)}`));
+    L.push('');
+    if (c.disc) L.push(`${t('subtotal')}: ${fmt(c.sub)} ${t('cur')}`, `${t('discount')} ${fm(prj.opts.discount)}%: −${fmt(c.disc)} ${t('cur')}`);
+    L.push(`${t('toPay')}: ${b(fmt(c.total) + ' ' + t('cur'))}`);
+    if ((S.shop.note || '').trim()) L.push('', S.shop.note.trim());
+    const sh = [S.shop.phone, S.shop.address].filter(Boolean).join(', ');
+    if (sh) L.push('', `${S.shop.name || ''} ${sh}`.trim());
+    return L.join('\n');
+  });
+}
+// a few words that go with the picture or the PDF
+const sendCaption = o => withLang(o.lang, () => [`${S.shop.name || t('app')} — ${t('smeta')} № ${prj.no}`, `${t('toPay')}: ${fmt(calc.total)} ${t('cur')}`, S.shop.phone].filter(Boolean).join('\n'));
+// everything the estimate pages show, in the chosen language
+function estimateDoc(o) {
+  return withLang(o.lang, () => {
+    const c = calc, cl = prj.client, sh = S.shop, name = sh.name || t('app'), line = [sh.phone, sh.address].filter(Boolean).join(' · ');
+    return {
+      shop: { name, line },
+      title: t('smeta').toUpperCase(),
+      sub: `№ ${prj.no} · ${dmy(prj.date)}`,
+      client: [[t('client'), cl.name], [t('cPhone'), cl.phone], [t('cAddr'), cl.addr], [t('totalArea'), `${fm(c.area)} ${t('m2')}`]].filter(x => String(x[1] || '').trim()),
+      rooms: prj.rooms.map((r, ri) => ({
+        title: r.name || t('room_' + r.type),
+        dims: `${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`,
+        shot: o.pic ? shotOf(r) : null,
+        walls: o.walls ? c.rooms[ri].walls.filter(w => w.area > 0).map(w => ({ title: t('wall', { n: w.wi + 1 }), w: `${fm(w.width)} ${t('m')}`, h: fm(w.H), lay: w, paint: r.paint || PAINTS[0], prof: PROFS[prj.prof] || PROFS.gold })) : []
+      })),
+      head: ['№', t('name'), t('qty'), t('price'), t('sum')],
+      lines: c.lines.map(l => ({ name: lineName(l), sub: lineSub(l), qty: `${fm(l.qty)} ${unitOf(l)}`, price: fmt(l.price), sum: fmt(l.sum), prod: l.kind === 'mat' ? l.prod : null })),
+      totals: c.disc ? [[t('subtotal'), `${fmt(c.sub)} ${t('cur')}`], [`${t('discount')} ${fm(prj.opts.discount)}%`, `−${fmt(c.disc)} ${t('cur')}`]] : [],
+      pay: [t('toPay'), `${fmt(c.total)} ${t('cur')}`],
+      note: (sh.note || '').trim(),
+      foot: [name, line].filter(Boolean).join(' · '),
+      // file names in plain Latin letters: some phones drop other names
+      file: latin(`${t('smeta')}-${prj.no}${cl.name ? '-' + cl.name : ''}`).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^A-Za-z\d]+/g, '-').replace(/^-+|-+$/g, '') || 'smeta'
+    };
+  });
+}
+// each estimate gets the next number on this device
+function assignNo() {
+  if (prj.no) return;
+  prj.no = (+store.get(K.no, 0) || 0) + 1;
+  store.set(K.no, prj.no);
+  saveSoon();
+}
+const sendOpt = () => ({ pic: true, walls: true, lang: getLang(), ...store.get(K.send, {}) });
+async function estimateFiles(o) {
+  const E = await import('./estimate.js');
+  const doc = estimateDoc(o), pages = await E.estimatePages(doc);
+  const jpgs = await Promise.all(pages.map(cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('jpeg')), 'image/jpeg', 0.88))));
+  const pdf = await E.makePDF(jpgs, `${doc.shop.name} — ${doc.title} ${doc.sub}`);
+  return { doc, jpgs, pdf };
+}
+
+/* ---------------- sending to the client ---------------- */
+let sendGen = 0, sendOut = null, sendURLs = [], sendT = 0;
+const canShare = files => { try { return !!(navigator.canShare && navigator.canShare({ files })); } catch (e) { return false; } };
+function openSend() {
+  assignNo();
+  const o = sendOpt();
+  byId('soPic').checked = o.pic !== false;
+  byId('soWalls').checked = o.walls !== false;
+  byId('soLang').innerHTML = LANGS.map(([k, n]) => `<option value="${k}"${k === o.lang ? ' selected' : ''}>${n}</option>`).join('');
+  byId('soNote').value = S.shop.note || '';
+  byId('soNote').placeholder = t('estNotePh');
+  byId('sendPrev').innerHTML = '';
+  byId('sendHint').textContent = '';
+  byId('dlgSend').showModal();
+  saveToList(true); // what was sent stays in "Saved"
+  buildSend();
+}
+function readSendOpt() {
+  const o = { pic: byId('soPic').checked, walls: byId('soWalls').checked, lang: byId('soLang').value };
+  store.set(K.send, o);
+  return o;
+}
+async function buildSend() {
+  const o = readSendOpt(), my = ++sendGen;
+  const ph = (prj.client.phone || '').replace(/\D/g, '');
+  byId('sendWa').href = 'https://wa.me/' + (ph.length >= 9 ? (ph.length === 9 ? '998' + ph : ph) : '') + '?text=' + encodeURIComponent(shareText({ ...o, wa: true }));
+  byId('sendTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareText(o));
+  sendOut = null;
+  ['sendImg', 'sendPdf', 'dlImg', 'dlPdf'].forEach(id => { byId(id).disabled = true; });
+  byId('sendState').hidden = false;
+  byId('sendState').textContent = t('making');
+  try {
+    const { doc, jpgs, pdf } = await estimateFiles(o);
+    if (my !== sendGen) return;
+    sendURLs.forEach(u => URL.revokeObjectURL(u));
+    sendURLs = jpgs.map(b => URL.createObjectURL(b));
+    sendOut = {
+      caption: sendCaption(o),
+      imgs: jpgs.map((b, i) => new File([b], `${doc.file}${jpgs.length > 1 ? '-' + (i + 1) : ''}.jpg`, { type: 'image/jpeg' })),
+      pdf: new File([pdf], doc.file + '.pdf', { type: 'application/pdf' })
+    };
+    byId('sendPrev').innerHTML = sendURLs.map((u, i) => `<img src="${u}" alt="${esc(t('smeta'))} ${i + 1}">`).join('');
+    byId('sendImg').hidden = !canShare(sendOut.imgs);
+    byId('sendPdf').hidden = !canShare([sendOut.pdf]);
+    byId('sendHint').textContent = t(byId('sendImg').hidden && byId('sendPdf').hidden ? 'dlHint' : 'sendHint');
+    ['sendImg', 'sendPdf', 'dlImg', 'dlPdf'].forEach(id => { byId(id).disabled = false; });
+    byId('sendState').hidden = true;
+  } catch (e) {
+    console.error(e);
+    if (my === sendGen) byId('sendState').textContent = t('sendFail');
+  }
+}
+async function shareFiles(files) {
+  try { await navigator.share({ files, title: files[0].name, text: sendOut.caption }); }
+  catch (e) { if (e.name !== 'AbortError') { console.error(e); toast(t('noShare')); } }
+}
+function download(file) {
+  try {
+    const a = document.createElement('a'), u = URL.createObjectURL(file);
+    a.href = u; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 10000);
+    if (window.top !== window.self) toast(t('noFile'));
+  } catch (e) { toast(t('noFile')); }
+}
+byId('sendBtn').addEventListener('click', openSend);
+byId('sendTop').addEventListener('click', openSend);
+byId('sendImg').addEventListener('click', () => { if (sendOut) shareFiles(sendOut.imgs); });
+byId('sendPdf').addEventListener('click', () => { if (sendOut) shareFiles([sendOut.pdf]); });
+byId('dlImg').addEventListener('click', () => { if (sendOut) sendOut.imgs.forEach((f, i) => setTimeout(() => download(f), i * 400)); });
+byId('dlPdf').addEventListener('click', () => { if (sendOut) download(sendOut.pdf); });
+byId('sendCopy').addEventListener('click', () => copyText(shareText(readSendOpt())));
+['soPic', 'soWalls', 'soLang'].forEach(id => byId(id).addEventListener('change', buildSend));
+byId('soNote').addEventListener('input', e => {
+  S.shop.note = e.target.value;
+  saveSettings();
+  clearTimeout(sendT);
+  sendT = setTimeout(buildSend, 500);
+});
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); toast(t('copied')); return; } catch (e) { /* fall back */ }
@@ -726,31 +880,27 @@ async function copyText(text) {
   ta.remove();
 }
 
-function printEstimate() {
-  const c = calc, cl = prj.client, lay = c.rooms[prj.cur];
-  const pic = r3d ? r3d.shot() : '';
-  const elevs = lay.walls.map((w, wi) => w.area > 0 ? (e => `<svg viewBox="${e.vb}" style="color:#000">${e.html}</svg>`)(elevSVG(lay, wi, R())) : '').join('');
-  byId('printArea').innerHTML = `
-    <div class="ph"><div><h1>${esc(S.shop.name || t('app'))}</h1><div>${esc([S.shop.phone, S.shop.address].filter(Boolean).join(' · '))}</div></div>
-      <div style="text-align:right"><b>${esc(t('smeta'))}</b><br>${esc(dmy(prj.date))}<br>${esc([cl.name, cl.phone].filter(Boolean).join(', '))}${cl.addr ? '<br>' + esc(cl.addr) : ''}</div></div>
-    <div>${prj.rooms.map(r => esc(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`)).join(' · ')} · ${esc(t('totalArea'))}: ${fm(c.area)} ${esc(t('m2'))}</div>
-    ${pic ? `<img class="pic" src="${pic}" alt="">` : ''}
-    <div class="elevs">${elevs}</div>
-    <table><thead><tr><th>№</th><th>${esc(t('name'))}</th><th class="n">${esc(t('qty'))}</th><th class="n">${esc(t('price'))}</th><th class="n">${esc(t('sum'))}</th></tr></thead><tbody>
-    ${c.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(lineName(l))}${lineSub(l) ? `<br><small>${esc(lineSub(l))}</small>` : ''}</td><td class="n">${fm(l.qty)} ${esc(unitOf(l))}</td><td class="n">${fmt(l.price)}</td><td class="n">${fmt(l.sum)}</td></tr>`).join('')}
-    </tbody></table>
-    <div class="tt">${c.disc ? `${esc(t('subtotal'))}: ${fmt(c.sub)} · ${esc(t('discount'))} ${fm(prj.opts.discount)}%: −${fmt(c.disc)}<br>` : ''}${esc(t('toPay'))}: <b>${fmt(c.total)} ${esc(t('cur'))}</b></div>`;
-  const imgs = $$('#printArea img');
-  Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => {
+async function printEstimate() {
+  assignNo();
+  const btn = byId('printBtn');
+  btn.disabled = true;
+  try {
+    const { jpgs } = await estimateFiles(sendOpt());
+    const urls = jpgs.map(b => URL.createObjectURL(b));
+    byId('printArea').innerHTML = urls.map(u => `<img class="pg" src="${u}" alt="">`).join('');
+    const imgs = $$('#printArea img');
+    await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
     try { window.print(); } catch (e) { /* sandboxed */ }
     if (window.top !== window.self) toast(t('printFail'));
-  });
+    setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 60000);
+  } catch (e) { console.error(e); toast(t('sendFail')); }
+  btn.disabled = false;
 }
 
 /* ---------------- saved estimates ---------------- */
 function saveToList(quiet) {
   const list = store.get(K.list, []);
-  const item = { id: prj.id, date: prj.date, title: [prj.client.name, prj.client.phone].filter(Boolean).join(', ') || prj.rooms.map(r => r.name).join(', '), total: calc.total, prj: clone(prj) };
+  const item = { id: prj.id, no: prj.no, date: prj.date, title: [prj.client.name, prj.client.phone].filter(Boolean).join(', ') || prj.rooms.map(r => r.name).join(', '), total: calc.total, prj: clone(prj) };
   const i = list.findIndex(x => x.id === prj.id);
   if (i >= 0) list[i] = item; else list.unshift(item);
   if (store.set(K.list, list)) { if (!quiet) toast(t('savedOk')); } else toast(t('storage'));
@@ -758,7 +908,7 @@ function saveToList(quiet) {
 function renderSaved() {
   const list = store.get(K.list, []);
   byId('savedBody').innerHTML = `<button type="button" class="btn pri" data-act="new">${IC.plus}${esc(t('newPrj'))}</button>`
-    + (list.length ? list.map(x => `<div class="srow"><div><b>${esc(x.title || '—')}</b><small>${esc(dmy(x.date))}</small></div><span class="pp">${fmt(x.total || 0)} ${esc(t('cur'))}</span><div style="display:flex;gap:6px"><button type="button" class="btn" data-act="openp" data-id="${esc(x.id)}">${esc(t('open'))}</button><button type="button" class="ib" data-act="delp" data-id="${esc(x.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div></div>`).join('')
+    + (list.length ? list.map(x => `<div class="srow"><div><b>${esc(x.title || '—')}</b><small>${x.no ? '№ ' + esc(x.no) + ' · ' : ''}${esc(dmy(x.date))}</small></div><span class="pp">${fmt(x.total || 0)} ${esc(t('cur'))}</span><div style="display:flex;gap:6px"><button type="button" class="btn" data-act="openp" data-id="${esc(x.id)}">${esc(t('open'))}</button><button type="button" class="ib" data-act="delp" data-id="${esc(x.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div></div>`).join('')
       : `<p class="hint">${esc(t('nothing'))}</p>`);
 }
 function newPrj() {
@@ -1008,8 +1158,8 @@ document.addEventListener('click', e => {
   }
   const a = b.dataset.act, r = R(), wi = +b.dataset.wi;
   switch (a) {
-    case 'room': prj.cur = +b.dataset.i; sel = { wi: 0, zi: -1 }; saveSoon(); renderAll(); break;
-    case 'addroom': remember(); prj.rooms.push(newRoom('yatoq')); prj.cur = prj.rooms.length - 1; sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); break;
+    case 'room': keepShot(); prj.cur = +b.dataset.i; sel = { wi: 0, zi: -1 }; saveSoon(); renderAll(); break;
+    case 'addroom': keepShot(); remember(); prj.rooms.push(newRoom('yatoq')); prj.cur = prj.rooms.length - 1; sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); break;
     case 'delroom': ask(t('delQ') + ' ' + (r.name || ''), () => { remember(); prj.rooms.splice(prj.cur, 1); prj.cur = Math.max(0, prj.cur - 1); renderAll(); saveSoon(); }); break;
     case 'allw': { remember(); const m = byId('allMat').value; r.walls.forEach(w => { w.zones = [{ mat: m }]; }); sel.zi = -1; changed('walls'); break; }
     case 'split': {
@@ -1102,7 +1252,6 @@ byId('savedBtn').addEventListener('click', () => { renderSaved(); byId('dlgSaved
 byId('katBtn').addEventListener('click', () => { renderKat(); byId('dlgKat').showModal(); });
 byId('dlgKat').addEventListener('close', () => { renderDesign(); renderWalls(); });
 byId('saveBtn').addEventListener('click', () => saveToList());
-byId('copyBtn').addEventListener('click', () => copyText(shareText()));
 byId('printBtn').addEventListener('click', printEstimate);
 byId('addExtra').addEventListener('click', () => { remember(); prj.extras.push({ name: '', qty: '1', price: '' }); changed(); const n = byId('xn' + (prj.extras.length - 1)); if (n) n.focus(); });
 function showShot(url, title, raw) {
@@ -1132,7 +1281,7 @@ byId('photoBtn').addEventListener('click', async () => {
       txt.textContent = `${t('realWait')}… ${Math.round(k * 100)}%`;
       done.disabled = k < 0.25;
     });
-    if (url) showShot(url, 'real'); else toast(t('realStopped'));
+    if (url) { roomShots.set(R().id, { url, sig: roomSig(R()), real: true }); showShot(url, 'real'); } else toast(t('realStopped'));
   } catch (e) {
     // this graphics card could not trace the picture: give the ordinary snapshot instead
     console.error(e);

@@ -93,17 +93,16 @@
       <div class="sh1"><h2 data-i="estimate">Смета</h2><span id="estMeta"></span></div>
       <div class="total"><b id="estTotal">0</b> <span id="estCur">сўм</span></div>
       <div class="facts" id="facts"></div>
+      <button type="button" class="btn sendtop" id="sendTop"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5L18 7l-7 8 7 5z"/></svg><span data-i="send">Клиентке жибериў</span></button>
     </div>
     <div class="scroll"><table class="est" id="est"></table></div>
     <button type="button" class="lnk" id="addExtra"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i="addLine">Қатар қосыў</span></button>
     <div class="opts" id="opts"></div>
     <div class="tot" id="tot"></div>
     <div class="acts2">
-      <button type="button" class="btn pri" id="saveBtn"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg><span data-i="save">Сақлаў</span></button>
+      <button type="button" class="btn pri big" id="sendBtn"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5L18 7l-7 8 7 5z"/></svg><span data-i="send">Клиентке жибериў</span></button>
+      <button type="button" class="btn" id="saveBtn"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg><span data-i="save">Сақлаў</span></button>
       <button type="button" class="btn" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg><span data-i="print">Басып шығарыў</span></button>
-      <a class="btn tg" id="tgBtn" href="https://t.me/share/url" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5L18 7l-7 8 7 5z"/></svg><span>Telegram</span></a>
-      <a class="btn wa" id="waBtn" href="https://wa.me/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.5 2.5 2.5 4.5 5 5l1.2-1.3 2 .8-.4 1.8c-4 .3-8.6-4.3-8.3-8.3l1.8-.4.8 2z"/></svg><span>WhatsApp</span></a>
-      <button type="button" class="btn" id="copyBtn"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span data-i="copy">Көширип алыў</span></button>
     </div>
     <details class="cut" id="cutBox" open>
       <summary><h2 data-i="cut">Кесиў картасы</h2></summary>
@@ -126,6 +125,33 @@
 <dialog id="dlgShot" class="dlg shot">
   <div class="dhead"><h2 id="shotTitle">Сүўрет</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dbody"><img id="shotImg" alt=""><p class="hint" data-i="shotHint"></p><div class="acts2" id="shotActs"></div></div>
+</dialog>
+
+<dialog id="dlgSend" class="dlg">
+  <div class="dhead"><h2 data-i="send">Клиентке жибериў</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dbody">
+    <div class="sendacts">
+      <button type="button" class="btn pri" id="sendImg" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span data-i="sendImg">Сүўрет етип жибериў</span></button>
+      <button type="button" class="btn pri" id="sendPdf" hidden><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><span data-i="sendPdf">PDF етип жибериў</span></button>
+      <button type="button" class="btn" id="dlImg"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i="dlImg">Сүўретти жүклеп алыў</span></button>
+      <button type="button" class="btn" id="dlPdf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i="dlPdf">PDF жүклеп алыў</span></button>
+    </div>
+    <p class="hint" id="sendHint"></p>
+    <div class="sendacts txt">
+      <span class="hint" data-i="asText">Текст етип:</span>
+      <a class="btn wa" id="sendWa" href="https://wa.me/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.5 2.5 2.5 4.5 5 5l1.2-1.3 2 .8-.4 1.8c-4 .3-8.6-4.3-8.3-8.3l1.8-.4.8 2z"/></svg><span>WhatsApp</span></a>
+      <a class="btn tg" id="sendTg" href="https://t.me/share/url" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.5L18 7l-7 8 7 5z"/></svg><span>Telegram</span></a>
+      <button type="button" class="btn" id="sendCopy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span data-i="copy">Көширип алыў</span></button>
+    </div>
+    <div class="sendopts">
+      <label class="ck"><input type="checkbox" id="soPic"><span data-i="so3d">3D сүўрет</span></label>
+      <label class="ck"><input type="checkbox" id="soWalls"><span data-i="soWalls">Дийўал сызылмалары</span></label>
+      <label><span data-i="estLang">Смета тили</span><select id="soLang"></select></label>
+      <label class="note"><span data-i="estNote">Смета астындағы жазыў</span><textarea id="soNote" rows="2" maxlength="400"></textarea></label>
+    </div>
+    <p class="hint" id="sendState" hidden></p>
+    <div class="sendprev" id="sendPrev"></div>
+  </div>
 </dialog>
 
 <dialog id="dlgDesign" class="dlg ask">

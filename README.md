@@ -86,7 +86,7 @@ Bambuk (kómir-bambuk) paneller hám 3D reykalar dúkanı ushın programma. Tele
 
 3D shın kórinedi: aynadan túsken kún nurı hám onıń sayası, potoloktaǵı spot shıraqlar diywaldı jarıqlandıradı, jumsaq sayalar, mramor hám aynada bólmeniń ózi shaǵılısadı, perde, ósimlik, plintus. «Сүўрет» — tez súwret. **«Реал фото»** — sol kórinis nurlardı esaplap (path tracing) sızıladı: jaqtılıq diywallardan qaytadı, nátiyje fotoǵa jaqın. Kompyuterde shama menen 15–40 sekund, telefonda kóbirek; «Болды» basılsa, sol waqıtqa shekemgi súwret alınadı, kameranı qozǵaltsa toqtaydı.
 
-**Smeta** — baxalar menen, basıp shıǵarıw (dizayn súwreti hám diywal sızılmaları menen birge), Telegram / WhatsApp arqalı jiberiw (klienttiń telefonı jazılsa, WhatsApp tuwrıdan-tuwrı soǵan ashıladı), kóshirip alıw. Esaplar brauzerde saqlanadı («Сақланғанлар»).
+**Smeta** — baxalar menen. **«Клиентке жибериў»** smetanı chıraylı A4 betler etip tayarlaydı: dúkan atı hám telefonı, smeta nomeri (hár smeta keyingi nomer aladı), klient, hár bólmeniń 3D súwreti (bólmege kirip shıqqanda alınadı; «Реал фото» alınǵan bolsa, sol qoyıladı), diywal sızılmaları, tovarlar súwreti menen, jámi hám dúkannıń jazıwı (mısalı «Baha 7 kún jaramlı»). Telefonda «Сүўрет етип жибериў» yamasa «PDF етип жибериў» — WhatsApp / Telegram saylanadı, klienttiń chatı tańlanadı; kompyuterde súwret yamasa PDF júklep alınadı. Smeta tilin (qaraqalpaqsha, latın, russha) sol jerde saylawǵa boladı. Tekst etip jiberiw de bar (klienttiń telefonı jazılsa, WhatsApp tuwrıdan-tuwrı soǵan ashıladı). «Басып шығарыў» sol betlerdi basadı. Jiberilgen smeta «Сақланғанлар»ǵa túsedi.
 
 **Til** — qaraqalpaqsha (kirill hám latın) hám russha.
 
@@ -98,6 +98,7 @@ Bambuk (kómir-bambuk) paneller hám 3D reykalar dúkanı ushın programma. Tele
 - `bambuk/js/room3d.js` — 3D bólme, `bambuk/js/tex.js` — panel hám pol súwretleri (canvas-ta sızıladı)
 - `bambuk/js/app.js` — interfeys, `bambuk/js/i18n.js` — tiller
 - `bambuk/vendor/three.min.js` — [three.js](https://threejs.org) r187 (MIT), OrbitControls, RoomEnvironment, RoundedBoxGeometry, GTAO hám postprocessing menen
+- `bambuk/js/estimate.js` — klientke smeta betleri (canvas) hám PDF
 - `bambuk/vendor/pathtracer.min.js` — [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.24 hám three-mesh-bvh 0.9.18 (MIT), «Реал фото» ushın; tek sol túyme basılǵanda júklenedi
 - `tools/bambuk-test.mjs` — esaptı tekseriw: `node tools/bambuk-test.mjs`
 
