@@ -55,6 +55,33 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .dl.sh{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;margin-left:6px}
 .dl.sh:hover{background:var(--red2);border-color:var(--red2)}
 .dl .sm{display:none}
+/* links to the other Neo Doors pages (Dizayn studiya, 3D Studio): quiet, like Videolar */
+.dl.dz svg,.dl.s3 svg{stroke-width:1.7}
+.s3bar{display:none}
+@media (max-width:1180px){
+  .dl.s3 .lg{display:none}
+}
+@media (max-width:1100px){
+  .hs{width:200px}
+  .dl .lg{display:none}
+  .dl.sh .sm{display:inline}
+}
+/* phones and tablets: the header row is full, so 3D Studio gets its own strip under it */
+@media (max-width:900px){
+  .dl.s3{display:none}
+  .s3bar{
+    display:flex;align-items:center;gap:8px;flex:none;height:36px;
+    padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+    background:var(--band);color:var(--chalk);font-size:13px;line-height:1;text-decoration:none;
+    border-bottom:1px solid var(--band-line);position:relative;z-index:29;-webkit-tap-highlight-color:transparent
+  }
+  .s3bar svg{width:18px;height:18px;color:var(--led);stroke-width:1.8;flex:none}
+  .s3bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s3bar b{font-weight:700}
+  .s3bar small{font-size:12.5px;font-weight:500;color:var(--mute)}
+  .s3bar .go{width:16px;height:16px;color:var(--mute)}
+  .s3bar:active{background:var(--well)}
+}
 
 .tools{
   height:52px;flex:none;background:var(--band);border-top:1px solid var(--band-line);position:relative;z-index:30;
