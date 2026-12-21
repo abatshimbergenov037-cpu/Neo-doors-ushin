@@ -11,9 +11,16 @@ REPO=${PAGES_REPO:-https://github.com/neodoors-uz/neodoors-uz.github.io}
 BRANCH=${PAGES_BRANCH:-main}
 URL=${PAGES_URL:-https://neodoors-uz.github.io/}
 FILES=(index.html css js img dukan studio videolar neo-doors-katalog.pdf)
+KEEP=()
 for f in "${FILES[@]}"; do
-  [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
+  [ -e "$ROOT/$f" ] && { KEEP+=("$f"); continue; }
+  case "$f" in
+    # gitte joq úlken fayllar: bul jerde bolmasa, saytta turǵan núsqası ózgermey qaladı
+    videolar|neo-doors-katalog.pdf) echo "joq: $f — sayttaǵı burınǵı núsqası qaladı (jasaw: tools/videos/, node tools/pdf.js)";;
+    *) echo "joq: $f"; exit 1;;
+  esac
 done
+FILES=("${KEEP[@]}")
 
 W=$(mktemp -d)
 cleanup() { if [ -n "${W:-}" ] && [ -d "$W" ]; then rm -rf -- "$W"; fi; }
