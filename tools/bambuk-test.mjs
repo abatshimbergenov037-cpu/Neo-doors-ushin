@@ -1,6 +1,7 @@
 // Bambuk panel esabın tekseriw: node tools/bambuk-test.mjs
 import assert from 'node:assert/strict';
 import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls, roomFromWalls } from '../bambuk/js/calc.js';
+import { fits, furnAuto, FURN } from '../bambuk/js/room3d.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -200,6 +201,29 @@ t('a room told left to right as a photo shows it', () => {
   assert.deepEqual(lens(c.pts), [5, 4, 5, 4]);
   // walls that cross are no room
   assert.equal(roomFromWalls([4, 5, 4], [90, 270, 90], 0), null);
+});
+
+t('furniture: what fits inside the room, where a room type puts it', () => {
+  const sq = [[-2, -2], [2, -2], [2, 2], [-2, 2]], box = { x0: -0.5, x1: 0.5, z0: -0.25, z1: 0.25 };
+  assert.ok(fits(sq, box, 0, 0, 0));
+  assert.ok(fits(sq, box, 1.45, 0, 0));
+  assert.ok(!fits(sq, box, 1.6, 0, 0));
+  // turned a quarter: now it is narrow along x, so it goes nearer the wall
+  assert.ok(fits(sq, box, 1.7, 0, Math.PI / 2));
+  // an L room: the inner corner must not poke into the piece, though all its corners are inside
+  const L = [[-2.6, -2], [2.6, -2], [2.6, 0], [0.25, 0], [0.25, 2], [-2.6, 2]], big = { x0: -1, x1: 1, z0: -1, z1: 1 };
+  assert.ok(!fits(L, { x0: -0.3, x1: 0.3, z0: -0.3, z1: 0.3 }, 0.24, -0.01, Math.PI / 4));
+  assert.ok(!fits(L, big, 0.4, -0.2, 0));
+  assert.ok(fits(L, big, -1.2, 0.5, 0));
+  // each room type: known pieces only, all inside its rectangle; an empty room has none
+  const fr = { w: 5.2, d: 4, x: 0, z: 0 };
+  for (const ty of ['zal', 'yatoq', 'as', 'ofis', 'koridor']) {
+    const a = furnAuto(ty, fr);
+    assert.ok(a.length >= 2, ty);
+    for (const it of a) { assert.ok(FURN.includes(it.k), it.k); assert.ok(Math.abs(it.x) < 2.6 && Math.abs(it.z) < 2, ty + ' ' + it.k); }
+  }
+  assert.deepEqual(furnAuto('bos', fr), []);
+  assert.deepEqual(furnAuto('zal', fr).map(i => i.k), ['tv', 'rug', 'sofa', 'ctable', 'flamp', 'plant']);
 });
 
 t('pack and bars', () => {

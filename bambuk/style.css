@@ -241,6 +241,26 @@ a.btn{color:var(--ink)}
 .ptprog i{display:block;height:100%;width:0;background:var(--cane);transition:width .3s}
 .ptbar small{opacity:.75;font-size:12px}
 .wlabels{position:absolute;inset:0;pointer-events:none}
+/* furniture: the add menu (top right) and the bar of the chosen piece (bottom) */
+.fadd{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 13px;border:0;border-radius:12px;background:rgba(255,255,255,.94);color:#1b2a21;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.fadd.on{background:var(--green);color:#fff}
+.fmenu{position:absolute;right:10px;top:60px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;padding:12px;border-radius:14px;background:rgba(255,255,255,.97);color:#1b2a21;box-shadow:0 6px 24px rgba(0,0,0,.22);z-index:3}
+.fmenu[hidden],.fbar[hidden]{display:none}
+.fmenu p{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:#4f5a52}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fgrid button,.freset{display:flex;align-items:center;gap:6px;min-height:42px;padding:6px 9px;border:1px solid #e1e6e0;border-radius:10px;background:#f6f8f5;color:#1b2a21;font-weight:600;font-size:13px;text-align:left}
+.fgrid button svg{width:16px;height:16px;color:var(--acc);stroke-width:2.4}
+.fgrid button:hover,.freset:hover{border-color:var(--green2)}
+.freset{width:100%;margin-top:8px;justify-content:center;background:none}
+.fbar{position:absolute;left:10px;right:10px;bottom:10px;max-width:480px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:7px 7px 7px 13px;border-radius:14px;background:rgba(18,30,24,.9);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:2}
+.fbn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.fbn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbn small{font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbar button{flex:none;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:11px;background:rgba(255,255,255,.13);color:#fff}
+.fbar button:hover{background:rgba(255,255,255,.22)}
+.fbar button.ok{background:var(--acc)}
+.stage.fon .stagebtns{display:none}
+@media (max-width:520px){.fadd span{display:none}.fadd{padding:0 11px}.fbar{gap:4px}.fbar button{width:38px}}
 .wlabels button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:rgba(23,63,46,.88);color:#fff;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .wlabels button.on{background:var(--acc)}
 .dtools{flex:0 1 auto;overflow:auto;padding:12px max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left));border-top:1px solid var(--line);background:var(--card);max-height:52%}

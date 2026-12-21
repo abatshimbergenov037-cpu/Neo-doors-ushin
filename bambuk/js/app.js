@@ -40,7 +40,13 @@ const IC = {
   round: sv('<circle cx="12" cy="12" r="8.5"/>'),
   free: sv('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3M4 20h6"/>'),
   cut: sv('<path d="M4 20V9l5-5h11v16z"/><path d="M4 9l5-5" stroke-dasharray="2 2.5"/>'),
-  cam: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')
+  cam: sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  sofa: sv('<path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v5H3z"/><path d="M5 18v2M19 18v2"/>'),
+  rotl: sv('<path d="M4 4v5h5"/><path d="M4.6 9A8 8 0 1 1 6 16.5"/>'),
+  rotr: sv('<path d="M20 4v5h-5"/><path d="M19.4 9A8 8 0 1 0 18 16.5"/>'),
+  copy: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+  trash: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  ok: sv('<path d="M5 12.5l4.5 4.5L19 7"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -122,6 +128,15 @@ function fixProject(p) {
       return w;
     });
     if (Array.isArray(r.pts)) r.pts = r.pts.filter(q => Array.isArray(q) && q.length >= 2).map(q => [num(q[0]), num(q[1])]);
+    // furniture the user placed: {t: room type, a: [{k, x, z, r, w?, d?, s?, seed?}]}
+    if (r.furn && Array.isArray(r.furn.a)) {
+      r.furn = { t: String(r.furn.t || ''), a: r.furn.a.filter(o => o && typeof o.k === 'string').slice(0, 80).map(o => {
+        const q = { k: o.k, x: num(o.x), z: num(o.z), r: num(o.r) };
+        for (const f of ['w', 'd', 's']) if (o[f] != null) q[f] = num(o[f]);
+        if (o.seed != null) q.seed = num(o.seed) | 0;
+        return q;
+      }) };
+    } else delete r.furn;
     r.floor = FLOORS[r.floor] ? r.floor : 'lam-oak';
     r.paint = r.paint || PAINTS[0];
   }
@@ -753,6 +768,29 @@ function renderDesign() {
     + `<label class="pick" title="${esc(t('paint'))}"><i></i><input type="color" id="paintPick" data-k="r.paint" value="${esc(r.paint)}" class="sr"></label>`;
   renderLabels();
 }
+/* ---------------- furniture: a tap on a piece in 3D chooses it, then it is dragged across the floor ---------------- */
+const fu = { keys: [], it: null, menu: false };
+function renderFbar() {
+  const bar = byId('fbar'), it = fu.it;
+  byId('stage').classList.toggle('fon', !!it);
+  bar.hidden = !it;
+  if (!it) { bar.innerHTML = ''; return; }
+  bar.innerHTML = `<div class="fbn"><b>${esc(t('fu_' + it.k))}</b><small>${esc(t('fuHint'))}</small></div>`
+    + [['furot', 45, 'rotl', 'fuRotL'], ['furot', -45, 'rotr', 'fuRotR'], ['fucopy', '', 'copy', 'fuCopy'], ['fudel', '', 'trash', 'fuDel'], ['fudone', '', 'ok', 'fuDone']]
+      .map(([a, v, ic, k]) => `<button type="button" data-act="${a}" data-v="${v}" title="${esc(t(k))}" aria-label="${esc(t(k))}"${a === 'fudone' ? ' class="ok"' : ''}>${IC[ic]}</button>`).join('');
+}
+function renderFmenu() {
+  const m = byId('fmenu'), b = byId('furnBtn');
+  m.hidden = !fu.menu;
+  b.setAttribute('aria-expanded', String(fu.menu));
+  b.classList.toggle('on', fu.menu);
+  if (!fu.menu) return;
+  m.innerHTML = `<p>${esc(t('fuTip'))}</p><div class="fgrid">${fu.keys.map(k => `<button type="button" data-act="fuadd" data-v="${k}">${IC.plus}<span>${esc(t('fu_' + k))}</span></button>`).join('')}</div>`
+    + `<button type="button" class="freset" data-act="fureset">${IC.rotl}<span>${esc(t('fuReset'))}</span></button>`;
+}
+const fuMenu = on => { fu.menu = on; renderFmenu(); };
+document.addEventListener('pointerdown', e => { if (fu.menu && !e.target.closest('#fmenu,#furnBtn')) fuMenu(false); });
+
 let labelPos = [];
 function renderLabels() {
   const box = byId('wlabels');
@@ -972,8 +1010,17 @@ async function ensure3D() {
         }
         selectWall(wi, w.zones.length > 1 ? zi : -1, true);
       },
-      onLabels: list => { labelPos = list; renderLabels(); }
+      onLabels: list => { labelPos = list; renderLabels(); },
+      onFurnSel: (i, it) => { fu.it = it; renderFbar(); },
+      onFurn: list => {
+        remember();
+        const r = R();
+        r.furn = { t: r.type, a: list };
+        if (prj.sample) delete prj.sample;
+        saveSoon();
+      }
     });
+    fu.keys = m.FURN;
     byId('stage').insertBefore(r3d.r.domElement, byId('stage').firstChild);
     msg.hidden = true;
     r3dState = 'ok';
@@ -1955,6 +2002,7 @@ function renderStatic() {
   ls.innerHTML = LANGS.map(([k, n]) => `<option value="${k}"${k === getLang() ? ' selected' : ''}>${n}</option>`).join('');
   byId('cName').value = prj.client.name; byId('cPhone').value = prj.client.phone; byId('cAddr').value = prj.client.addr;
   $$('.views button').forEach(b => b.classList.toggle('on', r3d && r3d.lastView === b.dataset.view3));
+  renderFbar(); renderFmenu();
 }
 function renderDerived() { renderElevs(); renderEst(); }
 function renderAll() {
@@ -2201,6 +2249,17 @@ document.addEventListener('click', e => {
     }
     case 'prof': remember(); prj.prof = b.dataset.v; changed(); break;
     case 'type': remember(); r.type = b.dataset.v; changed('room'); break;
+    case 'furn': if (r3d) fuMenu(!fu.menu); break;
+    case 'fuadd': fuMenu(false); if (r3d) r3d.furnAdd(b.dataset.v); break;
+    case 'fureset':
+      fuMenu(false);
+      if (r3d) r3d.furnSel(-1);
+      if (r.furn) { remember(); delete r.furn; saveSoon(); update3D(); }
+      break;
+    case 'furot': if (r3d) r3d.furnRot(+b.dataset.v); break;
+    case 'fucopy': if (r3d) r3d.furnAdd(null, true); break;
+    case 'fudel': if (r3d) r3d.furnDel(); break;
+    case 'fudone': if (r3d) r3d.furnSel(-1); break;
     case 'shape': {
       const v = b.dataset.v;
       if (shapeOf(r) === v) break;
@@ -2418,6 +2477,11 @@ byId('photoBtn').addEventListener('click', async () => {
 byId('ptDone').addEventListener('click', () => { if (r3d && r3d.stopPhoto) r3d.stopPhoto(true); });
 $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 addEventListener('keydown', e => {
+  // the chosen piece of furniture: Delete takes it away, Esc lets it go
+  if (r3d && r3d.fsel >= 0 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector('dialog[open]')) {
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); r3d.furnDel(); return; }
+    if (e.key === 'Escape') { r3d.furnSel(-1); return; }
+  }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
 });
 addEventListener('resize', () => { setView(view); });
