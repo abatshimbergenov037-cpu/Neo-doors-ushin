@@ -8,7 +8,12 @@
   const thumbCache = {};
 
   function loadImg(src) {
-    return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+    // qáte bolsa (servis 503 h.t.b.) 3 ret qaytadan urınamız
+    return new Promise((res) => {
+      let n = 0;
+      const go = () => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { if (++n >= 4 || /^(data|blob):/.test(src)) return res(null); setTimeout(go, 500 * n * n); }; i.src = n ? src + (src.includes('?') ? '&' : '?') + 'r=' + n : src; };
+      go();
+    });
   }
   async function thumb(P) {
     if (thumbCache[P.id]) return thumbCache[P.id];
@@ -28,7 +33,8 @@
   }
   const hexRgb = (h) => { const s = String(h || '#cccccc').replace('#', ''); return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) || 200); };
 
-  async function make({ P, vi, ri, eng, profile, cfg }) {
+  async function make(o) {
+    const { P, vi, ri, eng, profile, cfg } = o;
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const F = window.NEO_PDF_FONT;
@@ -47,9 +53,12 @@
     // ---- súwretler ----
     // 3D islemese de (eski telefon) PDF súwretsiz tayarlanadı
     const shots = [];
-    let inside = null, top = null;
+    let inside = null, top = null, house = null;
+    const multi = P.rooms.filter((r) => r.zone !== 'devor').length > 1;
     if (eng) {
       const prevView = eng.view;
+      // pútkil úy: barlıq bólmeler bir planda
+      if (multi && eng.setHouse) { try { await eng.setHouse(P.rooms, vi, style); house = eng.snapshot(1500, 940, 'house'); } catch (e) { house = null; } }
       for (let v = 0; v < 3; v++) {
         await eng.setRoom(room, v, style, true);
         shots[v] = eng.snapshot(1500, 940, 'over');
@@ -57,7 +66,8 @@
       await eng.setRoom(room, vi, style, true);
       inside = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'in');
       top = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'top');
-      eng.setViewLimits(prevView);
+      if (prevView === 'house' && multi) await eng.setHouse(P.rooms, vi, style);
+      else eng.setViewLimits(prevView === 'house' ? 'over' : prevView);
       eng.dirty = true;
     }
 
@@ -129,6 +139,22 @@
       });
       if (cv.stik) { font(8.5, false, MUTED); doc.text(`Stik: ${(M.STIK[cv.stik.color] || { name: 'reńli' }).name}, ${cv.stik.pieces} dana`, tx, yy); }
       y += vh + 7;
+    }
+
+    /* ===== pútkil úy ===== */
+    if (house) {
+      doc.addPage(); header('Pútkil úy');
+      H2('Pútkil úy — barlıq bólmeler');
+      try { doc.addImage(house, 'JPEG', MX, y, iw, ih, undefined, 'FAST'); } catch (e) { /* */ }
+      y += ih + 7;
+      P.rooms.forEach((r, i) => {
+        if (r.zone === 'devor') return;
+        const cr = A().calc(P, vi, i);
+        ensure(8, 'Pútkil úy');
+        font(10, true); doc.text(doc.splitTextToSize(r.name, 62)[0], MX, y);
+        font(9, false, MUTED); doc.text(`${N(r.dims.L, 1)} × ${N(r.dims.W, 1)} m · ${FA(r.dims.L * r.dims.W)} · ${M.summary(cr)}`, MX + 64, y);
+        y += 4; doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(MX, y, PW - MX, y); y += 4.5;
+      });
     }
 
     /* ===== 3-bet: smeta ===== */
@@ -292,7 +318,10 @@
       doc.text(`${i} / ${n}`, PW - MX, PH - 7.5, { align: 'right' });
     }
     const slug = String(P.name || 'smeta').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'smeta';
-    doc.save(`${slug}-${M.VARIANTS[vi].toLowerCase()}-smeta.pdf`);
+    const fname = `${slug}-${M.VARIANTS[vi].toLowerCase()}-smeta.pdf`;
+    if (o.out === 'blob') return { blob: doc.output('blob'), name: fname };
+    doc.save(fname);
+    return null;
   }
 
   window.NeoPDF = { make };

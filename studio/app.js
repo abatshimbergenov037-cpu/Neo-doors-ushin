@@ -112,7 +112,8 @@
   const HINT = {
     over: 'Diywaldı basıń — dekorın almastırıń. Mebeldi basıp tańlań, súyrep ornın ózgertiń',
     top: 'Joqarıdan plan: mebeldi súyrep ornın ózgertiń, diywaldı basıp dekorın almastırıń',
-    in: 'Poldı basıń yamasa W A S D menen júriń · súyrep átirapqa qarań'
+    in: 'Poldı basıń yamasa W A S D menen júriń · súyrep átirapqa qarań',
+    house: 'Pútkil úy: bólmeni basıń — sol bólme ashıladı'
   };
 
   /* ================= saqlaw ================= */
@@ -325,7 +326,7 @@
         <div class="ptop"><span><b>360° HD kórinis</b><small class="psm"></small></span><button class="btn btn-icon px" aria-label="Jabıw">${IC.x}</button></div>
         <div class="phint">Barmaq yamasa tıshqan menen jılıstırıp, átirapqa qarań</div>
         <div class="sbar">
-          <div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan'], ['house', 'Pútkil úy']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}"${k === 'house' && P.rooms.length < 2 ? ' hidden' : ''}>${t}</button>`).join('')}</div>
           <div class="tools">
             <button class="tbtn t-furn">${IC.sofa}<span class="lb">Mebel</span></button>
             <button class="tbtn t-360">${IC.view}<span>360° HD</span></button>
@@ -341,16 +342,26 @@
     const saveSoon = debounce(() => putProject(st.P), 400);
 
     /* ---- 3D ---- */
-    const rebuild = debounce(() => { if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style, true); }, 60);
+    const inHouse = () => stage.dataset.view === 'house';
+    // 3D-ni jańalaw: «Pútkil úy» kórinisinde — barlıq bólmeler, bolmasa — tańlanǵan bólme
+    const show3D = (keep) => {
+      if (!st.eng) return;
+      if (inHouse()) return st.P.rooms.length < 2 ? setView('over') : st.eng.setHouse(st.P.rooms, st.vi, st.P.style);
+      return st.eng.setRoom(room(), st.vi, st.P.style, keep);
+    };
+    const rebuild = debounce(() => show3D(true), 60);
     need3D().then(() => {
       if (!document.body.contains(stage)) return;
       if (!hasGL()) throw new Error('WebGL joq');
       st.eng = new window.NeoEngine($('.v3d', stage), {
         edit: true,
         onPick: (w, s) => { st.tab = 'dekor'; st.selW = w; st.selS = s; renderPane(); st.eng.highlight(w); const el = $(`.wcard[data-w="${w}"]`, pane); if (el && window.innerWidth > 900) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-        onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); if (st.selW && st.tab === 'dekor') st.eng.highlight(st.selW); },
+        onBuilt: () => { const l = $('.loading:not(.glost)', stage); if (l) l.remove(); if (st.selW && st.tab === 'dekor') st.eng.highlight(st.selW); },
         onFurn: (items, rid) => { const r = st.P.rooms.find((x) => x.id === rid); if (r) { r.fi = items; saveSoon(); } },
-        onFurnSelect: (i, it) => furnPop(i, it)
+        onFurnSelect: (i, it) => furnPop(i, it),
+        onRoom: (ri) => { if (!st.P.rooms[ri]) return; st.ri = ri; st.selW = null; setView('over'); changed({ d3: false }); toast(room().name); },
+        onLost: (on) => glLost(stage, on),
+        safeTop: safeTop(stage)
       });
       st.eng.setMinimap($('.mini', stage));
       st.eng.setLight(st.P.light || 'day');
@@ -374,6 +385,8 @@
       const box = $('.vtabs', stage);
       box.innerHTML = M.VARIANTS.map((v, i) => `<button role="tab" data-i="${i}" class="${i === st.vi ? 'on' : ''}" aria-selected="${i === st.vi}"><b>${v}</b><small>${esc(M.summary(M.calc(st.P, i)))}</small></button>`).join('');
       $$('button', box).forEach((b) => b.addEventListener('click', () => { st.vi = +b.dataset.i; changed(); }));
+      const hb = $('.views [data-v=house]', stage);
+      if (hb) hb.hidden = st.P.rooms.length < 2;
     }
 
     /* ---- sahna túymeleri ---- */
@@ -383,15 +396,21 @@
       $('.t-stik', stage).classList.toggle('on', st.P.stikShow !== false);
     }
     const setView = (v) => {
+      const was = stage.dataset.view;
+      if (v === 'house' && st.P.rooms.length < 2) v = 'over';
       $$('.views button', stage).forEach((x) => x.classList.toggle('on', x.dataset.v === v));
       stage.dataset.view = v;
       $('.shint', stage).textContent = HINT[v] || HINT.over;
-      if (st.eng) st.eng.setView(v);
+      if (!st.eng) return;
+      if (v === 'house') { st.selW = null; st.eng.highlight(null); if (st.tab === 'dekor') renderPane(); return st.eng.setHouse(st.P.rooms, st.vi, st.P.style); }
+      if (was === 'house' || st.eng.house) { st.eng.view = v; return st.eng.setRoom(room(), st.vi, st.P.style); }
+      st.eng.setView(v);
     };
     stage.dataset.view = 'over';
     $$('.views button', stage).forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
     $('.t-furn', stage).addEventListener('click', () => {
       if (room().zone === 'devor') return toast('Bos diywalda mebel joq — bólme saylań');
+      if (inHouse()) setView('over');
       furnModal();
     });
     $('.t-render', stage).addEventListener('click', () => renderModal());
@@ -481,7 +500,7 @@
       prevView = st.eng.view === '360' ? 'over' : st.eng.view;
       stage.classList.add('full');
       $('.psm', stage).textContent = room().name + ' · ' + M.VARIANTS[st.vi];
-      st.eng.setView('360');
+      if (inHouse()) { stage.dataset.view = 'over'; st.eng.view = '360'; st.eng.setRoom(room(), st.vi, st.P.style); } else st.eng.setView('360');
     });
     $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); setView(prevView); });
     const onKey = (e) => { if (e.key === 'Escape' && stage.classList.contains('full')) $('.px', stage).click(); };
@@ -498,7 +517,7 @@
           <a class="back" href="${st.P.type === 'devor' ? '#/home' : '#/new/' + esc(st.P.type)}">${IC.back} ${esc(T.name)} · zonanı almastırıw</a>
           <input class="pname" value="${esc(st.P.name)}" aria-label="Joybar atı" maxlength="80">
           <div class="psub">${esc(sub)}</div>
-          ${multi ? `<div class="rooms">${st.P.rooms.map((x, i) => `<button class="chip${i === st.ri ? ' on' : ''}" data-ri="${i}">${esc(x.name)}</button>`).join('')}<button class="chip add-room">${IC.plus}</button></div>` : ''}
+          ${multi || (st.P.type !== 'devor' && M.ZONES[st.P.type]) ? `<div class="rooms">${st.P.rooms.map((x, i) => `<button class="chip${i === st.ri ? ' on' : ''}" data-ri="${i}">${esc(x.name)}</button>`).join('')}<button class="chip add-room" aria-label="Bólme qosıw" title="Bólme qosıw">${IC.plus}${multi ? '' : ' Bólme qosıw'}</button></div>` : ''}
         </div>
         <div class="tabs" role="tablist">${[['olshem', '1. Ólshem'], ['dekor', '2. Dekor'], ['smeta', '3. Smeta']].map(([k, t]) => `<button data-t="${k}" class="${st.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="pane-b">${st.tab === 'olshem' ? tabSize(r) : st.tab === 'dekor' ? tabDecor(r) : tabSmeta(r)}</div>
@@ -629,7 +648,7 @@
     function bindPane(r) {
       $('.pname', pane).addEventListener('input', (e) => { st.P.name = e.target.value.slice(0, 80) || 'Joybar'; saveSoon(); });
       $$('.tabs button', pane).forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.t; if (st.tab !== 'dekor') { st.selW = null; if (st.eng) st.eng.highlight(null); } renderPane(); }));
-      $$('.rooms [data-ri]', pane).forEach((b) => b.addEventListener('click', () => { st.ri = +b.dataset.ri; st.selW = null; if (st.eng) st.eng.highlight(null); changed(); if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style); }));
+      $$('.rooms [data-ri]', pane).forEach((b) => b.addEventListener('click', () => { st.ri = +b.dataset.ri; st.selW = null; if (st.eng) st.eng.highlight(null); if (inHouse()) { setView('over'); changed({ d3: false }); return; } changed(); if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style); }));
       const ar = $('.add-room', pane);
       if (ar) ar.addEventListener('click', () => addRoomModal());
       $('.b-pdf', pane).addEventListener('click', () => makePDF());
@@ -743,9 +762,9 @@
       const zs = M.ZONES[st.P.type].filter((z) => !z.rooms);
       const m = modal('Bólme qosıw', `<div class="zones">${zs.map((z) => `<button class="zone" data-z="${z.id}"><span><b>${esc(z.name)}</b><small>${fmtNum(z.L, 1)} × ${fmtNum(z.W, 1)} m</small></span>${IC.plus}</button>`).join('')}</div>
         ${st.P.rooms.length > 1 ? `<button class="btn btn-danger del-room">${IC.trash} «${esc(room().name)}» bólmesin óshiriw</button>` : ''}`);
-      $$('.zone', m).forEach((b) => b.addEventListener('click', () => { const nr = M.newRoom(st.P.type, b.dataset.z, st.P.style); st.P.rooms.push(nr); st.ri = st.P.rooms.length - 1; closeModal(m); changed(); if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style); }));
+      $$('.zone', m).forEach((b) => b.addEventListener('click', () => { const nr = M.newRoom(st.P.type, b.dataset.z, st.P.style); st.P.rooms.push(nr); st.ri = st.P.rooms.length - 1; closeModal(m); changed(); toast(st.P.rooms.length === 2 ? 'Bólme qosıldı — «Pútkil úy» túymesi menen hámmesin bir planda kóriń' : 'Bólme qosıldı'); if (st.eng && !inHouse()) st.eng.setRoom(room(), st.vi, st.P.style); }));
       const dr = $('.del-room', m);
-      if (dr) dr.addEventListener('click', () => { st.P.rooms.splice(st.ri, 1); st.ri = 0; closeModal(m); changed(); if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style); });
+      if (dr) dr.addEventListener('click', () => { st.P.rooms.splice(st.ri, 1); st.ri = 0; closeModal(m); changed(); if (st.eng && !inHouse()) st.eng.setRoom(room(), st.vi, st.P.style); });
     }
 
     async function makePDF() {
@@ -755,8 +774,7 @@
       btn.innerHTML = 'PDF tayarlanıp atır…';
       try {
         await needPDF();
-        await window.NeoPDF.make({ P: st.P, vi: st.vi, ri: st.ri, eng: st.eng, profile: profile(), cfg: C });
-        toast('PDF júklendi');
+        givePDF(await window.NeoPDF.make({ P: st.P, vi: st.vi, ri: st.ri, eng: st.eng, profile: profile(), cfg: C, out: 'blob' }));
       } catch (e) { console.error(e); toast('PDF tayarlanbadı: ' + (e.message || e), 'err'); }
       if (document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = IC.pdf + ' PDF smeta'; }
     }
@@ -808,6 +826,55 @@
     return m;
   }
   function closeModal(m) { document.removeEventListener('keydown', m._k); m.remove(); }
+
+  /* PDF-ti beriw: kompyuterde birden júklenedi; telefonda (iPhone, Telegram ishindegi brauzer) avtomat júklew kóbinese islemeydi —
+     sonlıqtan oyna shıǵadı: júklep alıw, ashıw hám Telegram/WhatsApp-qa jiberiw */
+  const touchDev = () => window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
+  function givePDF(res) {
+    if (!res || !res.blob) return;
+    const url = URL.createObjectURL(res.blob);
+    if (!touchDev()) {
+      const a = Object.assign(document.createElement('a'), { href: url, download: res.name });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast('PDF júklendi');
+      return;
+    }
+    let file = null;
+    try { file = new File([res.blob], res.name, { type: 'application/pdf' }); } catch (e) { /* eski brauzer */ }
+    const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    const m = modal('PDF smeta tayar', `<p class="muted small" style="margin:0 0 14px">${esc(res.name)} · ${fmtNum(res.blob.size / 1024)} KB</p>
+      <div class="col" style="display:grid;gap:10px">
+        ${canShare ? `<button class="btn btn-primary p-share">${IC.tg} Jiberiw: Telegram, WhatsApp…</button>` : ''}
+        <a class="btn ${canShare ? 'btn-ghost' : 'btn-primary'} p-dl" href="${url}" download="${esc(res.name)}">${IC.pdf} Telefonǵa júklep alıw</a>
+        <a class="btn btn-ghost p-open" href="${url}" target="_blank" rel="noopener">${IC.view} Ashıp kóriw</a>
+      </div>
+      <p class="note">Júklenbese «Ashıp kóriw» basıń, keyin brauzerdiń «Bólisiw» túymesinen saqlań.</p>`);
+    const sh = $('.p-share', m);
+    if (sh) sh.addEventListener('click', async () => { try { await navigator.share({ files: [file], title: res.name }); closeModal(m); } catch (e) { if (e && e.name !== 'AbortError') toast('Jiberilmedi — «Júklep alıw» basıń', 'err'); } });
+    const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); setTimeout(() => URL.revokeObjectURL(url), 60000); } });
+    obs.observe(document.body, { childList: true });
+  }
+
+  // 3D ústindegi variant tabları qanshelli orın aladı (pútkil úy kórinisi sonıń astına sıyǵızıladı)
+  const safeTop = (stage) => () => {
+    const v = $('.vtabs', stage), h = $('.v3d', stage);
+    if (!v || !h) return 0;
+    const r = v.getBoundingClientRect();
+    return r.height ? r.bottom - h.getBoundingClientRect().top + 8 : 0;
+  };
+
+  /* WebGL toqtap qalsa (telefonda yad tolǵanda) — xabar hám qayta ashıw túymesi */
+  function glLost(stage, on) {
+    let o = $('.glost', stage);
+    if (!on) { if (o) o.remove(); return; }
+    if (o) return;
+    o = document.createElement('div');
+    o.className = 'loading glost';
+    o.innerHTML = `<span>3D toqtap qaldı — qurılmanıń yadı tolǵan bolıwı múmkin.</span><button class="btn btn-primary btn-sm">Qayta ashıw</button>`;
+    stage.appendChild(o);
+    $('button', o).addEventListener('click', () => route());
+  }
 
   /* ================= silteme (klientke) ================= */
   const b64u = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -886,7 +953,7 @@
     app.innerHTML = `<div class="client">
       <section class="stage" data-view="over"><div class="v3d"></div><div class="brandbar">${esc(C.brand || 'NEO')} <b>Studio</b></div><div class="loading">3D tayarlanıp atır…</div><div class="vtabs"></div>
         <div class="shint">Tıshqan yamasa barmaq penen aylandırıń</div><canvas class="mini" width="320" height="240" aria-label="Bólme kartası: basıp sol jerge barıń"></canvas>
-        <div class="sbar"><div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="sbar"><div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan'], ['house', 'Pútkil úy']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}"${k === 'house' && P.rooms.length < 2 ? ' hidden' : ''}>${t}</button>`).join('')}</div>
           <div class="tools"><button class="tbtn t-360">${IC.view}<span>360°</span></button><button class="tbtn t-light">${IC.bulb}<span class="lb">Jarıq</span></button></div></div>
         <div class="ptop"><span><b>360° kórinis</b><small class="psm"></small></span><button class="btn btn-icon px" aria-label="Jabıw">${IC.x}</button></div><div class="phint">Barmaq yamasa tıshqan menen jılıstırıp, átirapqa qarań</div>
       </section>
@@ -895,7 +962,7 @@
     const room = () => P.rooms[st.ri];
     const draw = () => {
       $('.vtabs', stage).innerHTML = M.VARIANTS.map((v, i) => `<button data-i="${i}" class="${i === st.vi ? 'on' : ''}"><b>${v}</b><small>${esc(M.summary(M.calc(P, i)))}</small></button>`).join('');
-      $$('.vtabs button', stage).forEach((b) => b.addEventListener('click', () => { st.vi = +b.dataset.i; draw(); if (st.eng) st.eng.setRoom(room(), st.vi, P.style, true); }));
+      $$('.vtabs button', stage).forEach((b) => b.addEventListener('click', () => { st.vi = +b.dataset.i; draw(); if (!st.eng) return; if (stage.dataset.view === 'house') st.eng.setHouse(P.rooms, st.vi, P.style); else st.eng.setRoom(room(), st.vi, P.style, true); }));
       const c = M.calc(P, st.vi);
       const tg = tgLink(dz.tg || C.telegram, `Assalawma áleykum! «${P.name}» joybarı boyınsha jazıp atırman (${M.VARIANTS[st.vi]} variantı).`);
       const tel = telLink(dz.phone || C.phone);
@@ -908,7 +975,7 @@
         <div class="row" style="flex-wrap:wrap">${tg ? `<a class="btn btn-tg" href="${esc(tg)}" target="_blank" rel="noopener">${IC.tg} Dizaynerge jazıw</a>` : ''}${tel ? `<a class="btn btn-ghost" href="${esc(tel)}">${IC.phone} Qońıraw</a>` : ''}</div>
         <div class="row" style="flex-wrap:wrap"><button class="btn btn-ghost c-pdf">${IC.pdf} PDF smeta</button><button class="btn btn-ghost c-save">${IC.save} Óz joybarlarıma</button></div>
         <p class="note">Panel sanına +${Math.round((C.zapas == null ? 0.1 : C.zapas) * 100)}% zapas qosılǵan. Anıq ólshemdi ornatıwdan aldın ólshewshi tekseredi.</p>`;
-      $$('[data-ri]', side).forEach((b) => b.addEventListener('click', () => { st.ri = +b.dataset.ri; draw(); if (st.eng) st.eng.setRoom(room(), st.vi, P.style); }));
+      $$('[data-ri]', side).forEach((b) => b.addEventListener('click', () => { st.ri = +b.dataset.ri; draw(); if (stage.dataset.view === 'house') return cView('over'); if (st.eng) st.eng.setRoom(room(), st.vi, P.style); }));
       $('.c-save', side).addEventListener('click', () => {
         const cp = JSON.parse(JSON.stringify(P));
         cp.id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -920,19 +987,33 @@
       $('.c-pdf', side).addEventListener('click', async (e) => {
         if (!st.eng) return;
         e.target.disabled = true;
-        try { await needPDF(); await window.NeoPDF.make({ P: Object.assign({}, P, { vi: st.vi }), vi: st.vi, ri: st.ri, eng: st.eng, profile: { name: dz.name, phone: dz.phone || C.phone, tg: dz.tg || C.telegram }, cfg: C }); } catch (er) { toast('PDF tayarlanbadı', 'err'); }
+        try { await needPDF(); givePDF(await window.NeoPDF.make({ P: Object.assign({}, P, { vi: st.vi }), vi: st.vi, ri: st.ri, eng: st.eng, profile: { name: dz.name, phone: dz.phone || C.phone, tg: dz.tg || C.telegram }, cfg: C, out: 'blob' })); } catch (er) { toast('PDF tayarlanbadı', 'err'); }
         e.target.disabled = false;
       });
     };
     draw();
-    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => { $$('.views button', stage).forEach((x) => x.classList.toggle('on', x === b)); stage.dataset.view = b.dataset.v; $('.shint', stage).textContent = b.dataset.v === 'in' ? HINT.in : 'Tıshqan yamasa barmaq penen aylandırıń'; if (st.eng) st.eng.setView(b.dataset.v); }));
+    function cView(v) {
+      const was = stage.dataset.view;
+      $$('.views button', stage).forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+      stage.dataset.view = v;
+      $('.shint', stage).textContent = v === 'in' ? HINT.in : v === 'house' ? HINT.house : 'Tıshqan yamasa barmaq penen aylandırıń';
+      if (!st.eng) return;
+      if (v === 'house') return st.eng.setHouse(P.rooms, st.vi, P.style);
+      if (was === 'house' || st.eng.house) { st.eng.view = v; return st.eng.setRoom(room(), st.vi, P.style); }
+      st.eng.setView(v);
+    }
+    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => cView(b.dataset.v)));
     $('.t-light', stage).addEventListener('click', (e) => { P.light = P.light === 'evening' ? 'day' : 'evening'; if (st.eng) st.eng.setLight(P.light); e.currentTarget.classList.toggle('on', P.light === 'evening'); });
-    $('.t-360', stage).addEventListener('click', () => { stage.classList.add('full'); $('.psm', stage).textContent = room().name + ' · ' + M.VARIANTS[st.vi]; if (st.eng) st.eng.setView('360'); });
-    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); stage.dataset.view = 'over'; $$('.views button', stage).forEach((x) => x.classList.toggle('on', x.dataset.v === 'over')); if (st.eng) st.eng.setView('over'); });
+    $('.t-360', stage).addEventListener('click', () => {
+      stage.classList.add('full'); $('.psm', stage).textContent = room().name + ' · ' + M.VARIANTS[st.vi];
+      if (!st.eng) return;
+      if (stage.dataset.view === 'house') { stage.dataset.view = 'over'; st.eng.view = '360'; st.eng.setRoom(room(), st.vi, P.style); } else st.eng.setView('360');
+    });
+    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); stage.dataset.view = '360'; cView('over'); });
     try {
       await need3D();
       if (!hasGL()) throw new Error('WebGL joq');
-      st.eng = new window.NeoEngine($('.v3d', stage), { onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); } });
+      st.eng = new window.NeoEngine($('.v3d', stage), { onBuilt: () => { const l = $('.loading:not(.glost)', stage); if (l) l.remove(); }, onLost: (on) => glLost(stage, on), safeTop: safeTop(stage), onRoom: (ri) => { if (!P.rooms[ri]) return; st.ri = ri; draw(); cView('over'); } });
       st.eng.setMinimap($('.mini', stage));
       st.eng.setLight(P.light || 'day');
       st.eng.setRoom(room(), st.vi, P.style);
@@ -1274,4 +1355,15 @@
 
   window.NeoApp = { calc: M.calc, colsSVG, packSVG, fmtNum, fmtA, fmtSum, tgLink };
   route();
+
+  // kesh xızmeti: server qáteleri qaytalanadı, obyektte internetsiz de ashıladı
+  if ('serviceWorker' in navigator && VER && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js?v=' + VER).then(() => navigator.serviceWorker.ready).then((reg) => {
+        const pre = [...new Set(Object.values(M.PANELS).filter((p) => p.tex && !p.custom && !/^(data|blob):/.test(p.tex)).map((p) => p.tex))]
+          .concat(['vendor/jspdf.umd.min.js', 'vendor/pdf-font.js', 'pdf.js?v=' + VER], ['devor', 'kvartira', 'uy', 'obyekt'].map((t) => 'img/t-' + t + '.jpg'));
+        setTimeout(() => { if (reg.active) reg.active.postMessage({ pre }); }, 6000);
+      }).catch(() => { /* kesh xızmetisiz de isleydi */ });
+    });
+  }
 })();

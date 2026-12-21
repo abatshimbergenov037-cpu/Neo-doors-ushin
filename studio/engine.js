@@ -21,6 +21,20 @@
   const faceRot = (v) => Math.atan2(v.x, v.z); // jergilikli +z → v baǵdarı
 
   /* ---------------- materiallar ---------------- */
+  // súwretti júklew: qáte bolsa (503 h.t.b.) 3 ret qaytadan, keshti aylanıp ótip
+  function loadImg(url, tries = 4) {
+    return new Promise((res) => {
+      let n = 0;
+      const go = () => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => res(img);
+        img.onerror = () => { if (++n >= tries) return res(null); setTimeout(go, 500 * n * n); };
+        img.src = n ? url + (url.includes('?') ? '&' : '?') + 'r=' + n + Date.now().toString(36) : url;
+      };
+      go();
+    });
+  }
   const std = (color, rough = 0.8, metal = 0, extra) => new T3.MeshStandardMaterial(Object.assign({ color, roughness: rough, metalness: metal, envMapIntensity: metal > 0.5 ? 0.9 : 0.22 }, extra || {}));
 
   function textCanvas(text, opt = {}) {
@@ -59,6 +73,9 @@
       r.setClearColor(0x000000, 0);
       host.appendChild(r.domElement);
       r.domElement.className = 'gl';
+      // telefonda yad jetispese WebGL toqtaydı — xabar beremiz, qaytsa qayta sızamız
+      r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; if (this.opts.onLost) this.opts.onLost(true); });
+      r.domElement.addEventListener('webglcontextrestored', () => { this.lost = false; this.dirty = true; this.miniDirty = true; if (this.opts.onLost) this.opts.onLost(false); });
       this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy());
 
       const sc = (this.scene = new T3.Scene());
@@ -160,7 +177,7 @@
         requestAnimationFrame(loop);
         const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        if (this.paused) return;
+        if (this.paused || this.lost) return;
         if (this.view === 'in' && (this.walk || this.keys.size)) this.walkStep(dt);
         const moved = this.ctl.update();
         if (moved && this.view === 'in') this.miniDirty = true;
@@ -178,6 +195,7 @@
       this.renderer.domElement.style.height = '100%';
       this.cam.aspect = w / h;
       this.cam.updateProjectionMatrix();
+      if (this.house) this.sizeLabels();
       this.dirty = true;
     }
 
@@ -196,13 +214,15 @@
     tex(url, opts = {}) {
       const key = url + (opts.floor ? '#f' : '');
       if (this.texCache[key]) return this.texCache[key];
-      const p = new Promise((res) => {
-        new T3.TextureLoader().load(url, (t) => {
-          t.encoding = T3.sRGBEncoding;
-          t.wrapS = t.wrapT = T3.RepeatWrapping;
-          t.anisotropy = this.maxAniso;
-          res(t);
-        }, undefined, () => res(null));
+      // GitHub Pages geyde 503 qaytaradı — 3 ret qaytadan urınamız, sátsizlik keshte qalmaydı
+      const p = loadImg(url).then((img) => {
+        if (!img) { delete this.texCache[key]; return null; }
+        const t = new T3.Texture(img);
+        t.needsUpdate = true;
+        t.encoding = T3.sRGBEncoding;
+        t.wrapS = t.wrapT = T3.RepeatWrapping;
+        t.anisotropy = this.maxAniso;
+        return t;
       });
       this.texCache[key] = p;
       return p;
@@ -212,9 +232,9 @@
       const key = 'floor:' + kind;
       if (this.texCache[key]) return this.texCache[key];
       const src = { oak: 'tex/wood-natural-oak.jpg', light: 'tex/wood-white-oak.jpg', herring: 'tex/wood-teak.jpg', dark: 'tex/wood-grey-oak.jpg' }[kind] || 'tex/wood-natural-oak.jpg';
-      const p = new Promise((res) => {
-        const img = new Image();
-        img.onload = () => {
+      const p = loadImg(src).then((img) => new Promise((res) => {
+        if (!img) { delete this.texCache[key]; return res(null); }
+        {
           // parket: 2.4 × 2.4 m, taqtay 0.2 × 1.2 m, araları jıljıǵan
           const S = 1536, c = document.createElement('canvas');
           c.width = c.height = S;
@@ -243,10 +263,8 @@
           t.wrapS = t.wrapT = T3.RepeatWrapping;
           t.anisotropy = this.maxAniso;
           res(t);
-        };
-        img.onerror = () => res(null);
-        img.src = src;
-      });
+        }
+      }));
       this.texCache[key] = p;
       return p;
     }
@@ -278,6 +296,7 @@
       await Promise.all([...ids].map(async (id) => { const P = M.panel(id); if (P) texs[id] = await this.tex(P.tex); }));
       const floor = await this.floorTex(S.floor);
       if (token !== this.token) return; // jańası baslandı
+      if (this.house) this.leaveHouse();
       const sameDims = this.room && this.room.dims.L === room.dims.L && this.room.dims.W === room.dims.W && this.room.dims.H === room.dims.H && this.room.zone === room.zone && this.room.accent === room.accent;
       this.clear();
       this.room = JSON.parse(JSON.stringify(room));
@@ -289,6 +308,114 @@
       this.applyLight();
       this.dirty = true;
       if (this.opts.onBuilt) this.opts.onBuilt();
+    }
+
+    /* ---------------- pútkil úy: barlıq bólmeler bir planda (diywallar kesilgen «qorshaw» kórinis) ---------------- */
+    houseLayout(rooms) {
+      const G = 0.24; // eki diywaldıń qalıńlıǵı
+      const list = [];
+      rooms.forEach((r, i) => { if (r && r.zone !== 'devor' && r.dims) list.push({ i, L: +r.dims.L, W: +r.dims.W }); });
+      if (!list.length) return { list: [], X: 0, Z: 0 };
+      const area = list.reduce((a, x) => a + (x.L + G) * (x.W + G), 0);
+      const rowMax = Math.max(Math.max(...list.map((x) => x.L)), Math.sqrt(area) * 1.3);
+      const out = [];
+      let x = 0, z = 0, rowD = 0;
+      list.forEach((r) => {
+        if (x > 0 && x + r.L > rowMax + 0.01) { x = 0; z += rowD + G; rowD = 0; }
+        out.push({ i: r.i, x: x + r.L / 2, z: z + r.W / 2, L: r.L, W: r.W });
+        x += r.L + G;
+        rowD = Math.max(rowD, r.W);
+      });
+      const X = Math.max(...out.map((o) => o.x + o.L / 2)), Z = Math.max(...out.map((o) => o.z + o.W / 2));
+      out.forEach((o) => { o.x -= X / 2; o.z -= Z / 2; });
+      return { list: out, X, Z };
+    }
+
+    async setHouse(rooms, vi, style) {
+      const token = (this.token = (this.token || 0) + 1);
+      const S = M.STYLES[style] || M.STYLES.modern;
+      const lay = this.houseLayout(rooms);
+      if (!lay.list.length) return;
+      const ids = new Set();
+      lay.list.forEach((o) => { const r = rooms[o.i], V = r.variants[vi] || r.variants[0]; Object.values(V.walls).forEach((w) => (w.segs || []).forEach((sg) => sg.p && ids.add(sg.p))); });
+      const texs = {};
+      await Promise.all([...ids].map(async (id) => { const P = M.panel(id); if (P) texs[id] = await this.tex(P.tex); }));
+      const floor = await this.floorTex(S.floor);
+      if (token !== this.token) return;
+      if (this.sel != null) this.selectFurn(null);
+      this.clear();
+      this.hl = null; this.pulse = null;
+      const main = this.root;
+      const cut = Math.max(1.6, Math.min(2.1, Math.min(...lay.list.map((o) => +rooms[o.i].dims.H)) - 0.6));
+      const hw = [], floors = [], labels = [];
+      lay.list.forEach((o) => {
+        const room = rooms[o.i], V = room.variants[vi] || room.variants[0];
+        const sub = new T3.Group();
+        sub.position.set(o.x, 0, o.z);
+        sub.userData.ri = o.i;
+        main.add(sub);
+        this.root = sub;
+        this.walls = {};
+        try { this.build(room, V, texs, floor, S); } catch (e) { console.warn(e); }
+        Object.values(this.walls).forEach((g) => hw.push({ g, f: g.userData.f, off: sub.position.clone() }));
+        [this.dims, this.dimsT, this.ceiling, this.lampMesh].forEach((x) => { if (x) x.visible = false; });
+        if (this.floorMesh) { this.floorMesh.userData.ri = o.i; floors.push(this.floorMesh); }
+        // bólme atı hám maydanı
+        const c = textCanvas(room.name + ' · ' + fmtA(o.L * o.W), { size: 52, color: '#3a2f27', bg: 'rgba(255,255,255,.9)' });
+        const t = new T3.CanvasTexture(c);
+        t.encoding = T3.sRGBEncoding;
+        const sp = new T3.Sprite(new T3.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+        sp.userData.ar = c.width / c.height;
+        sp.position.set(0, cut - 0.15, 0);
+        sp.renderOrder = 20;
+        labels.push(sp);
+        sub.add(sp);
+      });
+      this.root = main;
+      this.room = null; this.walls = {}; this.pickables = []; this.fobjs = []; this.items = [];
+      this.floorMesh = null; this.ceiling = null; this.lampMesh = null; this.dims = null; this.dimsT = null; this.furn = null;
+      this.vi = vi; this.style = style; this.S = S;
+      this.house = { lay, hw, floors, labels, cut, H: Math.max(...lay.list.map((o) => +rooms[o.i].dims.H)) };
+      this.renderer.clippingPlanes = [new T3.Plane(V3(0, -1, 0), cut)];
+      // jarıq: pútkil úyge
+      const R = Math.max(lay.X, lay.Z, 4);
+      this.sun.position.set(R * 0.45, R * 1.5, R * 0.8);
+      this.sun.target.position.set(0, 0, 0);
+      const sc = this.sun.shadow.camera;
+      sc.left = sc.bottom = -R * 0.85; sc.right = sc.top = R * 0.85; sc.near = 0.5; sc.far = R * 5;
+      sc.updateProjectionMatrix();
+      this.fill.position.set(0, 2.4, 0);
+      this.hasWindow = true;
+      this.view = 'house';
+      this.setView('house', true);
+      this.applyLight();
+      this.dirty = true;
+      if (this.opts.onBuilt) this.opts.onBuilt();
+    }
+    sizeLabels() {
+      if (!this.house) return;
+      const hh = this.snapH || this.host.clientHeight || 600;
+      const px = this.noPad ? 26 : hh < 420 ? 13 : 19; // ekranda jazıw biyikligi
+      const s = (px / hh) * 2 * Math.tan((this.cam.fov * Math.PI) / 360);
+      this.house.labels.forEach((sp) => sp.scale.set(s * sp.userData.ar, s, 1));
+    }
+    leaveHouse() {
+      this.house = null;
+      this.renderer.clippingPlanes = [];
+      if (this.view === 'house') this.view = 'over';
+    }
+    pickHouse(e) {
+      this.ray.setFromCamera(this.ndc(e), this.cam);
+      const h = this.ray.intersectObjects(this.house.floors, false);
+      let ri = h.length ? h[0].object.userData.ri : null;
+      if (ri == null) { // diywal ústin basqanda: eń jaqın bólme
+        const g = new T3.Vector3();
+        if (this.ray.ray.intersectPlane(new T3.Plane(V3(0, 1, 0), 0), g)) {
+          let best = 0.6;
+          this.house.lay.list.forEach((o) => { const d = Math.max(Math.abs(g.x - o.x) - o.L / 2, Math.abs(g.z - o.z) - o.W / 2, 0); if (d < best) { best = d; ri = o.i; } });
+        }
+      }
+      if (ri != null && this.opts.onRoom) this.opts.onRoom(ri);
     }
 
     build(room, V, texs, floorTex, S) {
@@ -629,8 +756,15 @@
 
     /* ---------------- diywallardı kórsetiw/jasırıw (kamera tárepindegiler) ---------------- */
     updateWalls() {
-      if (!this.walls) return;
       const cp = this.cam.position;
+      if (this.house) {
+        this.house.hw.forEach(({ g, f, off }) => {
+          const c = f.o.clone().addScaledVector(f.u, f.len / 2).add(off);
+          g.visible = f.n.dot(cp.clone().sub(c)) > -0.05;
+        });
+        return;
+      }
+      if (!this.walls || !this.room) return;
       const inside = this.view === 'in' || this.view === '360';
       Object.values(this.walls).forEach((g) => {
         const f = g.userData.f;
@@ -659,6 +793,47 @@
       this.walk = null;
       if (this.keys) this.keys.clear();
       this.miniDirty = true;
+      if (this.house) {
+        if (v !== 'house') return; // bólme qurılıp atır — sońınan usı kórinis qollanıladı
+        const ctl = this.ctl, cam = this.cam, { X, Z } = this.house.lay;
+        cam.fov = 38;
+        // joqarıdaǵı variant tabları astında qalmasın: kórinetuǵın bólimge sıyǵızamız
+        const hh = this.host.clientHeight || 1;
+        const top = this.noPad ? 0 : M.clamp(this.opts.safeTop ? +this.opts.safeTop() || 0 : 0, 0, hh * 0.4);
+        const R = 0.5 * Math.sqrt(X * X + Z * Z + this.house.cut * this.house.cut);
+        const dir = V3(0.22, 1.35, 1).normalize();
+        const tn = Math.tan((cam.fov * Math.PI) / 360);
+        const up = V3(0, 1, 0).sub(dir.clone().multiplyScalar(dir.y)).normalize(); // ekrannıń «joqarısı»
+        const right = up.clone().cross(dir).normalize();
+        const tgt = V3(0, 0.4, 0);
+        let dist = R / Math.sin((cam.fov * Math.PI) / 360);
+        // plannıń múyeshlerin ekranǵa túsirip, kórinetuǵın bólimge dál sıyǵızamız
+        const pts = [];
+        [-X / 2, X / 2].forEach((x) => [-Z / 2, Z / 2].forEach((z) => [0, this.house.cut].forEach((y) => pts.push(V3(x, y, z)))));
+        const fx = 0.94, fy = 0.92 * (hh - top) / hh, yc = -top / hh;
+        for (let it = 0; it < 3; it++) {
+          cam.position.copy(tgt).addScaledVector(dir, dist);
+          cam.lookAt(tgt);
+          cam.updateMatrixWorld();
+          cam.updateProjectionMatrix();
+          let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+          pts.forEach((p) => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+          dist *= Math.max((x1 - x0) / (2 * fx), (y1 - y0) / (2 * fy));
+          // ortası: kórinetuǵın bólimniń ortasına
+          tgt.addScaledVector(up, ((y0 + y1) / 2 - yc) * dist * tn).addScaledVector(right, ((x0 + x1) / 2) * dist * tn * (cam.aspect || 1));
+        }
+        cam.position.copy(tgt).addScaledVector(dir, dist);
+        ctl.target.copy(tgt);
+        this.sizeLabels();
+        ctl.enableZoom = true; ctl.enablePan = true; ctl.rotateSpeed = 0.8; ctl.minPolarAngle = 0; ctl.maxPolarAngle = Math.PI * 0.46;
+        ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity;
+        ctl.minDistance = R * 0.4; ctl.maxDistance = R * 5;
+        cam.near = 0.05;
+        cam.updateProjectionMatrix();
+        ctl.update();
+        this.dirty = true;
+        return;
+      }
       const room = this.room;
       if (!room) return;
       const L = +room.dims.L, H = +room.dims.H, solo = room.zone === 'devor';
@@ -759,7 +934,13 @@
       }
       if (this.eveLights) {
         this.eveLights.clear();
-        if (ev && this.room) {
+        if (ev && this.house) {
+          this.house.lay.list.forEach((o) => {
+            const p = new T3.PointLight(0xffc98a, 0.55, Math.max(5, Math.max(o.L, o.W) * 1.4), 1.6);
+            p.position.set(o.x, Math.min(2.2, this.house.cut + 0.3), o.z);
+            this.eveLights.add(p);
+          });
+        } else if (ev && this.room) {
           const H = +this.room.dims.H;
           // LED karniz jarıǵı — diywallardı jumsaq jaqtılandıradı
           M.wallsOf(this.room).forEach((w) => {
@@ -778,6 +959,7 @@
 
     /* ---------------- tańlaw ---------------- */
     pick(e) {
+      if (this.house) return this.pickHouse(e);
       const r = this.renderer.domElement.getBoundingClientRect();
       const p = new T3.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       this.ray.setFromCamera(p, this.cam);
@@ -1076,6 +1258,8 @@
       const dl = new T3.DirectionalLight(0xffffff, 0.9); dl.position.set(2, 4, 3); sc.add(dl);
       const cam = new T3.PerspectiveCamera(30, w / h, 0.01, 100);
       const pr = r.getPixelRatio();
+      const clip = r.clippingPlanes;
+      r.clippingPlanes = [];
       r.setPixelRatio(1);
       r.setSize(w, h, false);
       r.setClearColor(0xf4efe7, 1);
@@ -1098,6 +1282,7 @@
       });
       r.setClearColor(0x000000, 0);
       r.setPixelRatio(pr);
+      r.clippingPlanes = clip;
       this.resize();
       r.render(this.scene, this.cam);
       return out;
@@ -1143,8 +1328,9 @@
       r.setSize(w, h, false);
       this.cam.aspect = w / h;
       this.cam.updateProjectionMatrix();
-      if (view && view !== this.view) this.setView(view, true);
-      else if (view) this.setView(view, true);
+      this.noPad = true; this.snapH = h;
+      if (view) this.setView(view, true);
+      this.noPad = false; this.snapH = 0;
       this.updateWalls();
       r.setClearColor(0xf3ede4, 1); // JPEG-te móldir fon qara bolıp ketpesin
       r.render(this.scene, this.cam);
@@ -1172,6 +1358,7 @@
   }
 
   const fmtM = (n) => Number(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
+  const fmtA = (n) => Number(n).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' m²';
 
   /* ---------------- geometriya járdemshileri ---------------- */
   // [a,b] × [0,H] tesiklersiz tórtmúyeshlerge
