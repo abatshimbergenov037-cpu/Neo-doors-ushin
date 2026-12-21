@@ -68,6 +68,22 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Sawda esap — dúkan esabı (`esap/`)
+
+Dúkannıń ishki programması: satıw (kassa), sklad, qarızlar (nasiya), rasxodlar hám esabat. Tek dúkan ushın — klientlerge arnalǵan sayt emes.
+
+**Programma:** https://claude.ai/artifact/H1iVGK3oKru8Ed9sJzTyje — Claude akkauntıńız arqalı ashıladı. Maǵlıwmat bulıtta saqlanadı: telefon hám kompyuterde birdey kórinedi. Kassirdi qosıw ushın joqarıdaǵı «Share» arqalı oǵan **Contributor** huqıqın beriń. Tek «Viewer» bolǵan adam hesh nárseni kórmeydi.
+
+- **Bas bet** — búgingi satıw, kassadaǵı naqd pul, qarızlar, usı ay taza payda, skladtaǵı tovar bahası, sońǵı 14 kún grafigi, az qalǵan tovarlar
+- **Satıw** — tovardı basıw (yamasa kodın jazıp Enter), sanı hám baxasın ózgertiw, shegirme; tólew: Naqd / Karta / Ótkeriw / Qarızǵa. Qarızǵa satılsa — klient atı, telefonı, aldın tólemi hám múddeti; «30% aldın, 6 ay» túymesi nasiya shártin ózi toltıradı. Ornatıw, jetkiziw sıyaqlı xızmetler «+ Xızmet / basqa» menen. Satılǵannan keyin chek: kóshiriw, Telegram arqalı jiberiw, qaytarıw
+- **Tovarlar** — alıw hám satıw baxası, skladtaǵı sanı, ólshem birligi (dana, kg, m, m², komplekt…), «az qaldı» eskertiwi. «Neo Doors katalogınan 71 model» túymesi katalogtaǵı barlıq esiklerdi bir basıwda qosadı. «Tovar keldi (kirim)» skladqa qosadı, kirim tariyxı saqlanadı
+- **Qarızlar** — kimde qansha qarız, múddeti ótkenler qızıl, tólem qabıllaw, dápterdegi eski qarızlardı kóshiriw
+- **Rasxod** — ijara, aylıq, transport, kommunal hám basqalar, ay boyınsha
+- **Esabat** — búgin / keshe / 7 kún / ay / jıl yamasa qálegen dáwir: satıw, ózine túsiwi, jalpı hám taza payda, pul qalay túskeni, eń kóp satılǵan tovarlar, barlıq chekler; Excel ushın CSV
+- **Sazlawlar** — dúkan atı, telefon, mánzil (chekte kórinedi), nasiya shártleri, rezerv nusqa (JSON) alıw hám tiklew
+
+Fayllar: `esap/index.html`, `esap/esap.css`, `esap/esap.js`, `esap/katalog.js` (71 model, `js/items.js` faylınan). Claude'tan tısqarı ashılsa (mısalı `python3 -m http.server` → `http://localhost:8000/esap/`), maǵlıwmat sol brauzerdiń ózinde saqlanadı. `tools/pages.sh` hám `tools/deploy.py` bul papkanı dúkan saytına shıǵarmaydı.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
