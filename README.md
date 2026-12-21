@@ -8,7 +8,7 @@
 
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
-**Dizayn studiya (bólmeńizde panel hám esik):** https://neodoors-uz.github.io/dizayn/
+**Dizayn studiya (bólmeńizde panel hám esik):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dizayn/ (jumıs isleytuǵın mánzil; `bash tools/pages.sh` jiberilgennen keyin https://neodoors-uz.github.io/dizayn/ da da ashıladı)
 
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
 
@@ -72,7 +72,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 ## Dizayn studiya (`dizayn/`)
 
-Bólmeniń súwretine bambuk panel, reyka, laminat, plitka hám Neo Doors esigin qoyıp kórsetetuǵın baǵdarlama: https://neodoors-uz.github.io/dizayn/ (katalogtıń joqarısındaǵı «Dizayn» túymesi, dúkannıń joqarǵı qatarındaǵı «Dizayn studiya» siltemesi). Telefonda da, kompyuterde de isleydi, hesh nárse ornatıw kerek emes.
+Bólmeniń súwretine bambuk panel, reyka, laminat, plitka hám Neo Doors esigin qoyıp kórsetetuǵın baǵdarlama: https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dizayn/ (katalogtıń joqarısındaǵı «Dizayn» túymesi, dúkannıń joqarǵı qatarındaǵı «Dizayn studiya» siltemesi). Telefonda da, kompyuterde de isleydi, hesh nárse ornatıw kerek emes.
 
 Qalay paydalanıladı:
 
