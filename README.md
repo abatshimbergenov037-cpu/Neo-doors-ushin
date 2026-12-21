@@ -72,7 +72,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 Dúkannıń ishki programması: satıw (kassa), sklad, qarızlar (nasiya), rasxodlar hám esabat. Tek dúkan ushın — klientlerge arnalǵan sayt emes.
 
-**Sayttaǵı nusqa (iBox menen):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/esap/ — «Sklad» betleriniń qasında; iBox-qa usı jerde kiriledi. Maǵlıwmat sol brauzerdiń ózinde saqlanadı (rezerv nusqa alıp turıń). Jańalaw: `esap/` fayllarınıń `gh-pages` tarmaǵındaǵı `esap/` papkasına kóshiriliwi.
+**Sayttaǵı nusqa (iBox menen):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/esap/ — «Sklad» betleriniń qasında; iBox-qa usı jerde kiriledi. Maǵlıwmat sol brauzerdiń ózinde saqlanadı (rezerv nusqa alıp turıń). Jańalaw: `esap/` fayllarınıń `gh-pages` tarmaǵındaǵı `esap/` papkasına kóshiriliwi; sol jerdegi `index.html`-de `esap.css`, `katalog.js`, `esap.js` siltemelerine `?v=<commit>` qosıladı (sayt fayllardı 10 minut saqlaydı — usısız jańa nusqa dárhal ashılmaydı).
 
 **Programma (Claude ishinde):** https://claude.ai/artifact/H1iVGK3oKru8Ed9sJzTyje — Claude akkauntıńız arqalı ashıladı. Maǵlıwmat bulıtta saqlanadı: telefon hám kompyuterde birdey kórinedi. Kassirdi qosıw ushın joqarıdaǵı «Share» arqalı oǵan **Contributor** huqıqın beriń. Tek «Viewer» bolǵan adam hesh nárseni kórmeydi.
 
