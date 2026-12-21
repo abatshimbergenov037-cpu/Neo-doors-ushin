@@ -153,6 +153,61 @@ const segDist = (px, pz, a, b) => {
   return Math.hypot(px - a[0] - ex * k, pz - a[1] - ez * k);
 };
 
+/* furniture. room.furn = {t: room type, a: [{k, x, z, r (degrees), w?, d?, s?, seed?}]} — where the user put the
+   pieces; without it (or when it was made for another room type) they stand where furnAuto puts them */
+const FDEF = {
+  sofa: { w: 2.2 }, arm: {}, ctable: {}, tv: { w: 1.8 }, rug: { w: 2.4, d: 1.6 }, flamp: {}, plant: { s: 1 },
+  bed: { w: 1.6, d: 2 }, night: {}, wardrobe: { w: 1.2 }, dining: { w: 1.4 }, chair: {}, desk: { w: 1.3 }, console: { w: 1.1 }
+};
+export const FURN = Object.keys(FDEF);
+// the pieces of a room type in the room's biggest free rectangle, the first wall behind them
+export function furnAuto(type, fr) {
+  const L = fr.w, W = fr.d, back = fr.z - W / 2 + 0.03, front = fr.z + W / 2 - 0.03, a = [];
+  const put = (k, x, z, o = {}) => a.push({ k, x: fr.x + x, z, r: 0, ...o });
+  if (type === 'zal') {
+    put('tv', 0, back + 0.22, { w: Math.min(2.0, L * 0.55) });
+    if (W >= 2.8) {
+      const sw = Math.max(1.2, Math.min(2.4, L - 1.0)), z = front - 0.48;
+      put('rug', 0, (back + 0.45 + z - 0.5) / 2, { w: Math.max(0.6, Math.min(2.8, L - 1.0)), d: Math.max(1, Math.min(2.0, z - 0.5 - back - 0.6)) });
+      put('sofa', 0, z, { w: sw });
+      if (W >= 3.4) put('ctable', 0, z - 0.95);
+      if (L - sw >= 1.0) put('flamp', -sw / 2 - 0.3, z - 0.1);
+    }
+    if (L >= 3) put('plant', L / 2 - 0.4, back + 0.4, { s: 1, seed: 1 });
+  } else if (type === 'yatoq') {
+    const bw = Math.min(1.8, L - 1.3), bl = Math.min(2.05, W - 0.8);
+    if (bw > 0.8 && bl > 1.4) {
+      put('rug', 0, back + 0.1 + bl * 0.85, { w: Math.min(bw + 1.2, L - 0.4), d: Math.min(1.6, W - bl - 0.2) + bl * 0.4 });
+      put('bed', 0, back + (bl + 0.1) / 2, { w: bw, d: bl });
+      if (L - bw >= 1.4) for (const s of [-1, 1]) put('night', s * (bw / 2 + 0.38), back + 0.22);
+    }
+    if (L >= 3.4 && W >= 3) put('plant', -L / 2 + 0.35, front - 0.35, { s: 0.9, seed: 2 });
+  } else if (type === 'as') {
+    const tw = Math.min(1.6, L - 1.6);
+    if (tw > 0.8 && W > 2.4) put('dining', 0, fr.z, { w: tw });
+    if (L >= 2.6) put('plant', -L / 2 + 0.4, back + 0.4, { s: 0.9, seed: 3 });
+  } else if (type === 'ofis') {
+    const dw = Math.min(1.5, L - 1);
+    if (dw > 0.8) put('desk', 0, back + 0.64, { w: dw });
+    if (L >= 2.6) put('plant', L / 2 - 0.4, back + 0.4, { s: 1, seed: 4 });
+  } else if (type === 'koridor') {
+    put('console', 0, back + 0.17, { w: Math.min(1.2, L * 0.4) });
+    if (L >= 2.2) put('plant', -L / 2 + 0.35, back + 0.35, { s: 0.8, seed: 5 });
+  }
+  return a;
+}
+// does a piece stand inside the outline: its footprint b (in its own frame, a little bigger), turned by r, at (x, z),
+// and no corner of the room pokes into it
+export function fits(pts, b, x, z, r) {
+  const c = Math.cos(r), s = Math.sin(r), m = 0.02, x0 = b.x0 - m, x1 = b.x1 + m, z0 = b.z0 - m, z1 = b.z1 + m;
+  for (const [lx, lz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) if (!inside(pts, x + lx * c + lz * s, z - lx * s + lz * c)) return false;
+  for (const [px, pz] of pts) {
+    const dx = px - x, dz = pz - z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+    if (lx > x0 && lx < x1 && lz > z0 && lz < z1) return false;
+  }
+  return true;
+}
+
 // the same random numbers every time, so the plants do not change shape on each redraw
 function rnd(seed) {
   let a = seed | 0;
@@ -236,6 +291,7 @@ export class Room3D {
       glass: new THREE.MeshPhysicalMaterial({ color: '#e6eef2', roughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false }),
       sky: std({ color: '#000000', emissive: '#ffffff', emissiveIntensity: 2.2, emissiveMap: canvasTex(skyCanvas()) }),
       sel: new THREE.MeshBasicMaterial({ color: '#ff6a2b', toneMapped: false }),
+      selTop: new THREE.MeshBasicMaterial({ color: '#ff6a2b', toneMapped: false, depthTest: false, transparent: true }),
       fabric: fabric('#b3a999'),
       fabric2: fabric('#c79f4a', 0.8),
       linen: fabric('#f2efe9', 0.3),
@@ -259,6 +315,7 @@ export class Room3D {
     this.mats = new Map();
     this.unit = new THREE.BoxGeometry(1, 1, 1);
     this.group = null;
+    this.items = []; this.fsel = -1; this.fg = null;
     this.walls = [];
     this.pick = [];
     this.skies = [];
@@ -287,18 +344,51 @@ export class Room3D {
     C.maxPolarAngle = Math.PI * 0.62;
     C.addEventListener('change', () => this.draw());
     C.addEventListener('start', () => { if (this.stopPhoto) this.stopPhoto(false); });
-    // a tap (not a drag) on a wall selects it
+    // a tap (not a drag) on a piece of furniture chooses it, on a wall selects the wall
     let down = null;
     R.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
     R.domElement.addEventListener('pointerup', e => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       down = null;
-      const r = R.domElement.getBoundingClientRect();
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.cam);
+      if (this.photoing) return;
+      const ray = this.rayAt(e), f = this.furnAt(ray);
+      if (f) { this.furnSel(f.fi); return; }
+      this.furnSel(-1);
       const hit = ray.intersectObjects(this.pick, false)[0]; // hidden walls are on layer 1, the ray does not see them
       if (hit && this.hooks.onPick) { const wg = hit.object.parent; this.hooks.onPick(hit.object.userData.wi, hit.object.userData.zi, wg.userData.along(wg.worldToLocal(hit.point.clone()))); }
     });
+    // pressing on the chosen piece drags it across the floor, the camera stays: caught before the controls see it
+    const ptrs = new Set();
+    host.addEventListener('pointerdown', e => {
+      if (e.isPrimary) ptrs.clear();
+      ptrs.add(e.pointerId);
+      if (e.target !== R.domElement || ptrs.size > 1 || this.fsel < 0 || this.photoing) return;
+      const f = this.furnAt(this.rayAt(e));
+      if (!f || f.fi !== this.fsel) return;
+      const it = this.items[this.fsel];
+      this.drag = { id: e.pointerId, y: f.point.y, dx: it.x - f.point.x, dz: it.z - f.point.z, x0: e.clientX, y0: e.clientY, moved: false };
+      C.enabled = false;
+    }, true);
+    addEventListener('pointermove', e => {
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+      d.moved = true;
+      const { origin: o, direction: v } = this.rayAt(e).ray;
+      if (Math.abs(v.y) < 1e-4) return;
+      const t = (d.y - o.y) / v.y;
+      if (t > 0) this.furnMove(o.x + v.x * t + d.dx, o.z + v.z * t + d.dz);
+    });
+    const up = e => {
+      ptrs.delete(e.pointerId);
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      this.drag = null;
+      C.enabled = true;
+      if (d.moved) this.furnDone();
+    };
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     this.resize();
@@ -537,9 +627,14 @@ export class Room3D {
     });
 
     this.dims.fr = fr;
-    const fu = this.furniture(room.type, fr.w, fr.d, H);
-    fu.position.set(fr.x, 0, fr.z);
-    g.add(fu);
+    const fu = room.furn;
+    this.items = fu && fu.t === room.type && Array.isArray(fu.a) ? fu.a.filter(o => o && FDEF[o.k]).map(o => ({ ...o })) : furnAuto(room.type, fr);
+    if (this.roomId !== room.id || !this.items[this.fsel]) this.fsel = -1;
+    this.roomId = room.id;
+    this.fg = new THREE.Group();
+    g.add(this.fg);
+    this.buildFurn();
+    if (this.hooks.onFurnSel) this.hooks.onFurnSel(this.fsel, this.items[this.fsel] || null);
     g.updateMatrixWorld(true);
     this.lights(L, W, H, spots);
 
@@ -793,113 +888,268 @@ export class Room3D {
     });
   }
 
-  /* furniture, so the client sees the scale of the room */
-  furniture(type, L, W, H) {
-    const g = new THREE.Group(), M = this.M;
+  /* furniture: separate pieces, each built round its own middle on the floor, its back towards -z */
+  piece(it, H) {
+    const g = new THREE.Group(), M = this.M, k = it.k, w = it.w || FDEF[k].w, d = it.d || FDEF[k].d;
     const rb = (w, h, d, r = 0.03) => new THREE.RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
     const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     const cyl = (r1, r2, h, n = 32) => new THREE.CylinderGeometry(r1, r2, h, n);
     const legs = (w, d, h, x, z, m = M.black, r = 0.016) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(cyl(r, r * 0.7, h, 12), m, x + a * w / 2, h / 2, z + b * d / 2); };
-    const back = -W / 2 + 0.03, front = W / 2 - 0.03;
     const vase = (x, y, z, s = 1) => add(new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.075, 0.06], [0.07, 0.16], [0.035, 0.24], [0.04, 0.27], [0.034, 0.27], [0, 0.25]].map(([a, b]) => new THREE.Vector2(a * s, b * s)), 32), M.ceramic, x, y, z);
     const books = (x, y, z) => [0.03, 0.025, 0.035].reduce((h0, t, i) => { add(rb(0.24 - i * 0.02, t, 0.17 - i * 0.01, 0.003), M.book[i], x, h0 + t / 2, z, (i - 1) * 0.12); return h0 + t; }, y);
-    if (type === 'zal') {
-      const cw = Math.min(2.0, L * 0.55);
-      add(rb(cw, 0.34, 0.4, 0.012), M.gloss, 0, 0.42, back + 0.22);
-      if (cw > 1.1) { vase(-cw / 2 + 0.18, 0.59, back + 0.24); books(cw / 2 - 0.26, 0.59, back + 0.24); }
-      const tw = Math.min(1.45, L * 0.45), th = Math.min(0.82, L * 0.26), ty = Math.min(1.36, H * 0.5);
-      add(rb(tw, th, 0.03, 0.006), M.black, 0, ty, back + 0.03);
-      add(new THREE.PlaneGeometry(tw - 0.02, th - 0.02), M.screen, 0, ty, back + 0.0455);
-      if (W >= 2.8) {
-        const sw = Math.min(2.4, L - 1.0), z = front - 0.48;
-        add(rb(sw, 0.3, 0.95, 0.05), M.fabric, 0, 0.27, z);
-        legs(sw - 0.16, 0.8, 0.12, 0, z);
-        const n = sw > 2 ? 3 : 2, cw2 = (sw - 0.4) / n;
-        for (let i = 0; i < n; i++) add(rb(cw2 - 0.02, 0.14, 0.72, 0.06), M.fabric, -sw / 2 + 0.2 + cw2 * (i + 0.5), 0.49, z - 0.1);
-        add(rb(sw - 0.4, 0.44, 0.22, 0.08), M.fabric, 0, 0.66, z + 0.35);
-        add(rb(0.2, 0.58, 0.95, 0.07), M.fabric, -sw / 2 + 0.1, 0.41, z);
-        add(rb(0.2, 0.58, 0.95, 0.07), M.fabric, sw / 2 - 0.1, 0.41, z);
-        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, -sw / 2 + 0.45, 0.7, z + 0.18, 0.15);
-        add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, sw / 2 - 0.45, 0.7, z + 0.18, -0.15);
-        const rz = (back + 0.45 + z - 0.5) / 2;
-        add(rb(Math.min(2.8, L - 1.0), 0.012, Math.max(1, Math.min(2.0, z - 0.5 - back - 0.6)), 0.005), M.rug, 0, 0.006, rz);
-        if (W >= 3.4) {
-          add(cyl(0.38, 0.38, 0.025, 64), M.stone, 0, 0.4, z - 0.95);
-          add(cyl(0.12, 0.17, 0.39, 32), M.black, 0, 0.195, z - 0.95);
-          vase(0.1, 0.4125, z - 0.98, 0.7);
-        }
-        // a floor lamp beside the sofa
-        if (L - sw >= 1.0) {
-          const lx = -sw / 2 - 0.3;
-          add(cyl(0.14, 0.15, 0.02, 32), M.black, lx, 0.01, z - 0.1);
-          add(cyl(0.012, 0.012, 1.45, 8), M.black, lx, 0.735, z - 0.1);
-          add(new THREE.CylinderGeometry(0.17, 0.21, 0.28, 40, 1, true), M.shade, lx, 1.5, z - 0.1);
-        }
+    const chair = (x, z, ry) => {
+      const c = new THREE.Group();
+      const s = new THREE.Mesh(rb(0.44, 0.05, 0.44, 0.02), M.fabric); s.position.y = 0.46;
+      const b = new THREE.Mesh(rb(0.44, 0.42, 0.04, 0.02), M.fabric); b.position.set(0, 0.7, 0.2);
+      c.add(s, b);
+      for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.45, 10), M.black); l.position.set(lx * 0.19, 0.225, lz * 0.19); c.add(l); }
+      c.traverse(o => { o.castShadow = o.receiveShadow = true; });
+      c.position.set(x, 0, z); c.rotation.y = ry; g.add(c);
+    };
+    if (k === 'tv') {
+      // a floating console under a TV on the wall
+      const tw = Math.min(1.45, w * 0.8), th = tw * 0.565, ty = Math.min(1.36, H * 0.5);
+      add(rb(w, 0.34, 0.4, 0.012), M.gloss, 0, 0.42, 0);
+      if (w > 1.1) { vase(-w / 2 + 0.18, 0.59, 0.02); books(w / 2 - 0.26, 0.59, 0.02); }
+      add(rb(tw, th, 0.03, 0.006), M.black, 0, ty, -0.19);
+      add(new THREE.PlaneGeometry(tw - 0.02, th - 0.02), M.screen, 0, ty, -0.1745);
+    } else if (k === 'sofa' || k === 'arm') {
+      // faces -z, its back towards +z
+      const sw = k === 'arm' ? 0.95 : Math.max(1.2, w), n = sw > 2 ? 3 : sw > 1.3 ? 2 : 1, cw = (sw - 0.4) / n;
+      add(rb(sw, 0.3, 0.95, 0.05), M.fabric, 0, 0.27, 0);
+      legs(sw - 0.16, 0.8, 0.12, 0, 0);
+      for (let i = 0; i < n; i++) add(rb(cw - 0.02, 0.14, 0.72, 0.06), M.fabric, -sw / 2 + 0.2 + cw * (i + 0.5), 0.49, -0.1);
+      add(rb(sw - 0.4, 0.44, 0.22, 0.08), M.fabric, 0, 0.66, 0.35);
+      for (const s of [-1, 1]) add(rb(0.2, 0.58, 0.95, 0.07), M.fabric, s * (sw / 2 - 0.1), 0.41, 0);
+      if (sw > 1.3) for (const s of [-1, 1]) add(rb(0.44, 0.4, 0.13, 0.06), M.fabric2, s * (sw / 2 - 0.45), 0.7, 0.18, -s * 0.15);
+    } else if (k === 'ctable') {
+      add(cyl(0.38, 0.38, 0.025, 64), M.stone, 0, 0.4, 0);
+      add(cyl(0.12, 0.17, 0.39, 32), M.black, 0, 0.195, 0);
+      vase(0.1, 0.4125, -0.03, 0.7);
+    } else if (k === 'rug') {
+      add(rb(Math.max(0.6, w), 0.012, Math.max(0.6, d), 0.005), M.rug, 0, 0.006, 0);
+    } else if (k === 'flamp') {
+      add(cyl(0.14, 0.15, 0.02, 32), M.black, 0, 0.01, 0);
+      add(cyl(0.012, 0.012, 1.45, 8), M.black, 0, 0.735, 0);
+      add(new THREE.CylinderGeometry(0.17, 0.21, 0.28, 40, 1, true), M.shade, 0, 1.5, 0);
+    } else if (k === 'plant') {
+      this.plant(g, 0, 0, it.s || 1, it.seed || 1);
+    } else if (k === 'bed') {
+      // the headboard at -z
+      const o = -(d + 0.1) / 2;
+      add(rb(w + 0.12, 1.15, 0.1, 0.04), M.fabric, 0, 0.575, o + 0.05);
+      add(rb(w + 0.1, 0.28, d, 0.03), M.fabric, 0, 0.22, o + 0.1 + d / 2);
+      legs(w - 0.05, d - 0.15, 0.08, 0, o + 0.1 + d / 2);
+      add(rb(w, 0.22, d - 0.08, 0.07), M.linen, 0, 0.46, o + 0.12 + d / 2);
+      add(rb(w + 0.04, 0.05, d * 0.5, 0.02), M.blanket, 0, 0.58, o + 0.1 + d * 0.73);
+      for (const s of [-1, 1]) add(rb(w / 2 - 0.12, 0.15, 0.38, 0.07), M.linen, s * (w / 4), 0.64, o + 0.35);
+    } else if (k === 'night') {
+      add(rb(0.5, 0.42, 0.4, 0.015), M.wood, 0, 0.29, 0);
+      legs(0.42, 0.32, 0.08, 0, 0);
+      add(cyl(0.05, 0.07, 0.25), M.ceramic2, 0, 0.625, 0);
+      add(new THREE.CylinderGeometry(0.13, 0.17, 0.2, 32, 1, true), M.shade, 0, 0.83, 0);
+    } else if (k === 'wardrobe') {
+      // two doors towards +z
+      const h = Math.max(1.2, Math.min(2.2, H - 0.15)), dw = w / 2 - 0.006;
+      add(new THREE.BoxGeometry(w - 0.04, 0.06, 0.5), M.black, 0, 0.03, -0.02);
+      add(rb(w, h - 0.06, 0.56, 0.008), M.gloss, 0, 0.06 + (h - 0.06) / 2, -0.01);
+      for (const s of [-1, 1]) {
+        add(rb(dw, h - 0.08, 0.02, 0.004), M.gloss, s * (w / 4), 0.06 + (h - 0.06) / 2, 0.28);
+        add(cyl(0.008, 0.008, 0.3, 10), M.chrome, s * 0.04, Math.min(1.05, h * 0.5), 0.305);
       }
-      if (L >= 3) this.plant(g, L / 2 - 0.4, back + 0.4, 1, 1);
-    } else if (type === 'yatoq') {
-      const bw = Math.min(1.8, L - 1.3), bl = Math.min(2.05, W - 0.8);
-      if (bw > 0.8 && bl > 1.4) {
-        add(rb(bw + 0.12, 1.15, 0.1, 0.04), M.fabric, 0, 0.575, back + 0.05);
-        add(rb(bw + 0.1, 0.28, bl, 0.03), M.fabric, 0, 0.22, back + 0.1 + bl / 2);
-        legs(bw - 0.05, bl - 0.15, 0.08, 0, back + 0.1 + bl / 2);
-        add(rb(bw, 0.22, bl - 0.08, 0.07), M.linen, 0, 0.46, back + 0.12 + bl / 2);
-        add(rb(bw + 0.04, 0.05, bl * 0.5, 0.02), M.blanket, 0, 0.58, back + 0.1 + bl * 0.73);
-        for (const s of [-1, 1]) add(rb(bw / 2 - 0.12, 0.15, 0.38, 0.07), M.linen, s * (bw / 4), 0.64, back + 0.35);
-        if (L - bw >= 1.4) for (const s of [-1, 1]) {
-          const x = s * (bw / 2 + 0.38);
-          add(rb(0.5, 0.42, 0.4, 0.015), M.wood, x, 0.29, back + 0.22);
-          legs(0.42, 0.32, 0.08, x, back + 0.22);
-          add(cyl(0.05, 0.07, 0.25), M.ceramic2, x, 0.625, back + 0.22);
-          add(new THREE.CylinderGeometry(0.13, 0.17, 0.2, 32, 1, true), M.shade, x, 0.83, back + 0.22);
-        }
-        add(rb(Math.min(bw + 1.2, L - 0.4), 0.012, Math.min(1.6, W - bl - 0.2) + bl * 0.4, 0.005), M.rug, 0, 0.006, back + 0.1 + bl * 0.85);
-      }
-      if (L >= 3.4 && W >= 3) this.plant(g, -L / 2 + 0.35, front - 0.35, 0.9, 2);
-    } else if (type === 'as') {
-      const tw = Math.min(1.6, L - 1.6), td = 0.9;
-      if (tw > 0.8 && W > 2.4) {
-        add(rb(tw, 0.04, td, 0.01), M.wood, 0, 0.75, 0);
-        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.BoxGeometry(0.05, 0.73, 0.05), M.black, x * (tw / 2 - 0.08), 0.365, z * (td / 2 - 0.08));
-        const chair = (x, z, ry) => {
-          const c = new THREE.Group();
-          const s = new THREE.Mesh(rb(0.44, 0.05, 0.44, 0.02), M.fabric); s.position.y = 0.46;
-          const b = new THREE.Mesh(rb(0.44, 0.42, 0.04, 0.02), M.fabric); b.position.set(0, 0.7, 0.2);
-          c.add(s, b);
-          for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.45, 10), M.black); l.position.set(lx * 0.19, 0.225, lz * 0.19); c.add(l); }
-          c.traverse(o => { o.castShadow = o.receiveShadow = true; });
-          c.position.set(x, 0, z); c.rotation.y = ry; g.add(c);
-        };
-        const n = tw > 1.3 ? 2 : 1;
-        for (let i = 0; i < n; i++) { const x = n === 1 ? 0 : (i - 0.5) * tw / 2; chair(x, -td / 2 - 0.3, Math.PI); chair(x, td / 2 + 0.3, 0); }
-        vase(0, 0.77, 0, 0.9);
-        add(new THREE.SphereGeometry(0.17, 40, 20), M.shade, 0, H - 0.75, 0);
-        add(cyl(0.004, 0.004, 0.6, 6), M.black, 0, H - 0.35, 0);
-      }
-      if (L >= 2.6) this.plant(g, -L / 2 + 0.4, back + 0.4, 0.9, 3);
-    } else if (type === 'ofis') {
-      const dw = Math.min(1.5, L - 1);
-      if (dw > 0.8) {
-        add(rb(dw, 0.04, 0.7, 0.01), M.wood, 0, 0.75, back + 0.37);
-        for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.73, 0.66), M.black, s * (dw / 2 - 0.04), 0.365, back + 0.37);
-        add(rb(0.62, 0.36, 0.025, 0.008), M.black, 0, 1.03, back + 0.2);
-        add(new THREE.PlaneGeometry(0.6, 0.34), M.screen, 0, 1.03, back + 0.2135);
-        add(new THREE.BoxGeometry(0.06, 0.18, 0.06), M.black, 0, 0.84, back + 0.2);
-        books(dw / 2 - 0.25, 0.77, back + 0.3);
-        add(rb(0.5, 0.08, 0.5, 0.03), M.fabric, 0, 0.48, back + 0.98);
-        add(rb(0.48, 0.55, 0.06, 0.03), M.fabric, 0, 0.83, back + 1.22);
-        add(cyl(0.025, 0.025, 0.42), M.chrome, 0, 0.23, back + 0.98);
-        add(cyl(0.28, 0.28, 0.03, 5), M.black, 0, 0.03, back + 0.98);
-      }
-      if (L >= 2.6) this.plant(g, L / 2 - 0.4, back + 0.4, 1, 4);
-    } else if (type === 'koridor') {
-      const cw = Math.min(1.2, L * 0.4);
-      add(rb(cw, 0.06, 0.32, 0.01), M.wood, 0, 0.82, back + 0.17);
-      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.8, 0.28), M.black, s * (cw / 2 - 0.05), 0.4, back + 0.17);
-      if (cw > 0.7) vase(-cw / 2 + 0.16, 0.85, back + 0.17, 0.9);
-      if (L >= 2.2) this.plant(g, -L / 2 + 0.35, back + 0.35, 0.8, 5);
+    } else if (k === 'dining') {
+      const td = 0.9;
+      add(rb(w, 0.04, td, 0.01), M.wood, 0, 0.75, 0);
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.BoxGeometry(0.05, 0.73, 0.05), M.black, x * (w / 2 - 0.08), 0.365, z * (td / 2 - 0.08));
+      const n = w > 1.3 ? 2 : 1;
+      for (let i = 0; i < n; i++) { const x = n === 1 ? 0 : (i - 0.5) * w / 2; chair(x, -td / 2 - 0.3, Math.PI); chair(x, td / 2 + 0.3, 0); }
+      vase(0, 0.77, 0, 0.9);
+      // the lamp above it
+      add(new THREE.SphereGeometry(0.17, 40, 20), M.shade, 0, H - 0.75, 0);
+      add(cyl(0.004, 0.004, 0.6, 6), M.black, 0, H - 0.35, 0);
+    } else if (k === 'chair') {
+      chair(0, 0, 0);
+    } else if (k === 'desk') {
+      // the desk at -z, its chair in front of it
+      add(rb(w, 0.04, 0.7, 0.01), M.wood, 0, 0.75, -0.27);
+      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.73, 0.66), M.black, s * (w / 2 - 0.04), 0.365, -0.27);
+      add(rb(0.62, 0.36, 0.025, 0.008), M.black, 0, 1.03, -0.44);
+      add(new THREE.PlaneGeometry(0.6, 0.34), M.screen, 0, 1.03, -0.4265);
+      add(new THREE.BoxGeometry(0.06, 0.18, 0.06), M.black, 0, 0.84, -0.44);
+      books(w / 2 - 0.25, 0.77, -0.34);
+      add(rb(0.5, 0.08, 0.5, 0.03), M.fabric, 0, 0.48, 0.34);
+      add(rb(0.48, 0.55, 0.06, 0.03), M.fabric, 0, 0.83, 0.58);
+      add(cyl(0.025, 0.025, 0.42), M.chrome, 0, 0.23, 0.34);
+      add(cyl(0.28, 0.28, 0.03, 5), M.black, 0, 0.03, 0.34);
+    } else if (k === 'console') {
+      add(rb(w, 0.06, 0.32, 0.01), M.wood, 0, 0.82, 0);
+      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.8, 0.28), M.black, s * (w / 2 - 0.05), 0.4, 0);
+      if (w > 0.7) vase(-w / 2 + 0.16, 0.85, 0, 0.9);
     }
     return g;
+  }
+
+  // the pieces of the room, built anew: each where it stands, moved off the walls if it does not fit
+  buildFurn() {
+    const fg = this.fg, H = this.dims.H;
+    for (const o of [...fg.children]) {
+      fg.remove(o);
+      o.traverse(x => { if (x.geometry && x.geometry !== this.unit && !x.userData.keepGeo) x.geometry.dispose(); });
+    }
+    this.frame = null;
+    const bb = new THREE.Box3();
+    this.items.forEach((it, i) => {
+      const p = this.piece(it, H);
+      p.updateMatrixWorld(true);
+      bb.setFromObject(p);
+      p.userData = { fi: i, box: { x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z } };
+      this.settle(it, p.userData.box);
+      p.position.set(it.x, 0, it.z);
+      p.rotation.y = (it.r || 0) * Math.PI / 180;
+      fg.add(p);
+    });
+    this.markSel();
+  }
+
+  // a piece that does not fit where it is goes to the nearest place where it does
+  settle(it, b) {
+    const P = this.dims.plan, r = (it.r || 0) * Math.PI / 180;
+    if (fits(P.pts, b, it.x, it.z, r)) return true;
+    for (let d = 0.05; d < Math.max(P.L, P.W); d += 0.05) {
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8, x = it.x + Math.cos(a) * d, z = it.z + Math.sin(a) * d;
+        if (fits(P.pts, b, x, z, r)) { it.x = x; it.z = z; return true; }
+      }
+    }
+    return false;
+  }
+
+  // an orange frame on the floor round the chosen piece, seen through everything
+  markSel() {
+    if (this.frame) { this.frame.removeFromParent(); this.frame = null; }
+    const p = this.fg && this.fg.children[this.fsel];
+    if (!p) return;
+    const b = p.userData.box, m = 0.05, f = 0.035, x0 = b.x0 - m, x1 = b.x1 + m, z0 = b.z0 - m, z1 = b.z1 + m;
+    const fr = this.frame = new THREE.Group();
+    fr.userData.sel = true;
+    for (const [x, z, sx, sz] of [[(x0 + x1) / 2, z0, x1 - x0 + f, f], [(x0 + x1) / 2, z1, x1 - x0 + f, f], [x0, (z0 + z1) / 2, f, z1 - z0], [x1, (z0 + z1) / 2, f, z1 - z0]]) {
+      const o = new THREE.Mesh(this.unit, this.M.selTop);
+      o.position.set(x, 0.02, z); o.scale.set(sx, 0.01, sz);
+      o.renderOrder = 10;
+      o.userData = { keepGeo: true, sel: true };
+      fr.add(o);
+    }
+    p.add(fr);
+  }
+
+  // the piece under a ray (its index and the point), unless a wall is in front of it
+  furnAt(ray) {
+    if (!this.fg) return null;
+    const h = ray.intersectObjects(this.fg.children, true).find(x => !x.object.userData.sel);
+    if (!h) return null;
+    const w = ray.intersectObjects(this.pick, false)[0];
+    if (w && w.distance < h.distance) return null;
+    let o = h.object;
+    while (o && o.userData.fi === undefined) o = o.parent;
+    return o ? { fi: o.userData.fi, point: h.point, distance: h.distance } : null;
+  }
+
+  rayAt(e) {
+    const r = this.r.domElement.getBoundingClientRect(), ray = this.ray || (this.ray = new THREE.Raycaster());
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.cam);
+    return ray;
+  }
+
+  /* the chosen piece: furnSel(i) chooses (-1 — none), the rest change it and tell hooks.onFurn the whole list */
+  furnSel(i) {
+    i = this.items && this.items[i] ? i : -1;
+    if (i === this.fsel) return;
+    this.fsel = i;
+    this.markSel();
+    this.draw();
+    if (this.hooks.onFurnSel) this.hooks.onFurnSel(i, i >= 0 ? this.items[i] : null);
+  }
+
+  // drag: along the floor; at a wall it slides along it
+  furnMove(x, z) {
+    const it = this.items[this.fsel], p = this.fg.children[this.fsel];
+    if (!it || !p) return;
+    const pts = this.dims.plan.pts, b = p.userData.box, r = p.rotation.y, ok = (a, q) => fits(pts, b, a, q, r);
+    let c = [x, z];
+    if (ok(it.x, it.z) && !ok(x, z)) {
+      // as far as it goes straight, or along x only, or along z only: whichever ends nearest the pointer
+      const far = (tx, tz) => {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (ok(it.x + (tx - it.x) * m, it.z + (tz - it.z) * m)) lo = m; else hi = m; }
+        return [it.x + (tx - it.x) * lo, it.z + (tz - it.z) * lo];
+      };
+      c = [far(x, z), far(x, it.z), far(it.x, z)].sort((u, v) => Math.hypot(u[0] - x, u[1] - z) - Math.hypot(v[0] - x, v[1] - z))[0];
+    }
+    it.x = c[0]; it.z = c[1];
+    p.position.set(it.x, 0, it.z);
+    if (!this.lite) this.r.shadowMap.needsUpdate = true;
+    this.draw();
+  }
+
+  furnRot(deg) {
+    const it = this.items[this.fsel], p = this.fg.children[this.fsel];
+    if (!it || !p) return;
+    it.r = (((it.r || 0) + deg) % 360 + 360) % 360;
+    p.rotation.y = it.r * Math.PI / 180;
+    this.settle(it, p.userData.box);
+    p.position.set(it.x, 0, it.z);
+    this.furnDone();
+  }
+
+  furnDel() {
+    if (!this.items[this.fsel]) return;
+    this.items.splice(this.fsel, 1);
+    this.fsel = -1;
+    this.buildFurn();
+    this.furnDone();
+    if (this.hooks.onFurnSel) this.hooks.onFurnSel(-1, null);
+  }
+
+  // a new piece where the camera looks (or in the middle), or a copy of the chosen one beside it
+  furnAdd(k, copy) {
+    const src = copy ? this.items[this.fsel] : null;
+    if (copy && !src) return;
+    if (!copy && !FDEF[k]) return;
+    const P = this.dims.plan, t = this.ctl.target, fr = this.dims.fr;
+    const [x, z] = inside(P.pts, t.x, t.z) ? [t.x, t.z] : [fr.x, fr.z];
+    const it = src ? { ...src } : { k, x, z, r: 0, ...FDEF[k] };
+    if (src) {
+      // the copy beside the piece: to its right, left, front or back, where it fits
+      const b = this.fg.children[this.fsel].userData.box, a = (src.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const sx = b.x1 - b.x0 + 0.1, sz = b.z1 - b.z0 + 0.1;
+      const at = [[sx, 0], [-sx, 0], [0, sz], [0, -sz]].map(([lx, lz]) => [src.x + lx * c + lz * s, src.z - lx * s + lz * c]).find(([x, z]) => fits(P.pts, b, x, z, a));
+      [it.x, it.z] = at || [src.x + 0.5, src.z + 0.3];
+    }
+    if (k === 'plant' && !src) it.seed = 1 + this.items.length % 9;
+    this.items.push(it);
+    this.fsel = this.items.length - 1;
+    this.buildFurn();
+    this.furnDone();
+    if (this.hooks.onFurnSel) this.hooks.onFurnSel(this.fsel, it);
+  }
+
+  furnOut() {
+    const r2 = v => Math.round(v * 100) / 100;
+    return this.items.map(it => {
+      const o = { k: it.k, x: r2(it.x), z: r2(it.z), r: Math.round(it.r || 0) };
+      for (const q of ['w', 'd', 's']) if (it[q] != null) o[q] = r2(it[q]);
+      if (it.seed != null) o.seed = it.seed | 0;
+      return o;
+    });
+  }
+
+  // after a change: new shadows, reflections a moment later, the list to the app
+  furnDone() {
+    this.r.shadowMap.needsUpdate = true;
+    this.draw();
+    clearTimeout(this.bakeT);
+    this.bakeT = setTimeout(() => this.bake(), 250);
+    if (this.hooks.onFurn) this.hooks.onFurn(this.furnOut());
   }
 
   /* camera presets: 'in' — standing in the room, 'top' — from above, 'wall' — straight at wall wi */
