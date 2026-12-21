@@ -270,6 +270,7 @@ details.more > div { padding: 0 12px 12px; display: flex; flex-direction: column
 .stage .v3d { position: absolute; inset: 0; }
 .stage .gl { position: absolute; inset: 0; display: block; touch-action: none; }
 .stage .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; pointer-events: none; }
+.stage .loading.glost { pointer-events: auto; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 20px; background: var(--stage); z-index: 6; color: var(--text); }
 .vtabs { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: 4px; z-index: 3; box-shadow: 0 6px 20px rgba(40,25,10,.06); backdrop-filter: blur(6px); max-width: calc(100% - 24px); }
 .vtabs button { font: inherit; border: 0; background: none; padding: 7px 16px 8px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--text); min-width: 0; }
 .vtabs button b { display: block; font-size: 15px; }
@@ -562,7 +563,7 @@ html[data-theme=dark] .tbtn.on { color: #1C1714; }
   .ed .stage .sbar, .client .stage .sbar { position: static; padding: 6px 8px 8px; background: var(--bg); border-top: 1px solid var(--line); flex-wrap: wrap; gap: 6px; }
   /* telefon redaktorı: bet tutas aylanadı — 3D joqarıda, sazlawlar astında, túymeler tómende jabısqan */
   .shell.edit .ed { display: flex; flex-direction: column; height: auto; }
-  .shell.edit .ed .stage { order: -1; flex: none; height: 56vh; height: 56dvh; min-height: 340px; }
+  .shell.edit .ed .stage { order: -1; flex: none; height: 62vh; height: 62dvh; min-height: 360px; }
   .shell.edit .ed .pane { display: block; border-top: 1px solid var(--line); }
   .shell.edit .ed .pane-b { overflow: visible; padding-bottom: 22px; }
   .shell.edit .ed .tabs { position: sticky; top: 0; z-index: 6; background: var(--surface); margin-top: 8px; }
@@ -577,7 +578,7 @@ html[data-theme=dark] .tbtn.on { color: #1C1714; }
   .pdet { grid-template-columns: 1fr; }
   .pdet .im { max-height: 300px; aspect-ratio: auto; height: 300px; }
   .client { grid-template-columns: 1fr; grid-template-rows: 56vh auto; height: auto; }
-  .client .stage { height: 56vh; }
+  .client .stage { height: 62vh; height: 62dvh; min-height: 360px; }
   .client .side { border-left: 0; }
   .mbox { border-radius: 18px; }
 }
