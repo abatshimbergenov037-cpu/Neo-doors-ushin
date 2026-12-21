@@ -834,3 +834,21 @@ button.dwst{cursor:pointer}
 .dlnote{margin:2px 0 12px}
 .dsth{margin-top:4px}
 .dwl .dws{display:block;color:#7a716a;font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+
+/* клиент: алған / төлеген ҳәм iBox есап-кесабы */
+.dlst .c-name .dgp{display:block;color:#5d554f;font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.dact .tw{overflow-x:auto;margin:0 0 8px;border:1px solid var(--line);border-radius:10px}
+.acttb th.l,.acttb td.l{text-align:left;white-space:normal}
+.acttb td small{display:block;color:var(--soft);font-size:11.5px}
+.acttb td.pos{color:var(--pos)}
+.acttb tfoot th,.acttb tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.actl{margin:0 0 8px}
+.actl .row.ar{grid-template-columns:minmax(0,1fr) auto;cursor:default}
+.actl .row.ar:hover{background:none}
+.actl .c-d{font-size:14px}
+.actl .c-d .ag{color:var(--ink)}
+.actl .c-d .ap{color:var(--pos)}
+.actl .c-d .ab{display:block;color:var(--soft);font-weight:600;font-size:12px}
+.actl .c-d .ab.neg{color:var(--neg)}
+.actl .row.atot{background:#f6f2ec;border-top:2px solid var(--ink)}
+.actl .row.atot:hover{background:#f6f2ec}
