@@ -72,7 +72,9 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 Dúkannıń ishki programması: satıw (kassa), sklad, qarızlar (nasiya), rasxodlar hám esabat. Tek dúkan ushın — klientlerge arnalǵan sayt emes.
 
-**Programma:** https://claude.ai/artifact/H1iVGK3oKru8Ed9sJzTyje — Claude akkauntıńız arqalı ashıladı. Maǵlıwmat bulıtta saqlanadı: telefon hám kompyuterde birdey kórinedi. Kassirdi qosıw ushın joqarıdaǵı «Share» arqalı oǵan **Contributor** huqıqın beriń. Tek «Viewer» bolǵan adam hesh nárseni kórmeydi.
+**Sayttaǵı nusqa (iBox menen):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/esap/ — «Sklad» betleriniń qasında; iBox-qa usı jerde kiriledi. Maǵlıwmat sol brauzerdiń ózinde saqlanadı (rezerv nusqa alıp turıń). Jańalaw: `esap/` fayllarınıń `gh-pages` tarmaǵındaǵı `esap/` papkasına kóshiriliwi.
+
+**Programma (Claude ishinde):** https://claude.ai/artifact/H1iVGK3oKru8Ed9sJzTyje — Claude akkauntıńız arqalı ashıladı. Maǵlıwmat bulıtta saqlanadı: telefon hám kompyuterde birdey kórinedi. Kassirdi qosıw ushın joqarıdaǵı «Share» arqalı oǵan **Contributor** huqıqın beriń. Tek «Viewer» bolǵan adam hesh nárseni kórmeydi.
 
 - **Bas bet** — búgingi satıw, kassadaǵı naqd pul, qarızlar, usı ay taza payda, skladtaǵı tovar bahası, sońǵı 14 kún grafigi, az qalǵan tovarlar
 - **Satıw** — tovardı basıw (yamasa kodın jazıp Enter), sanı hám baxasın ózgertiw, shegirme; tólew: Naqd / Karta / Ótkeriw / Qarızǵa. Qarızǵa satılsa — klient atı, telefonı, aldın tólemi hám múddeti; «30% aldın, 6 ay» túymesi nasiya shártin ózi toltıradı. Ornatıw, jetkiziw sıyaqlı xızmetler «+ Xızmet / basqa» menen. Satılǵannan keyin chek: kóshiriw, Telegram arqalı jiberiw, qaytarıw
