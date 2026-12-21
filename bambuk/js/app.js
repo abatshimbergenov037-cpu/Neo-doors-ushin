@@ -1,5 +1,5 @@
 /* Bambuk panel — interfeys: ólshemler, dizayn (3D), smeta, katalog, saqlanǵan esaplar. */
-import { calcProject, wallLen, zonesOf, r2, wallCount, shapeOf, wallAt, toPlan } from './calc.js';
+import { calcProject, wallLen, zonesOf, r2, wallCount, shapeOf, wallAt, toPlan, planOf } from './calc.js';
 import { t, tx, setLang, getLang, LANGS, latin } from './i18n.js';
 import { swatchURL, productCanvas, texSize, FLOORS, floorSwatch, floorCanvas, shrinkPhoto } from './tex.js';
 
@@ -37,7 +37,9 @@ const IC = {
   share: sv('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
   rect: sv('<rect x="3" y="6" width="18" height="12" rx="1"/>'),
   poly: sv('<path d="M7.5 4h9l4.5 8-4.5 8h-9L3 12z"/>'),
-  round: sv('<circle cx="12" cy="12" r="8.5"/>')
+  round: sv('<circle cx="12" cy="12" r="8.5"/>'),
+  free: sv('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3M4 20h6"/>'),
+  cut: sv('<path d="M4 20V9l5-5h11v16z"/><path d="M4 9l5-5" stroke-dasharray="2 2.5"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -62,7 +64,8 @@ function loadSettings() {
   const base = clone(DEF), s = store.get(K.s, null) || {};
   const out = {
     shop: { ...base.shop, ...(s.shop || {}) },
-    prof: { len: 2.8, joint: 0, inner: 0, edge: 0, ...base.prof, ...(s.prof || {}) },
+    // an outer corner profile costs as an inner one until the shop gives it its own price
+    prof: (p => ({ ...p, outer: p.outer ?? p.inner }))({ len: 2.8, joint: 0, inner: 0, edge: 0, ...base.prof, ...(s.prof || {}) }),
     glue: { price: 0, m2: 2.5, ...base.glue, ...(s.glue || {}) },
     labor: s.labor ?? base.labor ?? 0,
     laborCost: s.laborCost ?? base.laborCost ?? 0, // what the shop pays the installer, 1 m²
@@ -117,6 +120,7 @@ function fixProject(p) {
       w.open = Array.isArray(w.open) ? w.open : [];
       return w;
     });
+    if (Array.isArray(r.pts)) r.pts = r.pts.filter(q => Array.isArray(q) && q.length >= 2).map(q => [num(q[0]), num(q[1])]);
     r.floor = FLOORS[r.floor] ? r.floor : 'lam-oak';
     r.paint = r.paint || PAINTS[0];
   }
@@ -135,12 +139,14 @@ function reshape(r) {
   r.walls = Array.from({ length: n }, (_, i) => old[i] || { ...newWall(), zones: [{ mat }] });
   if (shapeOf(r) === 'round') r.walls.forEach(w => { delete w.bend; });
   if (sel.wi >= n) sel = { wi: 0, zi: -1 };
+  if (fe.ci >= n) fe.ci = -1;
 }
 // the room's size in one line: 5.2 × 4 × 2.8 m, a six-sided room 2 m a side, a round one ⌀ 4 m
 function dimsOf(r) {
   const sh = shapeOf(r), h = `${t('H').toLowerCase()} ${fm(r.H)} ${t('m')}`;
   if (sh === 'poly') return `${t('polyN', { n: wallCount(r) })}, ${t('side').toLowerCase()} ${fm(r.a)} ${t('m')}, ${h}`;
   if (sh === 'round') return `${t('sh_round').toLowerCase()} ⌀ ${fm(r.D)} ${t('m')}, ${h}`;
+  if (sh === 'free') { const P = planOf(r); return `${t('dimsFree', { a: fm(P.area), p: fm(P.per) })}, ${h}`; }
   return `${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`;
 }
 
@@ -258,17 +264,25 @@ function renderRoom() {
       <label><span>${esc(t('roomName'))}</span><input id="rName" data-k="r.name" value="${esc(r.name)}" autocomplete="off"></label>
       <label><span>${esc(t('roomType'))}</span><select id="rType" data-k="r.type">${TYPES.map(x => `<option value="${x}"${x === r.type ? ' selected' : ''}>${esc(t('room_' + x))}</option>`).join('')}</select></label>
     </div>
-    <div class="shapes" role="group" aria-label="${esc(t('shape'))}">${['rect', 'poly', 'round'].map(k => `<button type="button" class="chip${sh === k ? ' on' : ''}" data-act="shape" data-v="${k}" aria-pressed="${sh === k}">${IC[k]}<span>${esc(t('sh_' + k))}</span></button>`).join('')}</div>
+    <div class="shapes" role="group" aria-label="${esc(t('shape'))}">${['rect', 'poly', 'round', 'free'].map(k => `<button type="button" class="chip${sh === k ? ' on' : ''}" data-act="shape" data-v="${k}" aria-pressed="${sh === k}">${IC[k]}<span>${esc(t('sh_' + k))}</span></button>`).join('')}</div>
     <div class="rdims">${sh === 'poly' ? nSel(3, 12) + unitInput('rA', 'r.a', t('side'), r.a) : sh === 'round' ? unitInput('rD', 'r.D', t('diam'), r.D) + nSel(2, 8)
-      : unitInput('rL', 'r.L', t('L'), r.L) + unitInput('rW', 'r.W', t('W'), r.W)}${unitInput('rH', 'r.H', t('H'), r.H)}
+      : sh === 'free' ? '' : unitInput('rL', 'r.L', t('L'), r.L) + unitInput('rW', 'r.W', t('W'), r.W)}${unitInput('rH', 'r.H', t('H'), r.H)}
     </div>
-    <div class="plan"><svg id="rplan" viewBox="0 0 100 100" aria-label="${esc(t('planT'))}"></svg><p id="rpinfo"></p></div>
+    ${sh === 'free' ? `<div class="fed">
+      <div class="chips small ftpl"><span>${esc(t('fTpl'))}</span>${['rect', 'cut', 'L'].map(k => `<button type="button" class="chip" data-act="ftpl" data-v="${k}">${esc(t('tpl_' + k))}</button>`).join('')}</div>
+      <svg id="fsvg" aria-label="${esc(t('planT'))}"></svg>
+      <div id="ftools"></div>
+      <p class="fwarn" id="fwarn" hidden>${esc(t('fBad'))}</p>
+      <div id="fwalls"></div>
+      <p id="rpinfo"></p>
+    </div>` : `<div class="plan"><svg id="rplan" viewBox="0 0 100 100" aria-label="${esc(t('planT'))}"></svg><p id="rpinfo"></p></div>`}
     <div class="allw">
       <label><span>${esc(t('allWalls'))}</span><select id="allMat">${matOptions('-')}</select></label>
       <button type="button" class="btn" data-act="allw">${esc(t('apply'))}</button>
     </div>
     ${prj.rooms.length > 1 ? `<button type="button" class="lnk btn-del" data-act="delroom">${IC.x}${esc(t('delRoom'))}</button>` : ''}`;
   renderWalls();
+  if (sh === 'free') freeHooks();
 }
 function renderWalls() {
   const r = R(), round = shapeOf(r) === 'round';
@@ -333,6 +347,7 @@ function elevSVG(lay, wi, room) {
 }
 /* the room from above: its walls with their numbers, doors and windows; a tap picks a wall */
 function renderPlan() {
+  if (byId('fsvg')) return renderFree();
   const svg = byId('rplan');
   if (!svg || !calc) return;
   const lay = calc.rooms[prj.cur], P = lay.plan, k = 100 / Math.max(0.5, P.L, P.W), fs = 7.5;
@@ -351,6 +366,219 @@ function renderPlan() {
   svg.innerHTML = body;
   byId('rpinfo').innerHTML = `${esc(t('size'))}: <b>${fm(P.L)} × ${fm(P.W)} ${esc(t('m'))}</b><br>${esc(t('floorA'))}: <b>${fm(P.area)} ${esc(t('m2'))}</b><br>${esc(t('perim'))}: <b>${fm(P.per)} ${esc(t('m'))}</b>`
     + (P.walls.some(w => w.R) ? `<small>${esc(t('curveHint'))}</small>` : '');
+}
+/* ---------------- a room drawn by hand ----------------
+   r.pts — corners in metres; wall i runs from corner i to corner i+1, the last one back to corner 0.
+   Corners are dragged with a finger (5 cm steps, in line with the next corners), a + in a wall's middle
+   adds a corner, a tapped corner can be cut off (a short wall across it, as in many houses) or taken away.
+   The list under the drawing gives each wall's exact length and the angle at its end; the last wall closes the room. */
+const FK = 100; // drawing units: centimetres
+const fe = { ci: -1, drag: null, vb: null, cut: '0.6', quiet: 0, ro: null };
+const r3 = v => Math.round(v * 1000) / 1000;
+const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+const turnAt = (p, i) => { const n = p.length, a = ang(p[(i + n - 1) % n], p[i]), b = ang(p[i], p[(i + 1) % n]); let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return d; };
+// the room's own angle at corner i, as a builder measures it: 90° — square, 135° — a cut corner, 270° — jutting in
+const cornerDeg = (p, i) => Math.round((180 - turnAt(p, i) * 180 / Math.PI) * 10) / 10;
+// do any two walls (not side by side) cross, or does the room go round the wrong way
+function badPlan(p) {
+  const n = p.length, cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  let area = 0;
+  for (let i = 0; i < n; i++) area += p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1];
+  if (area <= 0) return true;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n];
+    if (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) return true;
+  }
+  return false;
+}
+function renderFree() {
+  const svg = byId('fsvg');
+  if (!svg || !calc) return;
+  const r = R(), lay = calc.rooms[prj.cur], P = lay.plan, n = P.walls.length, [mx, mz] = P.mid;
+  // the plan has its middle at 0, 0; the drawing is in the stored corners' own centimetres, so a 5 cm step lies on the grid
+  const S = (x, z) => [(x - mx) * FK, (z - mz) * FK], f1 = v => v.toFixed(1);
+  if (fe.ci >= n) fe.ci = -1;
+  const cw = svg.clientWidth || 340, ch = svg.clientHeight || 300;
+  if (!fe.drag || !fe.vb) { // fit the room with room for the labels; while a corner moves, the view stays put
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of P.pts) { const [a, b] = S(x, z); x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); }
+    const k = Math.max((x1 - x0) / Math.max(60, cw - 100), (z1 - z0) / Math.max(60, ch - 90), 0.3);
+    fe.vb = [(x0 + x1 - cw * k) / 2, (z0 + z1 - ch * k) / 2, cw * k, ch * k];
+    svg.setAttribute('viewBox', fe.vb.map(f1).join(' '));
+  }
+  const [vx, vz, vw, vh] = fe.vb, u = vw / cw, px = v => v * u;
+  let g = '';
+  for (let x = Math.ceil(vx / 50) * 50; x <= vx + vw; x += 50) g += `<line x1="${x}" y1="${f1(vz)}" x2="${x}" y2="${f1(vz + vh)}" class="${x % 100 ? 'g1' : 'g2'}"/>`;
+  for (let z = Math.ceil(vz / 50) * 50; z <= vz + vh; z += 50) g += `<line x1="${f1(vx)}" y1="${z}" x2="${f1(vx + vw)}" y2="${z}" class="${z % 100 ? 'g1' : 'g2'}"/>`;
+  // the floor under a see-through grid: 50 cm lines, every metre darker
+  let body = `<rect x="${f1(vx)}" y="${f1(vz)}" width="${f1(vw)}" height="${f1(vh)}" class="fbg" data-act="fsel"/>`;
+  body += `<polygon points="${P.pts.map(([x, z]) => S(x, z).map(f1).join(',')).join(' ')}" class="pfl" data-act="fsel"/>${g}`;
+  const at = (w, x, off = 0) => { const a = wallAt(w, x), [qx, qz] = toPlan(w, a.u - off * a.tv, a.v + off * a.tu); return S(qx, qz); };
+  const along = (w, a, b) => { const m = Math.max(1, Math.ceil((b - a) / Math.max(0.05, w.len / 40))); return Array.from({ length: m + 1 }, (_, i) => at(w, a + (b - a) * i / m).map(f1).join(',')).join(' '); };
+  P.walls.forEach((w, wi) => {
+    const L = lay.walls[wi], on = wi === sel.wi;
+    body += `<g class="pw${on ? ' on' : ''}${L.zones.some(z => z.prod) ? ' pan' : ''}" data-act="selwall" data-wi="${wi}"><polyline points="${along(w, 0, w.len)}" class="hit"/><polyline points="${along(w, 0, w.len)}" class="pl"/>`;
+    for (const o of L.opens) body += `<polyline points="${along(w, o.x0, o.x1)}" class="${o.t === 'door' ? 'pd' : 'pwn'}"/>`;
+    // the number inside the room, the length outside, as far off the wall as the text is wide
+    const a = wallAt(w, w.len / 2), nx0 = -a.tv * w.d[0] + a.tu * w.n[0], ts = fm(w.len);
+    const [nx, nz] = at(w, w.len / 2, px(24) / FK), [lx, lz] = at(w, w.len / 2, -px(12 + Math.abs(nx0) * ts.length * 3.6 + (1 - Math.abs(nx0)) * 7) / FK);
+    body += `<circle cx="${f1(nx)}" cy="${f1(nz)}" r="${f1(px(10))}"/><text x="${f1(nx)}" y="${f1(nz)}" font-size="${f1(px(12))}">${wi + 1}</text></g>`;
+    body += `<text x="${f1(lx)}" y="${f1(lz)}" font-size="${f1(px(12))}" class="flen">${ts}</text>`;
+    // a + in the middle of a wall long enough for it
+    if (w.len * FK / u > 76 && !fe.drag) { const [ax, az] = at(w, w.len / 2); body += `<g class="fadd" data-act="fadd" data-wi="${wi}"><circle cx="${f1(ax)}" cy="${f1(az)}" r="${f1(px(10))}"/><path d="M${f1(ax - px(5))} ${f1(az)}h${f1(px(10))}M${f1(ax)} ${f1(az - px(5))}v${f1(px(10))}"/></g>`; }
+  });
+  P.walls.forEach((w, ci) => {
+    const [x, z] = S(w.p0[0], w.p0[1]);
+    body += `<g class="fpt${ci === fe.ci ? ' on' : ''}" data-ci="${ci}"><circle cx="${f1(x)}" cy="${f1(z)}" r="${f1(px(22))}" class="fh"/><circle cx="${f1(x)}" cy="${f1(z)}" r="${f1(px(ci === fe.ci ? 9 : 7))}"/></g>`;
+  });
+  svg.innerHTML = body;
+  byId('fwarn').hidden = !badPlan(r.pts);
+  byId('rpinfo').innerHTML = `${esc(t('size'))}: <b>${fm(P.L)} × ${fm(P.W)} ${esc(t('m'))}</b> · ${esc(t('floorA'))}: <b>${fm(P.area)} ${esc(t('m2'))}</b> · ${esc(t('perim'))}: <b>${fm(P.per)} ${esc(t('m'))}</b>`
+    + (P.walls.some(w => w.R) ? `<small>${esc(t('curveHint'))}</small>` : '');
+  renderFreeTools();
+  if (!document.activeElement || !document.activeElement.closest('#fwalls')) renderFreeList();
+}
+function renderFreeTools() {
+  const box = byId('ftools'), p = R().pts;
+  if (!box || !p) return;
+  const n = p.length, ci = fe.ci;
+  if (ci < 0 || ci >= n) { box.innerHTML = `<p class="hint">${esc(t('fHint'))}</p>`; return; }
+  box.innerHTML = `<div class="ftool"><div class="fth"><b>${esc(t('cornerOf', { a: (ci + n - 1) % n + 1, b: ci + 1 }))}</b><span>${fm(cornerDeg(p, ci))}°</span>
+      <button type="button" class="ib" data-act="fsel" aria-label="${esc(t('close'))}">${IC.x}</button></div>
+    <div class="ftr">${unitInput('fcutv', '', t('cutBy'), fe.cut)}<button type="button" class="btn" data-act="fcut">${IC.cut}${esc(t('cutCorner'))}</button>
+    ${n > 3 ? `<button type="button" class="btn del" data-act="fdel">${IC.x}${esc(t('delCorner'))}</button>` : ''}</div></div>`;
+  const inp = byId('fcutv');
+  inp.removeAttribute('data-k');
+}
+function renderFreeList() {
+  const box = byId('fwalls'), p = R().pts;
+  if (!box || !p) return;
+  const n = p.length, len = i => Math.hypot(p[(i + 1) % n][0] - p[i][0], p[(i + 1) % n][1] - p[i][1]);
+  box.innerHTML = `<div class="fw fwh"><span>№</span><span>${esc(t('fLen'))}</span><span>${esc(t('fAng'))}</span></div>`
+    + p.map((_, i) => `<div class="fw"><b>${i + 1}</b>`
+      + (i <= n - 2 ? `<label class="unit" data-u="${esc(t('m'))}"><input data-fl="${i}" value="${fm(len(i))}" inputmode="decimal" autocomplete="off" aria-label="${esc(t('wall', { n: i + 1 }))}: ${esc(t('fLen'))}"></label>` : `<span class="fauto">${fm(len(i))} ${esc(t('m'))}</span>`)
+      + (i <= n - 3 ? `<label class="unit" data-u="°"><input data-fa="${i}" value="${fm(cornerDeg(p, i + 1))}" inputmode="decimal" autocomplete="off" aria-label="${esc(t('wall', { n: i + 1 }))}: ${esc(t('fAng'))}"></label>` : `<span class="fauto">${fm(cornerDeg(p, (i + 1) % n))}°</span>`)
+      + '</div>').join('')
+    + `<p class="hint">${esc(t('fAuto'))}</p>`;
+}
+// a wall's length or the angle at its end typed in: the walls after it keep their own lengths and turns,
+// the last wall closes the room
+function freeTyped(kind, i, v) {
+  const r = R(), p = r.pts, n = p.length;
+  if (kind === 'l' && v > 30) v /= 100; // 520 is centimetres
+  if (!(v > 0) || (kind === 'a' && v >= 360)) return renderFreeList();
+  const len = [], dir = [];
+  for (let k = 0; k < n - 1; k++) { len.push(Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1])); dir.push(ang(p[k], p[k + 1])); }
+  remember();
+  if (kind === 'l') len[i] = v;
+  else { const d = (180 - v) * Math.PI / 180 - turnAt(p, i + 1); for (let k = i + 1; k < n - 1; k++) dir[k] += d; }
+  const out = [p[0]];
+  for (let k = 0; k < n - 1; k++) out.push([r3(out[k][0] + len[k] * Math.cos(dir[k])), r3(out[k][1] + len[k] * Math.sin(dir[k]))]);
+  r.pts = out;
+  changed('room');
+}
+// templates to start from, as big as the room is now
+function freeTemplate(k) {
+  const r = R(), P = calc.rooms[prj.cur].plan, q = v => Math.round(v * 20) / 20;
+  const L = q(Math.max(1.5, P.L)), W = q(Math.max(1.5, P.W)), c = q(Math.min(0.8, L / 4, W / 4)), a = q(L * 0.55), b = q(W * 0.5);
+  const T = { rect: [[0, 0], [L, 0], [L, W], [0, W]], cut: [[c, 0], [L, 0], [L, W], [0, W], [0, c]], L: [[0, 0], [L, 0], [L, b], [a, b], [a, W], [0, W]] }[k];
+  if (!T) return;
+  remember();
+  r.pts = T.map(([x, z]) => [r3(x - L / 2), r3(z - W / 2)]);
+  r.walls.forEach(w => { delete w.bend; });
+  reshape(r);
+  fe.ci = -1; sel = { wi: 0, zi: -1 };
+  changed('room');
+}
+// a new corner in the middle of wall wi: the doors and windows past the middle go to the new wall
+function freeAdd(wi) {
+  const r = R(), p = r.pts, n = p.length, a = p[wi], b = p[(wi + 1) % n], w = r.walls[wi], half = (calc.rooms[prj.cur].walls[wi] || {}).width / 2 || 0;
+  remember();
+  p.splice(wi + 1, 0, [r3((a[0] + b[0]) / 2), r3((a[1] + b[1]) / 2)]);
+  const nw = { ...newWall(), zones: [{ mat: w.zones[w.zones.length - 1].mat || '' }], h: w.h || '' };
+  nw.open = w.open.filter(o => num(o.x) >= half).map(o => ({ ...o, x: fm(num(o.x) - half) }));
+  w.open = w.open.filter(o => num(o.x) < half);
+  delete w.bend;
+  r.walls.splice(wi + 1, 0, nw);
+  fe.ci = wi + 1; sel = { wi: wi + 1, zi: -1 };
+  changed('room');
+}
+// corner ci taken away: the two walls become one, the second one's doors and windows move along
+function freeDel(ci) {
+  const r = R(), p = r.pts, n = p.length;
+  if (n <= 3) return;
+  const pv = (ci + n - 1) % n, wp = r.walls[pv], w = r.walls[ci], lp = calc.rooms[prj.cur].walls[pv].width;
+  remember();
+  wp.open = wp.open.concat(w.open.map(o => ({ ...o, x: fm(num(o.x) + lp) })));
+  delete wp.bend;
+  p.splice(ci, 1); r.walls.splice(ci, 1);
+  fe.ci = -1; sel = { wi: 0, zi: -1 };
+  changed('room');
+}
+// corner ci cut off by c metres along both walls: a short wall goes across it
+function freeCut(ci, c) {
+  const r = R(), p = r.pts, n = p.length, pv = (ci + n - 1) % n, C = p[ci], A0 = p[pv], B0 = p[(ci + 1) % n];
+  const lp = Math.hypot(A0[0] - C[0], A0[1] - C[1]), ln = Math.hypot(B0[0] - C[0], B0[1] - C[1]);
+  if (!(c >= 0.05) || c > Math.min(lp, ln) - 0.05) return toast(t('fCutBad'));
+  remember();
+  const A = [r3(C[0] + (A0[0] - C[0]) / lp * c), r3(C[1] + (A0[1] - C[1]) / lp * c)], B = [r3(C[0] + (B0[0] - C[0]) / ln * c), r3(C[1] + (B0[1] - C[1]) / ln * c)];
+  const wp = r.walls[pv], w = r.walls[ci];
+  w.open = w.open.map(o => ({ ...o, x: fm(Math.max(0, num(o.x) - c)) }));
+  delete wp.bend; delete w.bend;
+  const nw = { ...newWall(), zones: [{ mat: wp.zones[wp.zones.length - 1].mat || '' }], h: wp.h || '' };
+  if (ci === 0) { p[0] = B; p.push(A); r.walls.push(nw); fe.ci = -1; sel = { wi: n, zi: -1 }; }
+  else { p.splice(ci, 1, A, B); r.walls.splice(ci, 0, nw); fe.ci = -1; sel = { wi: ci, zi: -1 }; }
+  changed('room');
+}
+// dragging a corner
+function freeHooks() {
+  const svg = byId('fsvg');
+  if (!svg) return;
+  // drawn again when its size changes: a phone turned, the tab shown again
+  if (fe.ro) fe.ro.disconnect();
+  if (window.ResizeObserver) { let wh = ''; fe.ro = new ResizeObserver(() => { const k = svg.clientWidth + 'x' + svg.clientHeight; if (k !== wh && svg.clientWidth && !fe.drag) { wh = k; renderFree(); } }); fe.ro.observe(svg); }
+  // a finger on a corner moves the corner, not the page
+  svg.addEventListener('touchstart', e => { if (e.target.closest('[data-ci]')) e.preventDefault(); }, { passive: false });
+  svg.onpointerdown = e => {
+    const c = e.target.closest('[data-ci]');
+    if (!c) return;
+    e.preventDefault();
+    fe.ci = +c.dataset.ci;
+    fe.drag = { ci: fe.ci, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    try { svg.setPointerCapture(e.pointerId); } catch (er) { /* the pointer is gone */ }
+    // the corner stays in the page until the finger moves: the touchstart after this must still reach the svg
+    // to keep the page from scrolling
+    svg.querySelectorAll('.fpt').forEach(g => g.classList.toggle('on', g === c));
+    renderFreeTools();
+  };
+  svg.onpointermove = e => {
+    const d = fe.drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+    if (!d.moved) { d.moved = true; remember(); }
+    const m = svg.getScreenCTM();
+    if (!m) return;
+    // the drawing is in stored centimetres: back to metres, in 5 cm steps, in line with the corners on either side when close to it
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    let x = Math.round(q.x / FK * 20) / 20, z = Math.round(q.y / FK * 20) / 20;
+    const r = R(), n = r.pts.length, th = 14 * fe.vb[2] / Math.max(1, svg.clientWidth) / FK;
+    for (const o of [r.pts[(d.ci + n - 1) % n], r.pts[(d.ci + 1) % n]]) { if (Math.abs(x - o[0]) < th) x = o[0]; if (Math.abs(z - o[1]) < th) z = o[1]; }
+    r.pts[d.ci] = [r3(x), r3(z)];
+    recalc();
+    renderFree();
+    renderEst();
+    schedule3D();
+  };
+  const up = e => {
+    const d = fe.drag;
+    if (!d || e.pointerId !== d.id) return;
+    fe.drag = null;
+    fe.quiet = Date.now();
+    if (d.moved) changed('room'); else renderFree();
+  };
+  svg.onpointerup = up;
+  svg.onpointercancel = up;
 }
 function renderElevs() {
   if (!calc) return;
@@ -1107,7 +1335,7 @@ function newPrj() {
 /* ---------------- stock: what is in the shop, what agreed orders hold ---------------- */
 // moves: in — goods came, out — went without an estimate, fix — counted (items keep the difference).
 // An order takes its goods when it becomes "installing" or "done" (x.stock = that day), and holds them while "agreed".
-const PTYPES = ['joint', 'inner', 'edge'];
+const PTYPES = ['joint', 'inner', 'outer', 'edge'];
 const GROUPS = ['panel', 'slat', 'acc'];
 let stk = null, stkVer = 0, stkMemo = null, stkFilt = 'all', stkQ = '', stkOpen = null, stkForm = null, stkHistN = 20;
 const needCache = new Map();
@@ -1553,7 +1781,7 @@ function renderKat() {
       ${f('sName', 'shop.name', t('shopName'), sh.name || '', 'text')}${f('sPhone', 'shop.phone', t('cPhone'), sh.phone || '', 'tel')}${f('sAddr', 'shop.address', t('cAddr'), sh.address || '', 'text')}
     </div></div>
     <div class="ksec"><h3>${esc(t('accs'))}</h3><p class="hint">${esc(t('samplePrices'))}</p><div class="kgrid">
-      ${f('sPl', 'prof.len', t('profLen'), P.len, 'decimal')}${f('sPj', 'prof.joint', t('pj'), P.joint)}${f('sPi', 'prof.inner', t('pi'), P.inner)}
+      ${f('sPl', 'prof.len', t('profLen'), P.len, 'decimal')}${f('sPj', 'prof.joint', t('pj'), P.joint)}${f('sPi', 'prof.inner', t('pi'), P.inner)}${f('sPo', 'prof.outer', t('po'), P.outer)}
       ${f('sPe', 'prof.edge', t('pe'), P.edge)}${f('sGp', 'glue.price', t('glueP'), G.price)}${f('sGm', 'glue.m2', t('glueM2'), G.m2, 'decimal')}
       ${f('sLb', 'labor', t('laborP'), S.labor)}${f('sLc', 'laborCost', t('laborCost'), S.laborCost)}
       <label class="ck"><input type="checkbox" id="sEt" data-s="edgeTop"${S.edgeTop ? ' checked' : ''}><span>${esc(t('edgeTop'))}</span></label>
@@ -1698,6 +1926,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset.fl != null || el.dataset.fa != null) { freeTyped(el.dataset.fl != null ? 'l' : 'a', +(el.dataset.fl ?? el.dataset.fa), num(el.value)); return; }
   // sizes typed in centimetres (520) become metres (5.2)
   if (el.dataset.k && M_FIELDS.test(el.dataset.k) && el.value.trim() !== '') {
     let v = num(el.value);
@@ -1849,6 +2078,17 @@ document.addEventListener('click', e => {
       const v = b.dataset.v;
       if (shapeOf(r) === v) break;
       remember();
+      // a drawn room starts from the room as it is: its corners, round walls keep their curve
+      if (v === 'free') {
+        const P = planOf(r), round = shapeOf(r) === 'round';
+        r.pts = P.walls.map(w => [r3(w.p0[0]), r3(w.p0[1])]);
+        if (round) P.walls.forEach((w, i) => { if (r.walls[i]) r.walls[i].bend = fm(r3(w.s)); });
+        fe.ci = -1;
+      } else {
+        // another shape is drawn anew: no curves left from the old one; a drawn room gives a rectangle its size
+        if (shapeOf(r) === 'free' && v === 'rect') { const P = planOf(r); r.L = fm(r2(P.L)); r.W = fm(r2(P.W)); }
+        r.walls.forEach(w => { delete w.bend; });
+      }
       r.shape = v;
       // a new shape about as big as the room was
       if (v === 'poly') { r.n = '6'; if (!(num(r.a) > 0)) r.a = fm(Math.max(1, Math.round(num(r.L) / 2 * 10) / 10)); }
@@ -1859,6 +2099,11 @@ document.addEventListener('click', e => {
       break;
     }
     case 'floor': remember(); r.floor = b.dataset.v; changed(); break;
+    case 'ftpl': freeTemplate(b.dataset.v); break;
+    case 'fadd': freeAdd(wi); break;
+    case 'fdel': freeDel(fe.ci); break;
+    case 'fcut': { fe.cut = byId('fcutv').value; const c = num(fe.cut); freeCut(fe.ci, c > 5 ? c / 100 : c); break; }
+    case 'fsel': if (Date.now() - fe.quiet > 300) { fe.ci = -1; renderFree(); } break;
     case 'paint': remember(); r.paint = b.dataset.v; changed('walls'); break;
     case 'rst': remember(); delete prj.over[b.dataset.key]; changed(); break;
     case 'delx': remember(); prj.extras.splice(+b.dataset.i, 1); estSig = ''; changed(); break;

@@ -140,6 +140,30 @@ t('shapes: wall counts and old rooms', () => {
   assert.ok(Math.abs(cornerTurn(P.walls[0], P.walls[1]) - Math.PI / 2) < 1e-9);
 });
 
+t('drawn room: L-shape has five inner corners and one outer', () => {
+  const pts = [[0, 0], [5, 0], [5, 2.2], [2.75, 2.2], [2.75, 4], [0, 4]];
+  const r = { shape: 'free', pts, H: 2.8, walls: pts.map(() => wall('p')) };
+  assert.equal(wallCount(r), 6);
+  const c = calcProject({ rooms: [r] }, S), prof = c.rooms[0].walls.flatMap(w => w.prof);
+  assert.equal(prof.filter(l => l.t === 'inner').length, 5);
+  assert.equal(prof.filter(l => l.t === 'outer').length, 1);
+  assert.ok(line(c, 'p:outer'));
+  assert.ok(Math.abs(planOf(r).area - (5 * 4 - 2.25 * 1.8)) < 1e-9);
+  assert.ok(Math.abs(c.area - planOf(r).per * 2.8) < 1e-9);
+});
+
+t('drawn room: a cut corner is a short wall with two corners of 135°', () => {
+  const pts = [[0.8, 0], [4, 0], [4, 3], [0, 3], [0, 0.8]];
+  const r = { shape: 'free', pts, H: 2.7, walls: pts.map(() => wall('p')) };
+  const P = planOf(r);
+  assert.ok(Math.abs(P.walls[4].len - 0.8 * Math.SQRT2) < 1e-9);
+  assert.ok(Math.abs(cornerTurn(P.walls[4], P.walls[0]) - Math.PI / 4) < 1e-9);
+  assert.ok(Math.abs(P.area - (12 - 0.32)) < 1e-9);
+  assert.equal(calcProject({ rooms: [r] }, S).rooms[0].walls.flatMap(w => w.prof).filter(l => l.t === 'inner').length, 5);
+  // without its corners a drawn room is the old rectangle
+  assert.equal(wallCount({ shape: 'free', pts: [[0, 0], [1, 1]] }), 4);
+});
+
 t('pack and bars', () => {
   assert.equal(pack([{ w: 0.6, h: 2.8 }, { w: 0.6, h: 2.8 }], 1.22, 2.8).length, 1);
   assert.equal(pack([{ w: 0.7, h: 2.8 }, { w: 0.6, h: 2.8 }], 1.22, 2.8).length, 2);

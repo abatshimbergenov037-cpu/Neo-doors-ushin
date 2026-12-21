@@ -104,41 +104,49 @@ function outlineGeo(P, floor) {
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + P.L / 2) / P.L, (p.getY(i) + P.W / 2) / P.W);
   return g;
 }
-// where the ray from (0, 0) along (dx, dz) leaves the outline: its distance
-function rayOut(P, dx, dz) {
+// where the ray from (ox, oz) along (dx, dz) leaves the outline: its distance
+function rayOut(P, ox, oz, dx, dz) {
   let best = Infinity;
   for (let i = 0; i < P.pts.length; i++) {
-    const a = P.pts[i], b = P.pts[(i + 1) % P.pts.length], ex = b[0] - a[0], ez = b[1] - a[1], den = dx * ez - dz * ex;
+    const a = P.pts[i], b = P.pts[(i + 1) % P.pts.length], ax = a[0] - ox, az = a[1] - oz, ex = b[0] - a[0], ez = b[1] - a[1], den = dx * ez - dz * ex;
     if (Math.abs(den) < 1e-12) continue;
-    const t = (a[0] * ez - a[1] * ex) / den, u = (a[0] * dz - a[1] * dx) / den;
+    const t = (ax * ez - az * ex) / den, u = (ax * dz - az * dx) / den;
     if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t);
   }
   return best;
 }
-// the biggest rectangle round the room's middle that fits inside the outline: room for the furniture
+// is (x, z) inside the outline
+function inside(pts, x, z) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+/* the biggest rectangle (along the axes) that fits inside the outline: room for the furniture, the place for the
+   camera and for the reflection snapshot. The floor as a grid of cells, the biggest block of cells inside it */
 function innerRect(P) {
   if (P.shape === 'rect' && !P.walls.some(w => w.R)) return { w: P.L, d: P.W, x: 0, z: 0 };
-  const pts = P.pts, mx = P.mid[0];
-  const span = x => {
-    let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if ((a[0] - x) * (b[0] - x) > 0 || a[0] === b[0]) continue;
-      const z = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
-      lo = Math.min(lo, z); hi = Math.max(hi, z);
+  const st = Math.max(0.05, Math.max(P.L, P.W) / 64), nx = Math.max(1, Math.floor(P.L / st)), nz = Math.max(1, Math.floor(P.W / st));
+  const x0 = -nx * st / 2, z0 = -nz * st / 2;
+  const cin = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => inside(P.pts, x0 + i * st, z0 + j * st)));
+  const h = new Array(nx).fill(0);
+  let best = null;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) h[i] = cin[j][i] && cin[j][i + 1] && cin[j + 1][i] && cin[j + 1][i + 1] ? h[i] + 1 : 0;
+    const stack = [];
+    for (let i = 0; i <= nx; i++) {
+      const hi = i < nx ? h[i] : 0;
+      while (stack.length && h[stack[stack.length - 1]] >= hi) {
+        const top = stack.pop(), ht = h[top], left = stack.length ? stack[stack.length - 1] + 1 : 0, a = (i - left) * ht;
+        if (ht && (!best || a > best.a)) best = { a, i0: left, i1: i, j0: j - ht + 1, j1: j + 1 };
+      }
+      stack.push(i);
     }
-    return [lo, hi];
-  };
-  const top = P.L / 2 - Math.abs(mx) - 0.01;
-  let best = { w: 0.5, d: 0.5, x: mx, z: P.mid[1], a: 0 };
-  for (let k = 1; k <= 40; k++) {
-    const hx = top * k / 40;
-    let lo = -Infinity, hi = Infinity;
-    for (let j = 0; j <= 8; j++) { const [a, b] = span(mx - hx + hx * j / 4); lo = Math.max(lo, a); hi = Math.min(hi, b); }
-    const a = 2 * hx * (hi - lo);
-    if (hi > lo && a > best.a) best = { w: 2 * hx, d: hi - lo, x: mx, z: (lo + hi) / 2, a };
   }
-  return best;
+  if (!best) return { w: 0.5, d: 0.5, x: P.mid[0], z: P.mid[1] };
+  return { w: (best.i1 - best.i0) * st, d: (best.j1 - best.j0) * st, x: x0 + (best.i0 + best.i1) / 2 * st, z: z0 + (best.j0 + best.j1) / 2 * st };
 }
 const segDist = (px, pz, a, b) => {
   const ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez, k = l ? Math.max(0, Math.min(1, ((px - a[0]) * ex + (pz - a[1]) * ez) / l)) : 0;
@@ -368,7 +376,8 @@ export class Room3D {
     this.cut(null);
     const sel = [];
     this.group.traverse(o => { if (o.userData.sel && o.visible) { o.visible = false; sel.push(o); } });
-    this.cube.position.set(0, Math.min(1.4, this.dims.H * 0.5), 0);
+    const fr = this.dims.fr || { x: 0, z: 0 };
+    this.cube.position.set(fr.x, Math.min(1.4, this.dims.H * 0.5), fr.z);
     this.cube.updateMatrixWorld();
     R.shadowMap.needsUpdate = true;
     S.environment = this.envBase; // first pass: almost only the direct light
@@ -450,8 +459,17 @@ export class Room3D {
   }
 
   // downlights of a room that is not a plain rectangle: a ring along the walls, one more in the middle of a big room
-  spotsIn(P) {
+  spotsIn(P, fr) {
     if (P.shape === 'rect') return this.spotsAt(P.walls[0].c, P.walls[1].c).map(([x, z]) => [x + P.mid[0], z + P.mid[1]]);
+    if (P.shape === 'free') {
+      // a drawn room: a grid from the middle of its biggest free part, kept half a metre off the walls
+      const far = (x, z) => inside(P.pts, x, z) && P.pts.every((a, i) => segDist(x, z, a, P.pts[(i + 1) % P.pts.length]) >= 0.45);
+      for (let step = 1.3; ; step *= 1.2) {
+        const pts = [], kx = Math.ceil(P.L / step), kz = Math.ceil(P.W / step);
+        for (let i = -kx; i <= kx; i++) for (let j = -kz; j <= kz; j++) { const x = fr.x + i * step, z = fr.z + j * step; if (far(x, z)) pts.push([x, z]); }
+        if (pts.length <= (this.lite ? 6 : 10) || step > 5) return pts.length ? pts : [[fr.x, fr.z]];
+      }
+    }
     const [mx, mz] = P.mid, max = this.lite ? 6 : 10;
     let rin = Infinity;
     P.pts.forEach((a, i) => { rin = Math.min(rin, segDist(mx, mz, a, P.pts[(i + 1) % P.pts.length])); });
@@ -485,7 +503,7 @@ export class Room3D {
     fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true;
     g.add(fl);
     // ceiling with its downlights
-    const spots = this.spotsIn(P);
+    const fr = innerRect(P), spots = this.spotsIn(P, fr);
     const cg = this.ceil = new THREE.Group();
     const ce = new THREE.Mesh(outlineGeo(P, false), this.M.ceil);
     ce.rotation.x = Math.PI / 2; ce.position.y = H;
@@ -518,7 +536,8 @@ export class Room3D {
       return wg;
     });
 
-    const fr = innerRect(P), fu = this.furniture(room.type, fr.w, fr.d, H);
+    this.dims.fr = fr;
+    const fu = this.furniture(room.type, fr.w, fr.d, H);
     fu.position.set(fr.x, 0, fr.z);
     g.add(fu);
     g.updateMatrixWorld(true);
@@ -621,7 +640,7 @@ export class Room3D {
       const geos = lines.map(l => {
         const len = Math.hypot(l.x1 - l.x0, l.y1 - l.y0), vert = Math.abs(l.x1 - l.x0) < 1e-6;
         let b;
-        if (l.corner) b = new THREE.BoxGeometry(0.016, len, 0.016).translate(l.x0 - 0.007, (l.y0 + l.y1) / 2, zt + 0.004);
+        if (l.corner) b = new THREE.BoxGeometry(0.016, len, 0.016).translate(l.x0 + (l.corner === 'outer' ? 0.006 : -0.007), (l.y0 + l.y1) / 2, zt + 0.004);
         else if (vert) b = new THREE.BoxGeometry(0.011, len, 0.01).translate(l.x0, (l.y0 + l.y1) / 2, zt + 0.004);
         else b = new THREE.BoxGeometry(len, 0.011, 0.01, this.seg(len)).translate((l.x0 + l.x1) / 2, l.y0, zt + 0.004);
         return b;
@@ -902,9 +921,9 @@ export class Room3D {
       pos = new THREE.Vector3(c[0] + n[0] * d, H / 2, c[1] + n[1] * d);
     } else {
       // from the front right corner, so the main wall and the left wall are both in view
-      const k = Math.hypot(L, W), r = Math.max(0.3, rayOut(P, L / k, W / k) - 0.45);
-      pos = new THREE.Vector3(L / k * r, Math.min(1.6, H * 0.57), W / k * r);
-      tgt = new THREE.Vector3(-L * 0.1, H * 0.42, -W * 0.25);
+      const fr = this.dims.fr, k = Math.hypot(fr.w, fr.d), dx = fr.w / k, dz = fr.d / k, r = Math.max(0.3, rayOut(P, fr.x, fr.z, dx, dz) - 0.45);
+      pos = new THREE.Vector3(fr.x + dx * r, Math.min(1.6, H * 0.57), fr.z + dz * r);
+      tgt = new THREE.Vector3(fr.x - fr.w * 0.1, H * 0.42, fr.z - fr.d * 0.25);
     }
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.cam.position.copy(pos); this.ctl.target.copy(tgt); this.ctl.update(); this.draw();

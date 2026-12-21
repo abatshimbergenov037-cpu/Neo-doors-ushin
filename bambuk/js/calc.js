@@ -5,6 +5,7 @@
      'rect'  — tuwrı tórtmúyesh: L (uzınlıǵı), W (eni), 4 diywal; 1- hám 3-diywal L, 2- hám 4-diywal W uzınlıqta
      'poly'  — durıs kópmúyesh: n tárep (3…12), hár tárepi a
      'round' — dóńgelek: diametri D, n bólekke (2…12) bólingen — hár bólegi óz aldına diywal
+     'free'  — óz sızılǵanı: pts — múyeshleriniń ornı [[x, z], …] metrde, saat tili boyınsha (z — aldıǵa qaray)
    H — biyikligi. Diywallar saat tili boyınsha keledi: 1-diywaldıń oń shetinde 2-diywal baslanadı, h.t.b.
    (bólme ishinen qaraǵanda). 1-diywal artta.
    Diywal: { zones: [{ w, mat }], h, bend, open: [{ t: 'door'|'window', x, y, w, h }] }
@@ -21,11 +22,14 @@ const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); retu
 export const r2 = v => Math.round(v * 100) / 100;
 
 /* ---------- the room's shape: walls round the floor ---------- */
-export const SHAPES = ['rect', 'poly', 'round'];
-export const shapeOf = room => SHAPES.includes(room && room.shape) ? room.shape : 'rect';
+export const SHAPES = ['rect', 'poly', 'round', 'free'];
+// a drawn room needs three corners at least; without them it is a rectangle again
+const freeOk = room => Array.isArray(room.pts) && room.pts.length >= 3 && room.pts.length <= 40;
+export const shapeOf = room => room && SHAPES.includes(room.shape) && (room.shape !== 'free' || freeOk(room)) ? room.shape : 'rect';
 export function wallCount(room) {
   const s = shapeOf(room);
   if (s === 'rect') return 4;
+  if (s === 'free') return room.pts.length;
   return clamp(Math.round(num(room.n)) || (s === 'poly' ? 6 : 4), s === 'poly' ? 3 : 2, 12);
 }
 
@@ -55,6 +59,8 @@ export function planOf(room, min = 0) {
   if (s === 'rect') {
     const L = sz(room.L), W = sz(room.W);
     v = [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]];
+  } else if (s === 'free') {
+    v = room.pts.map(p => [num(p[0]), num(p[1])]);
   } else {
     const R = s === 'poly' ? sz(room.a) / (2 * Math.sin(Math.PI / n)) : sz(room.D) / 2, f0 = -Math.PI / 2 - Math.PI / n;
     v = Array.from({ length: n }, (_, k) => [R * Math.cos(f0 + k * 2 * Math.PI / n), R * Math.sin(f0 + k * 2 * Math.PI / n)]);
@@ -85,12 +91,13 @@ export function planOf(room, min = 0) {
   return { shape: s, n, walls, pts, L: x1 - x0, W: z1 - z0, mid: [-cx, -cz], area, per: walls.reduce((a, w) => a + w.len, 0) };
 }
 
-// the angle (radians, 0 … π) the room turns at the corner where wall w ends and wall w2 starts
+// the angle (radians) the room turns at the corner where wall w ends and wall w2 starts:
+// more than 0 — an ordinary (inner) corner, less than 0 — a corner that juts into the room (outer), about 0 — no corner
 export function cornerTurn(w, w2) {
   const e = w.R ? [Math.cos(w.al), Math.sin(w.al)] : [1, 0], b = w2.R ? [Math.cos(w2.al), -Math.sin(w2.al)] : [1, 0];
   const t1 = [w.d[0] * e[0] + w.n[0] * e[1], w.d[1] * e[0] + w.n[1] * e[1]];
   const t2 = [w2.d[0] * b[0] + w2.n[0] * b[1], w2.d[1] * b[0] + w2.n[1] * b[1]];
-  return Math.abs(Math.atan2(t1[0] * t2[1] - t1[1] * t2[0], t1[0] * t2[0] + t1[1] * t2[1]));
+  return Math.atan2(t1[0] * t2[1] - t1[1] * t2[0], t1[0] * t2[0] + t1[1] * t2[1]);
 }
 export const FLAT = 0.17; // below about 10° two walls go on as one surface: no corner between them
 
@@ -285,9 +292,9 @@ export function layRoom(room, ri, cat, S) {
     const za = A.zones[A.zones.length - 1], zb = B.zones[0];
     const ha = za && za.prod && za.x1 >= A.width - EPS ? A.hc : 0;
     const hb = zb && zb.prod && zb.x0 <= EPS ? B.hc : 0;
-    const c = Math.min(ha, hb), flat = cornerTurn(plan.walls[i], plan.walls[(i + 1) % n]) < FLAT;
-    if (c > EPS) A.prof.push(flat ? { t: za.prod.type === 'panel' && zb.prod.type === 'panel' ? 'joint' : 'edge', x0: A.width, y0: 0, x1: A.width, y1: c }
-      : { t: 'inner', x0: A.width, y0: 0, x1: A.width, y1: c, corner: true });
+    const c = Math.min(ha, hb), turn = cornerTurn(plan.walls[i], plan.walls[(i + 1) % n]), kind = Math.abs(turn) < FLAT ? '' : turn > 0 ? 'inner' : 'outer';
+    if (c > EPS) A.prof.push(!kind ? { t: za.prod.type === 'panel' && zb.prod.type === 'panel' ? 'joint' : 'edge', x0: A.width, y0: 0, x1: A.width, y1: c }
+      : { t: kind, x0: A.width, y0: 0, x1: A.width, y1: c, corner: kind });
     if (ha > c + EPS) A.prof.push({ t: 'edge', x0: A.width, y0: c, x1: A.width, y1: ha });
     if (hb > c + EPS) B.prof.push({ t: 'edge', x0: 0, y0: c, x1: 0, y1: hb });
   }
@@ -299,7 +306,7 @@ export function calcProject(prj, S) {
   const cat = new Map((S.catalog || []).map(p => [p.id, p]));
   const rooms = (prj.rooms || []).map((r, ri) => layRoom(r, ri, cat, S));
   const mats = new Map();
-  const plen = { joint: [], inner: [], edge: [] };
+  const plen = { joint: [], inner: [], outer: [], edge: [] };
   let area = 0;
   for (const r of rooms) {
     area += r.area;
@@ -335,10 +342,11 @@ export function calcProject(prj, S) {
   }
   const P = S.prof || {};
   const bar = num(P.len) || 2.8;
-  for (const t of ['joint', 'inner', 'edge']) {
+  for (const t of ['joint', 'inner', 'outer', 'edge']) {
     if (!plen[t].length) continue;
     const b = packBars(plen[t], bar);
-    add('p:' + t, 'prof', b.bars, num(P[t]), { t, len: b.total });
+    // an outer corner costs as an inner one, unless the shop gave it its own price
+    add('p:' + t, 'prof', b.bars, num(t === 'outer' && P.outer == null ? P.inner : P[t]), { t, len: b.total });
   }
   const G = S.glue || {};
   if (area > EPS && num(G.m2) > 0) add('glue', 'glue', Math.ceil(area / num(G.m2) - 1e-9), num(G.price));

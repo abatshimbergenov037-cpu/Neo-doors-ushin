@@ -13,7 +13,7 @@
 window.BAMBUK = {
   shop: { name: 'Бамбук панель', phone: '', address: '' },
 
-  prof: { len: 2.8, joint: 45000, inner: 45000, edge: 40000 }, // profil uzınlıǵı (m) hám 1 dana baxası
+  prof: { len: 2.8, joint: 45000, inner: 45000, outer: 45000, edge: 40000 }, // profil uzınlıǵı (m) hám 1 dana baxası
   glue: { price: 38000, m2: 2.5 },                              // 1 klej neshe m² ge jetedi
   labor: 50000,                                                  // montaj, 1 m²
   laborCost: 0,       // montajshıǵa tólenetuǵın pul, 1 m² (paydanı esaplaw ushın; 0 — esapqa alınbaydı)
