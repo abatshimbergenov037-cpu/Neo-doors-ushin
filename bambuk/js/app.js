@@ -1,5 +1,5 @@
 /* Bambuk panel — interfeys: ólshemler, dizayn (3D), smeta, katalog, saqlanǵan esaplar. */
-import { calcProject, wallLen, zonesOf, r2 } from './calc.js';
+import { calcProject, wallLen, zonesOf, r2, wallCount, shapeOf, wallAt, toPlan } from './calc.js';
 import { t, tx, setLang, getLang, LANGS, latin } from './i18n.js';
 import { swatchURL, productCanvas, texSize, FLOORS, floorSwatch, floorCanvas, shrinkPhoto } from './tex.js';
 
@@ -34,7 +34,10 @@ const IC = {
   zoom: sv('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/>'),
   pdf: sv('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'),
   down: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
-  share: sv('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>')
+  share: sv('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+  rect: sv('<rect x="3" y="6" width="18" height="12" rx="1"/>'),
+  poly: sv('<path d="M7.5 4h9l4.5 8-4.5 8h-9L3 12z"/>'),
+  round: sv('<circle cx="12" cy="12" r="8.5"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -53,7 +56,7 @@ const PRESETS = [
 /* ---------------- settings: config.js + what this device changed ---------------- */
 const DEF = window.BAMBUK || { shop: {}, catalog: [] };
 // own designs from storage or a file: keep only whole ones
-const okDesigns = list => (Array.isArray(list) ? list : []).filter(d => d && d.id && Array.isArray(d.walls) && d.walls.length === 4
+const okDesigns = list => (Array.isArray(list) ? list : []).filter(d => d && d.id && Array.isArray(d.walls) && d.walls.length >= 2 && d.walls.length <= 12
   && d.walls.every(w => w && Array.isArray(w.zones) && w.zones.length)).map(d => ({ ...d, name: String(d.name ?? '') }));
 function loadSettings() {
   const base = clone(DEF), s = store.get(K.s, null) || {};
@@ -108,7 +111,7 @@ function fixProject(p) {
   for (const r of p.rooms) {
     r.id = r.id || uid();
     r.type = TYPES.includes(r.type) ? r.type : 'bos';
-    r.walls = [0, 1, 2, 3].map(i => {
+    r.walls = Array.from({ length: wallCount(r) }, (_, i) => {
       const w = (r.walls && r.walls[i]) || newWall();
       w.zones = Array.isArray(w.zones) && w.zones.length ? w.zones : [{ mat: '' }];
       w.open = Array.isArray(w.open) ? w.open : [];
@@ -123,6 +126,22 @@ function fixProject(p) {
   p.extras = Array.isArray(p.extras) ? p.extras : [];
   p.over = p.over || {};
   return p;
+}
+
+// the room got another shape or number of walls: new walls take the last wall's panel, so a room
+// panelled all round stays so
+function reshape(r) {
+  const n = wallCount(r), old = r.walls, last = old[old.length - 1], mat = last ? last.zones[last.zones.length - 1].mat || '' : '';
+  r.walls = Array.from({ length: n }, (_, i) => old[i] || { ...newWall(), zones: [{ mat }] });
+  if (shapeOf(r) === 'round') r.walls.forEach(w => { delete w.bend; });
+  if (sel.wi >= n) sel = { wi: 0, zi: -1 };
+}
+// the room's size in one line: 5.2 × 4 × 2.8 m, a six-sided room 2 m a side, a round one ⌀ 4 m
+function dimsOf(r) {
+  const sh = shapeOf(r), h = `${t('H').toLowerCase()} ${fm(r.H)} ${t('m')}`;
+  if (sh === 'poly') return `${t('polyN', { n: wallCount(r) })}, ${t('side').toLowerCase()} ${fm(r.a)} ${t('m')}, ${h}`;
+  if (sh === 'round') return `${t('sh_round').toLowerCase()} ⌀ ${fm(r.D)} ${t('m')}, ${h}`;
+  return `${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`;
 }
 
 let prj, view = 'olshem', sel = { wi: 0, zi: -1 }, calc = null, r3d = null, r3dState = '';
@@ -230,7 +249,8 @@ function renderRoomTabs() {
     + `<button type="button" class="chip add" data-act="addroom">${IC.plus}${esc(t('addRoom'))}</button>`;
 }
 function renderRoom() {
-  const r = R();
+  const r = R(), sh = shapeOf(r), n = wallCount(r);
+  const nSel = (lo, hi) => `<label><span>${esc(t(sh === 'poly' ? 'sides' : 'parts'))}</span><select id="rN" data-k="r.n">${Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(k => `<option value="${k}"${k === n ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
   renderRoomTabs();
   byId('roomForm').innerHTML = `
     ${prj.sample ? `<p class="hint">${esc(t('sample'))}</p>` : ''}
@@ -238,9 +258,11 @@ function renderRoom() {
       <label><span>${esc(t('roomName'))}</span><input id="rName" data-k="r.name" value="${esc(r.name)}" autocomplete="off"></label>
       <label><span>${esc(t('roomType'))}</span><select id="rType" data-k="r.type">${TYPES.map(x => `<option value="${x}"${x === r.type ? ' selected' : ''}>${esc(t('room_' + x))}</option>`).join('')}</select></label>
     </div>
-    <div class="rdims">
-      ${unitInput('rL', 'r.L', t('L'), r.L)}${unitInput('rW', 'r.W', t('W'), r.W)}${unitInput('rH', 'r.H', t('H'), r.H)}
+    <div class="shapes" role="group" aria-label="${esc(t('shape'))}">${['rect', 'poly', 'round'].map(k => `<button type="button" class="chip${sh === k ? ' on' : ''}" data-act="shape" data-v="${k}" aria-pressed="${sh === k}">${IC[k]}<span>${esc(t('sh_' + k))}</span></button>`).join('')}</div>
+    <div class="rdims">${sh === 'poly' ? nSel(3, 12) + unitInput('rA', 'r.a', t('side'), r.a) : sh === 'round' ? unitInput('rD', 'r.D', t('diam'), r.D) + nSel(2, 8)
+      : unitInput('rL', 'r.L', t('L'), r.L) + unitInput('rW', 'r.W', t('W'), r.W)}${unitInput('rH', 'r.H', t('H'), r.H)}
     </div>
+    <div class="plan"><svg id="rplan" viewBox="0 0 100 100" aria-label="${esc(t('planT'))}"></svg><p id="rpinfo"></p></div>
     <div class="allw">
       <label><span>${esc(t('allWalls'))}</span><select id="allMat">${matOptions('-')}</select></label>
       <button type="button" class="btn" data-act="allw">${esc(t('apply'))}</button>
@@ -249,7 +271,7 @@ function renderRoom() {
   renderWalls();
 }
 function renderWalls() {
-  const r = R();
+  const r = R(), round = shapeOf(r) === 'round';
   byId('walls').innerHTML = r.walls.map((w, wi) => {
     const n = w.zones.length;
     const zones = w.zones.map((z, zi) => `
@@ -272,7 +294,7 @@ function renderWalls() {
       <svg class="elev" id="el${wi}" data-act="pickwall" data-wi="${wi}" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet"></svg>
       ${zones}
       <div class="wfoot">
-        <div class="ph">${unitInput(`w${wi}h`, `w.${wi}.h`, t('panelH'), w.h, t('toCeil'))}</div>
+        <div class="ph${round ? '' : ' two'}">${unitInput(`w${wi}h`, `w.${wi}.h`, t('panelH'), w.h, t('toCeil'))}${round ? '' : unitInput(`w${wi}b`, `w.${wi}.bend`, t('bend'), w.bend, t('straight'))}</div>
         <button type="button" class="lnk" data-act="split" data-wi="${wi}">${IC.split}${esc(t('split'))}</button>
         <button type="button" class="lnk" data-act="door" data-wi="${wi}">${IC.door}${esc(t('addDoor'))}</button>
         <button type="button" class="lnk" data-act="win" data-wi="${wi}">${IC.win}${esc(t('addWin'))}</button>
@@ -309,8 +331,30 @@ function elevSVG(lay, wi, room) {
   if (w.hc > 0 && w.hc < H - 0.005) body += `<text x="${W * s + fs * 0.3}" y="${y(w.hc) + fs * 0.35}" font-size="${fs * 0.85}" fill="${ink}">${fm(w.hc)}</text>`;
   return { vb: `${-m} ${-fs * 0.6} ${W * s + m * 2} ${H * s + m + fs * 0.6}`, html: `<defs>${defs}</defs>${body}` };
 }
+/* the room from above: its walls with their numbers, doors and windows; a tap picks a wall */
+function renderPlan() {
+  const svg = byId('rplan');
+  if (!svg || !calc) return;
+  const lay = calc.rooms[prj.cur], P = lay.plan, k = 100 / Math.max(0.5, P.L, P.W), fs = 7.5;
+  const pt = (w, x, off = 0) => { const a = wallAt(w, x), [px, pz] = toPlan(w, a.u - off * a.tv, a.v + off * a.tu); return `${(px * k).toFixed(1)},${(pz * k).toFixed(1)}`; };
+  const along = (w, a, b, off = 0) => { const m = Math.max(1, Math.ceil((b - a) / Math.max(0.05, w.len / 40))); return Array.from({ length: m + 1 }, (_, i) => pt(w, a + (b - a) * i / m, off)).join(' '); };
+  let body = `<polygon points="${P.pts.map(([x, z]) => `${(x * k).toFixed(1)},${(z * k).toFixed(1)}`).join(' ')}" class="pfl"/>`;
+  P.walls.forEach((w, wi) => {
+    const L = lay.walls[wi], on = wi === sel.wi, has = L.zones.some(z => z.prod);
+    body += `<g class="pw${on ? ' on' : ''}${has ? ' pan' : ''}" data-act="selwall" data-wi="${wi}"><polyline points="${along(w, 0, w.len)}" class="hit"/><polyline points="${along(w, 0, w.len)}" class="pl"/>`;
+    for (const o of L.opens) body += `<polyline points="${along(w, o.x0, o.x1)}" class="${o.t === 'door' ? 'pd' : 'pwn'}"/>`;
+    const [cx, cz] = pt(w, w.len / 2, Math.min(0.45, Math.max(P.L, P.W) * 0.09)).split(',');
+    body += `<circle cx="${cx}" cy="${cz}" r="${fs * 0.85}"/><text x="${cx}" y="${cz}" font-size="${fs}">${wi + 1}</text></g>`;
+  });
+  const m = fs * 1.4;
+  svg.setAttribute('viewBox', `${(-P.L / 2 * k - m).toFixed(1)} ${(-P.W / 2 * k - m).toFixed(1)} ${(P.L * k + m * 2).toFixed(1)} ${(P.W * k + m * 2).toFixed(1)}`);
+  svg.innerHTML = body;
+  byId('rpinfo').innerHTML = `${esc(t('size'))}: <b>${fm(P.L)} × ${fm(P.W)} ${esc(t('m'))}</b><br>${esc(t('floorA'))}: <b>${fm(P.area)} ${esc(t('m2'))}</b><br>${esc(t('perim'))}: <b>${fm(P.per)} ${esc(t('m'))}</b>`
+    + (P.walls.some(w => w.R) ? `<small>${esc(t('curveHint'))}</small>` : '');
+}
 function renderElevs() {
   if (!calc) return;
+  renderPlan();
   const lay = calc.rooms[prj.cur], r = R();
   lay.walls.forEach((w, wi) => {
     const el = byId('el' + wi);
@@ -320,7 +364,7 @@ function renderElevs() {
     el.innerHTML = e.html;
     const n = r.walls[wi].zones.length;
     if (n > 1) { const zr = byId('zr' + wi), z = w.zones[w.zones.length - 1]; if (zr) zr.textContent = `${t('rest')} ${z && z.i === n - 1 ? fm(z.x1 - z.x0) : 0} ${t('m')}`; }
-    byId('wl' + wi).textContent = `${fm(w.width)} × ${fm(w.H)} ${t('m')}`;
+    byId('wl' + wi).textContent = `${fm(w.width)} × ${fm(w.H)} ${t('m')}` + (w.R ? ` · ⌒ R ${fm(w.R)}` : '');
     byId('ws' + wi).textContent = w.area > 0 ? `${fm(w.area)} ${t('m2')}` : '';
   });
 }
@@ -359,7 +403,8 @@ function renderDesign() {
 let labelPos = [];
 function renderLabels() {
   const box = byId('wlabels');
-  if (box.children.length !== 4) box.innerHTML = [0, 1, 2, 3].map(i => `<button type="button" data-act="selwall" data-wi="${i}">${i + 1}</button>`).join('');
+  const n = R().walls.length;
+  if (box.children.length !== n) box.innerHTML = Array.from({ length: n }, (_, i) => `<button type="button" data-act="selwall" data-wi="${i}">${i + 1}</button>`).join('');
   [...box.children].forEach((b, i) => {
     const p = labelPos[i];
     b.hidden = !p || !p.vis;
@@ -371,6 +416,7 @@ function renderLabels() {
 function selectWall(wi, zi = -1, scroll) {
   sel = { wi, zi };
   $$('.wcard').forEach((c, i) => c.classList.toggle('sel', i === wi));
+  renderPlan();
   if (scroll) { const c = byId('wc' + wi); if (c && c.offsetParent) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   renderDesign();
   schedule3D();
@@ -417,7 +463,7 @@ function compositeURL(cols, prof, floor) {
 const presetURL = ps => compositeURL([[ps.b, 40], [ps.s, 50], [ps.c, 84], [ps.s, 50], [ps.b, 40]], ps.prof, ps.floor);
 // own design without a 3D picture: its accent wall zones to scale between the two side walls
 function designURL(d) {
-  const [a, right, , left] = d.walls, side = w => w ? w.zones[w.zones.length - 1].mat : '';
+  const [a, right] = d.walls, left = d.walls.length > 2 ? d.walls[d.walls.length - 1] : null, side = w => w ? w.zones[w.zones.length - 1].mat : '';
   const tot = a.width || a.zones.length, cols = [[side(left), 40]];
   let used = 0;
   a.zones.forEach((z, i) => {
@@ -451,8 +497,8 @@ function roomDesign() {
   const r = R();
   return {
     prof: prj.prof, floor: r.floor, paint: r.paint,
-    walls: [0, 1, 2, 3].map(k => {
-      const wi = (sel.wi + k) % 4, w = r.walls[wi], width = wallLen(r, wi), zs = zonesOf(w, width);
+    walls: r.walls.map((_, k) => {
+      const wi = (sel.wi + k) % r.walls.length, w = r.walls[wi], width = wallLen(r, wi), zs = zonesOf(w, width);
       return {
         width: r2(width), h: w.h || '',
         zones: zs.length ? zs.map((z, j) => j === zs.length - 1 ? { mat: z.mat } : { w: fm(z.x1 - z.x0), mat: z.mat }) : [{ mat: '' }]
@@ -481,8 +527,11 @@ function applyDesign(id) {
   if (!d) return;
   remember();
   const have = x => x && prodById(x) ? x : '';
+  // the design's walls go round from the selected one; a room with more walls than the design
+  // gives the extra ones the wall across from the accent wall, its last wall stays the left one
+  const n = r.walls.length, m = d.walls.length;
   r.walls.forEach((w, wi) => {
-    const src = d.walls[(wi - sel.wi + 4) % 4];
+    const k = (wi - sel.wi + n) % n, src = d.walls[k === 0 ? 0 : k === n - 1 && m > 2 ? m - 1 : Math.min(k, Math.max(1, m - 2))];
     if (!src) return;
     w.zones = fitZones(src.zones, src.width, wallLen(r, wi)).map(z => ({ ...z, mat: have(z.mat) }));
     w.h = src.h || '';
@@ -746,7 +795,7 @@ function shareText(o = {}) {
     const c = calc, cl = prj.client, L = [], b = x => o.wa ? `*${x}*` : x;
     L.push(`${b(S.shop.name || t('app'))} — ${t('smeta')}${prj.no ? ' № ' + prj.no : ''} (${dmy(prj.date)})`);
     if (cl.name || cl.phone) L.push(`${t('client')}: ${[cl.name, cl.phone].filter(Boolean).join(', ')}`);
-    prj.rooms.forEach(r => L.push(`${r.name || t('room_' + r.type)}: ${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`));
+    prj.rooms.forEach(r => L.push(`${r.name || t('room_' + r.type)}: ${dimsOf(r)}`));
     L.push(`${t('totalArea')}: ${fm(c.area)} ${t('m2')}`, '');
     c.lines.forEach((l, i) => L.push(`${i + 1}. ${lineName(l)} — ${fm(l.qty)} ${unitOf(l)} × ${fmt(l.price)} = ${fmt(l.sum)}`));
     L.push('');
@@ -771,9 +820,9 @@ function estimateDoc(o) {
       client: [[t('client'), cl.name], [t('cPhone'), cl.phone], [t('cAddr'), cl.addr], [t('totalArea'), `${fm(c.area)} ${t('m2')}`]].filter(x => String(x[1] || '').trim()),
       rooms: prj.rooms.map((r, ri) => ({
         title: r.name || t('room_' + r.type),
-        dims: `${fm(r.L)} × ${fm(r.W)} × ${fm(r.H)} ${t('m')}`,
+        dims: dimsOf(r),
         shot: o.pic ? shotOf(r) : null,
-        walls: o.walls ? c.rooms[ri].walls.filter(w => w.area > 0).map(w => ({ title: t('wall', { n: w.wi + 1 }), w: `${fm(w.width)} ${t('m')}`, h: fm(w.H), lay: w, paint: r.paint || PAINTS[0], prof: PROFS[prj.prof] || PROFS.gold })) : []
+        walls: o.walls ? c.rooms[ri].walls.filter(w => w.area > 0).map(w => ({ title: t('wall', { n: w.wi + 1 }) + (w.R ? ' ⌒' : ''), w: `${fm(w.width)} ${t('m')}`, h: fm(w.H), lay: w, paint: r.paint || PAINTS[0], prof: PROFS[prj.prof] || PROFS.gold })) : []
       })),
       head: ['№', t('name'), t('qty'), t('price'), t('sum')],
       lines: c.lines.map(l => ({ name: lineName(l), sub: lineSub(l), qty: `${fm(l.qty)} ${unitOf(l)}`, price: fmt(l.price), sum: fmt(l.sum), prod: l.kind === 'mat' ? l.prod : null })),
@@ -1567,7 +1616,7 @@ function renderAll() {
 }
 
 /* ---------------- input ---------------- */
-const M_FIELDS = /^(r\.[LWH]|w\.\d\.h|z\.\d\.\d+\.w|o\.\d\.\d+\.[whxy])$/;
+const M_FIELDS = /^(r\.[LWHaD]|w\.\d+\.(h|bend)|z\.\d+\.\d+\.w|o\.\d+\.\d+\.[whxy])$/;
 function setPath(k, v) {
   const [a, ...p] = k.split('.'), r = R();
   if (a === 'c') prj.client[p[0]] = v;
@@ -1586,6 +1635,7 @@ document.addEventListener('input', e => {
     setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
     const k = el.dataset.k;
     if (k === 'r.name') renderRoomTabs();
+    if (k === 'r.n') { reshape(R()); changed('room'); return; }
     changed(k === 'r.paint' ? 'paint' : '');
     if (k.startsWith('c.')) renderEst();
   } else if (el.dataset.s) {
@@ -1651,7 +1701,8 @@ document.addEventListener('change', e => {
   // sizes typed in centimetres (520) become metres (5.2)
   if (el.dataset.k && M_FIELDS.test(el.dataset.k) && el.value.trim() !== '') {
     let v = num(el.value);
-    if (v > 30) v = v / 100;
+    // a curve deeper than 5 m is not a curve: it is centimetres
+    if (v > (el.dataset.k.endsWith('.bend') ? 5 : 30)) v = v / 100;
     const s = fm(v);
     if (s !== el.value) { el.value = s; setPath(el.dataset.k, s); changed(); }
   }
@@ -1794,6 +1845,19 @@ document.addEventListener('click', e => {
     }
     case 'prof': remember(); prj.prof = b.dataset.v; changed(); break;
     case 'type': remember(); r.type = b.dataset.v; changed('room'); break;
+    case 'shape': {
+      const v = b.dataset.v;
+      if (shapeOf(r) === v) break;
+      remember();
+      r.shape = v;
+      // a new shape about as big as the room was
+      if (v === 'poly') { r.n = '6'; if (!(num(r.a) > 0)) r.a = fm(Math.max(1, Math.round(num(r.L) / 2 * 10) / 10)); }
+      else if (v === 'round') { r.n = '4'; if (!(num(r.D) > 0)) r.D = fm(Math.max(1, num(r.L))); }
+      else delete r.n;
+      reshape(r);
+      changed('room');
+      break;
+    }
     case 'floor': remember(); r.floor = b.dataset.v; changed(); break;
     case 'paint': remember(); r.paint = b.dataset.v; changed('walls'); break;
     case 'rst': remember(); delete prj.over[b.dataset.key]; changed(); break;

@@ -104,6 +104,30 @@ input[type=color]{padding:3px;width:52px}
 #roomTabs{margin-bottom:12px}
 .rform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-bottom:8px}
 .rdims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.shapes .chip{flex-direction:column;justify-content:center;gap:3px;height:auto;min-height:58px;padding:6px 4px;border-radius:12px;font-size:12.5px;line-height:1.2;min-width:0}
+.shapes .chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){.shapes .chip{font-size:11.5px;padding:6px 2px}}
+.shapes .chip svg{width:18px;height:18px}
+/* the room from above */
+.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px;padding:10px;border-radius:var(--r);background:var(--bg2)}
+.plan svg{width:100%;height:auto;max-height:180px;stroke:none;fill:none;overflow:visible}
+.plan .pfl{fill:var(--card)}
+.plan .pw{cursor:pointer}
+.plan polyline{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.plan .hit{stroke:transparent;stroke-width:24px}
+.plan .pl{stroke:#b9b2a6;stroke-width:5px}
+.plan .pan .pl{stroke:var(--gtext)}
+.plan .on .pl{stroke:var(--acc);stroke-width:7px}
+.plan .pwn{stroke:#79b4e0;stroke-width:5px;stroke-linecap:butt}
+.plan .pd{stroke:#fff;stroke-width:5px;stroke-linecap:butt}
+.plan circle{fill:var(--card);stroke:#b9b2a6;stroke-width:1px;vector-effect:non-scaling-stroke}
+.plan .on circle{fill:var(--acc);stroke:var(--acc)}
+.plan text{fill:var(--ink);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.plan .on text{fill:#fff}
+#rpinfo{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}
+#rpinfo b{color:var(--ink);font-weight:600}
+#rpinfo small{display:block;margin-top:6px;line-height:1.35;font-size:12px}
 .allw{display:flex;gap:8px;align-items:end;padding:10px;border-radius:var(--r);background:var(--bg2)}
 .allw label{flex:1}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
@@ -131,6 +155,7 @@ a.btn{color:var(--ink)}
 .zrow .zrest{height:44px;display:flex;align-items:center;font-size:13px;color:var(--mute);white-space:nowrap}
 .wfoot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:end;margin-top:6px}
 .wfoot .ph{width:100%}
+.wfoot .ph.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .orow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 44px;gap:6px;align-items:end;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .orow .ot{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
 .orow label>span{font-size:12px}

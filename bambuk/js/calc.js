@@ -1,13 +1,18 @@
 /* Bambuk panel — esap: panellerdiń jaylasıwı, kesiw kartası, profiller hám smeta.
    Taza funkciyalar (DOM joq), sonlıqtan Node-da da tekseriledi: node tools/bambuk-test.mjs
 
-   Bólme — tuwrı tórtmúyesh: L (uzınlıǵı), W (eni), H (biyikligi), 4 diywal.
-   1- hám 3-diywal L uzınlıqta, 2- hám 4-diywal W uzınlıqta. Diywallar saat tili boyınsha keledi:
-   1-diywaldıń oń shetinde 2-diywal baslanadı, h.t.b. (bólme ishinen qaraǵanda).
-   Diywal: { zones: [{ w, mat }], h, open: [{ t: 'door'|'window', x, y, w, h }] }
+   Bólmeniń forması (room.shape):
+     'rect'  — tuwrı tórtmúyesh: L (uzınlıǵı), W (eni), 4 diywal; 1- hám 3-diywal L, 2- hám 4-diywal W uzınlıqta
+     'poly'  — durıs kópmúyesh: n tárep (3…12), hár tárepi a
+     'round' — dóńgelek: diametri D, n bólekke (2…12) bólingen — hár bólegi óz aldına diywal
+   H — biyikligi. Diywallar saat tili boyınsha keledi: 1-diywaldıń oń shetinde 2-diywal baslanadı, h.t.b.
+   (bólme ishinen qaraǵanda). 1-diywal artta.
+   Diywal: { zones: [{ w, mat }], h, bend, open: [{ t: 'door'|'window', x, y, w, h }] }
      zones — diywaldı enine bólimlerge bóliw (sońǵısınıń eni — qalǵan bólegi); mat — tovar id, '' — panelsiz
      h — panel biyikligi (bos bolsa potolokqa shekem)
-     open — esik/ayna: x — diywaldıń shep shetinen, y — poldan (esikte 0) */
+     bend — diywal sırtqa iyilgen: ortasındaǵı tereńligi, m ('rect' hám 'poly' ushın; 0 — tuwrı)
+     open — esik/ayna: x — diywaldıń shep shetinen, y — poldan (esikte 0)
+   Iyilgen diywaldıń uzınlıǵı — dóńgelek boyınsha (jayılǵan diywal): paneller sonday kesiledi. */
 
 export const EPS = 0.005; // 5 mm
 
@@ -15,7 +20,81 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 export const r2 = v => Math.round(v * 100) / 100;
 
-export const wallLen = (room, i) => num(i % 2 ? room.W : room.L);
+/* ---------- the room's shape: walls round the floor ---------- */
+export const SHAPES = ['rect', 'poly', 'round'];
+export const shapeOf = room => SHAPES.includes(room && room.shape) ? room.shape : 'rect';
+export function wallCount(room) {
+  const s = shapeOf(room);
+  if (s === 'rect') return 4;
+  return clamp(Math.round(num(room.n)) || (s === 'poly' ? 6 : 4), s === 'poly' ? 3 : 2, 12);
+}
+
+// a wall from p0 to p1 (chord c), bulging out by s in its middle: radius, half angle, length along the curve
+function arcOf(c, s) {
+  if (!(s > EPS) || !(c > EPS)) return { R: 0, al: 0, len: c };
+  const R = (c * c / 4 + s * s) / (2 * s), al = 2 * Math.atan(2 * s / c);
+  return { R, al, len: 2 * R * al };
+}
+/* a point t metres along wall w (0 … w.len), in the wall's own frame: u along the chord from p0, v into the room;
+   tu, tv — the direction the wall runs there */
+export function wallAt(w, t) {
+  if (!w.R) return { u: t, v: 0, tu: 1, tv: 0 };
+  const b = -w.al + t / w.R;
+  return { u: w.c / 2 + w.R * Math.sin(b), v: -w.s + w.R * (1 - Math.cos(b)), tu: Math.cos(b), tv: Math.sin(b) };
+}
+// the wall's frame → plan coordinates (x, z): z grows towards the front of the room
+export const toPlan = (w, u, v) => [w.p0[0] + w.d[0] * u + w.n[0] * v, w.p0[1] + w.d[1] * u + w.n[1] * v];
+
+/* plan of a room: walls with their ends (p0 → p1), chord, bulge, radius and length; the outline of the floor
+   (the curves as short straight pieces), its size (L × W round the outline), floor area and perimeter.
+   The middle of the outline is at (0, 0). min — the smallest size the room may have (the 3D view uses 0.5 m) */
+export function planOf(room, min = 0) {
+  const s = shapeOf(room), n = wallCount(room), ws = (room && room.walls) || [];
+  const sz = v => Math.max(min, num(v));
+  let v, auto = 0;
+  if (s === 'rect') {
+    const L = sz(room.L), W = sz(room.W);
+    v = [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]];
+  } else {
+    const R = s === 'poly' ? sz(room.a) / (2 * Math.sin(Math.PI / n)) : sz(room.D) / 2, f0 = -Math.PI / 2 - Math.PI / n;
+    v = Array.from({ length: n }, (_, k) => [R * Math.cos(f0 + k * 2 * Math.PI / n), R * Math.sin(f0 + k * 2 * Math.PI / n)]);
+    if (s === 'round') auto = R * (1 - Math.cos(Math.PI / n));
+  }
+  const walls = v.map((p0, i) => {
+    const p1 = v[(i + 1) % n], c = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const d = c > 1e-9 ? [(p1[0] - p0[0]) / c, (p1[1] - p0[1]) / c] : [1, 0];
+    const b = s === 'round' ? auto : clamp(num(ws[i] && ws[i].bend), 0, c / 2);
+    const a = arcOf(c, b);
+    return { i, p0, p1, c, s: a.R ? b : 0, R: a.R, al: a.al, len: a.len, d, n: [-d[1], d[0]] };
+  });
+  // the outline: each wall from its start, curves in steps of about 4°
+  const pts = [];
+  for (const w of walls) {
+    const k = w.R ? Math.max(2, Math.ceil(w.al * 2 / 0.07)) : 1;
+    for (let j = 0; j < k; j++) { const a = wallAt(w, w.len * j / k); pts.push(toPlan(w, a.u, a.v)); }
+  }
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  if (!pts.length) x0 = x1 = z0 = z1 = 0;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, mv = p => [p[0] - cx, p[1] - cz];
+  pts.forEach((p, i) => { pts[i] = mv(p); });
+  walls.forEach(w => { w.p0 = mv(w.p0); w.p1 = mv(w.p1); });
+  // floor area: the corners' polygon and the round pieces the curved walls add to it
+  let area = 0;
+  for (const w of walls) area += (w.p0[0] * w.p1[1] - w.p1[0] * w.p0[1]) / 2 + (w.R ? w.R * w.R * (2 * w.al - Math.sin(2 * w.al)) / 2 : 0);
+  return { shape: s, n, walls, pts, L: x1 - x0, W: z1 - z0, mid: [-cx, -cz], area, per: walls.reduce((a, w) => a + w.len, 0) };
+}
+
+// the angle (radians, 0 … π) the room turns at the corner where wall w ends and wall w2 starts
+export function cornerTurn(w, w2) {
+  const e = w.R ? [Math.cos(w.al), Math.sin(w.al)] : [1, 0], b = w2.R ? [Math.cos(w2.al), -Math.sin(w2.al)] : [1, 0];
+  const t1 = [w.d[0] * e[0] + w.n[0] * e[1], w.d[1] * e[0] + w.n[1] * e[1]];
+  const t2 = [w2.d[0] * b[0] + w2.n[0] * b[1], w2.d[1] * b[0] + w2.n[1] * b[1]];
+  return Math.abs(Math.atan2(t1[0] * t2[1] - t1[1] * t2[0], t1[0] * t2[0] + t1[1] * t2[1]));
+}
+export const FLAT = 0.17; // below about 10° two walls go on as one surface: no corner between them
+
+export const wallLen = (room, i) => { const w = planOf(room).walls[i]; return w ? w.len : 0; };
 
 export function coverH(room, wall) {
   const H = num(room.H), h = num(wall && wall.h);
@@ -175,14 +254,14 @@ function layZone(z, hc, H, opens, p, tag, S, out) {
 
 /* ---------- one room ---------- */
 export function layRoom(room, ri, cat, S) {
-  const H = num(room.H);
-  const walls = [0, 1, 2, 3].map(wi => {
+  const H = num(room.H), plan = planOf(room);
+  const walls = plan.walls.map((pw, wi) => {
     const wall = (room.walls && room.walls[wi]) || {};
-    const width = wallLen(room, wi);
+    const width = pw.len;
     const hc = coverH(room, wall);
     const opens = openingsOf(wall, width, H);
     const zones = zonesOf(wall, width).map(z => ({ ...z, prod: cat.get(z.mat) || null, area: 0 }));
-    const out = { wi, width, H, hc, opens, zones, cols: [], pieces: [], prof: [], area: 0 };
+    const out = { wi, width, H, hc, opens, zones, cols: [], pieces: [], prof: [], area: 0, bend: pw.s, R: pw.R };
     zones.forEach(z => {
       if (!z.prod || hc <= EPS) return;
       z.area = layZone(z, hc, H, opens, z.prod, `${ri + 1}.${wi + 1}-`, S, out);
@@ -198,18 +277,21 @@ export function layRoom(room, ri, cat, S) {
     }
     return out;
   });
-  // corners: the end of wall i meets the start of wall i+1
-  for (let i = 0; i < 4; i++) {
-    const A = walls[i], B = walls[(i + 1) % 4];
+  // corners: the end of wall i meets the start of wall i+1. Where two curved walls go on as one
+  // (a round room), it is a plain joint between two panels, not a corner
+  const n = walls.length;
+  for (let i = 0; i < n; i++) {
+    const A = walls[i], B = walls[(i + 1) % n];
     const za = A.zones[A.zones.length - 1], zb = B.zones[0];
     const ha = za && za.prod && za.x1 >= A.width - EPS ? A.hc : 0;
     const hb = zb && zb.prod && zb.x0 <= EPS ? B.hc : 0;
-    const c = Math.min(ha, hb);
-    if (c > EPS) A.prof.push({ t: 'inner', x0: A.width, y0: 0, x1: A.width, y1: c, corner: true });
+    const c = Math.min(ha, hb), flat = cornerTurn(plan.walls[i], plan.walls[(i + 1) % n]) < FLAT;
+    if (c > EPS) A.prof.push(flat ? { t: za.prod.type === 'panel' && zb.prod.type === 'panel' ? 'joint' : 'edge', x0: A.width, y0: 0, x1: A.width, y1: c }
+      : { t: 'inner', x0: A.width, y0: 0, x1: A.width, y1: c, corner: true });
     if (ha > c + EPS) A.prof.push({ t: 'edge', x0: A.width, y0: c, x1: A.width, y1: ha });
     if (hb > c + EPS) B.prof.push({ t: 'edge', x0: 0, y0: c, x1: 0, y1: hb });
   }
-  return { ri, L: num(room.L), W: num(room.W), H, walls, area: walls.reduce((s, w) => s + w.area, 0) };
+  return { ri, L: plan.L, W: plan.W, H, walls, plan, area: walls.reduce((s, w) => s + w.area, 0) };
 }
 
 /* ---------- whole project → layout, cutting plan, estimate lines ---------- */

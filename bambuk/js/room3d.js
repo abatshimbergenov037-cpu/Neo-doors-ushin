@@ -1,11 +1,12 @@
 /* Bambuk panel — bólmeniń 3D kórinisi (three.js): diywallar, paneller, profiller, esik/ayna, pol, mebel.
-   Bólmeniń ortası — (0, 0, 0). 1-diywal artta (z = -W/2), 2-diywal oń tárepte (x = +L/2),
-   3-diywal aldında (z = +W/2), 4-diywal shep tárepte (x = -L/2). Kamera sırtta bolsa, aldındaǵı diywal jasırınadı.
+   Bólmeniń ortası — (0, 0, 0), diywallar calc.js planOf boyınsha: 1-diywal artta, qalǵanları saat tili boyınsha.
+   Hár diywal tegis salınadı (x — diywal boyı, z — bólmege qaray), iyilgen diywal sońınan dóńgelek boyınsha búgiledi.
+   Kamera sırtta bolsa, aldındaǵı diywal jasırınadı.
    Shınlıq ushın: aynadan túsken kún nurı hám onıń sayası, potoloktaǵı spot shıraqlar, bólmeniń ózinen
    alınǵan shaǵılısıw (cube camera → PMREM, eki ret — jaqtılıq diywallardan qaytadı), kompyuterde GTAO. */
 import * as THREE from '../vendor/three.min.js';
 import { productCanvas, texSize, fluteCanvas, fluteAO, floorCanvas, FLOORS, texCanvas, skyCanvas } from './tex.js';
-import { subtract, EPS } from './calc.js';
+import { subtract, EPS, planOf, wallAt, toPlan } from './calc.js';
 
 export const PROFILE = {
   gold: { c: '#c9a45a', m: 1, r: 0.28 },
@@ -15,6 +16,17 @@ export const PROFILE = {
 };
 
 const PT = 0.008, ST = 0.018; // panel / slat thickness in the scene
+
+// the bump relief (floor planks and tiles) without NaN: where the surface's slope can not be told from the pixels
+// round it, the plain normal stays. A many-sided floor gives such pixels in the reflection snapshot, and one bad
+// pixel there turns every reflection in the room black
+{
+  const C = THREE.ShaderChunk, k = 'bumpmap_pars_fragment', a = C[k];
+  const b = a.replace('vec3 vSigmaX = normalize( dFdx( surf_pos.xyz ) );\n\t\tvec3 vSigmaY = normalize( dFdy( surf_pos.xyz ) );',
+    'vec3 dpx = dFdx( surf_pos.xyz ), dpy = dFdy( surf_pos.xyz );\n\t\tif ( dot( dpx, dpx ) < 1e-24 || dot( dpy, dpy ) < 1e-24 ) return surf_norm;\n\t\tvec3 vSigmaX = normalize( dpx );\n\t\tvec3 vSigmaY = normalize( dpy );')
+    .replace('vec3 vGrad = sign( fDet )', 'if ( abs( fDet ) < 1e-6 ) return surf_norm;\n\t\tvec3 vGrad = sign( fDet )');
+  if (b !== a && b.includes('return surf_norm;\n\t\tvec3 vGrad')) C[k] = b;
+}
 
 // light strengths: downlight (candela), sun, light from above, window daylight (per m²), sky fill, bounced light
 export const LIGHT = { spot: 10, sun: 4.5, top: 0.4, fill: 5, hemi: 0.2, env: 0.9, exp: 1.05 };
@@ -34,10 +46,21 @@ function rects(x0, x1, y0, y1, holes) {
   return out;
 }
 
-// quads into one BufferGeometry
+// quads into one BufferGeometry. step > 0: a quad longer than that along x is cut into strips,
+// so it can bend with a curved wall
 class Quads {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.ix = []; }
+  constructor(step = 0) { this.step = step; this.p = []; this.n = []; this.uv = []; this.ix = []; }
   quad(v, n, uv) {
+    const du = Math.abs(v[1][0] - v[0][0]), dv = Math.abs(v[3][0] - v[0][0]), k = this.step ? Math.min(64, Math.ceil(Math.max(du, dv) / this.step)) : 1;
+    if (k < 2) return this.raw(v, n, uv);
+    const L = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+    for (let i = 0; i < k; i++) {
+      const f0 = i / k, f1 = (i + 1) / k;
+      if (du >= dv) this.raw([L(v[0], v[1], f0), L(v[0], v[1], f1), L(v[3], v[2], f1), L(v[3], v[2], f0)], n, [L(uv[0], uv[1], f0), L(uv[0], uv[1], f1), L(uv[3], uv[2], f1), L(uv[3], uv[2], f0)]);
+      else this.raw([L(v[0], v[3], f0), L(v[1], v[2], f0), L(v[1], v[2], f1), L(v[0], v[3], f1)], n, [L(uv[0], uv[3], f0), L(uv[1], uv[2], f0), L(uv[1], uv[2], f1), L(uv[0], uv[3], f1)]);
+    }
+  }
+  raw(v, n, uv) {
     const b = this.p.length / 3;
     v.forEach(p => this.p.push(...p));
     for (let i = 0; i < 4; i++) this.n.push(...n);
@@ -56,6 +79,71 @@ class Quads {
     return g;
   }
 }
+
+// a flat wall's geometry (x along the wall, z into the room) bent round curved wall w
+function bendGeo(geo, w) {
+  const p = geo.attributes.position, nm = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const a = wallAt(w, p.getX(i)), z = p.getZ(i);
+    p.setXYZ(i, a.u - z * a.tv, p.getY(i), a.v + z * a.tu);
+    if (nm) { const nx = nm.getX(i), nz = nm.getZ(i); nm.setXYZ(i, nx * a.tu - nz * a.tv, nm.getY(i), nx * a.tv + nz * a.tu); }
+  }
+  p.needsUpdate = true;
+  if (nm) nm.needsUpdate = true;
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+}
+// a point x metres along wall w, y up, z off it into the room — in the wall's own space
+function wallPt(w, x, y, z) {
+  const a = wallAt(w, x);
+  return new THREE.Vector3(a.u - z * a.tv, y, a.v + z * a.tu);
+}
+// the floor (or ceiling) cut to the room's outline; uv 0…1 over the box round it, as a plane would have
+function outlineGeo(P, floor) {
+  const g = new THREE.ShapeGeometry(new THREE.Shape(P.pts.map(([x, z]) => new THREE.Vector2(x, floor ? -z : z))));
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + P.L / 2) / P.L, (p.getY(i) + P.W / 2) / P.W);
+  return g;
+}
+// where the ray from (0, 0) along (dx, dz) leaves the outline: its distance
+function rayOut(P, dx, dz) {
+  let best = Infinity;
+  for (let i = 0; i < P.pts.length; i++) {
+    const a = P.pts[i], b = P.pts[(i + 1) % P.pts.length], ex = b[0] - a[0], ez = b[1] - a[1], den = dx * ez - dz * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = (a[0] * ez - a[1] * ex) / den, u = (a[0] * dz - a[1] * dx) / den;
+    if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+  }
+  return best;
+}
+// the biggest rectangle round the room's middle that fits inside the outline: room for the furniture
+function innerRect(P) {
+  if (P.shape === 'rect' && !P.walls.some(w => w.R)) return { w: P.L, d: P.W, x: 0, z: 0 };
+  const pts = P.pts, mx = P.mid[0];
+  const span = x => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[0] - x) * (b[0] - x) > 0 || a[0] === b[0]) continue;
+      const z = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+      lo = Math.min(lo, z); hi = Math.max(hi, z);
+    }
+    return [lo, hi];
+  };
+  const top = P.L / 2 - Math.abs(mx) - 0.01;
+  let best = { w: 0.5, d: 0.5, x: mx, z: P.mid[1], a: 0 };
+  for (let k = 1; k <= 40; k++) {
+    const hx = top * k / 40;
+    let lo = -Infinity, hi = Infinity;
+    for (let j = 0; j <= 8; j++) { const [a, b] = span(mx - hx + hx * j / 4); lo = Math.max(lo, a); hi = Math.min(hi, b); }
+    const a = 2 * hx * (hi - lo);
+    if (hi > lo && a > best.a) best = { w: 2 * hx, d: hi - lo, x: mx, z: (lo + hi) / 2, a };
+  }
+  return best;
+}
+const segDist = (px, pz, a, b) => {
+  const ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez, k = l ? Math.max(0, Math.min(1, ((px - a[0]) * ex + (pz - a[1]) * ez) / l)) : 0;
+  return Math.hypot(px - a[0] - ex * k, pz - a[1] - ez * k);
+};
 
 // the same random numbers every time, so the plants do not change shape on each redraw
 function rnd(seed) {
@@ -201,7 +289,7 @@ export class Room3D {
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.cam);
       const hit = ray.intersectObjects(this.pick, false)[0]; // hidden walls are on layer 1, the ray does not see them
-      if (hit && this.hooks.onPick) this.hooks.onPick(hit.object.userData.wi, hit.object.userData.zi, hit.object.parent.worldToLocal(hit.point.clone()).x);
+      if (hit && this.hooks.onPick) { const wg = hit.object.parent; this.hooks.onPick(hit.object.userData.wi, hit.object.userData.zi, wg.userData.along(wg.worldToLocal(hit.point.clone()))); }
     });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -231,23 +319,36 @@ export class Room3D {
     if (k === this.cutKey) return;
     this.cutKey = k;
     const set = (o, on) => o.traverse(x => x.layers.set(on ? 0 : 1));
+    const n = this.walls.length;
     this.walls.forEach((w, i) => set(w, !vis || vis[i]));
-    if (this.ceil) set(this.ceil, !vis || vis[4]);
+    if (this.ceil) set(this.ceil, !vis || vis[n]);
     // the view behind the windows is only for looking out from inside
-    this.skies.forEach(s => { s.visible = !vis || vis[4]; });
+    this.skies.forEach(s => { s.visible = !vis || vis[n]; });
+  }
+
+  // for each wall: is the camera on the room's side of it (then the wall stays); last — under the ceiling
+  visOf(c) {
+    const { H, plan: P } = this.dims;
+    return [...P.walls.map(w => {
+      if ((c.x - w.p0[0]) * w.n[0] + (c.z - w.p0[1]) * w.n[1] > 0) return true;
+      if (!w.R) return false;
+      // behind the line between the corners, but still inside the curve
+      const k = w.R - w.s, cx = w.p0[0] + w.d[0] * w.c / 2 + w.n[0] * k, cz = w.p0[1] + w.d[1] * w.c / 2 + w.n[1] * k;
+      return Math.hypot(c.x - cx, c.z - cz) < w.R;
+    }), c.y < H - 0.02];
   }
 
   render() {
     if (!this.dims || this.photoing) return;
-    const c = this.cam.position, { L, W, H } = this.dims;
+    const c = this.cam.position;
     if (c.y < 0.15) { c.y = 0.15; }
-    const vis = [c.z > -W / 2, c.x < L / 2, c.z < W / 2, c.x > -L / 2, c.y < H - 0.02];
+    const vis = this.visOf(c);
     this.cut(vis);
     if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
     if (this.hooks.onLabels) {
       const r = this.r.domElement, v = new THREE.Vector3();
       this.hooks.onLabels(this.walls.map((w, i) => {
-        v.set(w.userData.width / 2, 0.25, 0.35).applyMatrix4(w.matrixWorld).project(this.cam);
+        v.copy(w.userData.at(w.userData.width / 2, 0.25, 0.35)).applyMatrix4(w.matrixWorld).project(this.cam);
         return { i, vis: vis[i] && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05, x: (v.x + 1) / 2 * r.clientWidth, y: (1 - v.y) / 2 * r.clientHeight };
       }));
     }
@@ -348,13 +449,28 @@ export class Room3D {
     }
   }
 
+  // downlights of a room that is not a plain rectangle: a ring along the walls, one more in the middle of a big room
+  spotsIn(P) {
+    if (P.shape === 'rect') return this.spotsAt(P.walls[0].c, P.walls[1].c).map(([x, z]) => [x + P.mid[0], z + P.mid[1]]);
+    const [mx, mz] = P.mid, max = this.lite ? 6 : 10;
+    let rin = Infinity;
+    P.pts.forEach((a, i) => { rin = Math.min(rin, segDist(mx, mz, a, P.pts[(i + 1) % P.pts.length])); });
+    const rr = rin - 0.55, mid = rin > 2.4;
+    if (rr < 0.35) return [[mx, mz]];
+    const k = Math.max(3, Math.min(max - (mid ? 1 : 0), Math.round(2 * Math.PI * rr / 1.3)));
+    const pts = Array.from({ length: k }, (_, i) => { const a = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / k; return [mx + rr * Math.cos(a), mz + rr * Math.sin(a)]; });
+    if (mid) pts.push([mx, mz]);
+    return pts;
+  }
+
   /* rebuild the room: room — the stored room, lay — its layout from calc.js */
   update(room, lay, opt = {}) {
     if (this.stopPhoto) this.stopPhoto(false);
     const first = !this.dims;
-    const L = Math.max(0.5, lay.L || 0.5), W = Math.max(0.5, lay.W || 0.5), H = Math.max(1, lay.H || 1);
-    const same = this.dims && this.dims.L === L && this.dims.W === W && this.dims.H === H && this.dims.type === room.type;
-    this.dims = { L, W, H, type: room.type };
+    const P = planOf(room, 0.5), { L, W } = P, H = Math.max(1, lay.H || 1);
+    const key = [P.shape, P.n, L.toFixed(2), W.toFixed(2), H, room.type].join();
+    const same = this.dims && this.dims.key === key;
+    this.dims = { L, W, H, type: room.type, plan: P, key };
     if (this.group) {
       this.scene.remove(this.group);
       this.group.traverse(o => { if (o.geometry && o.geometry !== this.unit && !o.userData.keepGeo) o.geometry.dispose(); });
@@ -365,13 +481,13 @@ export class Room3D {
     this.M.paint.color.set(room.paint || '#efebe4');
 
     // floor
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), this.floorMat(room.floor || 'lam-oak'));
+    const fl = new THREE.Mesh(outlineGeo(P, true), this.floorMat(room.floor || 'lam-oak'));
     fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true;
     g.add(fl);
     // ceiling with its downlights
-    const spots = this.spotsAt(L, W);
+    const spots = this.spotsIn(P);
     const cg = this.ceil = new THREE.Group();
-    const ce = new THREE.Mesh(new THREE.PlaneGeometry(L, W), this.M.ceil);
+    const ce = new THREE.Mesh(outlineGeo(P, false), this.M.ceil);
     ce.rotation.x = Math.PI / 2; ce.position.y = H;
     ce.castShadow = true; // the sun comes in only through the windows
     cg.add(ce);
@@ -384,21 +500,27 @@ export class Room3D {
     }
     g.add(cg);
 
-    // walls
-    const place = [
-      [-L / 2, -W / 2, 0], [L / 2, -W / 2, -Math.PI / 2], [L / 2, W / 2, Math.PI], [-L / 2, W / 2, Math.PI / 2]
-    ];
+    // walls: each from its first corner, along the line to the next one
     this.walls = lay.walls.map((w, wi) => {
-      const wg = new THREE.Group();
-      wg.position.set(place[wi][0], 0, place[wi][1]);
-      wg.rotation.y = place[wi][2];
+      const pw = P.walls[wi], wg = new THREE.Group();
+      wg.position.set(pw.p0[0], 0, pw.p0[1]);
+      wg.rotation.y = Math.atan2(-pw.d[1], pw.d[0]);
       wg.userData.width = w.width;
-      this.buildWall(wg, w, wi, room, opt);
+      wg.userData.at = (x, y, z) => wallPt(pw, x, y, z);
+      // a tap on the wall → how far along it, for a curved wall too
+      wg.userData.along = p => {
+        if (!pw.R) return p.x;
+        const b = Math.atan2(p.x - pw.c / 2, pw.R - pw.s - p.z);
+        return (b + pw.al) * pw.R;
+      };
+      this.buildWall(wg, w, wi, room, opt, pw);
       g.add(wg);
       return wg;
     });
 
-    g.add(this.furniture(room.type, L, W, H));
+    const fr = innerRect(P), fu = this.furniture(room.type, fr.w, fr.d, H);
+    fu.position.set(fr.x, 0, fr.z);
+    g.add(fu);
     g.updateMatrixWorld(true);
     this.lights(L, W, H, spots);
 
@@ -427,15 +549,15 @@ export class Room3D {
     this.wfill.clear();
     const wins = this.wins.sort((a, b) => b.area - a.area).slice(0, 3);
     const up = new THREE.Vector3(0, 1, 0);
-    wins.forEach(({ wg, o, area }, i) => {
-      const c = wg.localToWorld(new THREE.Vector3((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, 0));
-      const n = new THREE.Vector3(0, 0, 1).transformDirection(wg.matrixWorld);
+    wins.forEach(({ wg, pt, nl, tl, area }, i) => {
+      const c = wg.localToWorld(pt.clone());
+      const n = nl.clone().transformDirection(wg.matrixWorld);
       const s = new THREE.SpotLight('#eaf1ff', LIGHT.fill * area, 0, 1.2, 1, 2);
       s.position.copy(c).addScaledVector(n, 0.05);
       s.target.position.copy(c).addScaledVector(n, 2.5).addScaledVector(up, -1.3);
       this.wfill.add(s, s.target);
       if (i) return;
-      const t = new THREE.Vector3(1, 0, 0).transformDirection(wg.matrixWorld), el = 0.6, az = 0.45;
+      const t = tl.clone().transformDirection(wg.matrixWorld), el = 0.6, az = 0.45;
       const dir = n.clone().multiplyScalar(Math.cos(el) * Math.cos(az)).addScaledVector(t, Math.cos(el) * Math.sin(az)).addScaledVector(up, -Math.sin(el)).normalize();
       this.sun.target.position.set(0, H * 0.3, 0);
       this.sun.position.copy(this.sun.target.position).addScaledVector(dir, -14);
@@ -454,10 +576,13 @@ export class Room3D {
     tc.updateProjectionMatrix();
   }
 
-  buildWall(wg, w, wi, room, opt) {
+  buildWall(wg, w, wi, room, opt, pw) {
     const { width, H, hc, opens, zones } = w;
+    // a curved wall is built flat in strips of a few centimetres, then bent round
+    this.B = pw && pw.R ? pw : null;
+    this.bstep = this.B ? Math.min(0.15, pw.R * 0.07) : 0;
     // painted wall with holes, and the reveals (jambs) of each opening
-    const q = new Quads();
+    const q = new Quads(this.bstep);
     for (const [a, b, s, e] of rects(0, width, 0, H, opens)) q.front(a, b, s, e, 0, (x, y) => [x, y]);
     const D = 0.14;
     for (const o of opens) {
@@ -476,7 +601,7 @@ export class Room3D {
     let tmax = 0;
     zones.forEach(z => {
       if (!z.prod || hc <= EPS) return;
-      const zq = new Quads(), t = z.prod.type === 'slat' ? ST : PT;
+      const zq = new Quads(this.bstep), t = z.prod.type === 'slat' ? ST : PT;
       tmax = Math.max(tmax, t);
       const holes = opens.map(o => ({ ...o, x0: Math.max(o.x0, z.x0), x1: Math.min(o.x1, z.x1) })).filter(o => o.x1 - o.x0 > EPS);
       for (const [a, b, s, e] of rects(z.x0, z.x1, 0, hc, holes)) zq.front(a, b, s, e, t, (x, y) => [x - z.x0, y]);
@@ -498,7 +623,7 @@ export class Room3D {
         let b;
         if (l.corner) b = new THREE.BoxGeometry(0.016, len, 0.016).translate(l.x0 - 0.007, (l.y0 + l.y1) / 2, zt + 0.004);
         else if (vert) b = new THREE.BoxGeometry(0.011, len, 0.01).translate(l.x0, (l.y0 + l.y1) / 2, zt + 0.004);
-        else b = new THREE.BoxGeometry(len, 0.011, 0.01).translate((l.x0 + l.x1) / 2, l.y0, zt + 0.004);
+        else b = new THREE.BoxGeometry(len, 0.011, 0.01, this.seg(len)).translate((l.x0 + l.x1) / 2, l.y0, zt + 0.004);
         return b;
       });
       const pm = new THREE.Mesh(THREE.mergeGeometries(geos), this.profMat(opt.prof || 'gold'));
@@ -533,6 +658,25 @@ export class Room3D {
         wg.add(b);
       }
     }
+    if (this.B) this.bend(wg);
+    this.B = null; this.bstep = 0;
+  }
+
+  // pieces a thing len metres long along the wall is cut into, so it bends with a curved wall
+  seg(len) { return this.B ? Math.min(64, Math.max(1, Math.ceil(len / this.bstep))) : 1; }
+
+  // everything on a curved wall, built flat, bent round it: boxes are first cut into pieces along the wall
+  bend(wg) {
+    for (const m of [...wg.children]) {
+      if (!m.isMesh) continue;
+      m.updateMatrix();
+      const geo = m.geometry === this.unit ? new THREE.BoxGeometry(1, 1, 1, this.seg(Math.abs(m.scale.x))) : m.geometry;
+      geo.applyMatrix4(m.matrix);
+      bendGeo(geo, this.B);
+      m.geometry = geo;
+      m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+      m.userData.keepGeo = false;
+    }
   }
 
   opening(wg, o, width, H) {
@@ -553,14 +697,16 @@ export class Room3D {
       box(0.05, 0.05, 0.012, o.x1 - 0.08, 1.0, -0.024, this.M.chrome);
       box(0.14, 0.018, 0.018, o.x1 - 0.13, 1.0, -0.005, this.M.chrome);
     } else {
-      this.wins.push({ wg, o, area: w * h });
+      // where the daylight comes from: the window's middle, the way it faces, the way the wall runs
+      const a = this.B ? wallAt(this.B, cx) : { u: cx, v: 0, tu: 1, tv: 0 };
+      this.wins.push({ wg, area: w * h, pt: new THREE.Vector3(a.u, (o.y0 + o.y1) / 2, a.v), nl: new THREE.Vector3(-a.tv, 0, a.tu), tl: new THREE.Vector3(a.tu, 0, a.tv) });
       const d = -0.07;
       // the view outside: far enough out that it moves a little as you walk past
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(w + 4, h + 2.6), this.M.sky);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(w + 4, h + 2.6, this.seg(w + 4)), this.M.sky);
       s.position.set(cx, o.y0 + h / 2, -2);
       wg.add(s);
       this.skies.push(s);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.M.glass);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h, this.seg(w)), this.M.glass);
       gl.position.set(cx, o.y0 + h / 2, d);
       wg.add(gl);
       const f = 0.055;
@@ -575,7 +721,7 @@ export class Room3D {
       const left = Math.max(0.03 + cwid / 2, o.x0 - cwid * 0.3), right = Math.min(width - 0.03 - cwid / 2, o.x1 + cwid * 0.3);
       if (top > 1 && right - left > cwid * 0.8) {
         for (const x of [left, right]) this.curtain(wg, x, cwid, top);
-        const rl = right - left + cwid + 0.16, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, rl, 12), this.M.black);
+        const rl = right - left + cwid + 0.16, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, rl, 12, this.seg(rl)), this.M.black);
         rod.rotation.z = Math.PI / 2; rod.position.set((left + right) / 2, top + 0.02, 0.17);
         wg.add(rod);
       }
@@ -740,21 +886,24 @@ export class Room3D {
   /* camera presets: 'in' — standing in the room, 'top' — from above, 'wall' — straight at wall wi */
   view(kind, wi, now) {
     if (this.stopPhoto) this.stopPhoto(false);
-    const { L, W, H } = this.dims;
+    const { L, W, H, plan: P } = this.dims;
     let pos, tgt;
     this.lastView = kind === 'wall' ? 'in' : kind;
     if (kind === 'top') {
       pos = new THREE.Vector3(L * 0.75, H + Math.max(L, W) * 0.95, W * 1.15);
       tgt = new THREE.Vector3(0, H * 0.25, 0);
     } else if (kind === 'wall') {
-      const n = [[0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]][wi], c = [[0, -W / 2], [L / 2, 0], [0, W / 2], [-L / 2, 0]][wi];
-      const width = wi % 2 ? W : L, vf = THREE.MathUtils.degToRad(this.cam.fov) / 2, hf = Math.atan(Math.tan(vf) * this.cam.aspect);
-      const d = Math.max(width / 2 / Math.tan(hf), H / 2 / Math.tan(vf)) * 1.1;
+      // straight at the wall's middle, far enough back to see all of it
+      const pw = P.walls[wi] || P.walls[0], a = wallAt(pw, pw.len / 2), c = toPlan(pw, a.u, a.v);
+      const n = [pw.d[0] * -a.tv + pw.n[0] * a.tu, pw.d[1] * -a.tv + pw.n[1] * a.tu];
+      const vf = THREE.MathUtils.degToRad(this.cam.fov) / 2, hf = Math.atan(Math.tan(vf) * this.cam.aspect);
+      const d = Math.max(pw.c / 2 / Math.tan(hf), H / 2 / Math.tan(vf)) * 1.1;
       tgt = new THREE.Vector3(c[0], H / 2, c[1]);
-      pos = new THREE.Vector3(c[0] + n[0] * d, H / 2, c[1] + n[2] * d);
+      pos = new THREE.Vector3(c[0] + n[0] * d, H / 2, c[1] + n[1] * d);
     } else {
       // from the front right corner, so the main wall and the left wall are both in view
-      pos = new THREE.Vector3(L / 2 - 0.3, Math.min(1.6, H * 0.57), W / 2 - 0.3);
+      const k = Math.hypot(L, W), r = Math.max(0.3, rayOut(P, L / k, W / k) - 0.45);
+      pos = new THREE.Vector3(L / k * r, Math.min(1.6, H * 0.57), W / k * r);
       tgt = new THREE.Vector3(-L * 0.1, H * 0.42, -W * 0.25);
     }
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -778,8 +927,7 @@ export class Room3D {
   async photo(onStep) {
     if (this.photoing || !this.group) return null;
     this.photoing = true;
-    const R = this.r, S = this.scene, { L, W, H } = this.dims, c = this.cam.position;
-    const vis = [c.z > -W / 2, c.x < L / 2, c.z < W / 2, c.x > -L / 2, c.y < H - 0.02];
+    const R = this.r, S = this.scene, vis = this.visOf(this.cam.position);
     // the tracer does not know layers: what the camera must not see leaves the scene for a while
     const off = [], hide = o => { if (o.visible) { o.visible = false; off.push(o); } };
     const keep = [S.environment, S.environmentIntensity, R.toneMappingExposure, this.M.light.emissiveIntensity];
@@ -798,7 +946,7 @@ export class Room3D {
       this.Denoise = DenoiseMaterial;
       if (!this.photoing) return null;
       this.walls.forEach((w, i) => { if (!vis[i]) hide(w); });
-      if (!vis[4]) hide(this.ceil);
+      if (!vis[this.walls.length]) hide(this.ceil);
       this.group.traverse(o => { if (o.userData.sel) hide(o); });
       // stand-ins for bounced light and daylight: the tracer bounces light for real, the window view lights the room
       hide(this.top); hide(this.hemi); hide(this.wfill);
