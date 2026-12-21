@@ -29,7 +29,7 @@
   if (twa) {
     document.documentElement.classList.add('in-tg');
     try { twa.ready(); twa.expand(); } catch (e) { /* old Telegram */ }
-    try { twa.setHeaderColor('#ffffff'); twa.setBackgroundColor('#ffffff'); } catch (e) { /* old Telegram */ }
+    try { twa.setHeaderColor('#232120'); twa.setBackgroundColor('#ffffff'); } catch (e) { /* old Telegram */ }
   }
   const tgUser = () => { const u = twa && twa.initDataUnsafe && twa.initDataUnsafe.user; return u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : ''; };
   const openTg = url => { // t.me links: Telegram opens them itself, the Mini App stays
