@@ -19,7 +19,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-const K = { s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send', stock: 'bambuk-stock', exp: 'bambuk-exp' };
+const K = { gpt: 'bambuk-gpt', s: 'bambuk-settings', prj: 'bambuk-project', list: 'bambuk-saved', lang: 'bambuk-lang', no: 'bambuk-no', send: 'bambuk-send', stock: 'bambuk-stock', exp: 'bambuk-exp' };
 
 const sv = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const IC = {
@@ -1174,7 +1174,7 @@ async function phOpen(file) {
   try {
     PH = PH || await import('./photo.js');
     const p = await shrinkPhoto(file, 1600), im = await loadImage(p.url);
-    Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], floors: [], sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
+    Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], floors: [], est: null, sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
     phd.tex.clear();
   } catch (e) { toast(t('badFile')); return; }
   byId('dlgPh').showModal();
@@ -1360,8 +1360,180 @@ function renderPhTools() {
   if (phd.walls.length) h += `<h3>${esc(t('ideas'))}</h3><div class="sw presets phps"><button type="button" class="add" data-act="phauto"><i>${IC.spark}</i><span>${esc(t('autoD'))}</span></button>`
     + rcs.map(rc => `<button type="button" data-act="phrc" data-v="${esc(rc.id)}"${phd.cur === rc.id ? ' class="on"' : ''}><img src="${esc(presetURL(rc))}" alt=""><span>${esc(rc.name || '')}</span></button>`).join('') + '</div>';
   h += `<div class="acts2"><button type="button" class="btn pri" data-act="phsave"${phd.walls.length ? '' : ' disabled'}>${IC.down}<span>${esc(t('phSave'))}</span></button><button type="button" class="btn" data-act="phba"${phd.walls.length ? '' : ' disabled'}>${IC.split}<span>${esc(t('phBA'))}</span></button></div>`;
+  // how many pieces: the walls on the photo become the room, the estimate counts them
+  h += `<div class="phest"><div class="phwall"><b>${esc(t('phToEstT'))}</b><label><span>${esc(t('H'))}</span><input id="phH" inputmode="decimal" value="${esc(fm(phd.Hm))}" autocomplete="off"><i>${esc(t('m'))}</i></label></div>`
+    + `<button type="button" class="btn" data-act="phest"${phd.walls.length ? '' : ' disabled'}>${IC.count}<span>${esc(t('phToEst'))}</span></button>`;
+  if (phd.est) {
+    const e = phd.est;
+    h += `<div class="phres"><div class="facts">${[[t('panels'), e.sheets], [t('slats'), e.slats], [t('prof'), e.profs]].filter(f => f[1]).map(f => `<span>${esc(f[0])}: <b>${esc(f[1])}</b></span>`).join('')}</div>`
+      + `<ul>${e.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p class="tot"><span>${esc(t('toPay'))}</span><b>${esc(fmt(e.total))} ${esc(t('cur'))}</b></p>`
+      + (e.part.length ? `<p class="fwarn">${esc(t('phEstPart', { w: e.part.join(', ') }))}</p>` : '')
+      + `<p class="hint">${esc(t('phEstNote', { h: fm(phd.Hm) }))}</p><button type="button" class="btn pri" data-act="phestopen">${esc(t('phEstOpen'))}</button></div>`;
+  }
+  h += '</div>' + gptBox();
   box.innerHTML = h;
 }
+/* the walls on the photo become the room: its plan from where the walls stand (the corners between them),
+   their widths, windows and doors, the panels on them; the estimate then counts the pieces */
+function phToRoom() {
+  const n = phd.walls.length;
+  if (!n) return false;
+  const Hm = phd.Hm, fr = phd.walls.map(w => PH.wallFrame(w.q, Hm, phd.W, phd.H));
+  const len = phd.walls.map(w => Math.max(0.3, phWidth(w)));
+  const ang = phd.walls.slice(1).map((w, i) => PH.innerAngle(fr[i], fr[i + 1]));
+  const ahead = Math.max(0, phd.walls.indexOf(phRefWall()));
+  let plan = null, src = null;
+  // the usual photo: the wall ahead with the walls left and right of it — a rectangle, the walls not seen as long as those seen
+  if (n <= 3 && ang.every(a => a === 90) && ahead <= 1 && ahead + (n - 1 - ahead) <= 2 && (n < 3 || ahead === 1)) {
+    const li = ahead > 0 ? ahead - 1 : -1, ri = ahead < n - 1 ? ahead + 1 : -1;
+    const sides = [li, ri].filter(i => i >= 0).map(i => len[i]), S = sides.length ? Math.max(...sides) : num(R().W) || 3.5, F = len[ahead];
+    const R0 = roomFromWalls([S, F, S, F], [90, 90, 90, 90], 1);
+    if (R0) { plan = R0; src = [li, ahead, ri, -1]; }
+  }
+  if (!plan) {
+    const R0 = n >= 2 ? roomFromWalls(len, ang.concat([90]), ahead) : roomFromWalls([len[0], num(R().W) || 3.5, len[0], num(R().W) || 3.5], [90, 90, 90, 90], 0);
+    if (!R0) return false;
+    plan = R0;
+    src = n >= 2 ? phd.walls.map((_, i) => i).concat(R0.added ? [-1] : []) : [0, -1, -1, -1];
+  }
+  const m = src.length, k = plan.first || 0, order = src.slice(k).concat(src.slice(0, k)), pts = plan.pts;
+  if (order.length !== pts.length) return false;
+  const mid = q => [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
+  const walls = order.map((si, j) => {
+    const a = pts[j], b = pts[(j + 1) % pts.length], wl = Math.hypot(b[0] - a[0], b[1] - a[1]), w = si >= 0 ? phd.walls[si] : null;
+    if (!w) return { zones: [{ mat: '' }], h: '', open: [] };
+    const tot = w.zones.reduce((s, z) => s + (num(z.f) || 0), 0) || 1;
+    const zones = w.zones.map((z, i) => i < w.zones.length - 1 ? { w: fm(r2(num(z.f) / tot * wl)), mat: z.mat || '' } : { mat: z.mat || '' });
+    // its windows and doors: the openings marked on it, in metres along it and up from the floor; a low
+    // piece standing on the floor (a radiator, a cupboard) is no opening: the panels are counted behind it
+    const inv = PH.invert3(PH.squareToQuad(w.q));
+    const open = inv ? phd.holes.filter(o => PH.inQuad(w.q, ...mid(o.q))).map(o => {
+      const uv = o.q.map(p => PH.apply3(inv, p[0], p[1])), us = uv.map(p => Math.min(1, Math.max(0, p[0]))), vs = uv.map(p => Math.min(1, Math.max(0, p[1])));
+      const x = Math.min(...us) * wl, ow = (Math.max(...us) - Math.min(...us)) * wl, top = Math.min(...vs) * Hm, bot = Math.max(...vs) * Hm;
+      const low = Hm - bot < 0.25;
+      if (low && Hm - top < 1.5) return null;
+      const out = { t: low ? 'door' : 'window', x: fm(r2(x)), w: fm(r2(ow)), h: fm(r2((low ? Hm : bot) - top)) };
+      if (!low) out.y = fm(r2(Hm - bot));
+      return out;
+    }).filter(o => o && num(o.w) >= 0.3 && num(o.w) < wl - 0.05 && num(o.h) >= 0.3) : [];
+    return { zones, h: '', open };
+  });
+  remember();
+  const r = R();
+  r.shape = 'free'; delete r.n; r.pts = pts; r.walls = walls; r.H = fm(r2(Hm));
+  const fl = phd.floors.find(f => FLOORS[f.mat]);
+  if (fl) r.floor = fl.mat;
+  if (PROFS[phd.prof]) prj.prof = phd.prof;
+  fe.ci = -1; fe.vb = null; sel = { wi: 0, zi: -1 };
+  changed('room');
+  // what the estimate says, and which walls the photo does not show whole
+  const c = calc, sum = f => c.lines.filter(f).reduce((a, l) => a + l.qty, 0);
+  phd.est = {
+    sheets: sum(l => l.kind === 'mat' && l.prod.type === 'panel'), slats: sum(l => l.kind === 'mat' && l.prod.type === 'slat'), profs: sum(l => l.kind === 'prof'),
+    lines: c.lines.filter(l => l.kind === 'mat').map(l => `${lineName(l)} — ${fm(l.qty)} ${unitOf(l)}`), total: c.total,
+    part: phd.walls.map((w, i) => !num(w.m) && PH.clipArea(w.q, phd.W, phd.H) < Math.abs(PH.quadArea(w.q)) * 0.93 ? t('wall', { n: i + 1 }) : '').filter(Boolean)
+  };
+  return true;
+}
+
+/* GPT: the whole interior — furniture, ceiling, curtains, light — drawn by OpenAI's picture model over the photo
+   with the panels on it. The shop's own OpenAI key, kept on this device only. */
+const gpt = { key: '', model: '', q: 'medium', hint: '', busy: false, t0: 0, tick: 0, run: null, err: '', url: '', edit: false };
+Object.assign(gpt, (({ key, model, q }) => ({ key: key || '', model: model || '', q: q || 'medium' }))(store.get(K.gpt, {}) || {}));
+const gptSave = () => store.set(K.gpt, { key: gpt.key, model: gpt.model, q: gpt.q });
+function gptBox() {
+  let h = `<div class="gptbox"><h3>${IC.spark}<span>${esc(t('gptTitle'))}</span></h3><p class="hint">${esc(t('gptAbout'))}</p>`;
+  if (!gpt.key || gpt.edit) {
+    h += `<div class="phrow"><input id="gptKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="${esc(t('gptKey'))}"><button type="button" class="btn" data-act="gptsave">${esc(t('gptSave'))}</button></div>`;
+    return h + '</div>';
+  }
+  if (gpt.busy) h += `<div class="aist"><i class="spin"></i><span id="gpttime">${esc(t('gptWork', { s: Math.round((Date.now() - gpt.t0) / 1000) }))}</span><button type="button" class="btn" data-act="gptstop">${esc(t('aiStop'))}</button></div>`;
+  else {
+    h += `<label class="aihint"><span>${esc(t('gptWish'))}</span><input id="gptHint" value="${esc(gpt.hint)}" placeholder="${esc(t('gptWishPh'))}" maxlength="300" autocomplete="off"></label>`
+      + `<div class="phrow"><select id="gptQ" aria-label="${esc(t('gptQ'))}">${['low', 'medium', 'high'].map(v => `<option value="${v}"${gpt.q === v ? ' selected' : ''}>${esc(t('gptQ_' + v))}</option>`).join('')}</select>`
+      + `<button type="button" class="btn aibtn" data-act="gptgo"${phd.walls.length ? '' : ' disabled'}>${IC.spark}<span>${esc(t('gptGo'))}</span></button>`
+      + `<button type="button" class="btn" data-act="gptkey">${esc(t('gptChange'))}</button></div>`;
+  }
+  if (gpt.err) h += `<p class="fwarn">${esc(gpt.err)}</p>`;
+  if (gpt.url && !gpt.busy) h += `<button type="button" class="aibig" data-act="gptview"><img src="${gpt.url}" alt="${esc(t('gptTitle'))}"></button>`;
+  return h + '</div>';
+}
+const GPT_ROOM = { zal: 'living room', yatoq: 'bedroom', as: 'kitchen with a dining table', ofis: 'home office', koridor: 'entrance hall', bos: 'living room' };
+function gptPrompt() {
+  const type = GPT_ROOM[R().type] || 'living room', wish = gpt.hint.trim();
+  return `This is a photo of a client's room${phd.floors.some(f => FLOORS[f.mat]) ? ' with the wall panels and the floor' : ' with the wall panels'} our shop will install already shown on it. Turn it into a photo of the same room fully finished and furnished by a professional interior designer, as a ${type}.
+Keep exactly: the camera position, lens and framing; the shape of the room, its walls, corners, columns and niches; the windows and door openings in the same places and sizes; the wall panels as shown — their colours, patterns, the joints and the thin metal profile lines between them${phd.floors.some(f => FLOORS[f.mat]) ? '; the floor as shown' : ''}.
+Finish everything else: a smooth white ceiling (stretch or plasterboard) with recessed spotlights and a soft hidden LED strip; cover bare beams, pipes and cables; neat skirting; curtains on the windows; a radiator under a window may stay; furniture, lighting and decor that suit a ${type} and go with the colours of the panels; a rug, a few plants. Remove all building mess.
+${wish ? `The client wants: «${wish}».\n` : ''}Make it look like a real high-end interior photograph: natural daylight from the windows, soft shadows, true perspective, sharp detail. No text, no watermark, no people.`;
+}
+// the newest picture model this key can use
+async function gptModel(signal) {
+  if (gpt.model) return gpt.model;
+  let ids = [];
+  try {
+    const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + gpt.key }, signal });
+    if (r.status === 401) throw { code: 'key' };
+    const j = await r.json();
+    ids = (j.data || []).map(m => String(m.id)).filter(id => /^gpt-image-\d/.test(id) && !/mini|nano/.test(id));
+  } catch (e) { if (e.code === 'key' || e.name === 'AbortError') throw e; }
+  const ver = id => (id.match(/^gpt-image-([\d.]+)/) || [, '0'])[1].split('.').map(Number);
+  ids.sort((a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < 3; i++) if ((y[i] || 0) !== (x[i] || 0)) return (y[i] || 0) - (x[i] || 0); return /\d{4}-\d\d-\d\d$/.test(a) - /\d{4}-\d\d-\d\d$/.test(b) || a.length - b.length; });
+  gpt.model = ids[0] || 'gpt-image-1';
+  gptSave();
+  return gpt.model;
+}
+async function gptGo() {
+  if (!gpt.key || gpt.busy || !phd.walls.length) return;
+  const ctl = new AbortController();
+  Object.assign(gpt, { busy: true, run: ctl, t0: Date.now(), err: '' });
+  clearInterval(gpt.tick);
+  gpt.tick = setInterval(() => { const el = byId('gpttime'); if (el) el.textContent = t('gptWork', { s: Math.round((Date.now() - gpt.t0) / 1000) }); }, 1000);
+  renderPhTools();
+  try {
+    const model = await gptModel(ctl.signal), cv = phFull();
+    const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('jpeg')), 'image/jpeg', 0.92));
+    const size = phd.W >= phd.H * 1.15 ? '1536x1024' : phd.H >= phd.W * 1.15 ? '1024x1536' : '1024x1024';
+    const body = { model, prompt: gptPrompt(), size, quality: gpt.q, n: '1', output_format: 'jpeg', ...(/^gpt-image-1(\.5)?$/.test(model) ? { input_fidelity: 'high' } : {}) };
+    const drop = new Set();
+    let field = 'image[]', url = '';
+    // a model that does not take one of the settings says so: sent again without it
+    for (let i = 0; i < 4 && !url; i++) {
+      const fd = new FormData();
+      fd.append(field, blob, 'room.jpg');
+      for (const [k, v] of Object.entries(body)) if (!drop.has(k)) fd.append(k, v);
+      let r;
+      try { r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + gpt.key }, body: fd, signal: ctl.signal }); }
+      catch (e) { if (e.name === 'AbortError') throw e; throw { code: 'net' }; }
+      const j = await r.json().catch(() => ({})), err = j.error || {}, msg = String(err.message || ''), p = String(err.param || '');
+      if (r.ok) {
+        const b64 = j.data && j.data[0] && j.data[0].b64_json;
+        if (!b64) throw { code: 'api', message: 'empty' };
+        url = `data:image/${drop.has('output_format') ? 'png' : 'jpeg'};base64,${b64}`;
+        break;
+      }
+      if (r.status === 400) {
+        const named = [p, ...Object.keys(body)].find(k => k && k !== 'model' && k !== 'prompt' && body[k] !== undefined && !drop.has(k) && (k === p || msg.includes(`'${k}'`) || msg.includes(`"${k}"`) || msg.includes(` ${k} `)));
+        if (named) { drop.add(named); continue; }
+        if (/image/i.test(p + msg) && /(missing|required)/i.test(msg) && field !== 'image') { field = 'image'; continue; }
+      }
+      if (/model/i.test(p) || (r.status === 404 && /model/i.test(msg))) { gpt.model = ''; gptSave(); }
+      throw { code: r.status === 401 ? 'key' : r.status === 429 || /quota|billing|credit/i.test(msg) ? 'pay' : r.status === 403 && /verif/i.test(msg) ? 'org' : 'api', message: msg };
+    }
+    gpt.url = url;
+    phShots.set(R().id, url);
+    showShot(url, 'gptTitle');
+    toast(t('gptDone'));
+  } catch (e) {
+    const c = e && e.code;
+    if (!(e && e.name === 'AbortError')) gpt.err = c === 'key' ? t('gptErrKey') : c === 'pay' ? t('gptErrPay') : c === 'org' ? t('gptErrOrg') : c === 'net' ? t('gptErrNet') : t('gptErr', { m: String((e && e.message) || '').slice(0, 200) });
+  } finally {
+    clearInterval(gpt.tick);
+    gpt.busy = false;
+    if (gpt.run === ctl) gpt.run = null;
+    renderPhTools();
+  }
+}
+
 // a new wall beside the chosen (or the last) one, sharing its edge; the first one in the middle
 function phAddWall() {
   const W = phd.W, H = phd.H, last = phd.sel && phd.sel[0] === 'w' ? phd.walls[phd.sel[1]] : phd.walls[phd.walls.length - 1];
@@ -2578,6 +2750,8 @@ document.addEventListener('input', e => {
   if (el.id === 'aihint') { ai.hint = el.value.slice(0, 300); return; }
   if (el.id === 'auhint') { au.hint = el.value.slice(0, 300); return; }
   if (el.id === 'phM') { const w = phItem(); if (w && phd.sel[0] === 'w') { w.m = el.value.trim(); phSoon(); } return; }
+  if (el.id === 'phH') { const v = num(el.value); if (v >= 1.8 && v <= 8) { phd.Hm = v; phd.tex.clear(); phSoon(); const m = byId('phM'), w = phItem(); if (m && w && phd.sel[0] === 'w') m.placeholder = '≈ ' + fm(phWidth(w)); } return; }
+  if (el.id === 'gptHint') { gpt.hint = el.value.slice(0, 300); return; }
   if (el.dataset.k) {
     remember();
     setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
@@ -2645,6 +2819,7 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'gptQ') { gpt.q = e.target.value; gptSave(); return; }
   const el = e.target;
   if (el.id === 'aifile' && el.files && el.files.length) { aiDraw([...el.files].slice(0, ai.max)); return; }
   if (el.dataset.fl != null || el.dataset.fa != null) { freeTyped(el.dataset.fl != null ? 'l' : 'a', +(el.dataset.fl ?? el.dataset.fa), num(el.value)); return; }
@@ -2805,6 +2980,13 @@ document.addEventListener('click', e => {
     case 'phaddw': phAddWall(); phSvg(); phDraw(); renderPhTools(); break;
     case 'phaddh': phAddHole(); phSvg(); phDraw(); renderPhTools(); break;
     case 'phaddf': phAddFloor(); phSvg(); phDraw(); renderPhTools(); break;
+    case 'phest': if (phToRoom()) renderPhTools(); else toast(t('phEstBad')); break;
+    case 'phestopen': byId('dlgPh').close(); setView('smeta', true); scrollTo(0, 0); break;
+    case 'gptsave': { const v = (byId('gptKey').value || '').trim(); if (v.length > 20) { gpt.key = v; gpt.model = ''; gpt.edit = false; gpt.err = ''; gptSave(); renderPhTools(); } else toast(t('gptErrKey')); break; }
+    case 'gptkey': gpt.edit = true; renderPhTools(); break;
+    case 'gptgo': gptGo(); break;
+    case 'gptstop': if (gpt.run) gpt.run.abort(); break;
+    case 'gptview': if (gpt.url) showShot(gpt.url, 'gptTitle'); break;
     case 'phfl': { const f = phItem(); if (f && phd.sel[0] === 'f') { f.mat = b.dataset.v; phDraw(); renderPhTools(); } break; }
     case 'phdel': { const s = phd.sel; if (s) { phList(s[0]).splice(s[1], 1); phd.sel = null; phSvg(); phDraw(); renderPhTools(); } break; }
     case 'phai': phFind(); break;

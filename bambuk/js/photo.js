@@ -179,22 +179,46 @@ function detailGrid(LF, box, at, R) {
   };
 }
 
-/* the floor under a wall: the wall (its quad q on the picture, Hm metres high) gives where the camera stands;
-   the floor is the plane at the wall's foot, square to it. Returns the matrix from the picture to the floor
-   in metres: a along the wall from its left corner, b away from the camera (b = 0 at the wall). */
-export function floorMap(q, Hm, W, H, f = 0.73 * Math.max(W, H)) {
+/* where a wall stands, seen from the camera (camera axes: x right, y down, z ahead): the wall (its quad q on the
+   picture, Hm metres high) gives r1 — along it from its left corner, r2 — down it, t — its top left corner, Wm — its
+   width in metres. f — the camera's focal length in pixels (a phone: about 0.73 of the long side). */
+export function wallFrame(q, Hm, W, H, f = 0.73 * Math.max(W, H)) {
   const m = squareToQuad(q), u0 = W / 2, v0 = H / 2;
   const back = (x, y, z) => [(x - u0 * z) / f, (y - v0 * z) / f, z];
   const h1 = back(m[0], m[3], m[6]), h2 = back(m[1], m[4], m[7]), h3 = back(m[2], m[5], m[8]);
-  const len = v => Math.hypot(...v), n2 = len(h2);
-  if (!n2 || !len(h1)) return null;
-  const s = n2 / Hm, t = h3.map(v => v / s), r1 = h1.map(v => v / len(h1));
+  const len = v => Math.hypot(...v), n1 = len(h1), n2 = len(h2);
+  if (!n1 || !n2) return null;
+  const s = n2 / Hm, t = h3.map(v => v / s), r1 = h1.map(v => v / n1);
   let r2 = h2.map(v => v / n2);
   const d = r1[0] * r2[0] + r1[1] * r2[1] + r1[2] * r2[2];
   r2 = r2.map((v, i) => v - d * r1[i]);
   const l2 = len(r2);
   if (!l2 || t[2] <= 0) return null;
-  r2 = r2.map(v => v / l2);
+  return { r1, r2: r2.map(v => v / l2), t, Wm: n1 / s, f, u0, v0 };
+}
+/* the corner between two walls next to each other on the photo, left to right, in degrees inside the room:
+   90 — an ordinary corner, 135 — a slanted one, 270 — a corner jutting into the room, 180 — no corner.
+   Near a multiple of 45° it is taken as that. */
+export function innerAngle(a, b) {
+  if (!a || !b) return 90;
+  // the up-down line both walls share; the floor's two directions square to it
+  let v = a.r2.map((x, i) => x + b.r2[i]);
+  const lv = Math.hypot(...v); v = v.map(x => x / lv);
+  const ex = [1, 0, 0].map((x, i) => x - v[0] * v[i]), le = Math.hypot(...ex), hx = ex.map(x => x / le);
+  const hz = [hx[1] * v[2] - hx[2] * v[1], hx[2] * v[0] - hx[0] * v[2], hx[0] * v[1] - hx[1] * v[0]];
+  const ang = r => Math.atan2(r[0] * hz[0] + r[1] * hz[1] + r[2] * hz[2], r[0] * hx[0] + r[1] * hx[1] + r[2] * hx[2]);
+  let turn = (ang(b.r1) - ang(a.r1)) * 180 / Math.PI;
+  while (turn > 180) turn -= 360; while (turn <= -180) turn += 360;
+  const a0 = 180 + turn, k = Math.round(a0 / 45) * 45;
+  return Math.abs(a0 - k) <= 14 ? (k <= 0 ? 360 + k : k) : Math.round(a0);
+}
+
+/* the floor under a wall: the plane at the wall's foot, square to it. Returns the matrix from the picture to the
+   floor in metres: a along the wall from its left corner, b away from the camera (b = 0 at the wall). */
+export function floorMap(q, Hm, W, H, f = 0.73 * Math.max(W, H)) {
+  const F = wallFrame(q, Hm, W, H, f);
+  if (!F) return null;
+  const { r1, r2, t, u0, v0 } = F;
   const r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
   const o = t.map((v, i) => v + Hm * r2[i]);
   // picture = K · [r1 r3 o] · (a, b, 1)
