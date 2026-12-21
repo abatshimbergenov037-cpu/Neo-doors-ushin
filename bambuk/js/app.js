@@ -36,6 +36,7 @@ const IC = {
   down: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   share: sv('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
   rect: sv('<rect x="3" y="6" width="18" height="12" rx="1"/>'),
+  floor: sv('<path d="M7 9h10l4 10H3z"/><path d="M10.5 9 9 19M13.5 9l1.5 10M5 14h14"/>'),
   poly: sv('<path d="M7.5 4h9l4.5 8-4.5 8h-9L3 12z"/>'),
   round: sv('<circle cx="12" cy="12" r="8.5"/>'),
   free: sv('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3M4 20h6"/>'),
@@ -1164,7 +1165,7 @@ Answer only JSON: {"designs":[{"name":"","idea":"","accent":1,"c":"id","s":"id",
 /* ---------------- panels on the client's own photo ----------------
    Each wall of the photo is a quad (its corners on the picture); the panels follow it in perspective, the photo's
    light stays on them. Windows and doors marked on it stay as they are. */
-const phd = { url: '', file: null, W: 0, H: 0, img: null, walls: [], holes: [], sel: null, orig: false, src: null, L: null, k: 1, raf: 0, prof: 'gold', Hm: 2.8, ai: '', aiErr: '', run: null, t0: 0, tick: 0, tex: new Map(), cur: '' };
+const phd = { url: '', file: null, W: 0, H: 0, img: null, walls: [], holes: [], floors: [], Lf: null, sel: null, orig: false, src: null, L: null, k: 1, raf: 0, prof: 'gold', Hm: 2.8, ai: '', aiErr: '', run: null, t0: 0, tick: 0, tex: new Map(), cur: '' };
 let PH = null;
 const PH_M = 0.1; // the margin round the photo where corners can go, part of its size
 const phShots = new Map(); // room id → the photo with panels, for the estimate
@@ -1173,7 +1174,7 @@ async function phOpen(file) {
   try {
     PH = PH || await import('./photo.js');
     const p = await shrinkPhoto(file, 1600), im = await loadImage(p.url);
-    Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
+    Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], floors: [], sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
     phd.tex.clear();
   } catch (e) { toast(t('badFile')); return; }
   byId('dlgPh').showModal();
@@ -1203,6 +1204,7 @@ function phFit() {
   g.drawImage(phd.img, 0, 0, cv.width, cv.height);
   phd.src = g.getImageData(0, 0, cv.width, cv.height);
   phd.L = PH.lightMap(phd.src, Math.max(4, Math.round(cv.width / 160)));
+  phd.Lf = PH.lightMap(phd.src, Math.max(2, Math.round(cv.width / 320)), 1, 1);
   phd.tex.clear();
   phDraw(); phSvg();
 }
@@ -1249,8 +1251,57 @@ function phDraw() {
   if (!phd.src || !cv) return;
   const g = cv.getContext('2d'), k = phd.k, sc = q => q.map(([x, y]) => [x * k, y * k]);
   if (phd.orig) { g.putImageData(phd.src, 0, 0); return; }
-  const walls = phd.walls.map(w => ({ q: sc(w.q), tex: phTex(w, k) })).filter(w => w.tex);
-  g.putImageData(walls.length ? PH.renderPhoto(phd.src, walls, phd.holes.map(h => sc(h.q)), phd.L) : phd.src, 0, 0);
+  const sf = phSurfaces(k);
+  g.putImageData(sf.list.length ? PH.renderPhoto(phd.src, sf.list, sf.holes, phd.L, { block: sf.block, fine: phd.Lf }) : phd.src, 0, 0);
+}
+// what goes on the photo at scale k: the floor first, the walls over it
+function phSurfaces(k) {
+  const sc = q => q.map(([x, y]) => [x * k, y * k]), list = [];
+  if (phd.floors.some(f => FLOORS[f.mat])) {
+    const rw = phRefWall();
+    let fm = rw && PH.floorMap(sc(rw.q), phd.Hm, phd.W * k, phd.H * k);
+    for (const f of phd.floors) {
+      if (!FLOORS[f.mat]) continue;
+      let m = fm;
+      // the wall drawn badly (the floor comes out behind it or above the horizon): the floor's own corners then
+      const ok = m && [[0.5, 0.97], [0.15, 0.9], [0.85, 0.9]].every(([u, v]) => {
+        const [x, y] = PH.apply3(PH.squareToQuad(sc(f.q)), u, v), d = m[6] * x + m[7] * y + m[8];
+        return d > 0 && (m[3] * x + m[4] * y + m[5]) / d < 0.8;
+      });
+      if (!ok) m = null;
+      if (!m) {
+        // no wall to go by: the floor's own corners, a room 4 m wide; b ≤ 0 in front of its far edge
+        const A = PH.quadAspect(f.q, phd.W, phd.H) || 1, i = PH.invert3(PH.squareToQuad(sc(f.q))), D = Math.min(10, 4 / A);
+        m = i && [i[0] * 4, i[1] * 4, i[2] * 4, (i[3] - i[6]) * D, (i[4] - i[7]) * D, (i[5] - i[8]) * D, i[6], i[7], i[8]];
+      }
+      if (m) list.push({ q: sc(f.q), tex: phFloorTex(f.mat), fm: m, size: FLOORS[f.mat].size, wrap: true });
+    }
+  }
+  for (const w of phd.walls) { const tex = phTex(w, k); if (tex) list.push({ q: sc(w.q), tex }); }
+  return { list, block: phd.walls.map(w => sc(w.q)), holes: phd.holes.map(h => sc(h.q)) };
+}
+function phFloorTex(id) {
+  const key = 'fl:' + id;
+  if (!phd.tex.has(key)) { const cv = floorCanvas(id); phd.tex.set(key, PH.mips(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height))); }
+  return phd.tex.get(key);
+}
+// the wall the floor is laid from: the one straight ahead, else the biggest facing the camera
+function phRefWall() {
+  let best = null, bs = -Infinity;
+  for (const w of phd.walls) { const a = (w.ahead ? 1e12 : 0) + PH.clipArea(w.q, phd.W, phd.H) * PH.facing(w.q) ** 2; if (a > bs) { bs = a; best = w; } }
+  return best;
+}
+// the floor: from the foot of the walls down to the bottom of the photo
+function phAddFloor() {
+  if (!phd.floors.length) {
+    const W = phd.W, H = phd.H, w = phRefWall();
+    let yl = H * 0.72, yr = H * 0.72;
+    if (w) { const [, , br, bl] = w.q, k = (br[1] - bl[1]) / ((br[0] - bl[0]) || 1); yl = bl[1] - k * bl[0]; yr = yl + k * W; }
+    const cl = y => Math.min(H * 0.97, Math.max(H * 0.35, y - H * 0.03));
+    const rc = [...au.list, ...presetRecipes()].find(x => x.id === phd.cur);
+    phd.floors.push({ q: [[0, cl(yl)], [W, cl(yr)], [W, H], [0, H]], mat: rc && FLOORS[rc.floor] ? rc.floor : 'lam-oak' });
+  }
+  phd.sel = ['f', 0];
 }
 const phSoon = () => { if (!phd.raf) phd.raf = requestAnimationFrame(() => { phd.raf = 0; phDraw(); }); };
 // the outlines over the photo: walls with their numbers, windows and doors dashed, the chosen one's corners
@@ -1263,20 +1314,26 @@ function phSvg() {
   const pts = q => q.map(p => p.map(v => v.toFixed(1)).join(',')).join(' '), mid = q => [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
   // the margin, shaded: corners may go there
   let h = `<path class="phm" fill-rule="evenodd" d="M${-mx} ${-my}H${phd.W + mx}V${phd.H + my}H${-mx}Z M0 0V${phd.H}H${phd.W}V0Z"/>`;
+  phd.floors.forEach((f, i) => {
+    const [cx, cy] = inV([(f.q[2][0] + f.q[3][0]) / 2 * 0.5 + (f.q[0][0] + f.q[1][0]) / 2 * 0.5, Math.min(phd.H - R0 * 2, (f.q[2][1] + f.q[3][1]) / 2 * 0.4 + (f.q[0][1] + f.q[1][1]) / 2 * 0.6)]);
+    h += `<polygon class="phf${on('f', i) ? ' on' : ''}" data-pm="f:${i}" points="${pts(f.q)}"/>`
+      + `<g class="phn fl${on('f', i) ? ' on' : ''}" data-pm="f:${i}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(R0 * 1.35).toFixed(1)}"/><text x="${cx.toFixed(1)}" y="${(cy + R0 * 0.5).toFixed(1)}" font-size="${(R0 * 1.4).toFixed(1)}">${esc(t('phFloor').slice(0, 1))}</text></g>`;
+  });
   phd.walls.forEach((w, i) => {
     const [cx, cy] = inV(mid(w.q));
     h += `<polygon class="phw${on('w', i) ? ' on' : ''}" data-pm="w:${i}" points="${pts(w.q)}"/>`
       + `<g class="phn${on('w', i) ? ' on' : ''}" data-pm="w:${i}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(R0 * 1.35).toFixed(1)}"/><text x="${cx.toFixed(1)}" y="${(cy + R0 * 0.5).toFixed(1)}" font-size="${(R0 * 1.4).toFixed(1)}">${i + 1}</text></g>`;
   });
   phd.holes.forEach((o, i) => { h += `<polygon class="phh${on('h', i) ? ' on' : ''}" data-pm="h:${i}" points="${pts(o.q)}"/>`; });
-  const it = phd.sel && (phd.sel[0] === 'w' ? phd.walls : phd.holes)[phd.sel[1]];
+  const it = phItem();
   if (it) it.q.forEach((p, c) => {
     const [x, y] = inV(p);
     h += `<g class="phc" data-pc="${phd.sel[0]}:${phd.sel[1]}:${c}"><circle class="fh" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(R0 * 2.6).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R0.toFixed(1)}"/></g>`;
   });
   s.innerHTML = h;
 }
-const phItem = () => phd.sel && (phd.sel[0] === 'w' ? phd.walls : phd.holes)[phd.sel[1]];
+const phList = tp => tp === 'w' ? phd.walls : tp === 'f' ? phd.floors : phd.holes;
+const phItem = () => phd.sel && phList(phd.sel[0])[phd.sel[1]];
 function renderPhTools() {
   const box = byId('phTools');
   if (!box) return;
@@ -1284,18 +1341,21 @@ function renderPhTools() {
   let h = `<div class="phrow">
     <button type="button" class="btn" data-act="phaddw">${IC.plus}<span>${esc(t('phWall'))}</span></button>
     <button type="button" class="btn" data-act="phaddh">${IC.win}<span>${esc(t('phHole'))}</span></button>
+    <button type="button" class="btn" data-act="phaddf">${IC.floor}<span>${esc(t('phFloor'))}</span></button>
     ${it ? `<button type="button" class="btn" data-act="phdel">${IC.trash}<span>${esc(t('remove'))}</span></button>` : ''}
     <button type="button" class="btn" id="phOrig">${IC.eye}<span>${esc(t('phBefore'))}</span></button>
     ${ai.fn && !busy ? `<button type="button" class="btn aibtn" data-act="phai">${IC.spark}<span>${esc(t('phFind'))}</span></button>` : ''}
   </div>`;
   if (busy) h += `<div class="aist"><i class="spin"></i><span id="phtime">${esc(t('phWork', { s: Math.round((Date.now() - phd.t0) / 1000) }))}</span><button type="button" class="btn" data-act="phstop">${esc(t('aiStop'))}</button></div>`;
-  h += `<p class="hint">${esc(t(!phd.walls.length ? 'phHint0' : it && phd.sel[0] === 'h' ? 'phHintH' : 'phHintW'))}</p>`;
+  h += `<p class="hint">${esc(t(!phd.walls.length ? 'phHint0' : it && phd.sel[0] === 'h' ? 'phHintH' : it && phd.sel[0] === 'f' ? 'phHintF' : 'phHintW'))}</p>`;
   if (phd.aiErr) h += `<p class="fwarn">${esc(phd.aiErr)}</p>`;
   if (w) {
     h += `<div class="phwall"><b>${esc(t('wall', { n: phd.sel[1] + 1 }))}</b><label><span>${esc(t('W'))}</span><input id="phM" inputmode="decimal" value="${esc(w.m || '')}" placeholder="≈ ${fm(phWidth(w))}" autocomplete="off"><i>${esc(t('m'))}</i></label></div>`
       + `<div class="sw mini phmat"><button type="button" data-act="phmat" data-id=""${!w.zones.some(z => prodById(z.mat)) ? ' class="on"' : ''}><i class="ns"></i><span>${esc(t('noPanel'))}</span></button>`
       + S.catalog.map(p => `<button type="button" data-act="phmat" data-id="${esc(p.id)}"${w.zones.length === 1 && w.zones[0].mat === p.id ? ' class="on"' : ''} title="${esc(pname(p))}"><img src="${swatchURL(p)}" alt="" loading="lazy"><span>${esc(pname(p))}</span></button>`).join('') + '</div>';
   }
+  if (it && phd.sel[0] === 'f') h += `<div class="phwall"><b>${esc(t('phFloor'))}</b></div><div class="sw mini phmat"><button type="button" data-act="phfl" data-v=""${!FLOORS[it.mat] ? ' class="on"' : ''}><i class="ns"></i><span>${esc(t('phFloorKeep'))}</span></button>`
+    + Object.entries(FLOORS).map(([k, f]) => `<button type="button" data-act="phfl" data-v="${k}"${it.mat === k ? ' class="on"' : ''}><img src="${floorSwatch(k)}" alt=""><span>${esc(tx(f.n))}</span></button>`).join('') + '</div>';
   const rcs = [...au.list, ...presetRecipes()];
   if (phd.walls.length) h += `<h3>${esc(t('ideas'))}</h3><div class="sw presets phps"><button type="button" class="add" data-act="phauto"><i>${IC.spark}</i><span>${esc(t('autoD'))}</span></button>`
     + rcs.map(rc => `<button type="button" data-act="phrc" data-v="${esc(rc.id)}"${phd.cur === rc.id ? ' class="on"' : ''}><img src="${esc(presetURL(rc))}" alt=""><span>${esc(rc.name || '')}</span></button>`).join('') + '</div>';
@@ -1343,17 +1403,19 @@ function phRecipe(rc) {
     const wm = phWidth(w), c = wm >= 3.6 ? 2.44 : wm >= 2.4 ? 1.22 : 0, side = (wm - c) / 2;
     w.zones = c && side > 0.15 ? [{ f: side / wm, mat: have(rc.s) }, { f: c / wm, mat: have(rc.c) }, { f: side / wm, mat: have(rc.s) }] : [{ f: 1, mat: have(rc.c) }];
   });
+  if (FLOORS[rc.floor]) phd.floors.forEach(f => { f.mat = rc.floor; });
   if (PROFS[rc.prof]) phd.prof = rc.prof;
   phd.cur = rc.id;
 }
 const AI_PH = L => `You help a shop that fits wall panels show a client their own room with panels on the walls. Attached is a photo of the room.
-Find every wall that can be seen in the photo, from left to right. Every flat piece of wall is a wall of its own (a short wall set at a slant across a corner, often with an air conditioner on it, is one too).
+Find every wall that can be seen in the photo, from left to right. Every flat piece of wall is a wall of its own (a short wall set at a slant across a corner, often with an air conditioner on it, is one too). The room may be under repair: bare concrete, brick and plasterboard are walls too. Columns and niches: the front face of a column, each of its side faces, the back of a niche and each of its sides are walls of their own, even when narrow. A beam or a lowered ceiling box running along the top is not a wall: the walls end under it.
 Mark the wall straight ahead of the camera with "ahead": true.
 For each wall give the four corners of the whole wall surface as points on the photo: "tl" where its left edge meets the ceiling, "tr" where its right edge meets the ceiling, "br" where its right edge meets the floor, "bl" where its left edge meets the floor. The left and right edges are the vertical corners where this wall meets the next wall, or the edge of the photo if the wall goes on out of the picture. The top edge is where the wall meets the ceiling (just under a ceiling cornice), the bottom edge where it meets the floor (just above the skirting). Furniture, ladders, bags and people in front of a wall do not change its corners: follow the lines of the ceiling and the floor behind them.
 A point is [x, y]: x from the left edge of the photo, y from the top edge, both as a fraction of the photo's width and height, from 0 to 1. A corner outside the photo: continue the wall's edges as straight lines and give where they would meet, even if that is well below 0 or above 1 (a wall running out of the side of the photo often has its far corners far outside it).
-Also give every window and door in those walls with its four corners the same way (the whole opening with its frame).
+Also give every window, door and doorway (an opening without a door too) in those walls with its four corners the same way (the whole opening with its frame).
+"floor": the floor that can be seen — "tl" and "tr" where the floor meets the walls at the left and the right edge of the photo (the highest points of the floor there), "br" and "bl" the bottom corners of the photo, [1, 1] and [0, 1]. Leave "floor" out if no floor is seen.
 "what": 2-4 words in ${L}.
-Answer only JSON: {"walls":[{"what":"","ahead":false,"tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}],"openings":[{"what":"window","tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}]}
+Answer only JSON: {"walls":[{"what":"","ahead":false,"tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}],"openings":[{"what":"window","tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}],"floor":{"tl":[0,0],"tr":[0,0],"br":[1,1],"bl":[0,1]}}
 If the photo shows no room, answer {"error":"…"} in ${L}.`;
 async function phFind() {
   if (!ai.fn || phd.ai === 'busy' || !phd.file) return;
@@ -1373,10 +1435,12 @@ async function phFind() {
       if (q[0][1] + q[1][1] > q[2][1] + q[3][1]) q = [q[3], q[2], q[1], q[0]];
       return PH.clipArea(q, phd.W, phd.H) > phd.W * phd.H * 0.004 ? q : null;
     };
-    const walls = (d && Array.isArray(d.walls) ? d.walls : []).map(o => ({ q: quad(o), ahead: !!(o && o.ahead) })).filter(o => o.q).slice(0, 10);
+    const walls = (d && Array.isArray(d.walls) ? d.walls : []).map(o => ({ q: quad(o), ahead: !!(o && o.ahead) })).filter(o => o.q).slice(0, 16);
     if (!walls.length) throw { code: 'no_walls', message: d && d.error };
     phd.walls = walls.map(o => ({ q: o.q, ahead: o.ahead, zones: [{ f: 1, mat: '' }], m: '' }));
     phd.holes = (Array.isArray(d.openings) ? d.openings : []).map(quad).filter(Boolean).slice(0, 12).map(q => ({ q }));
+    const fq = d.floor && quad(d.floor);
+    phd.floors = fq ? [{ q: fq, mat: 'lam-oak' }] : [];
     phd.sel = null;
     // a design straight away: the client sees the room with panels at once
     phRecipe(au.list[0] || presetRecipes()[0]);
@@ -1397,8 +1461,8 @@ function phFull() {
   const cv = document.createElement('canvas'); cv.width = phd.W; cv.height = phd.H;
   const g = cv.getContext('2d');
   g.drawImage(phd.img, 0, 0);
-  const src = g.getImageData(0, 0, phd.W, phd.H), walls = phd.walls.map(w => ({ q: w.q, tex: phTex(w, 1) })).filter(w => w.tex);
-  g.putImageData(PH.renderPhoto(src, walls, phd.holes.map(h => h.q), PH.lightMap(src, Math.max(4, Math.round(phd.W / 160)))), 0, 0);
+  const src = g.getImageData(0, 0, phd.W, phd.H), sf = phSurfaces(1);
+  g.putImageData(PH.renderPhoto(src, sf.list, sf.holes, PH.lightMap(src, Math.max(4, Math.round(phd.W / 160))), { block: sf.block, fine: PH.lightMap(src, Math.max(2, Math.round(phd.W / 320)), 1, 1) }), 0, 0);
   return cv;
 }
 // before and after, one under the other (a tall photo: side by side)
@@ -1430,7 +1494,7 @@ function phBefore(after) {
     const c = e.target.closest('[data-pc]'), m = e.target.closest('[data-pm]'), p = pt(e);
     if (c) { const [tp, i, k] = c.dataset.pc.split(':'); drag = { kind: 'c', tp, i: +i, c: +k, p0: p, id: e.pointerId }; }
     else if (m) {
-      const [tp, i] = m.dataset.pm.split(':'), on = phd.sel && phd.sel[0] === tp && phd.sel[1] === +i, it = (tp === 'w' ? phd.walls : phd.holes)[+i];
+      const [tp, i] = m.dataset.pm.split(':'), on = phd.sel && phd.sel[0] === tp && phd.sel[1] === +i, it = phList(tp)[+i];
       drag = { kind: on ? 'm' : 'tap', tp, i: +i, p0: p, q0: it ? clone(it.q) : null, id: e.pointerId };
     } else drag = { kind: 'bg', p0: p, id: e.pointerId };
     if (drag.kind === 'c' || drag.kind === 'm') { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
@@ -1440,13 +1504,13 @@ function phBefore(after) {
     const p = pt(e), k = phd.W / (svg.getBoundingClientRect().width || phd.W);
     if (!drag.moved && Math.hypot(p[0] - drag.p0[0], p[1] - drag.p0[1]) < 4 * k) return;
     drag.moved = true;
-    const it = (drag.tp === 'w' ? phd.walls : phd.holes)[drag.i];
+    const it = phList(drag.tp)[drag.i];
     if (!it || (drag.kind !== 'c' && drag.kind !== 'm')) return;
     const cl = ([x, y]) => [Math.min(phd.W * (1 + PH_M), Math.max(-phd.W * PH_M, x)), Math.min(phd.H * (1 + PH_M), Math.max(-phd.H * PH_M, y))];
     if (drag.kind === 'c') {
       // a corner near another wall's corner joins it
       let best = 16 * k, at = cl(p);
-      for (const o of [...phd.walls, ...phd.holes]) if (o !== it) for (const q of o.q) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; at = q.slice(); } }
+      for (const o of [...phd.walls, ...phd.holes, ...phd.floors]) if (o !== it) for (const q of o.q) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; at = q.slice(); } }
       it.q[drag.c] = at;
     } else it.q = drag.q0.map(([x, y]) => cl([x + p[0] - drag.p0[0], y + p[1] - drag.p0[1]]));
     phSvg(); phSoon();
@@ -2740,7 +2804,9 @@ document.addEventListener('click', e => {
     case 'phfromai': if (ai.files[0]) phOpen(ai.files[0]); break;
     case 'phaddw': phAddWall(); phSvg(); phDraw(); renderPhTools(); break;
     case 'phaddh': phAddHole(); phSvg(); phDraw(); renderPhTools(); break;
-    case 'phdel': { const s = phd.sel; if (s) { (s[0] === 'w' ? phd.walls : phd.holes).splice(s[1], 1); phd.sel = null; phSvg(); phDraw(); renderPhTools(); } break; }
+    case 'phaddf': phAddFloor(); phSvg(); phDraw(); renderPhTools(); break;
+    case 'phfl': { const f = phItem(); if (f && phd.sel[0] === 'f') { f.mat = b.dataset.v; phDraw(); renderPhTools(); } break; }
+    case 'phdel': { const s = phd.sel; if (s) { phList(s[0]).splice(s[1], 1); phd.sel = null; phSvg(); phDraw(); renderPhTools(); } break; }
     case 'phai': phFind(); break;
     case 'phstop': if (phd.run) phd.run.abort(); break;
     case 'phmat': { const w = phItem(); if (w && phd.sel[0] === 'w') { w.zones = [{ f: 1, mat: b.dataset.id }]; phd.cur = ''; phDraw(); renderPhTools(); } break; }
