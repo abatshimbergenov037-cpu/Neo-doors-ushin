@@ -279,6 +279,22 @@ a.btn{color:var(--ink)}
 .phwall label{display:flex;align-items:center;gap:6px}
 .phwall input{width:84px}
 .phwall i{font-style:normal;color:var(--mute)}
+.phest,.gptbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.phest>.btn{width:100%}
+.phest .phwall{flex-wrap:wrap;gap:6px 12px}
+.phest .phwall label{margin-left:auto}
+.phest .phwall label span{white-space:nowrap}
+.phest .phwall input{width:68px}
+.phres{margin-top:10px;padding:12px;border-radius:12px;background:var(--bg2)}
+.phres .facts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;margin-bottom:6px}
+.phres ul{margin:6px 0;padding-left:18px;font-size:14px}
+.phres .tot{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0;font-size:15px}
+.phres .tot b{font-size:20px}
+.phres .btn{width:100%}
+.gptbox h3{display:flex;align-items:center;gap:6px}
+.gptbox h3 svg{width:18px;height:18px;color:var(--acc)}
+.gptbox .phrow input{flex:1;min-width:0}
+.gptbox select{flex:0 1 auto}
 #phOrig{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 /* furniture: the add menu (top right) and the bar of the chosen piece (bottom) */
 .fadd{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 13px;border:0;border-radius:12px;background:rgba(255,255,255,.94);color:#1b2a21;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15)}

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls, roomFromWalls } from '../bambuk/js/calc.js';
 import { fits, furnAuto, FURN } from '../bambuk/js/room3d.js';
-import { squareToQuad, invert3, apply3, quadAspect, inQuad, quadArea, clipArea, facing, floorMap, fitLight } from '../bambuk/js/photo.js';
+import { squareToQuad, invert3, apply3, quadAspect, inQuad, quadArea, clipArea, facing, floorMap, fitLight, wallFrame, innerAngle } from '../bambuk/js/photo.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -280,6 +280,20 @@ t('photo: the floor laid from a wall, the light without the stains', () => {
   }
   const fit = fitLight(L, { x0: 0, y0: 0, x1: 100, y1: 80 }, () => true);
   for (const [x, y] of [[40, 40], [10, 10], [90, 70], [71, 30]]) assert.ok(Math.abs(fit.at(x, y) / light(x, y) - 1) < 0.03, `${x},${y}`);
+});
+
+t('photo: the room drawn from the walls on the photo — widths and corners', () => {
+  const W = 1280, H = 960, f = 0.73 * W, proj = ([X, Y, Z]) => [f * X / Z + W / 2, f * Y / Z + H / 2];
+  // the plan (x right, z ahead): left wall, a slanted corner, the far wall, a column jutting out of it, the far wall again
+  const P = [[-2, 0.6], [-2, 4], [-1.5, 4.5], [0.4, 4.5], [0.4, 4.1], [1.0, 4.1], [1.0, 4.5], [2.2, 4.5]];
+  const quads = P.slice(1).map((b, i) => { const a = P[i]; return [proj([a[0], -1.4, a[1]]), proj([b[0], -1.4, b[1]]), proj([b[0], 1.4, b[1]]), proj([a[0], 1.4, a[1]])]; });
+  const fr = quads.map(q => wallFrame(q, 2.8, W, H));
+  fr.forEach((F, i) => assert.ok(Math.abs(F.Wm - Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) < 1e-6, 'width ' + i));
+  assert.deepEqual(fr.slice(1).map((F, i) => innerAngle(fr[i], F)), [135, 135, 90, 270, 270, 90]);
+  // the phone held a little up: still the same corners
+  const tilt = ([X, Y, Z]) => { const a = 0.15, y = Y * Math.cos(a) - Z * Math.sin(a), z = Y * Math.sin(a) + Z * Math.cos(a); return proj([X, y, z]); };
+  const q2 = P.slice(1, 4).map((b, i) => { const a = P[i]; return [tilt([a[0], -1.4, a[1]]), tilt([b[0], -1.4, b[1]]), tilt([b[0], 1.4, b[1]]), tilt([a[0], 1.4, a[1]])]; }).map(q => wallFrame(q, 2.8, W, H));
+  assert.deepEqual([innerAngle(q2[0], q2[1]), innerAngle(q2[1], q2[2])], [135, 135]);
 });
 
 t('pack and bars', () => {
