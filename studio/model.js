@@ -366,7 +366,64 @@
     return p;
   }
 
+  /* ---------------- mebel (qosıw hám ózgertiw ushın) ----------------
+     sizes — negizgi ólshem variantları (metr), models — kórinis variantları, y — diywalǵa ilinetuǵınlardıń biyikligi */
+  const FURN = [
+    { k: 'sofa', name: 'Divan', sizes: [1.8, 2.3, 2.8] },
+    { k: 'armchair', name: 'Kreslo' },
+    { k: 'coffee', name: 'Jurnal stolı' },
+    { k: 'rug', name: 'Gilem', sizes: [1.8, 2.4, 3.0], models: [['p', 'Naǵıslı'], ['s', 'Túkli']] },
+    { k: 'tvstand', name: 'TV tumba', sizes: [1.4, 1.8, 2.2] },
+    { k: 'tv', name: 'Televizor', sizes: [1.2, 1.45, 1.8], y: 1.3, wall: true },
+    { k: 'plant', name: 'Gúl', sizes: [0.9, 1.2, 1.6] },
+    { k: 'lamp', name: 'Torsher' },
+    { k: 'pendant', name: 'Asma shıraq' },
+    { k: 'bed', name: 'Krovat', sizes: [0.9, 1.4, 1.8] },
+    { k: 'nightstand', name: 'Tumbochka' },
+    { k: 'wardrobe', name: 'Shkaf', sizes: [1.2, 1.8, 2.4] },
+    { k: 'table', name: 'Awqat stolı', sizes: [1.2, 1.4, 1.8] },
+    { k: 'chair', name: 'Stul' },
+    { k: 'roundTable', name: 'Dóńgelek stol' },
+    { k: 'desk', name: 'Jazıw stolı', sizes: [1.2, 1.5, 1.8] },
+    { k: 'officeChair', name: 'Ofis kreslosı' },
+    { k: 'shelf', name: 'Kitap tekshesi', sizes: [1.2, 1.6, 2.0] },
+    { k: 'bench', name: 'Banketka' },
+    { k: 'pouf', name: 'Pufik' },
+    { k: 'mirror', name: 'Ayna', y: 1.5, wall: true },
+    { k: 'counter', name: 'As úy shkafı', sizes: [1.2, 2.4, 3.0] },
+    { k: 'reception', name: 'Resepshn', sizes: [1.8, 2.4, 3.0] },
+    { k: 'vanity', name: 'Rakovina' },
+    { k: 'bath', name: 'Vanna' }
+  ];
+  const furn = (k) => FURN.find((f) => f.k === k);
+  // tayar dizaynlar (súwretleri: img/d-<id>.jpg — tools/studio-renders.js jasaydı)
+  const DESIGNS = [
+    { id: 'tv-kalakatta', name: 'TV zona — Kalakatta hám jańǵaq', type: 'kvartira', zone: 'living', style: 'modern', vi: 2 },
+    { id: 'jatin-aq-emen', name: 'Jatın bólme — aq emen', type: 'kvartira', zone: 'bedroom', style: 'minimal', vi: 1 },
+    { id: 'neoklassika', name: 'Neoklassika mehmanxana', type: 'uy', zone: 'living', style: 'neoclassic', vi: 2 },
+    { id: 'loft-kabinet', name: 'Loft kabinet — beton hám venge', type: 'kvartira', zone: 'cabinet', style: 'loft', vi: 1 },
+    { id: 'resepshn-markina', name: 'Resepshn — Qara Markina', type: 'obyekt', zone: 'reception', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'marble-marquina', 'wood-walnut': 'wood-teak' } },
+    { id: 'asuy-karrara', name: 'As úy — Karrara mramor', type: 'kvartira', zone: 'kitchen', style: 'neoclassic', vi: 1 },
+    { id: 'kafe-loft', name: 'Kafe — loft stilinde', type: 'obyekt', zone: 'cafe', style: 'loft', vi: 2 },
+    { id: 'salon-oniks', name: 'Gózzallıq salonı — oniks hám altın', type: 'obyekt', zone: 'salon', style: 'neoclassic', vi: 1, swap: { 'marble-carrara': 'onyx-beige', 'solid-milk': 'metal-gold' } },
+    { id: 'balalar-zaytun', name: 'Balalar bólmesi — záytún reń', type: 'kvartira', zone: 'kids', style: 'minimal', vi: 1, swap: { 'wood-white-oak': 'solid-olive' } },
+    { id: 'jatin-jasil', name: 'Jatın bólme — jasıl mramor', type: 'kvartira', zone: 'bedroom', style: 'modern', vi: 2, swap: { 'marble-calacatta': 'marble-verde', 'reyka-walnut': 'reyka-oak' } },
+    { id: 'ofis-kulren', name: 'Ofis — kúlreń emen', type: 'obyekt', zone: 'boss', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'wood-grey-oak', 'wood-walnut': 'stone-slate' } },
+    { id: 'koridor-kok', name: 'Koridor — tereń kók hám altın', type: 'kvartira', zone: 'hall', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'solid-navy', 'wood-walnut': 'metal-gold' } }
+  ];
+
+  // tayar dizayndan joybar
+  function fromDesign(d) {
+    const p = newProject(d.type, d.zone, d.style);
+    p.vi = d.vi;
+    if (d.swap) p.rooms.forEach((r) => r.variants.forEach((v) => Object.values(v.walls).forEach((w) => w.segs.forEach((s) => { if (s.p && d.swap[s.p]) s.p = d.swap[s.p]; }))));
+    p.name = d.name;
+    return p;
+  }
+
   window.NeoModel = {
+    DESIGNS, fromDesign,
+    FURN, furn,
     CFG, GROUPS, PANELS, panel, addCustom, WALLS, WALL_NAME, OPP, STYLES, STIK, stikColor, VARIANTS, TYPES, ZONES, zone,
     wallLen, wallsOf, newRoom, makeVariants, openings, segRanges, columns, pack, calc, calcRoom, summary, newProject, winAuto, clamp, r2
   };
