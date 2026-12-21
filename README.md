@@ -79,14 +79,16 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 5. **Smeta**: hár panel boyınsha dana (+10% zapas), m², stik hám jelim sanı; diywallar boyınsha; panel baǵanaları hám raskroy sxeması (qaysı bólek qaysı listten kesiledi, qaldıq); úsh variant salıstırıw.
 6. **PDF smeta** (muqaba, úsh variant súwreti, smeta, raskroy) hám **Klientke jiberiw**: silteme, Telegram / WhatsApp, QR kod. Klient siltemeni ashsa, 3D bólmeni aylandırıp kóredi, variant saylaydı, PDF júkleydi hám dizaynerge jazadı.
 
-Kórinisler: Ulıwma (aldınan, úsh diywal), Ishinen (W A S D yamasa poldı basıp júriw, kishi karta), Joqarıdan (plan), 360° HD, kúndiz / keshki jarıq (LED), stik. **Mebel**: mebeldi basıp tańlań — súyrep ornın ózgertiw, 90° / 15° buriw, ólshem hám model (mısalı gilem: naǵıslı / túkli), nusqa, óshiriw; «Mebel» túymesi — 25 túrli mebel qosıw. **✨ Render** — házirgi kameradan HD súwret (júklep alıw yamasa PDF-tiń birinshi betine qoyıw). Mebel ornı joybarda hám klient siltemesinde saqlanadı.
+Kórinisler: Ulıwma (aldınan, úsh diywal), Ishinen (W A S D yamasa poldı basıp júriw, kishi karta), Joqarıdan (plan), 360° HD, kúndiz / keshki jarıq (LED), stik. **Mebel**: mebeldi basıp tańlań — súyrep ornın ózgertiw, 90° / 15° buriw, model (mısalı divan: zamanagóy / Chesterfield / modullı), stil (tuwrı / múyeshli, modern / neoklassik / aǵash…), ólshem, reń (gezleme, aǵash / lak, metall — palitradan yamasa qálegen reń), material (gezleme / barxat / teri / buklé), nusqa, óshiriw; telefonda bul kartochka 3D-diń astında shıǵadı. «Mebel» túymesi — 40 túrli mebel (divanlar, kreslolar, awqat stolı stullar menen, krovat, shkaf, asma shıraq, billur qandil, tapchan, banket stolı, barber hám stomatologiya kreslosı, júgiriw jolaǵı, doska…) hám zonalardıń qosımsha zatları. Fitnes zal hám oqıw orayı zonaları óz mebeli menen ashıladı. **✨ Render** — házirgi kameradan HD súwret (júklep alıw yamasa PDF-tiń birinshi betine qoyıw). Mebel ornı joybarda hám klient siltemesinde saqlanadı.
 
 Kiriw beti: telefon hám at (usı brauzerde saqlanadı, server hám parol joq) yamasa «Dizimnen ótpey sınap kóriw». Joybarlar brauzerde saqlanadı («Joybarlarım»). «Tayar dizaynlar» — 12 tayar joybar hám óz dizaynlarıńız (súwret yamasa Pinterest siltemesi), zonalar boyınsha; redaktorda smeta astında usı zonanıń úlgileri shıǵadı. Profil — jaqtı (krem) yamasa qaraltım (espresso) tema.
 
-**Házirgi dekorlar — úlgi.** Olardıń súwretleri `tools/studio-textures.py` menen jasalǵan. Óz panellerińizdi qosıw ushın:
+**Katalog toparları**: Reyka panellar (dóńes, tolqın, oyıqlı profiller), Aǵash, Mramor, Metalik, Mishkavina, Tekstil, Bir reńli, Shagren, Perlamutr hám Alyuminiy profil (stik); hár topardıń dárejesi — Standart, Premium yamasa VIP.
+
+**Házirgi dekorlar — úlgi** (56 dana). Olardıń súwretleri `tools/studio-textures.py` menen jasalǵan. Óz panellerińizdi qosıw ushın:
 
 - súwretin `studio/tex/` papkasına salıń: bir listtiń tik súwreti (JPEG, mısalı 512 × 1176 px — 1220 × 2800 mm listke sáykes);
-- `studio/catalog.js` faylında kerekli toparǵa bir qatar qosıń: `id`, `name`, `code` (artikul), `tex`, `w` × `h` (metr), `t` (qalıńlıǵı, mm), `rough` (0 — jıltır, 1 — matovıy), `price` (1 dana baxası, so'm);
+- `studio/catalog.js` faylında kerekli toparǵa bir qatar qosıń: `id`, `name`, `code` (artikul), `tex`, `w` × `h` (metr), `t` (qalıńlıǵı, mm), `rough` (0 — jıltır, 1 — matovıy), `metal`, `bump` (relyef), `price` (1 dana baxası, so'm);
 - yamasa programmanıń ózinde: Katalog → «Meniń panellerim» → súwret júklew (tek usı brauzerde saqlanadı).
 
 Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw baxası — `studio/config.js` (`prices`). Zapas (10%), stik uzınlıǵı (2,8 m) hám jelim normı da sonda.
@@ -96,7 +98,7 @@ Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw
 - `studio/engine.js` — 3D bólme ([three.js](https://threejs.org/) r128, MIT, `studio/vendor/`)
 - `studio/pdf.js` — PDF smeta ([jsPDF](https://github.com/parallax/jsPDF) 2.5.1, MIT; DejaVu Sans shrifti, `studio/vendor/pdf-font.js`)
 - `studio/config.js`, `studio/catalog.js` — sazlawlar hám dekorlar
-- Kodtı ózgertip saytqa shıǵarǵanda `studio/index.html` ishindegi `?v=20261221` belgisin jańa sánege almastırıń: sonda brauzer eski fayllardı keshten almaydı (`engine.js`, `pdf.js` te sol belgi menen júklenedi)
+- Kodtı ózgertip saytqa shıǵarǵanda `studio/index.html` ishindegi `?v=…` belgisin jańa mániske (mısalı búgingi sánege) almastırıń: sonda brauzer eski fayllardı keshten almaydı (`engine.js`, `pdf.js` te sol belgi menen júklenedi)
 - `studio/vendor/tiny-inflate.js` — eski telefon brauzerlerinde klient siltemesin ashıw ([tiny-inflate](https://github.com/foliojs/tiny-inflate), MIT)
 - `studio/img/` — kartalardaǵı interyer súwretleri: óz 3D dvijogımız benen render. Jańa panel qosılsa yamasa tayar dizayn ózgerse: `python3 -m http.server 8123 &` hám `NODE_PATH=$(npm root -g) node tools/studio-renders.js` (Playwright kerek; `node tools/studio-renders.js p-` — tek panel kartaları)
 - `tools/studio-textures.py` — úlgi dekor súwretlerin jasaw (`python3 tools/studio-textures.py`, numpy hám Pillow kerek)

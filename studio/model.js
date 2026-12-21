@@ -11,7 +11,7 @@
   /* ---------------- katalog ---------------- */
   const GROUPS = (window.NEO_PANELS || []).map((g) => Object.assign({}, g, { items: g.items.slice() }));
   const PANELS = {};
-  GROUPS.forEach((g) => g.items.forEach((it) => { PANELS[it.id] = Object.assign({ group: g.id, groupName: g.name, kind: 'panel', w: 1.22, h: 2.8, t: 5, rough: 0.7, metal: 0 }, it); }));
+  GROUPS.forEach((g) => g.items.forEach((it) => { PANELS[it.id] = Object.assign({ group: g.id, groupName: g.name, tier: g.tier || '', kind: 'panel', w: 1.22, h: 2.8, t: 5, rough: 0.7, metal: 0 }, it); }));
   function addCustom(it) { // paydalanıwshı júklegen panel (súwretten)
     PANELS[it.id] = Object.assign({ group: 'custom', groupName: 'Meniń panellerim', kind: 'panel', w: 1.22, h: 2.8, t: 5, rough: 0.6, metal: 0, custom: true }, it);
     return PANELS[it.id];
@@ -85,8 +85,8 @@
       Z('clinic', 'Klinika', 6, 4, 3, 'reception'),
       Z('salon', 'Gózzallıq salonı', 7, 5, 3, 'salon'),
       Z('hotel', 'Mehmanxana nomeri', 5, 4, 3, 'bedroom'),
-      Z('school', 'Oqıw orayı', 7, 6, 3.2, 'conference'),
-      Z('fitness', 'Fitnes zal', 12, 8, 3.6, 'none'),
+      Z('school', 'Oqıw orayı', 7, 6, 3.2, 'class'),
+      Z('fitness', 'Fitnes zal', 12, 8, 3.6, 'gym'),
       Z('other', 'Basqa obyekt', 6, 5, 3, 'none')
     ]
   };
@@ -367,33 +367,74 @@
   }
 
   /* ---------------- mebel (qosıw hám ózgertiw ushın) ----------------
-     sizes — negizgi ólshem variantları (metr), models — kórinis variantları, y — diywalǵa ilinetuǵınlardıń biyikligi */
+     sizes — ólshem variantları (metr), sw — model (basqa túrge almastırıw), st — stil variantları,
+     c — reń toparları (fabric, wood, metal, rug), wall/y — diywalǵa ilinedi, ceil — shiftten asıladı,
+     lib: false — «Mebel qosıw» dizimine shıqpaydı (zona úlgilerinde hám modeller arasında isleydi) */
+  const FAB_COLORS = [['#E9E4DC', 'Krem'], ['#CFC6BA', 'Bej'], ['#8C8278', 'Taup'], ['#6F7277', 'Kúlreń'], ['#3F4146', 'Grafit'], ['#2F3F66', 'Qoyı kók'], ['#56744A', 'Jasıl'], ['#C4929E', 'Pudra'], ['#7A4B34', 'Terrakota']];
+  const WOOD_COLORS = [['#EFEAE2', 'Aq lak'], ['#D9C4A2', 'Ashıq emen'], ['#B08A62', 'Emen'], ['#6B4A32', 'Jańǵaq'], ['#3B2A1E', 'Qoyı jańǵaq'], ['#1E1F22', 'Qara']];
+  const METAL_COLORS = [['#1F2023', 'Qara'], ['#B8914B', 'Altın'], ['#C9CCCF', 'Xrom'], ['#7A5C3E', 'Bronza']];
+  const RUG_COLORS = [['#E7DDCE', 'Bej'], ['#D6D6D6', 'Kúlreń'], ['#D8B4BC', 'Pudra'], ['#CED1D8', 'Kókshil'], ['#F2EFEA', 'Aq']];
+  const PALETTES = { fabric: FAB_COLORS, wood: WOOD_COLORS, metal: METAL_COLORS, rug: RUG_COLORS };
+  const PAL_NAME = { fabric: 'Gezleme', wood: 'Aǵash / lak', metal: 'Metall', rug: 'Reńi' };
+  const FAB_TYPES = [['', 'Gezleme'], ['barxat', 'Barxat'], ['teri', 'Teri'], ['bukle', 'Buklé']];
+  const SOFA_SW = [['sofa', 'Zamanagóy'], ['chesterfield', 'Chesterfield'], ['modularSofa', 'Modullı']];
+  const ARM_SW = [['armchair', 'Ápiwayı'], ['wingChair', 'Qulaqlı'], ['tubChair', 'Dóńgelek']];
+  const CHAIR_SW = [['chair', 'Ápiwayı'], ['softChair', 'Jumsaq']];
+  const DIN_SW = [['dining', 'Tórtmúyesh'], ['roundDining', 'Dóńgelek']];
+  const RUG_SW = [['rug', 'Naǵıslı'], ['shag', 'Túkli']];
+  const BENCH_SW = [['bench', 'Jumsaq'], ['bolster', 'Valikli']];
+  const FW = ['fabric', 'wood'];
   const FURN = [
-    { k: 'sofa', name: 'Divan', sizes: [1.8, 2.3, 2.8] },
-    { k: 'armchair', name: 'Kreslo' },
-    { k: 'coffee', name: 'Jurnal stolı' },
-    { k: 'rug', name: 'Gilem', sizes: [1.8, 2.4, 3.0], models: [['p', 'Naǵıslı'], ['s', 'Túkli']] },
-    { k: 'tvstand', name: 'TV tumba', sizes: [1.4, 1.8, 2.2] },
-    { k: 'tv', name: 'Televizor', sizes: [1.2, 1.45, 1.8], y: 1.3, wall: true },
+    { k: 'sofa', name: 'Divan', sw: SOFA_SW, st: [['', 'Tuwrı'], ['corner', 'Múyeshli']], sizes: [1.8, 2.2, 2.6, 3.0], c: FW },
+    { k: 'armchair', name: 'Kreslo', sw: ARM_SW, c: FW },
+    { k: 'coffee', name: 'Jurnal stolı', st: [['', 'Tórtmúyesh'], ['round', 'Dóńgelek']], sizes: [0.9, 1.1, 1.3], c: ['metal', 'wood'] },
+    { k: 'rug', name: 'Gilem', sw: RUG_SW, sizes: [1.8, 2.4, 3.0] },
+    { k: 'shag', name: 'Túkli gilem', sw: RUG_SW, sizes: [1.8, 2.4, 3.0], c: ['rug'] },
+    { k: 'tvstand', name: 'TV tumba', sizes: [1.4, 1.8, 2.2, 2.6], c: ['wood'] },
+    { k: 'tv', name: 'Televizor', sizes: [1.25, 1.45, 1.65], y: 1.3, wall: true },
     { k: 'plant', name: 'Gúl', sizes: [0.9, 1.2, 1.6] },
-    { k: 'lamp', name: 'Torsher' },
-    { k: 'pendant', name: 'Asma shıraq' },
-    { k: 'bed', name: 'Krovat', sizes: [0.9, 1.4, 1.8] },
-    { k: 'nightstand', name: 'Tumbochka' },
-    { k: 'wardrobe', name: 'Shkaf', sizes: [1.2, 1.8, 2.4] },
-    { k: 'table', name: 'Awqat stolı', sizes: [1.2, 1.4, 1.8] },
-    { k: 'chair', name: 'Stul' },
-    { k: 'roundTable', name: 'Dóńgelek stol' },
-    { k: 'desk', name: 'Jazıw stolı', sizes: [1.2, 1.5, 1.8] },
-    { k: 'officeChair', name: 'Ofis kreslosı' },
-    { k: 'shelf', name: 'Kitap tekshesi', sizes: [1.2, 1.6, 2.0] },
-    { k: 'bench', name: 'Banketka' },
-    { k: 'pouf', name: 'Pufik' },
-    { k: 'mirror', name: 'Ayna', y: 1.5, wall: true },
+    { k: 'lamp', name: 'Torsher', c: ['metal'] },
+    { k: 'bed', name: 'Krovat', st: [['', 'Modern'], ['classic', 'Neoklassik'], ['wood', 'Aǵash']], sizes: [0.9, 1.4, 1.6, 1.8, 2.0], c: ['fabric'] },
+    { k: 'nightstand', name: 'Tumbochka', st: [['', 'Ápiwayı'], ['classic', 'Klassik'], ['wood', 'Aǵash']], c: ['wood'] },
+    { k: 'wardrobe', name: 'Shkaf', st: [['', 'Jabıq'], ['mirror', 'Aynalı']], sizes: [1.2, 1.8, 2.4], c: ['wood'] },
+    { k: 'dining', name: 'Awqat stolı', sw: DIN_SW, sizes: [1.2, 1.6, 2.0, 2.4], c: ['wood', 'fabric'] },
+    { k: 'desk', name: 'Jazıw stolı', sizes: [1.2, 1.5, 1.8], c: ['wood'] },
+    { k: 'officeChair', name: 'Ofis kreslosı', c: ['fabric'] },
+    { k: 'shelf', name: 'Kitap tekshesi', sizes: [1.2, 1.6, 2.0], c: ['wood'] },
+    { k: 'bench', name: 'Banketka', sw: BENCH_SW, c: ['fabric', 'metal'] },
+    { k: 'pouf', name: 'Pufik', c: ['fabric'] },
+    { k: 'dresser', name: 'Pardaz stolı', c: ['wood', 'metal'] },
+    { k: 'mirror', name: 'Ayna', y: 1.5, wall: true, c: ['metal'] },
+    { k: 'pendant', name: 'Asma shıraq', ceil: true, st: [['', 'Gúmbez'], ['globe', 'Shar'], ['tube', 'Cilindr'], ['cone', 'Konus']], c: ['metal'] },
+    { k: 'crystal', name: 'Billur qandil', ceil: true, c: ['metal'] },
+    { k: 'seatRow', name: 'Kútiw orınlıqları', sizes: [1.3, 1.9, 2.5], c: ['fabric', 'metal'] },
+    { k: 'vitrina', name: 'Shiyshe vitrina', sizes: [0.9, 1.3, 1.8] },
+    { k: 'clothesRack', name: 'Kiyim ilgish', sizes: [1.0, 1.4, 1.8], c: ['metal', 'wood'] },
+    { k: 'whiteboard', name: 'Doska', sizes: [1.2, 1.8, 2.4], y: 1.45, wall: true },
+    { k: 'barberChair', name: 'Barber kreslo', c: ['metal'] },
+    { k: 'massageTable', name: 'Massaj stolı', c: FW },
+    { k: 'dentalChair', name: 'Stomatologiya kreslosı', c: ['fabric'] },
+    { k: 'treadmill', name: 'Júgiriw jolaǵı' },
+    { k: 'gymBench', name: 'Trenajer orınlıǵı' },
+    { k: 'kidsTable', name: 'Balalar stolı', c: ['wood'] },
+    { k: 'banquetTable', name: 'Banket stolı', sizes: [1.5, 1.8] },
+    { k: 'tapchan', name: 'Tapchan (súri)', c: ['fabric'] },
+    { k: 'chesterfield', name: 'Chesterfield divan', sw: SOFA_SW, sizes: [1.8, 2.2, 2.6], c: FW },
+    { k: 'modularSofa', name: 'Modullı divan', sw: SOFA_SW, sizes: [2.4, 2.8, 3.2], c: ['fabric'] },
+    { k: 'wingChair', name: 'Qulaqlı kreslo', sw: ARM_SW, c: FW },
+    { k: 'tubChair', name: 'Dóńgelek kreslo', sw: ARM_SW, c: FW },
+    { k: 'softChair', name: 'Jumsaq stul', sw: CHAIR_SW, c: FW },
+    { k: 'roundDining', name: 'Dóńgelek stol', sw: DIN_SW, sizes: [1.0, 1.2, 1.4], c: ['wood', 'fabric'] },
+    // qosımsha (zonalardan)
     { k: 'counter', name: 'As úy shkafı', sizes: [1.2, 2.4, 3.0] },
     { k: 'reception', name: 'Resepshn', sizes: [1.8, 2.4, 3.0] },
     { k: 'vanity', name: 'Rakovina' },
-    { k: 'bath', name: 'Vanna' }
+    { k: 'bath', name: 'Vanna' },
+    // tek zona úlgilerinde hám model almastırıwda
+    { k: 'chair', name: 'Stul', sw: CHAIR_SW, c: FW, lib: false },
+    { k: 'table', name: 'Stol', sizes: [1.2, 1.4, 1.8], c: ['wood'], lib: false },
+    { k: 'roundTable', name: 'Kafe stolı', lib: false },
+    { k: 'bolster', name: 'Banketka', sw: BENCH_SW, c: ['wood'], lib: false }
   ];
   const furn = (k) => FURN.find((f) => f.k === k);
   // tayar dizaynlar (súwretleri: img/d-<id>.jpg — tools/studio-renders.js jasaydı)
@@ -423,7 +464,7 @@
 
   window.NeoModel = {
     DESIGNS, fromDesign,
-    FURN, furn,
+    FURN, furn, PALETTES, PAL_NAME, FAB_TYPES,
     CFG, GROUPS, PANELS, panel, addCustom, WALLS, WALL_NAME, OPP, STYLES, STIK, stikColor, VARIANTS, TYPES, ZONES, zone,
     wallLen, wallsOf, newRoom, makeVariants, openings, segRanges, columns, pack, calc, calcRoom, summary, newProject, winAuto, clamp, r2
   };

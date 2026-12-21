@@ -365,6 +365,7 @@
       this.furn = new T3.Group();
       root.add(this.furn);
       this.fm = mats(S);
+      this.mcache = new Map();
       this.items = [];
       this.fobjs = [];
       if (!solo) {
@@ -439,9 +440,10 @@
         const rects = freeRects(sr.a, sr.b, H, wo);
         const geo = rectGeo(rects, sr.a, P.w, P.h, t);
         const tx = texs[sr.p];
-        const mat = std(tx ? '#ffffff' : P.color, P.rough != null ? P.rough : 0.7, P.metal || 0, { envMapIntensity: P.metal > 0.5 ? 0.9 : P.rough < 0.4 ? 0.3 : 0.25 });
+        const mat = std(tx ? '#ffffff' : P.color, P.rough != null ? P.rough : 0.7, P.metal || 0, { envMapIntensity: (P.metal > 0.5 ? 0.9 : P.rough < 0.4 ? 0.3 : 0.25) * (+P.env || 1) });
         if (tx) { mat.map = tx; tx.shared = true; }
-        if (P.kind === 'reyka' && tx) { mat.bumpMap = tx; mat.bumpScale = 0.012; }
+        // relyef: reyka profili hám toqıma/shagren betleri súwretten
+        if ((P.kind === 'reyka' || P.bump) && tx) { mat.bumpMap = tx; mat.bumpScale = P.kind === 'reyka' ? 0.012 : 0.005; }
         const pm = new T3.Mesh(geo, mat);
         pm.receiveShadow = true;
         pm.castShadow = false;
@@ -810,11 +812,30 @@
     }
 
     /* ---------------- mebel: tańlaw, súyrew, buriw, qosıw ---------------- */
+    // zattıń óz reńi (c), gezleme túri (fb) hám stili (st) bolsa — sol materiallar
+    itemMats(it) {
+      const c = it.c && typeof it.c === 'object' ? it.c : null, fb = it.fb || '', st = it.st || '';
+      let m = this.fm;
+      if (c || fb) {
+        const key = JSON.stringify([c, fb]);
+        m = this.mcache.get(key);
+        if (!m) {
+          m = Object.assign({}, this.fm);
+          const S = this.S || M.STYLES.modern;
+          if ((c && c.fabric) || fb) { const f = (c && c.fabric) || S.fabric; m.fabric = fabMat(f, fb); m.fabric2 = fabMat(shade(f, -0.12), fb); m.seat = m.fabric; if (fb === 'teri') m.leather = m.fabric; }
+          if (c && c.wood) m.wood = m.cab = std(c.wood, 0.58);
+          if (c && c.metal) m.metal = m.frame = m.chrome = metalMat(c.metal);
+          if (c && c.rug) m.rug = std(c.rug, 1.0);
+          this.mcache.set(key, m);
+        }
+      }
+      return st ? Object.assign({}, m, { st }) : m;
+    }
     itemObj(it, i) {
       const make = F[it.k];
       if (typeof make !== 'function') return null;
       let o;
-      try { o = make(this.fm, ...(it.a || []).map((x) => (x === null ? undefined : x))); } catch (e) { return null; }
+      try { o = make(this.itemMats(it), ...(it.a || []).map((x) => (x === null ? undefined : x))); } catch (e) { console.warn(e); return null; }
       o.position.set(+it.x || 0, +it.y || 0, +it.z || 0);
       o.rotation.y = +it.r || 0;
       if (Array.isArray(it.s)) o.scale.set(+it.s[0] || 1, +it.s[1] || 1, +it.s[2] || 1);
@@ -849,7 +870,7 @@
       if (this.opts.onFurnSelect) this.opts.onFurnSelect(this.sel, this.sel != null ? Object.assign({}, this.items[this.sel]) : null);
       this.dirty = true;
     }
-    furnAct(act, val) {
+    furnAct(act, val, val2) {
       const i = this.sel;
       if (i == null || !this.items[i]) return;
       const it = this.items[i], H = +this.room.dims.H;
@@ -857,6 +878,18 @@
       else if (act === 'rot15') it.r = r3((it.r || 0) + Math.PI / 12);
       else if (act === 'size') it.a = sizeArgs(it.k, +val, H, it.a);
       else if (act === 'model') { it.a = (it.a || []).slice(); it.a[2] = val; }
+      else if (act === 'swap') { // basqa modelge almastırıw: ornı, buwıwı hám reńleri saqlanadı
+        const info = M.furn(val);
+        if (!info || val === it.k) return;
+        const sz = it.a && typeof it.a[0] === 'number' ? it.a[0] : null;
+        it.k = val;
+        if (info.ceil) it.a = [H];
+        else if (info.sizes) it.a = sizeArgs(val, sz == null ? info.sizes[Math.floor((info.sizes.length - 1) / 2)] : info.sizes.reduce((p, q) => (Math.abs(q - sz) < Math.abs(p - sz) ? q : p)), H);
+        else it.a = [];
+        delete it.st;
+      } else if (act === 'style') { if (val) it.st = val; else delete it.st; }
+      else if (act === 'color') { it.c = Object.assign({}, it.c, { [val]: val2 }); }
+      else if (act === 'fab') { if (val) it.fb = val; else delete it.fb; }
       else if (act === 'copy') {
         const c = JSON.parse(JSON.stringify(it));
         const lim = this.roomLim();
@@ -881,9 +914,7 @@
       const info = M.furn(k);
       if (!info || !this.room || this.room.zone === 'devor') return;
       const H = +this.room.dims.H;
-      const sz = info.sizes ? info.sizes[Math.floor(info.sizes.length / 2)] : null;
-      const a = k === 'pendant' ? [H] : sz != null ? sizeArgs(k, sz, H) : [];
-      const it = { k, a, x: 0, y: 0, z: 0, r: 0 };
+      const it = { k, a: defArgs(k, H), x: 0, y: 0, z: 0, r: 0 };
       this.room.showFurn = true;
       this.showFurn = true;
       this.furn.visible = true;
@@ -1052,9 +1083,7 @@
         const info = M.furn(k);
         let o;
         try {
-          const H = 2.8, sz = info && info.sizes ? info.sizes[Math.floor(info.sizes.length / 2)] : null;
-          const a = k === 'pendant' ? [1.4] : sz != null ? sizeArgs(k, sz, H) : [];
-          o = F[k](m, ...a);
+          o = F[k](m, ...defArgs(k, info && info.ceil ? 1.4 : 2.8));
         } catch (e) { return; }
         sc.add(o);
         const b = new T3.Box3().setFromObject(o), c = b.getCenter(new T3.Vector3()), sz = b.getSize(new T3.Vector3());
@@ -1213,13 +1242,15 @@
   function cyl(rt, rb, h, mat, seg = 24) { return new T3.Mesh(new T3.CylinderGeometry(rt, rb, h, seg), mat); }
 
   function mats(S) {
-    return {
+    const m = {
       fabric: std(S.fabric, 0.96),
       fabric2: std(shade(S.fabric, -0.12), 0.96),
       wood: std(S.wood, 0.6),
       white: std('#f3f1ec', 0.55),
       black: std('#1e1e1e', 0.4, 0.5),
       metal: std('#b89a62', 0.3, 0.9),
+      chrome: std('#c9ccd0', 0.14, 1.0),
+      leather: std('#2a2522', 0.45),
       linen: std('#f5f2ec', 0.95),
       green: std('#4f6b3c', 0.85),
       green2: std('#6b8a4d', 0.85),
@@ -1232,6 +1263,23 @@
       rug: std(shade(S.fabric, 0.12), 1.0),
       rugP: std('#ffffff', 1.0, 0, { map: rugTex() })
     };
+    // reńi ózgeretuǵın bólekler: frame — qara metall karkas, cab — korpus (aq), seat — ofis kreslo qaplaması
+    m.frame = m.black; m.cab = m.white; m.seat = m.black;
+    return m;
+  }
+  // gezleme túri: '' gezleme, barxat, teri, buklé
+  function fabMat(hex, fb) {
+    if (fb === 'teri') return std(hex, 0.42, 0, { envMapIntensity: 0.45 });
+    if (fb === 'barxat') return std(shade(hex, -0.03), 0.7, 0, { envMapIntensity: 0.3 });
+    if (fb === 'bukle') return std(shade(hex, 0.04), 1.0);
+    return std(hex, 0.96);
+  }
+  function metalMat(hex) {
+    const c = new T3.Color(hex), hsl = {};
+    c.getHSL(hsl);
+    if (hsl.l < 0.2) return std(hex, 0.38, 0.55);
+    if (hsl.s < 0.08) return std(hex, 0.14, 1.0);
+    return std(hex, 0.3, 0.9);
   }
   // naǵıslı gilem: aq fon, simmetriyalı qara-qońır daqlar (bir ret jasaladı)
   let RUG = null;
@@ -1274,8 +1322,17 @@
       case 'wardrobe': return [sz, Math.min(2.3, H - 0.2)];
       case 'shelf': return [sz, Math.min(2.0, H - 0.3)];
       case 'counter': return [sz, true];
+      case 'shag': return [sz, Math.round(sz * 72) / 100];
+      case 'whiteboard': return [sz, Math.round(sz * 55) / 100];
       default: return [sz];
     }
+  }
+  // jańa qoyılǵanda: ortasha ólshem; shiftten asılatuǵınlar — bólme biyikligi
+  function defArgs(k, H) {
+    const info = M.furn(k);
+    if (info && info.ceil) return [H];
+    const sz = info && info.sizes ? info.sizes[Math.floor((info.sizes.length - 1) / 2)] : null;
+    return sz != null ? sizeArgs(k, sz, H) : [];
   }
   function disposeTree(o) {
     o.traverse((c) => { if (c.geometry) c.geometry.dispose(); });
@@ -1288,18 +1345,66 @@
     return '#' + c.getHexString();
   }
 
-  // bólshekler (jergilikli: aldı +z, ortası polda)
+  // bólshekler (jergilikli: aldı +z, ortası polda). m.st — stil variantı (bolsa)
+  const box = (w, h, d, mat) => new T3.Mesh(new T3.BoxGeometry(w, h, d), mat);
+  const rot = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
+  function legs4(g, mat, x, z, h, r = 0.018, seg = 8) {
+    [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(cyl(r, r * 0.8, h, mat, seg), s * x, h / 2, t * z))));
+  }
+  // stullardı stol átirapına qoyıw: hár biri ortaǵa qaraydı
+  function faceCenter(o, x, z) { o.position.set(x, 0, z); o.rotation.y = Math.atan2(-x, -z); return o; }
+
   const F = {
     sofa(m, w = 2.3, d = 0.92) {
       const g = new T3.Group();
+      const corner = m.st === 'corner', ext = corner ? 0.75 : 0;
       g.add(at(rbox(w, 0.24, d, m.fabric2, 0.04), 0, 0.2, 0));
       const n = w > 2 ? 3 : 2, cw = (w - 0.4) / n;
       for (let i = 0; i < n; i++) g.add(at(rbox(cw - 0.02, 0.16, d - 0.28, m.fabric, 0.06), -w / 2 + 0.2 + cw * (i + 0.5), 0.39, 0.1));
       g.add(at(rbox(w - 0.36, 0.42, 0.24, m.fabric, 0.08), 0, 0.6, -d / 2 + 0.14));
       g.add(at(rbox(0.2, 0.56, d, m.fabric, 0.07), -w / 2 + 0.1, 0.36, 0));
-      g.add(at(rbox(0.2, 0.56, d, m.fabric, 0.07), w / 2 - 0.1, 0.36, 0));
+      g.add(at(rbox(0.2, 0.56, d + ext, m.fabric, 0.07), w / 2 - 0.1, 0.36, ext / 2));
+      if (corner) { // shezlong bólegi: oń tárepte aldıǵa shıǵadı
+        const cx = w / 2 - 0.2 - cw / 2;
+        g.add(at(rbox(cw, 0.24, ext + 0.04, m.fabric2, 0.03), cx, 0.2, d / 2 + ext / 2 - 0.02));
+        g.add(at(rbox(cw - 0.02, 0.16, ext + 0.12, m.fabric, 0.06), cx, 0.39, d / 2 + ext / 2 - 0.04));
+      }
       [[-0.55, 0.2], [0.6, -0.15]].forEach(([x, r]) => { const p = rbox(0.42, 0.36, 0.12, m.linen, 0.05); p.rotation.set(-0.25, r, 0); g.add(at(p, x * w / 2.3, 0.62, -d / 2 + 0.33)); });
-      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(cyl(0.018, 0.014, 0.08, m.black, 8), s * (w / 2 - 0.08), 0.04, t * (d / 2 - 0.08)))));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(cyl(0.02, 0.015, 0.08, m.wood, 8), s * (w / 2 - 0.08), 0.04, t < 0 ? -d / 2 + 0.08 : d / 2 + (s > 0 ? ext : 0) - 0.08))));
+      return g;
+    },
+    chesterfield(m, w = 2.2) {
+      const g = new T3.Group(), d = 0.95;
+      g.add(at(rbox(w, 0.3, d, m.fabric2, 0.04), 0, 0.25, 0));
+      const n = w > 2 ? 3 : 2, cw = (w - 0.5) / n;
+      for (let i = 0; i < n; i++) g.add(at(rbox(cw - 0.02, 0.14, d - 0.3, m.fabric, 0.05), -w / 2 + 0.25 + cw * (i + 0.5), 0.47, 0.1));
+      g.add(at(rbox(w - 0.3, 0.4, 0.22, m.fabric, 0.04), 0, 0.6, -d / 2 + 0.13));
+      [-1, 1].forEach((s) => {
+        g.add(at(rbox(0.26, 0.42, d, m.fabric, 0.03), s * (w / 2 - 0.13), 0.4, 0));
+        const roll = cyl(0.15, 0.15, d + 0.02, m.fabric, 24);
+        roll.rotation.x = Math.PI / 2;
+        g.add(at(roll, s * (w / 2 - 0.13), 0.64, 0));
+      });
+      // kapitone (túymeler)
+      const cols = Math.max(4, Math.floor((w - 0.5) / 0.2));
+      for (let r = 0; r < 2; r++) for (let i = 0; i < cols; i++) {
+        const b = new T3.Mesh(new T3.SphereGeometry(0.014, 8, 6), m.fabric2);
+        g.add(at(b, -w / 2 + 0.35 + (i + (r ? 0.5 : 0)) * (w - 0.7) / cols, 0.58 + r * 0.13, -d / 2 + 0.245));
+      }
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(new T3.Mesh(new T3.SphereGeometry(0.045, 12, 8), m.wood), s * (w / 2 - 0.1), 0.05, t * (d / 2 - 0.1)))));
+      return g;
+    },
+    modularSofa(m, w = 2.8) {
+      const g = new T3.Group(), d = 1.0;
+      const n = Math.max(2, Math.round(w / 0.95)), mw = w / n;
+      for (let i = 0; i < n; i++) {
+        const x = -w / 2 + mw * (i + 0.5);
+        g.add(at(rbox(mw - 0.012, 0.36, d, m.fabric2, 0.07), x, 0.18, 0));
+        g.add(at(rbox(mw - 0.05, 0.12, d - 0.3, m.fabric, 0.05), x, 0.42, 0.12));
+        g.add(at(rbox(mw - 0.05, 0.38, 0.24, m.fabric, 0.09), x, 0.55, -d / 2 + 0.14));
+      }
+      [-1, 1].forEach((s) => g.add(at(rbox(0.16, 0.24, d, m.fabric2, 0.06), s * (w / 2 + 0.07), 0.3, 0)));
+      [[-0.3, 0.15], [0.25, -0.2]].forEach(([x, r]) => { const p = rbox(0.45, 0.4, 0.13, m.linen, 0.06); p.rotation.set(-0.2, r, 0); g.add(at(p, x * w / 2, 0.62, -d / 2 + 0.34)); });
       return g;
     },
     armchair(m) {
@@ -1309,27 +1414,78 @@
       g.add(at(rbox(0.82, 0.42, 0.2, m.fabric, 0.07), 0, 0.58, -0.31));
       g.add(at(rbox(0.14, 0.5, 0.82, m.fabric, 0.06), -0.34, 0.34, 0));
       g.add(at(rbox(0.14, 0.5, 0.82, m.fabric, 0.06), 0.34, 0.34, 0));
+      legs4(g, m.wood, 0.34, 0.34, 0.09);
       return g;
     },
-    coffee(m) {
+    wingChair(m) {
       const g = new T3.Group();
-      g.add(at(rbox(1.1, 0.05, 0.62, m.marble, 0.02), 0, 0.4, 0));
-      g.add(at(rbox(0.9, 0.36, 0.42, m.black, 0.01), 0, 0.19, 0));
-      g.add(at(rbox(0.22, 0.03, 0.16, m.wood, 0.01), 0.25, 0.44, 0.05));
-      g.add(at(cyl(0.05, 0.06, 0.18, m.white, 16), -0.3, 0.52, -0.05));
+      g.add(at(rbox(0.78, 0.18, 0.78, m.fabric2, 0.03), 0, 0.33, 0));
+      g.add(at(rbox(0.56, 0.12, 0.62, m.fabric, 0.05), 0, 0.48, 0.06));
+      g.add(at(rbox(0.72, 0.8, 0.16, m.fabric, 0.05), 0, 0.82, -0.31));
+      [-1, 1].forEach((s) => {
+        g.add(at(rbox(0.12, 0.22, 0.7, m.fabric, 0.05), s * 0.33, 0.53, 0.02));
+        const wg = rbox(0.12, 0.46, 0.36, m.fabric, 0.05);
+        wg.rotation.y = s * 0.18;
+        g.add(at(wg, s * 0.34, 0.95, -0.18));
+      });
+      legs4(g, m.wood, 0.32, 0.32, 0.24, 0.022);
+      return g;
+    },
+    tubChair(m) {
+      const g = new T3.Group();
+      const A = Math.PI * 1.3;
+      const back = new T3.Mesh(new T3.TorusGeometry(0.34, 0.075, 14, 40, A), m.fabric);
+      back.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - A / 2);
+      back.scale.set(1, 1, 2.7);
+      g.add(at(back, 0, 0.62, 0));
+      g.add(at(cyl(0.36, 0.35, 0.26, m.fabric2, 36), 0, 0.27, 0));
+      g.add(at(cyl(0.3, 0.3, 0.1, m.fabric, 36), 0, 0.44, 0.02));
+      legs4(g, m.wood, 0.22, 0.22, 0.14, 0.02);
+      return g;
+    },
+    chair(m, seatM) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.46, 0.06, 0.46, seatM || m.fabric, 0.02), 0, 0.46, 0));
+      g.add(at(rbox(0.46, 0.44, 0.05, seatM || m.fabric, 0.02), 0, 0.72, -0.21));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.03, 0.45, 0.03, m.wood), s * 0.2, 0.225, t * 0.2))));
+      return g;
+    },
+    softChair(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.5, 0.1, 0.5, m.fabric, 0.04), 0, 0.48, 0.01));
+      const b = rbox(0.48, 0.5, 0.08, m.fabric, 0.04);
+      b.rotation.x = -0.12;
+      g.add(at(b, 0, 0.78, -0.22));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => { const l = cyl(0.016, 0.012, 0.44, m.wood, 8); if (t < 0) l.rotation.x = 0.1; g.add(at(l, s * 0.2, 0.22, t * 0.2)); }));
+      return g;
+    },
+    coffee(m, w = 1.1) {
+      const g = new T3.Group();
+      if (m.st === 'round') {
+        g.add(at(cyl(w / 2, w / 2, 0.04, m.wood, 48), 0, 0.42, 0));
+        g.add(at(rot(new T3.Mesh(new T3.TorusGeometry(w / 2 - 0.08, 0.012, 8, 48), m.metal), Math.PI / 2), 0, 0.06, 0));
+        for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; const l = cyl(0.012, 0.012, 0.4, m.metal, 6); g.add(at(l, Math.cos(a) * (w / 2 - 0.08), 0.2, Math.sin(a) * (w / 2 - 0.08))); }
+      } else {
+        const d = Math.round(w * 56) / 100;
+        g.add(at(rbox(w, 0.04, d, m.wood, 0.012), 0, 0.42, 0));
+        g.add(at(box(w - 0.08, 0.02, d - 0.08, m.wood), 0, 0.12, 0));
+        [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.022, 0.4, 0.022, m.metal), s * (w / 2 - 0.04), 0.2, t * (d / 2 - 0.04)))));
+      }
+      g.add(at(rbox(0.22, 0.03, 0.16, m.fabric, 0.01), 0.18, 0.455, 0.05));
+      g.add(at(cyl(0.05, 0.06, 0.18, m.white, 16), -0.2, 0.53, -0.05));
       return g;
     },
     tvstand(m, w = 1.8) {
       const g = new T3.Group();
       g.add(at(rbox(w, 0.42, 0.42, m.wood, 0.015), 0, 0.31, 0));
-      for (let i = 1; i < 3; i++) g.add(at(new T3.Mesh(new T3.BoxGeometry(0.004, 0.36, 0.005), m.black), -w / 2 + (w / 3) * i, 0.31, 0.212));
-      [-1, 1].forEach((s) => g.add(at(new T3.Mesh(new T3.BoxGeometry(0.03, 0.1, 0.3), m.black), s * (w / 2 - 0.1), 0.05, 0)));
+      for (let i = 1; i < 3; i++) g.add(at(box(0.004, 0.36, 0.005, m.black), -w / 2 + (w / 3) * i, 0.31, 0.212));
+      [-1, 1].forEach((s) => g.add(at(box(0.03, 0.1, 0.3, m.black), s * (w / 2 - 0.1), 0.05, 0)));
       g.add(at(rbox(0.6, 0.07, 0.1, m.black, 0.02), 0, 0.555, 0.05));
       return g;
     },
     tv(m, w = 1.45) {
       const g = new T3.Group();
-      g.add(at(new T3.Mesh(new T3.BoxGeometry(w, w * 0.57, 0.035), m.black), 0, 0, 0));
+      g.add(at(box(w, w * 0.57, 0.035, m.black), 0, 0, 0));
       g.add(at(new T3.Mesh(new T3.PlaneGeometry(w - 0.02, w * 0.57 - 0.02), m.screen), 0, 0, 0.0182));
       return g;
     },
@@ -1337,28 +1493,94 @@
       if (md === 's') return at(rbox(w, 0.035, d, m.rug, 0.015), 0, 0.018, 0);
       return at(rbox(w, 0.012, d, m.rugP, 0.004), 0, 0.006, 0);
     },
+    shag(m, w = 2.4, d = 1.7) { return at(rbox(w, 0.035, d, m.rug, 0.015), 0, 0.018, 0); },
     pendant(m, H = 2.8) {
       const g = new T3.Group();
-      const drop = Math.min(0.9, H * 0.3);
-      g.add(at(cyl(0.006, 0.006, drop, m.black, 6), 0, H - drop / 2, 0));
-      g.add(at(cyl(0.07, 0.07, 0.02, m.black, 16), 0, H - 0.01, 0));
-      const sh = new T3.Mesh(new T3.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.shadeM.clone());
-      sh.material.side = T3.DoubleSide;
-      sh.userData.glow = true;
-      g.add(at(sh, 0, H - drop - 0.02, 0));
+      const st = m.st || '';
+      const drop = Math.min(st === 'tube' ? 0.7 : 0.9, H * 0.3);
+      g.add(at(cyl(0.006, 0.006, drop, m.frame, 6), 0, H - drop / 2, 0));
+      g.add(at(cyl(0.07, 0.07, 0.02, m.frame, 16), 0, H - 0.01, 0));
+      const y = H - drop;
+      if (st === 'globe') {
+        const b = new T3.Mesh(new T3.SphereGeometry(0.16, 28, 18), m.shadeM.clone());
+        b.userData.glow = true;
+        g.add(at(cyl(0.03, 0.03, 0.05, m.metal, 12), 0, y - 0.02, 0));
+        g.add(at(b, 0, y - 0.18, 0));
+      } else if (st === 'tube') {
+        g.add(at(cyl(0.075, 0.075, 0.36, m.metal, 24), 0, y - 0.18, 0));
+        const l = new T3.Mesh(new T3.CircleGeometry(0.065, 24), m.shadeM.clone());
+        l.rotation.x = Math.PI / 2; l.userData.glow = true;
+        g.add(at(l, 0, y - 0.362, 0));
+      } else if (st === 'cone') {
+        const c = new T3.Mesh(new T3.ConeGeometry(0.22, 0.3, 32, 1, true), m.metal.clone());
+        c.material.side = T3.DoubleSide;
+        g.add(at(c, 0, y - 0.15, 0));
+        const l = new T3.Mesh(new T3.CircleGeometry(0.2, 32), m.shadeM.clone());
+        l.rotation.x = Math.PI / 2; l.userData.glow = true;
+        g.add(at(l, 0, y - 0.29, 0));
+      } else {
+        const sh = new T3.Mesh(new T3.SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.shadeM.clone());
+        sh.material.side = T3.DoubleSide;
+        sh.userData.glow = true;
+        g.add(at(sh, 0, y - 0.02, 0));
+      }
+      return g;
+    },
+    crystal(m, H = 2.8) {
+      const g = new T3.Group();
+      const drop = Math.min(0.55, H * 0.18), y = H - drop;
+      const glass = std('#ffffff', 0.02, 0, { transparent: true, opacity: 0.55, envMapIntensity: 1.6 });
+      g.add(at(cyl(0.01, 0.01, drop, m.metal, 6), 0, H - drop / 2, 0));
+      g.add(at(cyl(0.09, 0.09, 0.03, m.metal, 20), 0, H - 0.015, 0));
+      g.add(at(cyl(0.05, 0.03, 0.34, glass, 16), 0, y - 0.17, 0));
+      [[0.4, y - 0.3, 8], [0.24, y - 0.12, 6]].forEach(([R, yy, n]) => {
+        const ring = new T3.Mesh(new T3.TorusGeometry(R, 0.01, 8, 48), m.metal);
+        ring.rotation.x = Math.PI / 2;
+        g.add(at(ring, 0, yy, 0));
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+          const arm = cyl(0.006, 0.006, R, m.metal, 6);
+          arm.rotation.z = Math.PI / 2; arm.rotation.y = -a;
+          g.add(at(arm, x / 2, yy, z / 2));
+          g.add(at(cyl(0.018, 0.018, 0.04, m.metal, 10), x, yy + 0.02, z));
+          const bulb = new T3.Mesh(new T3.SphereGeometry(0.03, 12, 8), m.shadeM.clone());
+          bulb.scale.y = 1.6; bulb.userData.glow = true;
+          g.add(at(bulb, x, yy + 0.08, z));
+          for (let k = 0; k < 2; k++) {
+            const dr = new T3.Mesh(new T3.OctahedronGeometry(0.022), glass);
+            dr.scale.y = 1.7;
+            g.add(at(dr, Math.cos(a + 0.35) * R, yy - 0.06 - k * 0.07, Math.sin(a + 0.35) * R));
+          }
+        }
+      });
+      const tip = new T3.Mesh(new T3.OctahedronGeometry(0.05), glass);
+      tip.scale.y = 1.8;
+      g.add(at(tip, 0, y - 0.42, 0));
       return g;
     },
     bench(m, w = 1.1) {
       const g = new T3.Group();
       g.add(at(rbox(w, 0.1, 0.4, m.fabric, 0.03), 0, 0.42, 0));
-      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(new T3.Mesh(new T3.BoxGeometry(0.03, 0.37, 0.03), m.metal), s * (w / 2 - 0.06), 0.185, t * 0.15))));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.03, 0.37, 0.03, m.metal), s * (w / 2 - 0.06), 0.185, t * 0.15))));
+      return g;
+    },
+    bolster(m, w = 1.2) {
+      const g = new T3.Group();
+      g.add(at(rbox(w - 0.1, 0.1, 0.42, m.fabric, 0.04), 0, 0.42, 0));
+      g.add(at(rbox(w, 0.05, 0.44, m.wood, 0.01), 0, 0.345, 0));
+      [-1, 1].forEach((s) => {
+        const b = cyl(0.085, 0.085, 0.42, m.fabric2, 20);
+        b.rotation.x = Math.PI / 2;
+        g.add(at(b, s * (w / 2 - 0.12), 0.55, 0));
+      });
+      legs4(g, m.wood, w / 2 - 0.06, 0.17, 0.32, 0.022);
       return g;
     },
     pouf(m) { const g = new T3.Group(); g.add(at(cyl(0.24, 0.26, 0.4, m.fabric2, 28), 0, 0.2, 0)); return g; },
     lamp(m, h = 1.6) {
       const g = new T3.Group();
-      g.add(at(cyl(0.16, 0.18, 0.02, m.black), 0, 0.01, 0));
-      g.add(at(cyl(0.012, 0.012, h, m.black, 8), 0, h / 2, 0));
+      g.add(at(cyl(0.16, 0.18, 0.02, m.frame), 0, 0.01, 0));
+      g.add(at(cyl(0.012, 0.012, h, m.frame, 8), 0, h / 2, 0));
       const sh = cyl(0.17, 0.22, 0.28, m.shadeM.clone(), 28);
       sh.material.side = T3.DoubleSide;
       sh.userData.glow = true;
@@ -1379,43 +1601,96 @@
     },
     bed(m, w = 1.8, l = 2.1) {
       const g = new T3.Group();
-      g.add(at(rbox(w + 0.1, 0.3, l, m.fabric2, 0.03), 0, 0.17, 0));
+      const st = m.st || '';
+      if (st === 'wood') {
+        g.add(at(rbox(w + 0.14, 0.24, l + 0.04, m.wood, 0.015), 0, 0.2, 0));
+        const hb = rbox(w + 0.2, 0.95, 0.06, m.wood, 0.01);
+        g.add(at(hb, 0, 0.6, -l / 2 - 0.02));
+        const k = Math.round((w + 0.2) / 0.12), gr = std(shade('#' + m.wood.color.getHexString(), -0.14), 0.7);
+        for (let i = 1; i < k; i++) g.add(at(box(0.006, 0.8, 0.008, gr), -(w + 0.2) / 2 + i * (w + 0.2) / k, 0.62, -l / 2 + 0.012));
+        legs4(g, m.wood, w / 2, l / 2 - 0.02, 0.1, 0.03);
+      } else {
+        g.add(at(rbox(w + 0.1, 0.3, l, m.fabric2, 0.03), 0, 0.17, 0));
+        if (st === 'classic') {
+          const hb = rbox(w + 0.36, 1.3, 0.14, m.fabric, 0.07);
+          g.add(at(hb, 0, 0.66, -l / 2 - 0.03));
+          for (let r = 0; r < 3; r++) for (let i = 0; i < Math.floor(w / 0.22); i++) {
+            const b = new T3.Mesh(new T3.SphereGeometry(0.014, 8, 6), m.fabric2);
+            g.add(at(b, -w / 2 + 0.12 + (i + (r % 2 ? 0.5 : 0)) * 0.22, 0.78 + r * 0.17, -l / 2 + 0.045));
+          }
+          g.add(at(rbox(w + 0.24, 0.5, 0.1, m.fabric, 0.05), 0, 0.3, l / 2 + 0.02));
+          legs4(g, m.metal, w / 2, l / 2 - 0.04, 0.04, 0.03);
+        } else {
+          g.add(at(rbox(w + 0.3, 1.15, 0.1, m.fabric, 0.03), 0, 0.6, -l / 2 - 0.02));
+        }
+      }
       g.add(at(rbox(w, 0.22, l - 0.1, m.linen, 0.05), 0, 0.43, 0.03));
       g.add(at(rbox(w + 0.04, 0.06, l * 0.55, m.fabric, 0.03), 0, 0.55, l * 0.2));
       g.add(at(rbox(w + 0.06, 0.03, 0.4, m.fabric2, 0.01), 0, 0.59, l * 0.3));
       [-1, 1].forEach((s) => { const p = rbox(w * 0.4, 0.16, 0.36, m.linen, 0.06); p.rotation.x = -0.3; g.add(at(p, s * w * 0.23, 0.62, -l / 2 + 0.3)); });
-      g.add(at(rbox(w + 0.3, 1.15, 0.1, m.fabric, 0.03), 0, 0.6, -l / 2 - 0.02));
       return g;
     },
     nightstand(m) {
       const g = new T3.Group();
-      g.add(at(rbox(0.5, 0.44, 0.42, m.wood, 0.015), 0, 0.27, 0));
-      g.add(at(new T3.Mesh(new T3.BoxGeometry(0.42, 0.004, 0.005), m.black), 0, 0.3, 0.212));
-      g.add(at(cyl(0.05, 0.08, 0.26, m.white, 16), 0, 0.62, 0));
+      const st = m.st || '';
+      let top = 0.49;
+      if (st === 'classic') {
+        g.add(at(rbox(0.52, 0.46, 0.4, m.cab, 0.01), 0, 0.37, 0));
+        g.add(at(rbox(0.56, 0.03, 0.44, m.cab, 0.01), 0, 0.615, 0));
+        [0.27, 0.47].forEach((y) => { g.add(at(box(0.46, 0.003, 0.005, m.black), 0, y + 0.1, 0.202)); g.add(at(rot(cyl(0.012, 0.012, 0.02, m.metal, 10), Math.PI / 2), 0, y, 0.21)); });
+        [-1, 1].forEach((s) => [-1, 1].forEach((t) => { const l = cyl(0.018, 0.01, 0.14, m.metal, 8); l.rotation.z = s * 0.15; g.add(at(l, s * 0.22, 0.07, t * 0.16)); }));
+        top = 0.63;
+      } else if (st === 'wood') {
+        g.add(at(rbox(0.5, 0.36, 0.4, m.wood, 0.015), 0, 0.38, 0));
+        g.add(at(box(0.44, 0.15, 0.02, std('#2c241e', 0.8)), 0, 0.33, 0.192));
+        legs4(g, m.wood, 0.2, 0.15, 0.2, 0.016);
+        top = 0.56;
+      } else {
+        g.add(at(rbox(0.5, 0.44, 0.42, m.wood, 0.015), 0, 0.27, 0));
+        g.add(at(box(0.42, 0.004, 0.005, m.black), 0, 0.3, 0.212));
+      }
+      g.add(at(cyl(0.05, 0.08, 0.26, m.white, 16), 0, top + 0.13, 0));
       const sh = cyl(0.12, 0.15, 0.2, m.shadeM.clone(), 24);
       sh.userData.glow = true;
-      g.add(at(sh, 0, 0.84, 0));
+      g.add(at(sh, 0, top + 0.35, 0));
       return g;
     },
     wardrobe(m, w = 1.8, h = 2.3) {
       const g = new T3.Group();
-      g.add(at(rbox(w, h, 0.6, m.white, 0.01), 0, h / 2, 0));
+      g.add(at(rbox(w, h, 0.6, m.cab, 0.01), 0, h / 2, 0));
       const n = Math.max(2, Math.round(w / 0.6));
-      for (let i = 1; i < n; i++) g.add(at(new T3.Mesh(new T3.BoxGeometry(0.004, h - 0.06, 0.004), m.black), -w / 2 + (w / n) * i, h / 2, 0.302));
-      for (let i = 0; i < n; i++) g.add(at(new T3.Mesh(new T3.BoxGeometry(0.012, 0.25, 0.02), m.metal), -w / 2 + (w / n) * (i + 0.5) + (i % 2 ? -0.05 : 0.05), h * 0.5, 0.31));
-      return g;
-    },
-    chair(m, seatM) {
-      const g = new T3.Group();
-      g.add(at(rbox(0.46, 0.06, 0.46, seatM || m.fabric, 0.02), 0, 0.46, 0));
-      g.add(at(rbox(0.46, 0.44, 0.05, seatM || m.fabric, 0.02), 0, 0.72, -0.21));
-      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(new T3.Mesh(new T3.BoxGeometry(0.03, 0.45, 0.03), m.black), s * 0.2, 0.225, t * 0.2))));
+      for (let i = 1; i < n; i++) g.add(at(box(0.004, h - 0.06, 0.004, m.black), -w / 2 + (w / n) * i, h / 2, 0.302));
+      if (m.st === 'mirror') for (let i = 0; i < n; i += 2) g.add(at(new T3.Mesh(new T3.PlaneGeometry(w / n - 0.12, h - 0.3), m.mirror), -w / 2 + (w / n) * (i + 0.5), h / 2, 0.303));
+      for (let i = 0; i < n; i++) g.add(at(box(0.012, 0.25, 0.02, m.metal), -w / 2 + (w / n) * (i + 0.5) + (i % 2 ? -1 : 1) * (w / n / 2 - 0.05), h * 0.5, 0.31));
       return g;
     },
     table(m, w = 1.4, d = 0.8, h = 0.75, top) {
       const g = new T3.Group();
       g.add(at(rbox(w, 0.04, d, top || m.wood, 0.01), 0, h - 0.02, 0));
-      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(new T3.Mesh(new T3.BoxGeometry(0.04, h - 0.04, 0.04), m.black), s * (w / 2 - 0.08), (h - 0.04) / 2, t * (d / 2 - 0.08)))));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.04, h - 0.04, 0.04, m.black), s * (w / 2 - 0.08), (h - 0.04) / 2, t * (d / 2 - 0.08)))));
+      return g;
+    },
+    dining(m, w = 1.6) {
+      const g = new T3.Group(), d = 0.9;
+      g.add(at(rbox(w, 0.045, d, m.wood, 0.012), 0, 0.735, 0));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.06, 0.71, 0.06, m.wood), s * (w / 2 - 0.1), 0.355, t * (d / 2 - 0.1)))));
+      const k = Math.max(1, Math.floor((w - 0.1) / 0.62));
+      for (let i = 0; i < k; i++) {
+        const x = -((k - 1) * 0.62) / 2 + i * 0.62;
+        g.add(at(F.softChair(m), x, 0, -d / 2 - 0.1));
+        g.add(at(F.softChair(m), x, 0, d / 2 + 0.1, Math.PI));
+      }
+      if (w >= 2.0) [-1, 1].forEach((s) => g.add(at(F.softChair(m), s * (w / 2 + 0.12), 0, 0, -s * Math.PI / 2)));
+      g.add(at(cyl(0.07, 0.05, 0.2, m.white, 16), 0, 0.86, 0));
+      return g;
+    },
+    roundDining(m, dm = 1.2) {
+      const g = new T3.Group();
+      g.add(at(cyl(dm / 2, dm / 2, 0.04, m.wood, 48), 0, 0.735, 0));
+      g.add(at(cyl(0.07, 0.09, 0.7, m.wood, 16), 0, 0.36, 0));
+      g.add(at(cyl(0.3, 0.32, 0.03, m.wood, 32), 0, 0.015, 0));
+      const n = dm < 1.1 ? 4 : dm < 1.3 ? 5 : 6, R = dm / 2 + 0.12;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / n; g.add(faceCenter(F.softChair(m), Math.sin(a) * R, Math.cos(a) * R)); }
       return g;
     },
     roundTable(m, r = 0.4, h = 0.75) {
@@ -1425,12 +1700,30 @@
       g.add(at(cyl(0.22, 0.24, 0.025, m.black, 24), 0, 0.012, 0));
       return g;
     },
+    banquetTable(m, dm = 1.8) {
+      const g = new T3.Group();
+      g.add(at(cyl(dm / 2 + 0.03, dm / 2 + 0.14, 0.74, m.linen, 56), 0, 0.37, 0));
+      g.add(at(cyl(dm / 2 + 0.04, dm / 2 + 0.04, 0.02, m.linen, 56), 0, 0.75, 0));
+      g.add(at(cyl(0.06, 0.08, 0.26, m.glass, 16), 0, 0.89, 0));
+      for (let i = 0; i < 7; i++) { const a = i * 0.9; const f = new T3.Mesh(new T3.SphereGeometry(0.06, 10, 8), i % 2 ? std('#f2e6e8', 0.8) : m.green2); g.add(at(f, Math.cos(a) * 0.07, 1.04 + (i % 3) * 0.03, Math.sin(a) * 0.07)); }
+      const n = dm < 1.7 ? 8 : 10, R = dm / 2 + 0.3;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, c = new T3.Group();
+        c.add(at(rbox(0.44, 0.46, 0.44, m.linen, 0.03), 0, 0.23, 0));
+        c.add(at(rbox(0.42, 0.5, 0.06, m.linen, 0.03), 0, 0.71, -0.2));
+        c.add(at(box(0.44, 0.08, 0.065, m.metal), 0, 0.62, -0.2));
+        g.add(faceCenter(c, Math.sin(a) * R, Math.cos(a) * R));
+        const pl = cyl(0.13, 0.13, 0.012, m.white, 24);
+        g.add(at(pl, Math.sin(a) * (dm / 2 - 0.2), 0.765, Math.cos(a) * (dm / 2 - 0.2)));
+      }
+      return g;
+    },
     counter(m, w, withTop = true) {
       const g = new T3.Group();
       g.add(at(rbox(w, 0.82, 0.58, m.white, 0.008), 0, 0.41 + 0.04, 0));
-      g.add(at(new T3.Mesh(new T3.BoxGeometry(w - 0.02, 0.08, 0.5), m.black), 0, 0.04, -0.02));
+      g.add(at(box(w - 0.02, 0.08, 0.5, m.black), 0, 0.04, -0.02));
       const n = Math.max(2, Math.round(w / 0.6));
-      for (let i = 1; i < n; i++) g.add(at(new T3.Mesh(new T3.BoxGeometry(0.004, 0.78, 0.004), std('#cfcac2', 0.6)), -w / 2 + (w / n) * i, 0.45, 0.292));
+      for (let i = 1; i < n; i++) g.add(at(box(0.004, 0.78, 0.004, std('#cfcac2', 0.6)), -w / 2 + (w / n) * i, 0.45, 0.292));
       if (withTop) g.add(at(rbox(w + 0.02, 0.04, 0.62, m.marble, 0.008), 0, 0.885, 0.01));
       return g;
     },
@@ -1439,45 +1732,245 @@
       g.add(at(rbox(w, 0.04, d, m.wood, 0.01), 0, 0.74, 0));
       g.add(at(rbox(0.04, 0.72, d - 0.04, m.white, 0.005), -w / 2 + 0.03, 0.36, 0));
       g.add(at(rbox(0.42, 0.6, d - 0.06, m.white, 0.005), w / 2 - 0.23, 0.42, 0));
-      g.add(at(new T3.Mesh(new T3.BoxGeometry(0.5, 0.3, 0.02), m.black), -0.15, 0.95, -d / 2 + 0.12));
+      g.add(at(box(0.5, 0.3, 0.02, m.black), -0.15, 0.95, -d / 2 + 0.12));
       return g;
     },
     officeChair(m) {
       const g = new T3.Group();
-      g.add(at(rbox(0.5, 0.08, 0.5, m.black, 0.03), 0, 0.48, 0));
-      g.add(at(rbox(0.46, 0.55, 0.06, m.black, 0.03), 0, 0.82, -0.23));
+      g.add(at(rbox(0.5, 0.08, 0.5, m.seat, 0.03), 0, 0.48, 0));
+      g.add(at(rbox(0.46, 0.55, 0.06, m.seat, 0.03), 0, 0.82, -0.23));
       g.add(at(cyl(0.025, 0.025, 0.4, m.black, 8), 0, 0.25, 0));
       g.add(at(cyl(0.3, 0.3, 0.03, m.black, 5), 0, 0.05, 0));
       return g;
     },
     shelf(m, w = 1.6, h = 2.0, d = 0.38) {
       const g = new T3.Group();
-      [-1, 1].forEach((s) => g.add(at(new T3.Mesh(new T3.BoxGeometry(0.03, h, d), m.wood), s * (w / 2 - 0.015), h / 2, 0)));
+      [-1, 1].forEach((s) => g.add(at(box(0.03, h, d, m.wood), s * (w / 2 - 0.015), h / 2, 0)));
       const n = 5;
       for (let i = 0; i < n; i++) {
         const y = 0.05 + (h - 0.1) * i / (n - 1);
-        g.add(at(new T3.Mesh(new T3.BoxGeometry(w, 0.025, d), m.wood), 0, y, 0));
+        g.add(at(box(w, 0.025, d, m.wood), 0, y, 0));
         if (i < n - 1) for (let k = 0; k < 4; k++) { const bw = 0.1 + ((i + k) % 3) * 0.06; g.add(at(rbox(bw, 0.24 + (k % 2) * 0.06, d * 0.7, [m.white, m.fabric, m.black, m.fabric2][(i + k) % 4], 0.01), -w / 2 + 0.2 + k * (w - 0.3) / 4, y + 0.14 + (k % 2) * 0.03, 0)); }
       }
+      return g;
+    },
+    dresser(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(1.0, 0.04, 0.45, m.wood, 0.01), 0, 0.76, 0));
+      g.add(at(rbox(0.96, 0.16, 0.42, m.wood, 0.01), 0, 0.66, 0));
+      [-0.25, 0.25].forEach((x) => g.add(at(box(0.12, 0.012, 0.02, m.metal), x, 0.66, 0.215)));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => { const l = cyl(0.014, 0.01, 0.58, m.metal, 8); g.add(at(l, s * 0.45, 0.29, t * 0.18)); }));
+      g.add(at(box(0.03, 0.34, 0.03, m.metal), 0, 0.95, -0.17));
+      const fr = new T3.Mesh(new T3.TorusGeometry(0.3, 0.018, 10, 48), m.metal);
+      g.add(at(fr, 0, 1.38, -0.17));
+      g.add(at(new T3.Mesh(new T3.CircleGeometry(0.29, 48), m.mirror), 0, 1.38, -0.16));
+      [[-0.3, '#e9d8d0', 0.1], [-0.22, '#d7c9a6', 0.13], [0.32, '#ffffff', 0.08]].forEach(([x, c, h]) => g.add(at(cyl(0.025, 0.03, h, std(c, 0.15, 0, { transparent: true, opacity: 0.85 }), 12), x, 0.78 + h / 2, 0.05)));
       return g;
     },
     mirror(m, w = 0.8, h = 1.0, round) {
       const g = new T3.Group();
       if (round) {
-        g.add(at(cyl(w / 2 + 0.02, w / 2 + 0.02, 0.025, m.metal, 48), 0, 0, 0)).rotation.x = Math.PI / 2;
-        const mm = new T3.Mesh(new T3.CircleGeometry(w / 2, 48), m.mirror);
-        g.add(at(mm, 0, 0, 0.014));
+        g.add(at(rot(cyl(w / 2 + 0.02, w / 2 + 0.02, 0.025, m.metal, 48), Math.PI / 2), 0, 0, 0));
+        g.add(at(new T3.Mesh(new T3.CircleGeometry(w / 2, 48), m.mirror), 0, 0, 0.014));
       } else {
-        g.add(at(new T3.Mesh(new T3.BoxGeometry(w + 0.04, h + 0.04, 0.025), m.metal), 0, 0, 0));
+        g.add(at(box(w + 0.04, h + 0.04, 0.025, m.metal), 0, 0, 0));
         g.add(at(new T3.Mesh(new T3.PlaneGeometry(w, h), m.mirror), 0, 0, 0.014));
       }
+      return g;
+    },
+    seatRow(m, w = 1.9) {
+      const g = new T3.Group();
+      const n = Math.max(2, Math.round(w / 0.62)), sw = w / n;
+      g.add(at(box(w, 0.05, 0.08, m.frame), 0, 0.36, -0.02));
+      [-1, 1].forEach((s) => { g.add(at(box(0.05, 0.36, 0.05, m.frame), s * (w / 2 - 0.12), 0.18, -0.02)); g.add(at(box(0.06, 0.03, 0.5, m.frame), s * (w / 2 - 0.12), 0.015, -0.02)); });
+      for (let i = 0; i < n; i++) {
+        const x = -w / 2 + sw * (i + 0.5);
+        g.add(at(rbox(sw - 0.08, 0.07, 0.46, m.fabric, 0.03), x, 0.44, 0.02));
+        const b = rbox(sw - 0.1, 0.42, 0.06, m.fabric, 0.03);
+        b.rotation.x = -0.12;
+        g.add(at(b, x, 0.72, -0.22));
+        g.add(at(box(0.025, 0.36, 0.025, m.frame), x, 0.6, -0.27));
+      }
+      for (let i = 0; i <= n; i++) g.add(at(box(0.05, 0.03, 0.38, m.frame), -w / 2 + sw * i, 0.62, 0.0));
+      return g;
+    },
+    vitrina(m, w = 1.3) {
+      const g = new T3.Group(), h = 1.9, d = 0.45;
+      g.add(at(box(w, 0.1, d, m.black), 0, 0.05, 0));
+      g.add(at(box(w, 0.04, d, m.black), 0, h - 0.02, 0));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.02, h - 0.14, 0.02, m.metal), s * (w / 2 - 0.01), h / 2 + 0.03, t * (d / 2 - 0.01)))));
+      const glass = std('#e8f1f2', 0.04, 0, { transparent: true, opacity: 0.18, envMapIntensity: 1.4, depthWrite: false });
+      g.add(at(box(w - 0.02, h - 0.14, d - 0.02, glass), 0, h / 2 + 0.03, 0));
+      const shelf = std('#dfeaea', 0.05, 0, { transparent: true, opacity: 0.35 });
+      [0.55, 0.95, 1.35].forEach((y, i) => {
+        g.add(at(box(w - 0.04, 0.01, d - 0.04, shelf), 0, y, 0));
+        for (let k = 0; k < 3; k++) {
+          const x = -w / 2 + (k + 0.5) * w / 3;
+          g.add(at(k % 2 ? cyl(0.05, 0.06, 0.18, [m.white, m.metal, m.fabric][(i + k) % 3], 16) : rbox(0.14, 0.12, 0.14, [m.fabric, m.white, m.metal][(i + k) % 3], 0.01), x, y + (k % 2 ? 0.095 : 0.065), 0));
+        }
+      });
+      return g;
+    },
+    clothesRack(m, w = 1.4) {
+      const g = new T3.Group(), h = 1.6;
+      [-1, 1].forEach((s) => { g.add(at(cyl(0.015, 0.015, h, m.metal, 8), s * w / 2, h / 2, 0)); g.add(at(box(0.04, 0.03, 0.45, m.metal), s * w / 2, 0.06, 0)); });
+      const bar = cyl(0.013, 0.013, w, m.metal, 8);
+      bar.rotation.z = Math.PI / 2;
+      g.add(at(bar, 0, h, 0));
+      g.add(at(rbox(w - 0.04, 0.03, 0.4, m.wood, 0.008), 0, 0.12, 0));
+      const cols = [m.fabric, m.linen, m.fabric2, m.black, std('#c9b79c', 0.95), m.white];
+      const k = Math.max(3, Math.floor((w - 0.2) / 0.11));
+      for (let i = 0; i < k; i++) {
+        const x = -w / 2 + 0.12 + i * (w - 0.24) / Math.max(1, k - 1), len = 0.75 + ((i * 7) % 4) * 0.08;
+        g.add(at(rbox(0.04, len, 0.42, cols[i % cols.length], 0.015), x, h - 0.05 - len / 2, 0));
+      }
+      [[-0.3, '#6e5a48'], [0.05, '#2f2b28'], [0.35, '#c7b8a6']].forEach(([x, c]) => g.add(at(rbox(0.12, 0.1, 0.28, std(c, 0.7), 0.03), x * w / 1.4, 0.2, 0)));
+      return g;
+    },
+    whiteboard(m, w = 1.8, h = 1.0) {
+      const g = new T3.Group();
+      const alu = std('#c6c9cc', 0.3, 0.8);
+      g.add(at(box(w, h, 0.025, alu), 0, 0, 0));
+      g.add(at(new T3.Mesh(new T3.PlaneGeometry(w - 0.04, h - 0.04), std('#fbfbfa', 0.22)), 0, 0, 0.0128));
+      g.add(at(box(w * 0.6, 0.025, 0.06, alu), 0, -h / 2 - 0.01, 0.03));
+      [['#2b4a7a', -0.3, 0.18, 0.5], ['#2b4a7a', -0.35, 0.06, 0.35], ['#b23b3b', 0.2, -0.1, 0.4], ['#2b2b2b', -0.25, -0.22, 0.25]].forEach(([c, x, y, l]) => g.add(at(box(l * w / 1.8, 0.012, 0.002, std(c, 0.6)), x * w / 1.8, y * h, 0.0135)));
+      return g;
+    },
+    barberChair(m) {
+      const g = new T3.Group();
+      g.add(at(cyl(0.3, 0.32, 0.04, m.chrome, 32), 0, 0.02, 0));
+      g.add(at(cyl(0.07, 0.09, 0.3, m.chrome, 16), 0, 0.19, 0));
+      g.add(at(rbox(0.58, 0.14, 0.54, m.leather, 0.04), 0, 0.42, 0));
+      g.add(at(rbox(0.56, 0.1, 0.5, m.leather, 0.04), 0, 0.53, 0.02));
+      const b = rbox(0.52, 0.66, 0.12, m.leather, 0.05);
+      b.rotation.x = -0.18;
+      g.add(at(b, 0, 0.86, -0.27));
+      g.add(at(rbox(0.26, 0.14, 0.1, m.leather, 0.04), 0, 1.28, -0.35));
+      g.add(at(box(0.03, 0.16, 0.03, m.chrome), 0, 1.18, -0.35));
+      [-1, 1].forEach((s) => { g.add(at(rbox(0.08, 0.06, 0.5, m.leather, 0.02), s * 0.33, 0.68, 0.02)); g.add(at(box(0.03, 0.14, 0.03, m.chrome), s * 0.33, 0.58, 0.2)); g.add(at(box(0.03, 0.14, 0.03, m.chrome), s * 0.33, 0.58, -0.15)); });
+      g.add(at(box(0.42, 0.025, 0.16, m.chrome), 0, 0.2, 0.42));
+      const bar = box(0.03, 0.3, 0.03, m.chrome);
+      bar.rotation.x = -0.7;
+      g.add(at(bar, 0, 0.3, 0.32));
+      return g;
+    },
+    massageTable(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(1.9, 0.1, 0.7, m.fabric, 0.04), 0, 0.72, 0));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.05, 0.67, 0.05, m.wood), s * 0.85, 0.335, t * 0.28))));
+      [-1, 1].forEach((t) => g.add(at(box(1.7, 0.04, 0.03, m.wood), 0, 0.2, t * 0.28)));
+      const hr = new T3.Mesh(new T3.TorusGeometry(0.12, 0.045, 10, 28), m.fabric);
+      hr.rotation.x = Math.PI / 2;
+      hr.scale.set(1, 1.2, 1);
+      g.add(at(hr, 1.1, 0.74, 0));
+      g.add(at(box(0.04, 0.04, 0.2, m.wood), 1.0, 0.68, 0));
+      const tw = cyl(0.06, 0.06, 0.5, m.linen, 16);
+      tw.rotation.x = Math.PI / 2;
+      g.add(at(tw, -0.75, 0.83, 0));
+      return g;
+    },
+    dentalChair(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.5, 0.12, 0.9, m.white, 0.03), 0, 0.06, 0));
+      g.add(at(rbox(0.34, 0.3, 0.4, m.white, 0.04), 0, 0.27, -0.05));
+      g.add(at(rbox(0.6, 0.12, 0.55, m.fabric, 0.05), 0, 0.5, 0));
+      const lr = rbox(0.5, 0.1, 0.62, m.fabric, 0.05);
+      lr.rotation.x = 0.38;
+      g.add(at(lr, 0, 0.4, 0.55));
+      const bk = rbox(0.58, 0.1, 0.78, m.fabric, 0.05);
+      bk.rotation.x = 0.55;
+      g.add(at(bk, 0, 0.72, -0.6));
+      const hd = rbox(0.28, 0.09, 0.26, m.fabric, 0.04);
+      hd.rotation.x = 0.4;
+      g.add(at(hd, 0, 1.0, -1.08));
+      [-1, 1].forEach((s) => g.add(at(rbox(0.07, 0.06, 0.4, m.white, 0.02), s * 0.34, 0.66, -0.05)));
+      g.add(at(cyl(0.03, 0.03, 1.9, m.white, 10), 0.5, 0.95, -0.3));
+      g.add(at(box(0.04, 0.04, 0.9, m.white), 0.5, 1.88, 0.12));
+      const lh = rbox(0.32, 0.08, 0.14, m.white, 0.03);
+      lh.rotation.x = 0.5;
+      g.add(at(lh, 0.3, 1.82, 0.55));
+      const ll = new T3.Mesh(new T3.PlaneGeometry(0.26, 0.08), m.shadeM.clone());
+      ll.rotation.x = Math.PI / 2 + 0.5; ll.userData.glow = true;
+      g.add(at(ll, 0.3, 1.77, 0.57));
+      g.add(at(rbox(0.36, 0.03, 0.26, m.white, 0.01), 0.55, 0.9, 0.35));
+      g.add(at(cyl(0.02, 0.02, 0.4, m.white, 8), 0.55, 0.7, 0.35));
+      return g;
+    },
+    treadmill(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.8, 0.18, 1.8, m.black, 0.03), 0, 0.12, 0));
+      g.add(at(box(0.56, 0.01, 1.6, std('#2c2d2f', 0.9)), 0, 0.215, -0.02));
+      [-1, 1].forEach((s) => {
+        const u = box(0.06, 1.15, 0.06, m.black);
+        u.rotation.x = -0.18;
+        g.add(at(u, s * 0.36, 0.72, 0.72));
+        const hr = box(0.04, 0.04, 0.5, std('#9ea2a6', 0.3, 0.8));
+        g.add(at(hr, s * 0.36, 1.05, 0.45));
+      });
+      const con = rbox(0.82, 0.08, 0.32, m.black, 0.03);
+      con.rotation.x = 0.55;
+      g.add(at(con, 0, 1.3, 0.78));
+      const scr = new T3.Mesh(new T3.PlaneGeometry(0.34, 0.16), std('#1b3a4a', 0.2, 0, { emissive: '#204a60', emissiveIntensity: 0.6 }));
+      scr.rotation.x = 0.55 - Math.PI / 2;
+      g.add(at(scr, 0, 1.345, 0.76));
+      return g;
+    },
+    gymBench(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.3, 0.1, 1.2, m.leather, 0.04), 0, 0.45, 0.1));
+      g.add(at(box(0.08, 0.06, 1.1, m.frame), 0, 0.37, 0.1));
+      [[-0.4], [0.6]].forEach(([z]) => { g.add(at(box(0.06, 0.34, 0.06, m.frame), 0, 0.17, z)); g.add(at(box(0.5, 0.04, 0.06, m.frame), 0, 0.02, z)); });
+      const steel = std('#a8acb0', 0.25, 0.9);
+      [-1, 1].forEach((s) => { g.add(at(box(0.05, 1.25, 0.05, m.frame), s * 0.5, 0.625, -0.55)); g.add(at(box(0.05, 0.03, 0.5, m.frame), s * 0.5, 0.015, -0.55)); g.add(at(box(0.04, 0.04, 0.1, steel), s * 0.5, 1.08, -0.5)); });
+      const bar = cyl(0.014, 0.014, 1.7, steel, 10);
+      bar.rotation.z = Math.PI / 2;
+      g.add(at(bar, 0, 1.12, -0.5));
+      [-1, 1].forEach((s) => [0, 1].forEach((k) => { const p = cyl(0.2 - k * 0.04, 0.2 - k * 0.04, 0.035, m.black, 28); p.rotation.z = Math.PI / 2; g.add(at(p, s * (0.64 + k * 0.04), 1.12, -0.5)); }));
+      return g;
+    },
+    kidsTable(m) {
+      const g = new T3.Group();
+      g.add(at(rbox(0.8, 0.03, 0.55, m.wood, 0.01), 0, 0.5, 0));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(cyl(0.022, 0.022, 0.49, m.white, 10), s * 0.34, 0.245, t * 0.22))));
+      [['#9ec7d9', -1], ['#f2b8a2', 1]].forEach(([c, t]) => {
+        const ch = new T3.Group(), mt = std(c, 0.7);
+        ch.add(at(rbox(0.3, 0.03, 0.3, mt, 0.01), 0, 0.3, 0));
+        ch.add(at(rbox(0.3, 0.24, 0.03, mt, 0.01), 0, 0.45, -0.14));
+        legs4(ch, m.white, 0.12, 0.12, 0.29, 0.014);
+        g.add(at(ch, 0, 0, t * 0.42, t > 0 ? Math.PI : 0));
+      });
+      g.add(at(rbox(0.2, 0.01, 0.28, m.white, 0.003), -0.12, 0.52, 0));
+      [['#d9534f', 0.1], ['#4a7bd0', 0.14], ['#e2b33c', 0.18]].forEach(([c, x]) => g.add(at(rot(cyl(0.006, 0.006, 0.12, std(c, 0.6), 6), 0, 0, Math.PI / 2), x, 0.52, 0.05)));
+      return g;
+    },
+    tapchan(m) {
+      const g = new T3.Group(), W = 2.0, D = 1.6;
+      g.add(at(rbox(W, 0.1, D, m.wood, 0.01), 0, 0.4, 0));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.08, 0.35, 0.08, m.wood), s * (W / 2 - 0.04), 0.175, t * (D / 2 - 0.04)))));
+      // panjara: artqı hám eki qaptal
+      const rail = (len, x, z, ry) => {
+        const r = new T3.Group();
+        r.add(at(box(len, 0.04, 0.04, m.wood), 0, 0.82, 0));
+        const k = Math.floor(len / 0.2);
+        for (let i = 0; i <= k; i++) r.add(at(box(0.025, 0.37, 0.025, m.wood), -len / 2 + i * len / k, 0.635, 0));
+        g.add(at(r, x, 0, z, ry));
+      };
+      rail(W, 0, -D / 2 + 0.02, 0);
+      rail(D, -W / 2 + 0.02, 0, Math.PI / 2);
+      rail(D, W / 2 - 0.02, 0, Math.PI / 2);
+      g.add(at(rbox(W - 0.1, 0.06, D - 0.1, m.fabric, 0.02), 0, 0.48, 0));
+      for (let i = 0; i < 4; i++) { const p = rbox(0.42, 0.3, 0.13, m.fabric2, 0.06); p.rotation.x = -0.25; g.add(at(p, -0.7 + i * 0.47, 0.65, -D / 2 + 0.14)); }
+      [-1, 1].forEach((s) => { const p = cyl(0.08, 0.08, 0.55, m.fabric2, 16); p.rotation.x = Math.PI / 2; g.add(at(p, s * (W / 2 - 0.15), 0.59, 0.1)); });
+      g.add(at(rbox(0.9, 0.04, 0.6, m.wood, 0.01), 0, 0.77, 0.15));
+      [-1, 1].forEach((s) => [-1, 1].forEach((t) => g.add(at(box(0.04, 0.26, 0.04, m.wood), s * 0.38, 0.64, 0.15 + t * 0.24))));
+      [[-0.15, 0], [0.12, 0.08], [0.2, -0.1]].forEach(([x, z], i) => g.add(at(cyl(i ? 0.035 : 0.06, i ? 0.03 : 0.05, i ? 0.05 : 0.1, m.white, 14), x, 0.79 + (i ? 0.025 : 0.05), 0.15 + z)));
       return g;
     },
     reception(m, w = 2.4) {
       const g = new T3.Group();
       g.add(at(rbox(w, 1.05, 0.6, m.white, 0.01), 0, 0.525, 0));
       g.add(at(rbox(w + 0.06, 0.04, 0.34, m.wood, 0.01), 0, 1.07, 0.16));
-      g.add(at(new T3.Mesh(new T3.BoxGeometry(w - 0.1, 0.05, 0.01), m.metal), 0, 0.2, 0.301));
+      g.add(at(box(w - 0.1, 0.05, 0.01, m.metal), 0, 0.2, 0.301));
       return g;
     },
     bath(m) {
@@ -1611,8 +2104,23 @@
         const u = (aLen - (k - 1) * 1.3) / 2 + i * 1.3;
         place(G, room, acc, u, pt + 0.03, F.mirror(m, 0.6, 1.0), 'in', 1.4);
         place(G, room, acc, u, pt + 0.25, F.counter(m, 0.9, true)).scale.set(1, 0.9, 0.5);
-        place(G, room, acc, u, pt + 0.95, F.officeChair(m), 'wall');
+        place(G, room, acc, u, pt + 0.95, F.barberChair(m), 'wall');
       }
+    } else if (kind === 'class') { // doska hám partalar qatarı
+      place(G, room, acc, c, pt + 0.02, F.whiteboard(m, Math.min(2.4, aLen * 0.4), Math.min(2.4, aLen * 0.4) * 0.55), 'in', 1.45);
+      place(G, room, acc, c - Math.min(2.4, aLen * 0.4) / 2 - 0.6, pt + 0.7, F.desk(m, 1.2, 0.6), 'wall');
+      const cols = Math.max(1, Math.floor((aLen - 0.8) / 1.6)), rows = Math.max(1, Math.floor((D - 2.6) / 1.3));
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const u = (aLen - (cols - 1) * 1.6) / 2 + i * 1.6, n = 2.4 + j * 1.3;
+        place(G, room, acc, u, n, F.table(m, 1.2, 0.55), 'in');
+        [-0.3, 0.3].forEach((x) => place(G, room, acc, u + x, n + 0.45, F.chair(m), 'wall'));
+      }
+    } else if (kind === 'gym') { // júgiriw jolaqları diywalǵa qarap, ortada trenajer orınlıqları
+      const k = Math.max(1, Math.min(6, Math.floor((aLen - 1) / 1.15)));
+      for (let i = 0; i < k; i++) place(G, room, acc, (aLen - (k - 1) * 1.15) / 2 + i * 1.15, pt + 1.35, F.treadmill(m), 'wall');
+      const b = Math.max(1, Math.min(4, Math.floor((aLen - 1) / 2.2)));
+      if (D >= 5) for (let i = 0; i < b; i++) place(G, room, acc, (aLen - (b - 1) * 2.2) / 2 + i * 2.2, Math.min(D - 1.2, 4.2), F.gymBench(m), 'in');
+      if (aLen >= 3) { place(G, room, acc, 0.45, 0.45, F.plant(m)); place(G, room, acc, aLen - 0.45, 0.45, F.plant(m)); }
     } else if (kind === 'bath') {
       place(G, room, acc, c, pt + 0.26, F.vanity(m));
       place(G, room, acc, c, pt + 0.03, F.mirror(m, 0.7, 0.9), 'in', 1.55);
