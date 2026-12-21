@@ -1176,6 +1176,7 @@ async function phOpen(file) {
     const p = await shrinkPhoto(file, 1600), im = await loadImage(p.url);
     Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], floors: [], est: null, sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
     phd.tex.clear();
+    Object.assign(gpt, { chat: '', url: '', err: '' });
   } catch (e) { toast(t('badFile')); return; }
   byId('dlgPh').showModal();
   renderPhTools();
@@ -1438,25 +1439,30 @@ function phToRoom() {
 
 /* GPT: the whole interior — furniture, ceiling, curtains, light — drawn by OpenAI's picture model over the photo
    with the panels on it. The shop's own OpenAI key, kept on this device only. */
-const gpt = { key: '', model: '', q: 'medium', hint: '', busy: false, t0: 0, tick: 0, run: null, err: '', url: '', edit: false };
+const gpt = { key: '', model: '', q: 'medium', hint: '', busy: false, t0: 0, tick: 0, run: null, err: '', url: '', edit: false, chat: '' };
 Object.assign(gpt, (({ key, model, q }) => ({ key: key || '', model: model || '', q: q || 'medium' }))(store.get(K.gpt, {}) || {}));
 const gptSave = () => store.set(K.gpt, { key: gpt.key, model: gpt.model, q: gpt.q });
 function gptBox() {
-  let h = `<div class="gptbox"><h3>${IC.spark}<span>${esc(t('gptTitle'))}</span></h3><p class="hint">${esc(t('gptAbout'))}</p>`;
-  if (!gpt.key || gpt.edit) {
-    h += `<div class="phrow"><input id="gptKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="${esc(t('gptKey'))}"><button type="button" class="btn" data-act="gptsave">${esc(t('gptSave'))}</button></div>`;
-    return h + '</div>';
-  }
-  if (gpt.busy) h += `<div class="aist"><i class="spin"></i><span id="gpttime">${esc(t('gptWork', { s: Math.round((Date.now() - gpt.t0) / 1000) }))}</span><button type="button" class="btn" data-act="gptstop">${esc(t('aiStop'))}</button></div>`;
-  else {
-    h += `<label class="aihint"><span>${esc(t('gptWish'))}</span><input id="gptHint" value="${esc(gpt.hint)}" placeholder="${esc(t('gptWishPh'))}" maxlength="300" autocomplete="off"></label>`
-      + `<div class="phrow"><select id="gptQ" aria-label="${esc(t('gptQ'))}">${['low', 'medium', 'high'].map(v => `<option value="${v}"${gpt.q === v ? ' selected' : ''}>${esc(t('gptQ_' + v))}</option>`).join('')}</select>`
-      + `<button type="button" class="btn aibtn" data-act="gptgo"${phd.walls.length ? '' : ' disabled'}>${IC.spark}<span>${esc(t('gptGo'))}</span></button>`
-      + `<button type="button" class="btn" data-act="gptkey">${esc(t('gptChange'))}</button></div>`;
-  }
+  const ok = phd.walls.length ? '' : ' disabled';
+  let h = `<div class="gptbox"><h3>${IC.spark}<span>${esc(t('gptTitle'))}</span></h3><p class="hint">${esc(t('gptLead'))}</p>`
+    + `<label class="aihint"><span>${esc(t('gptWish'))}</span><input id="gptHint" value="${esc(gpt.hint)}" placeholder="${esc(t('gptWishPh'))}" maxlength="300" autocomplete="off"></label>`;
+  // with the shop's ChatGPT subscription: the photo and the words go to ChatGPT by hand, nothing more to pay
+  h += `<button type="button" class="btn aibtn" data-act="gptchat"${ok}>${IC.spark}<span>${esc(t('gptChat'))}</span></button>`;
+  if (gpt.chat) h += `<div class="gptsteps"><ol><li>${esc(t('gptS1'))}</li><li>${esc(t('gptS2'))}</li><li>${esc(t('gptS3'))}</li></ol>`
+    + `<img src="${gpt.chat}" alt="">`
+    + `<div class="phrow"><button type="button" class="btn" data-act="gptsend">${esc(t(navigator.canShare ? 'share' : 'download'))}</button><button type="button" class="btn" data-act="gptcopy">${esc(t('gptCopy'))}</button>`
+    + `<a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a></div></div>`;
+  h += `<p class="hint">${esc(t('gptChatNote'))}</p>`;
+  // or by itself, with an OpenAI API key: paid apart from the subscription
+  h += `<details class="gptapi"${gpt.key || gpt.busy || gpt.url ? ' open' : ''}><summary>${esc(t('gptApiT'))}</summary><p class="hint">${esc(t('gptAbout'))}</p>`;
+  if (!gpt.key || gpt.edit) h += `<div class="phrow"><input id="gptKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="${esc(t('gptKey'))}"><button type="button" class="btn" data-act="gptsave">${esc(t('gptSave'))}</button></div>`;
+  else if (gpt.busy) h += `<div class="aist"><i class="spin"></i><span id="gpttime">${esc(t('gptWork', { s: Math.round((Date.now() - gpt.t0) / 1000) }))}</span><button type="button" class="btn" data-act="gptstop">${esc(t('aiStop'))}</button></div>`;
+  else h += `<div class="phrow"><select id="gptQ" aria-label="${esc(t('gptQ'))}">${['low', 'medium', 'high'].map(v => `<option value="${v}"${gpt.q === v ? ' selected' : ''}>${esc(t('gptQ_' + v))}</option>`).join('')}</select>`
+    + `<button type="button" class="btn aibtn" data-act="gptgo"${ok}>${IC.spark}<span>${esc(t('gptGo'))}</span></button>`
+    + `<button type="button" class="btn" data-act="gptkey">${esc(t('gptChange'))}</button></div>`;
   if (gpt.err) h += `<p class="fwarn">${esc(gpt.err)}</p>`;
   if (gpt.url && !gpt.busy) h += `<button type="button" class="aibig" data-act="gptview"><img src="${gpt.url}" alt="${esc(t('gptTitle'))}"></button>`;
-  return h + '</div>';
+  return h + '</details></div>';
 }
 const GPT_ROOM = { zal: 'living room', yatoq: 'bedroom', as: 'kitchen with a dining table', ofis: 'home office', koridor: 'entrance hall', bos: 'living room' };
 function gptPrompt() {
@@ -1465,6 +1471,27 @@ function gptPrompt() {
 Keep exactly: the camera position, lens and framing; the shape of the room, its walls, corners, columns and niches; the windows and door openings in the same places and sizes; the wall panels as shown — their colours, patterns, the joints and the thin metal profile lines between them${phd.floors.some(f => FLOORS[f.mat]) ? '; the floor as shown' : ''}.
 Finish everything else: a smooth white ceiling (stretch or plasterboard) with recessed spotlights and a soft hidden LED strip; cover bare beams, pipes and cables; neat skirting; curtains on the windows; a radiator under a window may stay; furniture, lighting and decor that suit a ${type} and go with the colours of the panels; a rug, a few plants. Remove all building mess.
 ${wish ? `The client wants: «${wish}».\n` : ''}Make it look like a real high-end interior photograph: natural daylight from the windows, soft shadows, true perspective, sharp detail. No text, no watermark, no people.`;
+}
+// the same words for ChatGPT itself: it is asked for a picture back
+const gptChatPrompt = () => 'Edit the attached photo and give me the new picture (an image, not text), the same framing and aspect ratio.\n' + gptPrompt();
+const dataFile = (url, name) => {
+  const b = atob(url.split(',')[1]), a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return new File([a], name, { type: 'image/jpeg' });
+};
+// the photo with the panels goes out (the share sheet on a phone: ChatGPT is picked there; a file on a computer)
+function gptSend() {
+  if (!gpt.chat) return;
+  const file = dataFile(gpt.chat, `bambuk-room-${String(prj.date).replace(/[^\d]+/g, '-')}.jpg`);
+  if (canShare([file])) navigator.share({ files: [file] }).catch(e => { if (e && e.name === 'NotAllowedError') toast(t('gptTapSend')); });
+  else download(file);
+}
+function gptChat() {
+  if (!phd.walls.length) return;
+  copyText(gptChatPrompt());
+  try { gpt.chat = phFull().toDataURL('image/jpeg', 0.9); } catch (e) { toast(t('noFile')); return; }
+  renderPhTools();
+  gptSend();
 }
 // the newest picture model this key can use
 async function gptModel(signal) {
@@ -2987,6 +3014,9 @@ document.addEventListener('click', e => {
     case 'gptgo': gptGo(); break;
     case 'gptstop': if (gpt.run) gpt.run.abort(); break;
     case 'gptview': if (gpt.url) showShot(gpt.url, 'gptTitle'); break;
+    case 'gptchat': gptChat(); break;
+    case 'gptsend': gptSend(); break;
+    case 'gptcopy': copyText(gptChatPrompt()); break;
     case 'phfl': { const f = phItem(); if (f && phd.sel[0] === 'f') { f.mat = b.dataset.v; phDraw(); renderPhTools(); } break; }
     case 'phdel': { const s = phd.sel; if (s) { phList(s[0]).splice(s[1], 1); phd.sel = null; phSvg(); phDraw(); renderPhTools(); } break; }
     case 'phai': phFind(); break;
