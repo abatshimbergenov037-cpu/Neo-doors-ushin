@@ -68,6 +68,23 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Bambuk panel dúkanı (`bambuk/`) hám promtlar (`promptlar/`)
+
+`bambuk/index.html` — bambuk (bambuk-kómir) diywal panelleri dúkanınıń programması, bir fayl, internetsiz de isleydi:
+
+- Katalog: izlew (latın hám kirill), kolleksiya, qalıńlıq, reń boyınsha filtr, saylanǵanlar
+- Kalkulyator: diywal hám esik/ayna ólshemlerinen panel, profil hám jelim sanın hám jámi baxasın esaplaydı (diywal sxeması menen)
+- Sebet hám buyırtpa: Telegram ǵa tayın tekst penen jiberiw, nasiya, ólshewshi shaqırıw
+- Smeta: A4 bette basıp shıǵarıw / PDF, nasiya grafigi
+- Interyerde kóriw, Basqarıw paneli (`#admin`, PIN 1234): baxalar, tovarlar, súwretler, Google Keste
+- Úsh til: qaraqalpaqsha (latın), orıssha, ózbekshe
+
+Dúkan maǵlıwmatları (telefon, Telegram, mánzil, nasiya, montaj baxası) fayldıń basındaǵı `CONFIG` ishinde, tovarlar `PRODUCTS` ishinde. **Házir telefon, Telegram hám baxalar — mısal**: saytqa shıǵarıwdan aldın ózgertiń.
+
+Tekseriw: kalkulyatorǵa BP-201 panel, 4 × 2,7 hám 3 × 2,7 diywal, 0,9 × 2 esik → 7 panel, 5 profil, 7 jelim, jámi 2 730 000 so'm.
+
+`promptlar/index.html` — usınday programmanı qálegen AI (ChatGPT, Claude, Gemini, DeepSeek) arqalı jasaw ushın promtlar: forma toltırılsa, promtlar ózi jańalanadı. `promptlar/README.md` — sol promtlar mısal maǵlıwmatlar menen.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
