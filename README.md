@@ -8,7 +8,7 @@
 
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
-**Dizayn studiya (bólmeńizde panel hám esik):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dizayn/ (jumıs isleytuǵın mánzil; `bash tools/pages.sh` jiberilgennen keyin https://neodoors-uz.github.io/dizayn/ da da ashıladı)
+**Dizayn studiya (bólmeńizdiń tolıq interer dizaynı: panel, potolok, pol, perde, esik):** https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dizayn/ (jumıs isleytuǵın mánzil; `bash tools/pages.sh` jiberilgennen keyin https://neodoors-uz.github.io/dizayn/ da da ashıladı)
 
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
 
@@ -74,25 +74,31 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 Bólmeniń súwretine bambuk panel, reyka, laminat, plitka hám Neo Doors esigin qoyıp kórsetetuǵın baǵdarlama: https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/dizayn/ (katalogtıń joqarısındaǵı «Dizayn» túymesi, dúkannıń joqarǵı qatarındaǵı «Dizayn studiya» siltemesi). Telefonda da, kompyuterde de isleydi, hesh nárse ornatıw kerek emes.
 
+Bólmeniń tolıq interer dizaynın isleydi: diywallar, pol, potolok (spot shıralar, eki qabatlı potolok, LED), plintus, karniz, molding ramkaları, aynaǵa tyul hám perde, esik. 8 tayın dizayn bar: Aq mramor, Klassika, Zamanagóy, Jılı aǵash, Skandinaviya, Shalfey, Qara altın, Loft.
+
 Qalay paydalanıladı:
 
-1. **Súwret** — bólmeniń súwretin júkleń yamasa telefonda túsiriń (bas betinde úlgi bólme bar).
-2. **Diywal** (yamasa **Pol**, **Potolok**) basıń hám qızıl 4 noqattı diywaldıń múyeshlerine súyreń. Súyregende úlkeytilgen «lupa» kórinedi.
-3. Materialdı saylań: **Mramor** (Kalakatta, Karrara, altın tamırlı, qara, oniks, travertin…), **Aǵash** (emen, tik, jańǵaq, venge…), **Tas, kirpish** (beton, mikrocement, terrazzo, kirpish, metall), **Bir reńli** (13 reń + qálegen reń) yamasa **Óz súwretim** — satıwshıdan alǵan panel súwretin júklew.
-4. **Ornatıw usılı**: Panel (list ólshemi, tik/jatıq, kitap usılı, listler arasında altın/qara/gúmis profil), Reyka (eni, aralıǵı, dóńgelek/tegis), Laminat, Plitka (ólshemi, shov), Tegis.
-5. **+ Teshik qosıw** — ayna, radiator, esik ornın belgilew, ol jerge panel túspeydi.
-6. **Esik** — esik ornınıń 4 múyeshin belgilep, katalogtaǵı 71 esiktiń birin saylań.
-7. **Ólshemleri** — diywal biyikligin jazıń, eni súwretten ózi esaplanadı (perspektiva boyınsha). **Esap** bóliminde maydanı, kerek panel sanı (+10% zapas), profil sanı shıǵadı; baxanı jazsańız — jámi summa.
-8. **Saqlaw** — súwret (NEO DOORS belgisi hám telefon menen) yamasa «Aldın / keyin» eki súwret birge; telefonda Telegram/WhatsApp arqalı tuwrı bólisiw. «Dúkanǵa jiberiw» — esap teksti dúkannıń Telegramına.
+1. **Súwret** — bólmeniń súwretin júkleń yamasa telefonda túsiriń (artqı diywalǵa qarap; bas betinde úlgi bólme bar). Súwret júklengende bólme ózi dúziledi: artqı diywal, shep hám oń diywal, pol, potolok.
+2. Qızıl 4 noqattı **artqı diywaldıń** múyeshlerine súyreń — pol, potolok hám qaptal diywallardıń múyeshleri birge jılısadı. Keyin qaptal diywallardıń sırtqı noqatların potolok hám pol sızıqlarına qoyıń. Súyregende úlkeytilgen «lupa» kórinedi. **Bólme** túymesi jáne bir bólme qosadı, **Diywal / Pol / Potolok** — bólek bet (kolonna, balka ushın da).
+3. **Dizaynlar** — 8 tayın dizayn klienttiń óz bólmesiniń kishi súwretleri menen kórinedi; birin bassańız, barlıq bet birden ózgeredi.
+4. Hár betti bólek ózgertiw: betti basıp, materialdı saylań: **Mramor** (Kalakatta, Karrara, altın tamırlı, qara, oniks, travertin…), **Aǵash** (emen, tik, jańǵaq, venge…), **Tas, kirpish** (beton, mikrocement, terrazzo, kirpish, metall), **Bir reńli** (13 reń + qálegen reń) yamasa **Óz súwretim** — satıwshıdan alǵan panel súwretin júklew.
+5. **Ornatıw usılı**: Panel (list ólshemi, tik/jatıq, kitap usılı, listler arasında altın/qara/gúmis profil), Reyka (eni, aralıǵı, dóńgelek/tegis), Laminat, Plitka (ólshemi, shov), Tegis.
+6. **Bezew** (diywal): plintus, karniz, molding ramkaları (biyikligi hám reńi), diywal ústindegi podsvetka. **Jaqtılandırıw** (potolok): spot shıralar, eki qabatlı potolok, LED podsvetka.
+7. **+ Teshik qosıw** — ayna, radiator, esik ornın belgilew, ol jerge panel túspeydi. Eń úlken teshik (ayna) aldına **Perde** iledi: tyul, perde yamasa ekewi, perde reńi.
+8. **Esik** — esik ornınıń 4 múyeshin belgilep, katalogtaǵı 71 esiktiń birin saylań.
+9. **Ólshemleri** — diywal biyikligin jazıń, eni súwretten ózi esaplanadı (perspektiva boyınsha). **Esap** bóliminde maydanı, kerek panel sanı (+10% zapas), profil, plintus, karniz, molding (metr), spot shıra, LED lenta shıǵadı; baxanı jazsańız — jámi summa.
+10. **Saqlaw** — «Dizayn» (bir súwret), «Aldın / keyin» yamasa «Barlıq variant» (bólmeniń 8 dizaynı bir súwrette); hámmesinde NEO DOORS belgisi hám telefon. Telefonda Telegram/WhatsApp arqalı tuwrı bólisiw. «Dúkanǵa jiberiw» — esap teksti dúkannıń Telegramına.
 
 Súwrettegi jaqtılıq hám kóleńkeler (ayna jaqtılıǵı, múyeshlerdegi qarańǵılıq) jańa panelge kóshiriledi, sonlıqtan nátiyje tábiyiy kórinedi. Joba brauzerdiń ózinde saqlanadı (bettı jabıp ashsańız da qaladı), súwretler hesh qayda jiberilmeydi.
 
 - `dizayn/index.html`, `dizayn/dizayn.css`, `dizayn/app.js` — bet, basqarıw paneli, esap, saqlaw
-- `dizayn/render.js` — WebGL2: perspektiva (gomografiya), panel/reyka/laminat/plitka sızıw, jaqtılıqtı kóshiriw
-- `dizayn/materials.js` — materiallar dizimi, panel hám plitka ólshemleri, profil reńleri, esik súwretlerindegi esiktiń ornı
+- `dizayn/render.js` — WebGL2: perspektiva (gomografiya), panel/reyka/laminat/plitka, plintus, karniz, molding, potolok shıraları, perde sızıw, jaqtılıqtı kóshiriw
+- `dizayn/materials.js` — materiallar dizimi, tayın dizaynlar (`styles`), panel hám plitka ólshemleri, profil, plintus hám perde reńleri, esik súwretlerindegi esiktiń ornı
 - `dizayn/tex/` — panel teksturaları (bir list = 1220 × 2800 mm), `tex/m/` — kishi núsqaları, `tex/pol-*` — laminat taxtaları
 - `dizayn/ulgi.jpg` — úlgi bólme
 - `tools/dizayn/textures.py` — teksturalardı jasaydı (`python3 tools/dizayn/textures.py`, numpy + scipy + Pillow kerek)
+
+Jańa tayın dizayn qosıw: `dizayn/materials.js` ishindegi `styles` dizimine birin kóshirip, materiallardı, esik nomerin hám perde reńin ózgertiń.
 
 Jańa material qosıw: teksturanı `dizayn/tex/` papkasına (144×144 kishi núsqasın `dizayn/tex/m/` papkasına) salıp, `dizayn/materials.js` ishindegi `mats` dizimine bir qatar qosıń, mısalı `{ id: 'jańa-mramor', g: 'mramor', t: 'Atı', pat: 'book' }`. Haqıyqıy panel súwreti bolsa (supplier katalogınan), onı tikkeley **Óz súwretim** arqalı da qosıwǵa boladı.
 

@@ -180,6 +180,15 @@ uniform sampler2D uShade;
 uniform float uLight;
 uniform float uBright;
 uniform float uSplit;
+uniform int uKind;     // 0 diywal, 1 pol, 2 potolok, 3 esik, 4 perde
+uniform vec4 uTrim;    // plintus biyikligi, karniz biyikligi (m), molding sanı, LED (diywal ústi)
+uniform vec3 uPlC;
+uniform vec3 uCoC;
+uniform vec3 uMoC;
+uniform vec4 uMold[16];  // molding ramkaları, m: x0, y0, x1, y1 (y polden)
+uniform vec4 uCeil;    // spot aralıǵı (0 joq), eki qabat eni (0 joq), LED, -
+uniform vec4 uCurt;    // búrme eni, kóriniwi (opacity), tyul (1) / perde (0), -
+uniform sampler2D uPhoto;
 out vec4 o;
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -187,6 +196,9 @@ vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
 float inq(vec2 uv, vec2 fw){ vec2 d = min(uv, 1.0 - uv) / max(fw, vec2(1e-7)); return clamp(min(d.x, d.y) + 0.5, 0.0, 1.0); }
 // coverage of a line of half width hw at distance d, pixel footprint fw (all in m)
 float ln(float d, float hw, float fw){ float h = max(hw, 0.5 * fw); return (1.0 - smoothstep(h - 0.5 * fw, h + 0.5 * fw, d)) * min(1.0, hw * 2.0 / max(fw, 1e-7) + 0.35); }
+// coverage of the band y < h, pixel footprint fw
+float below(float y, float h, float fw){ return 1.0 - smoothstep(h - 0.5 * fw, h + 0.5 * fw, y); }
+const vec3 WARM = vec3(1.0, 0.78, 0.52);
 
 vec3 tex(vec2 tm, vec2 gx, vec2 gy){
   if (uHasTex == 0) return uColor;
@@ -211,9 +223,24 @@ void main(){
   vec2 p = (uOrient == 1 ? s.yx : s) + uOff;
   vec2 gx = dFdx(p), gy = dFdy(p);
   vec2 fw = abs(gx) + abs(gy);
+  vec2 fs = abs(dFdx(s)) + abs(dFdy(s));
+  float fm = max(fs.x, fs.y);
   vec3 c;
+  vec3 em = vec3(0.0);   // light of lamps: added after the photo's lighting
 
-  if (uLay == 5) {
+  if (uLay == 6) {
+    // perde / tyul: vertical folds
+    // folds of uneven width: broad rounded crests, narrow dark valleys
+    float ph = 6.28318 * s.x / uCurt.x;
+    ph += 1.1 * sin(ph * 0.31 + 1.3) + 0.5 * sin(ph * 0.83 + 4.1) + 0.25 * sin(ph * 2.1 + 0.7);
+    float f = 0.5 + 0.5 * sin(ph);
+    float fade = 1.0 - smoothstep(0.15, 0.5, fm / uCurt.x);   // far away the folds blur together
+    float pr = uCurt.z > 0.5 ? 0.84 + 0.2 * mix(0.6, f, fade) : 0.55 + 0.5 * mix(0.6, pow(f, 0.55), fade);
+    pr *= 1.0 - 0.12 * below(uSize.y - s.y, 0.06, fs.y);          // gathered heading
+    pr *= 1.0 - 0.25 * ln(abs(s.y - 0.06), 0.002, fs.y);           // hem
+    pr *= 0.86 + 0.14 * smoothstep(0.0, 0.05, min(s.x, uSize.x - s.x));
+    c = uColor * pr;
+  } else if (uLay == 5) {
     vec2 t = uCrop.xy + clamp(uv, 0.0, 1.0) * uCrop.zw;
     c = lin(texture(uTex, t).rgb);
   } else if (uLay == 1 || uLay == 4) {
@@ -273,11 +300,94 @@ void main(){
     float l = max(ln(min(al, L - al), 0.0007, fw.x), ln(min(ac, Wd - ac), 0.0007, fw.y));
     c = mix(c, c * 0.35, l * 0.8);
   } else {
-    c = uHasTex == 1 ? tex(p, gx, gy) : uColor;
+    // flat: a texture is mirrored at its edges, so no seam shows where it repeats
+    vec2 tp = p;
+    if (uHasTex == 1) { vec2 k = mod(floor(p / uTexM), 2.0); vec2 f = p - floor(p / uTexM) * uTexM; tp = mix(f, uTexM - f, k); }
+    c = uHasTex == 1 ? tex(tp, gx, gy) : uColor;
+  }
+
+  float W = uSize.x, H = uSize.y;
+  if (uKind == 0) {
+    // moldings: raised frames
+    for (int i = 0; i < 16; i++) {
+      if (float(i) >= uTrim.z) break;
+      vec4 r = uMold[i];
+      vec2 ce = (r.xy + r.zw) * 0.5, hs = (r.zw - r.xy) * 0.5;
+      vec2 qd = abs(s - ce) - hs;
+      float sd = length(max(qd, 0.0)) + min(max(qd.x, qd.y), 0.0);
+      float mw = 0.03;
+      float cov = ln(abs(sd), mw * 0.5, fm);
+      if (cov > 0.0) {
+        float t = clamp(sd / mw + 0.5, 0.0, 1.0);
+        float pr = 0.78 + 0.34 * sin(3.14159 * t) - 0.12 * smoothstep(0.9, 1.0, t);
+        c = mix(c, uMoC * pr, cov);
+      }
+      c *= 1.0 - 0.14 * ln(abs(sd - 0.019), 0.003, fm);   // thin shadow outside the frame
+    }
+    // plinth
+    if (uTrim.x > 0.0) {
+      float y = s.y, h = uTrim.x, t = clamp(y / h, 0.0, 1.0);
+      float pr = mix(0.92, 1.06, smoothstep(0.72, 0.82, t)) * (1.0 - 0.22 * smoothstep(0.95, 1.0, t)) * (1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.05, t)));
+      c *= 1.0 - 0.2 * exp(-max(y - h, 0.0) / 0.012) * step(h, y);
+      c = mix(c, uPlC * pr, below(y, h, fs.y));
+    }
+    // cornice under the ceiling
+    if (uTrim.y > 0.0) {
+      float y = H - s.y, h = uTrim.y, t = clamp(y / h, 0.0, 1.0);
+      float pr = t < 0.12 ? 0.98 : t < 0.66 ? mix(0.7, 0.97, (t - 0.12) / 0.54) : 1.05 - 0.9 * (t - 0.83) * (t - 0.83);
+      pr *= 1.0 - 0.3 * smoothstep(0.96, 1.0, t);
+      c *= 1.0 - 0.22 * exp(-max(y - h, 0.0) / 0.02) * step(h, y);
+      c = mix(c, uCoC * pr, below(y, h, fs.y));
+    }
+  }
+  float spot = 0.0;
+  if (uKind == 2) {
+    float dE = min(min(s.x, W - s.x), min(s.y, H - s.y));
+    float e = uCeil.y;
+    if (e > 0.0) {
+      // two levels: a lowered box around the edges, the middle higher with hidden LED light
+      float di = dE - e;
+      c *= 1.0 - 0.5 * ln(abs(di), 0.005, fm);
+      if (di > 0.0) {
+        if (uCeil.z > 0.5) em += WARM * 0.5 * exp(-di / 0.22);
+        else c *= 1.0 - 0.14 * exp(-di / 0.06);
+      }
+    } else if (uCeil.z > 0.5) em += WARM * 0.35 * exp(-dE / 0.25);
+    if (uCeil.x > 0.0) {
+      float sp = uCeil.x, d;
+      if (e > 0.0) {
+        // spots along the middle of the lowered box
+        vec2 lo = vec2(e * 0.5), hi = vec2(W, H) - e * 0.5;
+        vec2 L = max(hi - lo, vec2(0.01));
+        vec2 n = max(vec2(1.0), floor(L / sp + 0.5)), st = L / n;
+        vec2 k = clamp(floor((s - lo) / st + 0.5), vec2(0.0), n) * st + lo;
+        d = min(min(length(s - vec2(k.x, lo.y)), length(s - vec2(k.x, hi.y))), min(length(s - vec2(lo.x, k.y)), length(s - vec2(hi.x, k.y))));
+      } else {
+        vec2 n = max(vec2(1.0), floor(vec2(W, H) / sp + 0.5)), ce = vec2(W, H) / n;
+        vec2 k = clamp(floor(s / ce), vec2(0.0), n - 1.0);
+        d = length(s - (k + 0.5) * ce);
+      }
+      float r = 0.04;
+      spot = below(d, r, fm);
+      float ring = below(d, r + 0.012, fm) - spot;
+      c = mix(c, vec3(0.62), ring);
+      c *= 1.0 - spot;
+      em += WARM * (0.09 * exp(-d / 0.09) * (1.0 - spot));
+    }
   }
 
   float sh = texture(uShade, vPx / uImg).r * 3.0;
-  c *= mix(1.0, sh, uLight) * uBright;
+  float lit = mix(1.0, sh, uLight) * uBright;
+  if (uLay == 6) {
+    // fabric lets light through: brighter in front of the window
+    vec3 bk = lin(texture(uPhoto, vPx / uImg).rgb);
+    float lb = dot(bk, vec3(0.2126, 0.7152, 0.0722));
+    c = uCurt.z > 0.5 ? c * (0.28 + 1.2 * lb) : c * lit + c * 0.2 * lb;
+    a *= uCurt.y;
+  } else c *= lit;
+  if (uKind == 0 && uTrim.w > 0.0) em += WARM * 0.22 * exp(-(H - s.y) / 0.32);
+  float eb = clamp(uBright, 0.6, 1.2);
+  c += em * eb + vec3(1.0, 0.93, 0.82) * 2.6 * spot;
   // soft shoulder: bright light on a white panel does not burn out to flat white
   vec3 k = max(c - 0.7, 0.0);
   c = min(c, vec3(0.7)) + k / (1.0 + k / 0.34);
@@ -353,6 +463,7 @@ void main(){
       return t;
     }
 
+    const Z4 = [0, 0, 0, 0], ONE3 = [1, 1, 1];
     const colMajor = m => new Float32Array([m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
 
     function rect(x0, y0, x1, y1) {
@@ -383,6 +494,10 @@ void main(){
       gl.uniform1f(u.uSplit, split || -1e9);
       gl.uniform1i(u.uTex, 0);
       gl.uniform1i(u.uShade, 1);
+      gl.uniform1i(u.uPhoto, 2);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, photo);
+      const mold = new Float32Array(64);
       for (const it of items) {
         if (!isConvex(it.pts)) continue;
         gl.uniformMatrix3fv(u.uHi, false, colMajor(quadInverse(it.pts)));
@@ -410,6 +525,18 @@ void main(){
         gl.uniform4fv(u.uCrop, L.crop);
         gl.uniform1f(u.uLight, it.light);
         gl.uniform1f(u.uBright, it.bright);
+        gl.uniform1i(u.uKind, L.kind || 0);
+        gl.uniform4fv(u.uTrim, L.trim || Z4);
+        gl.uniform3fv(u.uPlC, L.plc || ONE3);
+        gl.uniform3fv(u.uCoC, L.coc || ONE3);
+        gl.uniform3fv(u.uMoC, L.moc || ONE3);
+        if (L.mold && L.mold.length) {
+          mold.fill(0);
+          L.mold.slice(0, 16).forEach((r, i) => mold.set(r, i * 4));
+          gl.uniform4fv(u.uMold, mold);
+        }
+        gl.uniform4fv(u.uCeil, L.ceil || Z4);
+        gl.uniform4fv(u.uCurt, L.curt || Z4);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, it.tex || one);
         gl.activeTexture(gl.TEXTURE1);

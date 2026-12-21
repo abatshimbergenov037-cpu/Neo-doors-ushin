@@ -307,12 +307,14 @@ T = {
 
 # pol ushın: laminat taxtaları — tegis, jińishke talshıqlı (dizayn/app.js `floor` texture)
 FLOOR = {
-    'pol-emen-aq': lambda: wood(51, C('e6dccb'), C('c2ae92'), period=7, contrast=0.4, pores=0.3, center=0.5, d0=380, slope=0.07, dnoise=14, drift=60, rnoise=0.35),
-    'pol-emen': lambda: wood(52, C('cda67b'), C('957049'), period=7, contrast=0.45, pores=0.35, center=0.5, d0=400, slope=0.06, dnoise=14, drift=60, rnoise=0.35),
-    'pol-tik': lambda: wood(53, C('ad7a4e'), C('74492a'), period=6, contrast=0.45, fibers=0.4, center=0.5, d0=420, slope=0.05, dnoise=10, drift=50, rnoise=0.3),
-    'pol-jangaq': lambda: wood(54, C('80593b'), C('4a2e1c'), period=8, contrast=0.5, fibers=0.3, center=0.5, d0=360, slope=0.07, dnoise=14, drift=60, rnoise=0.35),
-    'pol-venge': lambda: wood(55, C('4d3a2b'), C('22180f'), period=5, contrast=0.6, fibers=0.45, center=0.5, d0=700, slope=0.02, rnoise=0.25, dnoise=3, drift=40),
-    'pol-emen-kul': lambda: wood(56, C('aca69e'), C('78726a'), period=7, contrast=0.45, pores=0.35, center=0.5, d0=380, slope=0.07, dnoise=14, drift=60, rnoise=0.35),
+    # slope small: the cut plane stays almost parallel to the rings, so the boards show long
+    # straight grain with only a gentle arch now and then (real laminate, not a swirl)
+    'pol-emen-aq': lambda: wood(51, C('e6dccb'), C('c4b197'), period=6, contrast=0.34, pores=0.3, center=0.42, d0=300, slope=0.012, dnoise=10, drift=90, rnoise=0.3),
+    'pol-emen': lambda: wood(52, C('cfa87d'), C('9a744c'), period=6, contrast=0.38, pores=0.35, center=0.42, d0=320, slope=0.012, dnoise=10, drift=90, rnoise=0.3),
+    'pol-tik': lambda: wood(53, C('ad7a4e'), C('784c2c'), period=5.5, contrast=0.4, fibers=0.4, center=0.42, d0=330, slope=0.01, dnoise=8, drift=80, rnoise=0.3),
+    'pol-jangaq': lambda: wood(54, C('825b3d'), C('4e311e'), period=7, contrast=0.42, fibers=0.3, center=0.42, d0=300, slope=0.012, dnoise=10, drift=90, rnoise=0.3),
+    'pol-venge': lambda: wood(55, C('4d3a2b'), C('22180f'), period=5, contrast=0.6, fibers=0.45, center=0.5, d0=700, slope=0.008, rnoise=0.25, dnoise=3, drift=40),
+    'pol-emen-kul': lambda: wood(56, C('aea89f'), C('7c766d'), period=6, contrast=0.38, pores=0.35, center=0.42, d0=300, slope=0.012, dnoise=10, drift=90, rnoise=0.3),
 }
 T.update(FLOOR)
 

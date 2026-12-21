@@ -30,7 +30,7 @@ svg.fillic{fill:currentColor;stroke:none}
 .tlink:hover{color:var(--red)}
 .tphone{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:800;font-size:13.5px;white-space:nowrap}
 .tphone svg{width:16px;height:16px}
-.tsave{display:none;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:13.5px;white-space:nowrap}
+.tsave{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:13.5px;white-space:nowrap}
 .tsave svg{width:16px;height:16px}
 
 /* ---------- layout ---------- */
@@ -152,6 +152,25 @@ svg.fillic{fill:currentColor;stroke:none}
 .btn.tg{background:#229ED9;color:#fff}
 .btn.wide{display:flex;width:100%;margin-bottom:10px}
 
+/* ready designs */
+.stl{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 8px}
+.stb{display:flex;flex-direction:column;gap:5px;padding:0;border:0;background:none;font-weight:800;font-size:12.5px;color:var(--ink2);text-align:left;cursor:pointer}
+.sti{display:block;border-radius:10px;overflow:hidden;aspect-ratio:4/3;box-shadow:0 0 0 1px rgba(28,23,20,.12);background:var(--bg2)}
+.sti img,.sti i{display:block;width:100%;height:100%;object-fit:cover}
+.stb.on .sti{box-shadow:0 0 0 2.5px var(--red)}
+.stb.on{color:var(--red)}
+.tb.st{border-color:var(--red);color:var(--red)}
+.card.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--red)}100%{box-shadow:0 0 0 0 transparent}}
+/* colour dots: plinth, cornice, moldings, curtains */
+.dots{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dot{position:relative;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--c);box-shadow:0 0 0 1px rgba(28,23,20,.2);padding:0;cursor:pointer;flex:none}
+.dot.on{box-shadow:0 0 0 2.5px var(--red)}
+.dot.cust{background:conic-gradient(#e44 0 60deg,#eb4 0 120deg,#4b6 0 180deg,#4ae 0 240deg,#85e 0 300deg,#e4a 0);overflow:hidden}
+.dot.cust.on{background:var(--c)}
+.dot.cust input{position:absolute;inset:-4px;width:40px;height:40px;opacity:0;cursor:pointer;border:0;padding:0}
+#mMode{margin-top:12px}
+
 /* ---------- modal & toast ---------- */
 .modal{position:fixed;inset:0;background:rgba(20,16,14,.6);display:flex;align-items:center;justify-content:center;z-index:40;padding:14px}
 .mbox{position:relative;background:#fff;border-radius:18px;padding:18px;width:min(560px,100%);max-height:94vh;overflow:auto}
@@ -161,6 +180,11 @@ svg.fillic{fill:currentColor;stroke:none}
 .mprev img{display:block;width:100%;max-height:52vh;object-fit:contain}
 .mbtns{display:grid;gap:8px;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-weight:700;font-size:13.5px;z-index:50;max-width:calc(100vw - 24px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+@media (max-width:1500px){
+  .tb.ic{padding:0 9px}
+  .tb.ic span{display:none}
+}
 
 /* ---------- phone ---------- */
 @media (max-width:899px){
@@ -177,8 +201,6 @@ svg.fillic{fill:currentColor;stroke:none}
   .tb{height:36px;padding:0 10px;font-size:13px}
   .tb.ic{padding:0 9px}
   .tb.ic span{display:none}
-  #bSave{display:none}
-  .tsave{display:inline-flex}
   .tools{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:28px}
   .stage{flex:none}
   .side{width:auto;border:0;padding:10px 10px 60px}
