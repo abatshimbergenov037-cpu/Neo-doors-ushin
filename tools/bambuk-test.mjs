@@ -1,6 +1,6 @@
 // Bambuk panel esabın tekseriw: node tools/bambuk-test.mjs
 import assert from 'node:assert/strict';
-import { calcProject, pack, packBars, subtract } from '../bambuk/js/calc.js';
+import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn } from '../bambuk/js/calc.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -91,6 +91,53 @@ t('reserve, overrides, discount', () => {
   assert.equal(line(c, 'm:p').qty, 4); // 3 × 1.1 = 3.3 → 4
   assert.equal(line(c, 'p:edge').qty, 1);
   assert.equal(c.disc, Math.round(c.sub / 10));
+});
+
+t('six-sided room: six walls a side long, six inner corners', () => {
+  const r = { shape: 'poly', n: '6', a: '2', H: 2.8, walls: Array.from({ length: 6 }, () => wall('p')) };
+  const c = calcProject({ rooms: [r] }, S), lay = c.rooms[0];
+  assert.equal(lay.walls.length, 6);
+  lay.walls.forEach(w => assert.ok(Math.abs(w.width - 2) < 1e-9));
+  assert.ok(Math.abs(c.area - 6 * 2 * 2.8) < 1e-9);
+  assert.equal(lay.walls.flatMap(w => w.prof).filter(l => l.t === 'inner').length, 6);
+  const P = planOf(r);
+  assert.ok(Math.abs(P.area - 3 * Math.sqrt(3) / 2 * 4) < 1e-9);
+  assert.ok(Math.abs(P.L - 4) < 1e-9 && Math.abs(P.W - 2 * Math.sqrt(3)) < 1e-9);
+});
+
+t('round room: walls along the curve, no corners between them', () => {
+  const r = { shape: 'round', n: 4, D: 4, H: 2.8, walls: Array.from({ length: 4 }, () => wall('p')) };
+  const c = calcProject({ rooms: [r] }, S), lay = c.rooms[0];
+  lay.walls.forEach(w => assert.ok(Math.abs(w.width - Math.PI) < 1e-9));
+  assert.ok(Math.abs(c.area - 4 * Math.PI * 2.8) < 1e-9);
+  const pr = lay.walls.flatMap(w => w.prof);
+  assert.equal(pr.filter(l => l.t === 'inner').length, 0);
+  // each wall: 3 columns (1.22 + 1.22 + 0.70) → 2 joints inside, 1 at its end where the next wall starts
+  assert.equal(pr.filter(l => l.t === 'joint').length, 12);
+  assert.ok(Math.abs(planOf(r).area - 4 * Math.PI) < 1e-9);
+  assert.ok(Math.abs(planOf(r).per - 4 * Math.PI) < 1e-9);
+});
+
+t('rectangle with a half-round back wall', () => {
+  const r = room(4, 3, 2.8, [wall('p', { bend: '2' }), wall('p'), wall('p'), wall('p')]);
+  const c = calcProject({ rooms: [r] }, S), lay = c.rooms[0];
+  assert.ok(Math.abs(lay.walls[0].width - 2 * Math.PI) < 1e-9);
+  assert.ok(Math.abs(lay.walls[0].R - 2) < 1e-9);
+  // the half circle goes on from the side walls without a corner: corners only at the front
+  assert.equal(lay.walls.flatMap(w => w.prof).filter(l => l.t === 'inner').length, 2);
+  assert.ok(Math.abs(planOf(r).area - (12 + 2 * Math.PI)) < 1e-9);
+  // a curve can not be deeper than half the wall
+  assert.ok(Math.abs(calcProject({ rooms: [room(4, 3, 2.8, [wall('p', { bend: 9 }), wall(''), wall(''), wall('')])] }, S).rooms[0].walls[0].width - 2 * Math.PI) < 1e-9);
+});
+
+t('shapes: wall counts and old rooms', () => {
+  assert.equal(wallCount({}), 4);
+  assert.equal(wallCount({ shape: 'poly' }), 6);
+  assert.equal(wallCount({ shape: 'poly', n: '2' }), 3);
+  assert.equal(wallCount({ shape: 'round', n: '40' }), 12);
+  const P = planOf({ L: 5, W: 4 });
+  assert.deepEqual(P.walls.map(w => w.len), [5, 4, 5, 4]);
+  assert.ok(Math.abs(cornerTurn(P.walls[0], P.walls[1]) - Math.PI / 2) < 1e-9);
 });
 
 t('pack and bars', () => {

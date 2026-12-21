@@ -171,13 +171,14 @@ export async function estimatePages(d) {
         g.restore();
       });
     }
-    // the walls side by side, as wide as they really are against each other
-    if (r.walls.length) {
-      const gap = 18, ch = 230, sum = r.walls.reduce((a, w) => a + Math.max(0.5, w.lay.width), 0);
-      const room = CW - gap * (r.walls.length - 1), ws = r.walls.map(w => Math.min(520, room * Math.max(0.5, w.lay.width) / sum));
+    // the walls side by side, as wide as they really are against each other; four to a row at most
+    // (a round or many-sided room has more)
+    for (let i = 0; i < r.walls.length; i += 4) {
+      const row = r.walls.slice(i, i + 4), gap = 18, ch = 230, sum = row.reduce((a, w) => a + Math.max(0.5, w.lay.width), 0);
+      const room = CW - gap * (row.length - 1), ws = row.map(w => Math.min(520, room * Math.max(0.5, w.lay.width) / sum));
       add(ch + 16, (g, y) => {
         let x = M;
-        r.walls.forEach((w, k) => { drawWall(g, x, y, ws[k], ch, w, pics); x += ws[k] + gap; });
+        row.forEach((w, k) => { drawWall(g, x, y, ws[k], ch, w, pics); x += ws[k] + gap; });
       });
     }
     add(16, () => {});
