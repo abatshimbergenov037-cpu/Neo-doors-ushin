@@ -797,6 +797,145 @@
     }
   });
 
+  /* ---------------- AI consultant (netlify/functions/chat.js): the button shows up once the server says it is set up ---------------- */
+  const CHAT = C.chat === false ? '' : String(C.chat || '');
+  if (CHAT) {
+    const KC = 'neo-dukan-chat', KS = 'neo-dukan-chat-on';
+    const AI = {
+      chat: sv('<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v9a1.5 1.5 0 0 1-1.5 1.5h-8.5l-4.5 4v-4H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/><path d="M8 9h8M8 12h5"/>'),
+      send: sv('<path d="M4.5 11.5L20 4l-5.5 16-3-6.5z"/><path d="M11.5 13.5L20 4"/>'),
+      x: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+      redo: sv('<path d="M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 4v4h-4M19.5 12a7.5 7.5 0 0 1-13.2 4.9M4.5 20v-4h4"/>')
+    };
+    const QUICK = [
+      ['Sirtqi esik kerek', 'Úyge sirtqi esik kerek. Qaysı modellerdi usınasız?'],
+      ['Ishki esikler', 'Bólmelerge ishki esik izlep atırman. Qanday túrleri bar?'],
+      ['Nasiya shártleri', 'Nasiyaǵa alıw shártleri qanday?'],
+      ['Ólshew hám jetkizip beriw', 'Ólshew, jetkizip beriw hám ornatıw qalay boladı?']
+    ];
+    let msgs = [];
+    try { msgs = (JSON.parse(sessionStorage.getItem(KC)) || []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-20); } catch (e) { msgs = []; }
+    const saveChat = () => { try { sessionStorage.setItem(KC, JSON.stringify(msgs.slice(-20))); } catch (e) { /* private mode */ } };
+    const pageN = () => { const m = (cur || '').match(/^\/p\/(\d+)$/); return m ? +m[1] : 0; };
+
+    const fab = document.createElement('button');
+    fab.type = 'button'; fab.className = 'ai-fab'; fab.hidden = true;
+    fab.setAttribute('aria-controls', 'aiBox'); fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-label', 'Konsultant: esik saylawǵa járdem');
+    fab.innerHTML = `${AI.chat}<span>Konsultant</span><em>AI</em>`;
+    const box = document.createElement('section');
+    box.className = 'ai-box'; box.id = 'aiBox'; box.hidden = true;
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'aiT');
+    box.innerHTML = `<header class="ai-head">
+        <span class="ai-av">${AI.chat}</span>
+        <div class="ai-tt"><b id="aiT">Neo Doors konsultantı</b><small><i></i>AI · esik saylawǵa járdem beredi</small></div>
+        <button type="button" class="ai-ib" data-ai="new" title="Jańa sáwbet" aria-label="Jańa sáwbet">${AI.redo}</button>
+        <button type="button" class="ai-ib" data-ai="close" title="Jabıw" aria-label="Jabıw">${AI.x}</button>
+      </header>
+      <div class="ai-log" id="aiLog" role="log" aria-live="polite"></div>
+      <form class="ai-form" id="aiForm">
+        <textarea id="aiIn" rows="1" maxlength="500" placeholder="Sorawıńızdı jazıń…" aria-label="Sorawıńız" enterkeyhint="send"></textarea>
+        <button type="submit" class="ai-send" aria-label="Jiberiw">${AI.send}</button>
+      </form>
+      <p class="ai-note">AI qátelesiwi múmkin: baxa hám múddetti menedjerden anıqlań, <a href="tel:${PHONE[1]}">${esc(PHONE[0])}</a></p>`;
+    document.body.append(fab, box);
+    const log = $('#aiLog', box), inp = $('#aiIn', box), sendB = $('.ai-send', box);
+
+    // the model writes [[12]] for door № 12: a link in the text, a card with the photo under it
+    const fmt = t => esc(t)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[\[(\d{1,3})\]\]/g, (m, n) => { const i = byN(n); return i ? `<a href="#/p/${i.n}">${esc(i.name)}</a>` : ''; })
+      .replace(/^\s*[-*•]\s+/gm, '• ')
+      .replace(/\n/g, '<br>');
+    const cards = t => {
+      const list = [...new Set([...t.matchAll(/\[\[(\d{1,3})\]\]/g)].map(m => +m[1]))].map(byN).filter(Boolean).slice(0, 4);
+      return list.length ? `<div class="ai-cards">${list.map(i => `<a class="ai-card" href="#/p/${i.n}"><img src="${i.th}" alt="" loading="lazy"><span><b>${esc(i.name)}</b><small>${priceOf(i) ? money(priceOf(i)) : 'Baxası soraw boyınsha'}</small></span>${IC.right}</a>`).join('')}</div>` : '';
+    };
+    const bubble = m => m.role === 'user'
+      ? `<div class="ai-m me"><p>${esc(m.content).replace(/\n/g, '<br>')}</p></div>`
+      : `<div class="ai-m bot"><p>${fmt(m.content)}</p>${cards(m.content)}</div>`;
+    const hello = '<div class="ai-m bot"><p>Sálem! Men Neo Doors dúkanınıń konsultantıman. Esik saylawǵa járdem beremen: sizge qanday esik kerek — sirtqi yamasa ishki, qaysı reń hám dizayn?</p></div>';
+    const quick = () => {
+      const i = byN(pageN());
+      const q = i ? [['Usı esik haqqında', `Usı esik haqqında aytıp beriń: ${i.name}`], ...QUICK.slice(0, 3)] : QUICK;
+      return `<div class="ai-quick">${q.map(([t, s]) => `<button type="button" data-q="${esc(s)}">${esc(t)}</button>`).join('')}</div>`;
+    };
+    const typing = '<div class="ai-m bot typing" aria-label="Konsultant jazıp atır"><p><i></i><i></i><i></i></p></div>';
+    const errBox = rate => `<div class="ai-m bot ai-err" role="alert"><p>${rate
+      ? 'Sorawlar júdá kóp boldı. Birneshe minuttan keyin qaytadan jazıń yamasa qońırau etiń.'
+      : 'Konsultant házir juwap bere almadı. Qaytadan urınıp kóriń yamasa dúkanǵa qońırau etiń.'}</p>
+      <div class="ai-acts">${rate ? '' : '<button type="button" data-ai="retry">Qaytadan</button>'}<a href="tel:${PHONE[1]}">${IC.phone}${esc(PHONE[0])}</a></div></div>`;
+    const draw = (extra = '') => {
+      log.innerHTML = hello + msgs.map(bubble).join('') + (msgs.length ? '' : quick()) + extra;
+      log.scrollTop = log.scrollHeight;
+    };
+
+    let busy = false;
+    const run = async () => {
+      busy = true; sendB.disabled = true;
+      draw(typing);
+      let res = null;
+      try {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+        // text/plain keeps it a simple request: no CORS preflight before every message
+        const r = await fetch(CHAT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ messages: msgs.slice(-10), page: pageN() }), signal: ac.signal });
+        clearTimeout(to);
+        res = await r.json().catch(() => null);
+      } catch (e) { res = null; }
+      busy = false; sendB.disabled = !inp.value.trim();
+      if (res && res.ok && res.reply) { msgs.push({ role: 'assistant', content: String(res.reply) }); saveChat(); draw(); return; }
+      draw(errBox(res && res.error === 'rate'));
+    };
+    const ask = text => {
+      text = String(text || '').trim().slice(0, 500);
+      if (!text || busy) return;
+      msgs.push({ role: 'user', content: text }); saveChat();
+      inp.value = ''; grow();
+      run();
+    };
+    const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; sendB.disabled = busy || !inp.value.trim(); };
+
+    // phones: the panel fills the screen; keep it above the on-screen keyboard
+    const vv = window.visualViewport;
+    const fit = () => { if (!vv || box.hidden || !matchMedia('(max-width: 760px)').matches) { box.style.height = box.style.top = ''; return; } box.style.height = vv.height + 'px'; box.style.top = vv.offsetTop + 'px'; };
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    const open = () => {
+      box.hidden = false; fab.setAttribute('aria-expanded', 'true');
+      document.documentElement.classList.add('ai-on');
+      fit(); draw(); grow();
+      if (!touch) inp.focus();
+    };
+    const close = () => {
+      box.hidden = true; fab.setAttribute('aria-expanded', 'false');
+      document.documentElement.classList.remove('ai-on');
+      if (!touch) fab.focus();
+    };
+    fab.addEventListener('click', open);
+    box.addEventListener('click', e => {
+      const t = e.target.closest('[data-ai],[data-q],a[href^="#/"]');
+      if (!t) return;
+      if (t.dataset.q) { ask(t.dataset.q); return; }
+      if (t.dataset.ai === 'close') { close(); return; }
+      if (t.dataset.ai === 'new') { if (!busy) { msgs = []; saveChat(); draw(); inp.focus(); } return; }
+      if (t.dataset.ai === 'retry') { if (!busy && msgs.length && msgs[msgs.length - 1].role === 'user') run(); return; }
+      if (matchMedia('(max-width: 760px)').matches) close(); // a door link: show the page itself
+    });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    inp.addEventListener('input', grow);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(inp.value); } });
+    $('#aiForm', box).addEventListener('submit', e => { e.preventDefault(); ask(inp.value); });
+
+    let on = null;
+    try { on = sessionStorage.getItem(KS); } catch (e) { /* private mode */ }
+    if (on === '1') fab.hidden = false;
+    else if (on !== '0') {
+      fetch(CHAT, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+        const ok = !!(j && j.llm === 'configured');
+        try { sessionStorage.setItem(KS, ok ? '1' : '0'); } catch (e) { /* private mode */ }
+        fab.hidden = !ok;
+      }).catch(() => { /* no chat server: no button */ });
+    }
+  }
+
   /* ---------------- static bits ---------------- */
   const telA = a => { a.href = 'tel:' + PHONE[1]; };
   telA($('#tlPhone')); $('#tlPhone span').textContent = PHONE[0];

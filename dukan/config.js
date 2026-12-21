@@ -18,5 +18,10 @@ window.NEO_SHOP = {
 
   // Qálesez: avtomat bot (netlify/functions/order.js). Netlify-da TG_TOKEN hám TG_CHAT qoyılsa,
   // buyırtpa klienttiń Telegramısız, tuwrıdan-tuwrı botqa keledi (README-ni qarań).
-  endpoint: '/.netlify/functions/order'
+  endpoint: '/.netlify/functions/order',
+
+  // Qálesez: AI-konsultant (netlify/functions/chat.js + FreeLLMAPI, freellmapi/README.md qarań).
+  // Netlify-da LLM_URL hám LLM_KEY qoyılsa, dúkanda «Konsultant» túymesi ózi payda boladı.
+  // Tolıq mánzil: dúkan GitHub Pages'te tursa da chat Netlify funkciyasına baradı. Kerek bolmasa: chat: false
+  chat: 'https://neodoors-katalog.netlify.app/.netlify/functions/chat'
 };

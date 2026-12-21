@@ -12,9 +12,9 @@ Bul papka saytqa kirmeydi (`tools/pages.sh` onı neodoors-uz.github.io ǵa jiber
 |-----|-----------|------------------|
 | [1. Windows baǵdarlaması](#1-windows-baǵdarlaması) | Windows kompyuter | Tek usı kompyuterden, kompyuter qosıq turǵanda |
 | [2. Docker](#2-docker-kompyuter-yamasa-vps) | Linux / macOS / VPS / Windows WSL | Usı mashinadan (VPS bolsa — SSH arqalı) |
-| [3. Bult (Railway)](#3-bult-railway) | Internet arqalı hámme jerden kerek bolsa (mısalı keyin dúkannıń chat-konsultantı ushın) | Hámme jerden, 24/7 |
+| [3. Bult (Railway)](#3-bult-railway) | Internet arqalı hámme jerden kerek bolsa — **dúkannıń AI-konsultantı ushın usı jol kerek** | Hámme jerden, 24/7 |
 
-Eń ańsatı — 1-jol. Server internetten kerek bolsa — 3-jol.
+Eń ańsatı — 1-jol (tek ózińiz ushın). Dúkannıń AI-konsultantı ushın server internetten ashılıwı kerek — 3-jol (yamasa 2-jol: VPS + HTTPS mánzil).
 
 ## 1. Windows baǵdarlaması
 
@@ -119,5 +119,5 @@ Basqa baǵdarlamalarda: OpenAI sazlawlarında **base URL** = joqarıdaǵı API m
 ## Qáwipsizlik
 
 - `ENCRYPTION_KEY`, ulıwma API kilti hám provayder kiltlerin **hesh qashan** gitke, `dukan/config.js` ǵa yamasa saytqa jazbań. Bul repozitoriy hám sayt ashıq: brauzerdegi JavaScript ishindegi kilt hámmege kórinedi hám limitlerińizdi basqalar jumsap qoyadı.
-- Keyin dúkanǵa AI-chat qosılsa, kilt Netlify'diń Environment variables bóliminde turadı hám sorawlar `netlify/functions/` ishindegi funkciya arqalı ótedi (Telegram bot tokenı sıyaqlı).
+- Dúkannıń AI-konsultantı (`netlify/functions/chat.js`) kiltti Netlify'diń Environment variables bóliminen aladı (`LLM_URL`, `LLM_KEY`), sorawlar sol funkciya arqalı ótedi — tiykarǵı README'degi «AI-konsultant» bólimin qarań.
 - FreeLLMAPI bir paydalanıwshı ushın soǵılǵan. Docker'de port tek `127.0.0.1` ge ashıladı — solay qaldırıń.

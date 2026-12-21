@@ -38,6 +38,7 @@ Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill hár
 - `dukan/index.html`, `dukan/shop.css`, `dukan/shop.js` — dúkan beti
 - `dukan/config.js` — telefon, mánzil, jumıs waqtı, jetkizip beriw, buyırtpa keletuǵın Telegram
 - `netlify/functions/order.js` — qálesez: avtomat bot (tómende)
+- `netlify/functions/chat.js` — qálesez: AI-konsultant (tómende)
 - Modeller `js/items.js` faylınan alınadı (katalog penen birdey). Baxa qoyıw ushın modeldiń qatarına `"price": 1250000` qosıń — dúkanda da, katalogta da kórinedi. Baxa joq bolsa «soraw boyınsha» jazıladı.
 
 ### Dúkandı Telegram ishinde ashıw (bot túymesi)
@@ -68,12 +69,31 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+### Qálesez: AI-konsultant (chat)
+
+Dúkannıń tómengi oń múyeshinde **«Konsultant»** túymesi payda boladı. Klient soraw jazadı (yamasa tayın sorawlardıń birin basadı), AI katalog boyınsha juwap beredi hám usınǵan esiklerdi súwreti menen kórsetedi — basqanda esiktiń beti ashıladı. Klient esiktiń betinde tursa, AI qaysı esikke qarap turǵanın biledi. AI baxa, múddet yamasa ólshemdi oylap tappaydı: bilmese dúkannıń telefonın beredi. Klient qay tilde jazsa, sol tilde juwap beriwge tırısadı (qaraqalpaqsha, ózbekshe, oryssha).
+
+AI biypul modeller menen isleydi — [FreeLLMAPI](freellmapi/README.md) serveri arqalı. API kilti tek Netlify'de turadı, saytqa hám klienttiń brauzerine barmaydı.
+
+1. FreeLLMAPI'di internetten ashılatuǵın etip ornatıń (Railway) hám biypul kiltlerdi qosıń — [freellmapi/README.md](freellmapi/README.md), 3-jol.
+2. Netlify: **neodoors-katalog → Project configuration → Environment variables**:
+   - `LLM_URL` — FreeLLMAPI mánzili, `/v1` penen: `https://ATÍ.up.railway.app/v1`
+   - `LLM_KEY` — FreeLLMAPI'diń ulıwma kilti (`freellmapi-…`)
+   - `LLM_MODEL` — qálesez, default `auto`
+   - `CHAT_RATE` — qálesez: bir adam 10 minutta neshe soraw jibere aladı (default 20)
+3. Saytqa qayta deploy etiń (tómendegi `netlify-cli` buyrıǵı). Tekseriw: `https://neodoors-katalog.netlify.app/.netlify/functions/chat` → `"llm":"configured"`.
+
+Sazlanbaǵansha túyme hesh kimge kórinbeydi. Dúkan GitHub Pages'te tursa da chat Netlify funkciyasına baradı (`dukan/config.js` ishindegi `chat` mánzili). Chattı óshiriw: `chat: false`.
+
+- `netlify/functions/chat.js` — chat funkciyası: katalogtı `js/items.js`, telefon, mánzil hám nasiya shártlerin `dukan/config.js` faylınan aladı. Model yamasa baxa ózgerse, funkciyanı qayta deploy etiń.
+- Sáwbet klienttiń brauzerinde saqlanadı (bet jabılǵansha), Netlify funkciyası onı jazıp almaydı. Biraq sorawlar FreeLLMAPI arqalı AI provayderlerine (Google, Groq hám t.b.) baradı, biypul tariflerde provayder olardı saqlawı múmkin.
+
 ## Islep shıǵarıw
 
-Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
+Sayt statik, tek eki Netlify funkciyası bar: buyırtpa (`order`) hám AI-konsultant (`chat`). **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciyalar júklenbeydi — buyırtpa Telegramǵa barmay qaladı, chat islemeydi. Sonıń ushın Netlify CLI menen jaylastırıń:
 
 ```bash
-npx netlify-cli deploy --prod --dir . --functions netlify/functions
+npx netlify-cli deploy --prod --no-build --dir . --functions netlify/functions
 ```
 
 Saytqa shıǵarıw — GitHub Pages (tiykarǵı mánzil):
@@ -83,7 +103,7 @@ bash tools/pages.sh --dry-run   # ne ózgeretuǵının kóriw
 bash tools/pages.sh             # neodoors-uz.github.io ǵa jiberiw, 1–2 minuttan keyin saytta
 ```
 
-Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi):
+Netlify (burınǵı mánzil, tek ózgergen fayllar júklenedi). **Diqqat:** `deploy.py` funkciyalardı hám `dukan/` papkasın júklemeydi — onıń menen shıǵarsańız, neodoors-katalog saytında buyırtpa boti hám AI-konsultant óship qaladı. Olar kerek bolsa, joqarıdaǵı `netlify-cli` buyrıǵın isletiń.
 
 ```bash
 python3 tools/deploy.py --dry-run          # tekseriw
