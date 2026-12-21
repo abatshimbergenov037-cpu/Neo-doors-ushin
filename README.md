@@ -163,3 +163,19 @@ node tools/videos/katalog.js       # → videolar/neo-doors-katalog.mp4
 - `tools/videos/boxes.json` — hár súwrette esiktiń (ramkası menen) ornı; jańa model qosılsa, ekewine de qosıń
 
 Kerek: Node + Playwright (Chromium), Python 3 + Pillow + numpy + scipy + pyloudnorm, ffmpeg. Nátiyje `videolar/` papkasına túsedi (`neo-doors-NN.mp4`, posterler hám júklep alıw beti `videolar/index.html`). Bul papka gitke kirmeydi — saytqa shıǵarıwdan aldın skriptti iske túsiriń.
+
+## Reklama montajı (dawıs xabarlarınan)
+
+Telegramda jazılǵan dawıs xabarlarınan shama menen 56 sekundlıq vertikal reklama (1080×1920, 30 kadr/s): «Porta» seriyasındaǵı esik (52-model, basqa reńleri — 46 hám 53) súwretleri AI menen 4 ese úlkeytiledi; kamera háreketi, 3D burılıw, tez ótiwler; kinetik tekst (PREMIUM kórinis, Rossiya «Portika» zavodı, shtapikler, texnikalıq kartalar, baxa 2 000 000 som, komplekt — hár bólimi súwrette saqıyna menen kórsetiledi); sóz aytılǵan waqıtta sarı reńge kiretuǵın subtitr; juwmaqlawshı kadr. Dawıs tazalanadı (shawqım, EQ, kompressor), astında óz muzıkamız (`music.py`).
+
+```bash
+bash tools/videos/montaj/make.sh 01.ogg 02.ogg 03.ogg 04.ogg 05.ogg 06.ogg   # → videolar/neo-doors-montaj.mp4
+```
+
+Dawıs fayllarınıń tártibi — aytılıw tártibi.
+
+- `script.json` — ekrandaǵı tekst (qaraqalpaqsha), hár sóz dawıstaǵı sózge baylanǵan
+- `words.json` — dawıstaǵı hár sózdiń waqtı; jańa dawıs bolsa `words.py` (Whisper large-v3) qayta jazadı, keyin `script.json` dúzetiledi
+- `plan.py` — kadrlar, kamera, ótiwler; `overlay.js` — tekst animaciyası; `bg.py` — fon kadrları; `mix.py` — dawıs + muzıka (−14 LUFS)
+
+Shriftler: Unbounded, Montserrat, Playfair Display (@fontsource, npm arqalı). Kerek: ffmpeg, Node + Playwright, Python 3 + numpy, scipy, pyloudnorm, opencv-python-headless, onnx, onnxruntime, Pillow; `words.py` ushın faster-whisper hám huggingface.co saytına ruqsat.

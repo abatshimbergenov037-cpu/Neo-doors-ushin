@@ -1,0 +1,39 @@
+{
+  "_": "Hár klip: dawıs faylınıń nomeri (waqıt tártibinde) hám ekranda shıǵatuǵın sózler. Hár sóz [jazılıwı, A, B] — Whisper tapqan A-sózdiń basınan B-sózdiń aqırına shekem aytıladı; [jazılıwı, A, A, f0, f1] — bir Whisper sóziniń f0..f1 bólimi. «|» menen baslanǵan sóz subtitrde jańa qatardan shıǵadı. Whisper sózleri: words.json.",
+  "clips": [
+    {"name": "hook", "words": [
+      ["Úyińizge", 0, 1], ["premium", 2, 2], ["kórinis", 3, 3], ["beretuǵın", 4, 4],
+      ["|esik", 5, 5, 0, 0.45], ["izlep", 5, 5, 0.45, 1], ["júrsiz", 6, 6], ["be?", 7, 7]
+    ]},
+    {"name": "origin", "words": [
+      ["Bul", 0, 0], ["esigimiz", 1, 1], ["Rossiyanıń", 2, 2], ["«Portika»", 3, 3], ["zavodında", 4, 4],
+      ["islep", 5, 5], ["shıǵarılıp,", 6, 6], ["sırtına", 7, 7], ["shıǵıp", 8, 8], ["turatuǵın", 9, 9],
+      ["shtapikleri", 10, 10], ["|esikke", 11, 11], ["óz", 12, 12], ["aldına", 13, 13], ["|premium", 14, 14],
+      ["kórinis", 15, 15], ["beredi.", 16, 16]
+    ]},
+    {"name": "specs", "words": [
+      ["Esigimizdiń", 0, 0], ["qalıńlıǵı", 1, 1], ["38", 2, 2], ["mm.", 3, 3], ["0,8", 4, 5], ["MDF-ten", 6, 6],
+      ["islengen", 7, 7], ["hám", 8, 8, 0, 0.35], ["sırtı", 8, 8, 0.35, 1], ["ekoshpon", 9, 9], ["menen", 10, 10],
+      ["qaplanǵan.", 11, 11], ["Qaptalları", 12, 12], ["bolsa", 13, 13], ["trapeciya", 14, 14], ["stilinde", 15, 15],
+      ["islengen.", 16, 16]
+    ]},
+    {"name": "clean", "words": [
+      ["Taǵı", 0, 0], ["bir", 1, 1], ["artıqshılıǵı…", 2, 2],
+      ["Kir", 7, 7], ["bolǵan", 8, 8], ["jaǵdayda", 9, 9], ["arqayın", 10, 10], ["ıǵal", 11, 11],
+      ["|shúberek", 12, 12, 0, 0.6], ["penen", 12, 12, 0.6, 1], ["|súrtip", 13, 13], ["alsańız", 14, 14], ["boladı.", 15, 15]
+    ]},
+    {"name": "price", "words": [
+      ["Endi", 0, 0], ["bolsa", 1, 1], ["|eń", 2, 2], ["qızıǵına", 3, 3], ["ótemiz.", 4, 4],
+      ["Bar-joǵı", 5, 6], ["2", 7, 7], ["million", 8, 8], ["somǵa", 9, 9], ["siz", 10, 10],
+      ["|esik", 11, 11, 0, 0.5], ["penen", 11, 11, 0.5, 1], ["birge", 12, 12], ["korobka,", 13, 13], ["nalichnik,", 14, 14],
+      ["magnit", 15, 15], ["zamok,", 16, 16], ["ruchka", 17, 17], ["|hám", 18, 18], ["úsh", 19, 19], ["topsasın", 20, 20],
+      ["|qosıp", 21, 21, 0, 0.45], ["alasız.", 21, 21, 0.45, 1]
+    ]},
+    {"name": "cta", "words": [
+      ["Úyińizge", 0, 0], ["usınday", 1, 1], ["sánli", 2, 2], ["hám", 3, 3, 0, 0.35], ["sapalı", 3, 3, 0.35, 1],
+      ["esik", 4, 4], ["qoydırtqıńız", 5, 5], ["kelse,", 6, 6], ["bizdiń", 7, 7], ["dúkanımızǵa", 8, 8],
+      ["marhabat!", 9, 9], ["Tolıq", 10, 10], ["maǵlıwmat", 11, 11], ["ushın", 12, 12], ["|tómendegi", 13, 13],
+      ["nomerlerge", 14, 14], ["|baylanıssańız", 15, 16], ["boladı.", 17, 17]
+    ]}
+  ]
+}
