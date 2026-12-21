@@ -311,6 +311,14 @@ details.more > div { padding: 0 12px 12px; display: flex; flex-direction: column
 .fpop .fa .i { width: 16px; height: 16px; }
 .fpop .fn { margin: 0; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .fpop .fn .i { width: 15px; height: 15px; }
+.fpop { max-height: calc(100% - 150px); overflow-y: auto; scrollbar-width: thin; }
+.fpop .fl b { color: var(--text); font-weight: 700; }
+.sws { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.sw { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0,0,0,.14); padding: 0; cursor: pointer; position: relative; flex: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
+.sw.cu { background: conic-gradient(#e25a4f, #e2c24f, #5bbf6a, #4fa6e2, #8a5be2, #e25a4f); overflow: hidden; }
+.sw.cu input { position: absolute; inset: -6px; width: 40px; height: 40px; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.sw:focus-visible, .sw.cu:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .mini { position: absolute; left: 14px; bottom: 70px; width: 208px; height: 156px; z-index: 3; background: rgba(255,255,255,.93); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 18px rgba(40,25,10,.1); display: none; cursor: crosshair; }
 .stage[data-view=in] .mini { display: block; }
 .stage.full .mini, .stage.full .fpop { display: none; }
@@ -411,6 +419,16 @@ details.more > div { padding: 0 12px 12px; display: flex; flex-direction: column
 .prod.add .im .i { width: 36px; height: 36px; }
 .prod .bd { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 3px; }
 .prod .bd .eyebrow { font-size: 11.5px; }
+.prod .bd .eyebrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tier { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface-2); }
+.tier.t-premium { color: #8a6a2e; border-color: #e2cf9f; background: #fbf3df; }
+.tier.t-vip { color: #f4e6c3; border-color: #1c1714; background: #1c1714; }
+.gnote { margin: -4px 0 14px; color: var(--muted); font-size: 14.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gnote[hidden] { display: none; }
+.prod.alu { cursor: default; }
+.prod.alu:hover { transform: none; box-shadow: none; }
+.prod.alu .im { background: linear-gradient(180deg, var(--surface-2), #e9e1d4); display: flex; gap: 22px; justify-content: center; align-items: stretch; padding: 18px 0; }
+.prod.alu .im i { width: 12px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, #000) 0%, var(--c) 35%, color-mix(in srgb, var(--c) 55%, #fff) 55%, var(--c) 75%, color-mix(in srgb, var(--c) 60%, #000) 100%); box-shadow: 0 6px 14px rgba(0,0,0,.16); }
 .prod .bd b { font-family: var(--display); font-weight: 500; font-size: 21px; text-transform: uppercase; letter-spacing: .01em; line-height: 1.2; }
 .prod .bd small { color: var(--muted); font-size: 13.5px; }
 img.pshot { width: 100%; border-radius: 12px; display: block; }
@@ -461,6 +479,8 @@ html[data-theme=dark] {
 }
 html[data-theme=dark] .vtabs button.on small { color: rgba(28,23,20,.7); }
 html[data-theme=dark] .toast { background: #2B231E; }
+html[data-theme=dark] .tier.t-premium { background: #3a2f1e; color: #e2c88a; border-color: #5a4a2e; }
+html[data-theme=dark] .tier.t-vip { background: #e2c88a; color: #1c1714; border-color: #e2c88a; }
 html[data-theme=dark] .tbtn.on { color: #1C1714; }
 
 /* ---------------- telefon ---------------- */
@@ -528,7 +548,11 @@ html[data-theme=dark] .tbtn.on { color: #1C1714; }
   .fpop .fa { grid-template-columns: repeat(4, 1fr); }
   .fpop .fa .btn { font-size: 12px; padding: 4px; gap: 4px; }
   .fpop .fn { display: none; }
-  .stage.fsel .vtabs { display: none; }
+  /* telefon: tańlanǵan zat kartochkası 3D-diń astında, sazlawlardıń ústinde */
+  .ed > .fpop.dock { position: static; order: -1; width: auto; max-height: none; overflow: visible; margin: 0; border-radius: 0; border-width: 0 0 1px; box-shadow: none; background: var(--surface-2); padding: 12px 16px 14px; gap: 8px; }
+  .ed > .fpop.dock .fl { display: block; }
+  .ed > .fpop.dock .fn { display: flex; }
+  .ed > .fpop.dock .fh b { font-size: 17px; }
   .mini { left: 8px; bottom: 54px; width: 132px; height: 99px; border-radius: 10px; }
   .fgrid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .fcard b { font-size: 12.5px; padding: 6px 8px 8px; }

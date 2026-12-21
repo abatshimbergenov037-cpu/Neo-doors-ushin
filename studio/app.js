@@ -396,34 +396,54 @@
     });
     $('.t-render', stage).addEventListener('click', () => renderModal());
 
-    /* ---- mebel: tańlanǵanda shıǵatuǵın panel ---- */
+    /* ---- mebel: tańlanǵanda shıǵatuǵın kartochka (telefonda — 3D-diń astında) ---- */
+    const fbox = $('.fpop', stage);
     function furnPop(i, it) {
-      const box = $('.fpop', stage);
+      const box = fbox;
+      const mob = window.innerWidth <= 900;
+      if (mob && box.parentNode !== stage.parentNode) stage.after(box);
+      else if (!mob && box.parentNode !== stage) stage.appendChild(box);
+      box.classList.toggle('dock', mob);
       stage.classList.toggle('fsel', i != null && !!it);
       if (i == null || !it) { box.hidden = true; box.innerHTML = ''; return; }
       const info = M.furn(it.k) || { name: it.k };
       const a = it.a || [];
       const cur = a[0];
-      box.innerHTML = `<div class="fh"><b>${esc(info.name)}</b><button class="btn btn-icon fx" aria-label="Jabıw">${IC.x}</button></div>
-        ${info.models ? `<div class="fl">Model</div><div class="chips">${info.models.map(([k, t]) => `<button class="chip fm${(a[2] || 'p') === k ? ' on' : ''}" data-m="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
-        ${info.sizes ? `<div class="fl">Ólshem, m</div><div class="chips">${info.sizes.map((z) => `<button class="chip fz${Math.abs(+cur - z) < 0.01 ? ' on' : ''}" data-z="${z}">${fmtNum(z, 2)}</button>`).join('')}</div>` : ''}
-        <div class="fa"><button class="btn btn-ghost btn-sm" data-a="rot90">${IC.rot} 90°</button><button class="btn btn-ghost btn-sm" data-a="rot15">${IC.rot} 15°</button><button class="btn btn-ghost btn-sm" data-a="copy">${IC.copy} Nusqa</button><button class="btn btn-danger btn-sm" data-a="del">${IC.trash} Óshiriw</button></div>
-        <p class="fn">${IC.move} Súyrep ornın ózgertiń</p>`;
+      const swCur = it.k === 'rug' && a[2] === 's' ? 'shag' : it.k;
+      const row = (label, items, cls, on) => `<div class="fl">${label}</div><div class="chips">${items.map(([v, t]) => `<button class="chip ${cls}${v === on ? ' on' : ''}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
+      let h = `<div class="fh"><b>${esc(info.name)}</b><button class="btn btn-icon fx" aria-label="Jabıw">${IC.x}</button></div>`;
+      if (info.sw) h += row('Model', info.sw, 'fsw', swCur);
+      if (info.st) h += row('Stil', info.st, 'fst', it.st || '');
+      if (info.sizes) h += `<div class="fl">Ólshem, m</div><div class="chips">${info.sizes.map((z) => `<button class="chip fz${Math.abs(+cur - z) < 0.01 ? ' on' : ''}" data-z="${z}">${fmtNum(z, 2)}</button>`).join('')}</div>`;
+      (info.c || []).forEach((g) => {
+        const pal = M.PALETTES[g], c = it.c && isHex(it.c[g]) ? it.c[g].toLowerCase() : '';
+        const nm = (pal.find(([x]) => x.toLowerCase() === c) || [])[1];
+        h += `<div class="fl">${M.PAL_NAME[g]}${nm ? ` — <b>${esc(nm)}</b>` : c ? ' — <b>óz reńi</b>' : ''}</div><div class="sws">${pal.map(([x, t]) => `<button class="sw${x.toLowerCase() === c ? ' on' : ''}" data-g="${g}" data-c="${x}" title="${esc(t)}" aria-label="${esc(t)}" style="background:${x}"></button>`).join('')}<label class="sw cu${c && !nm ? ' on' : ''}" title="Qálegen reń"><input type="color" data-g="${g}" value="${c || pal[Math.min(2, pal.length - 1)][0].toLowerCase()}" aria-label="${M.PAL_NAME[g]}: qálegen reń"></label></div>`;
+      });
+      if ((info.c || []).includes('fabric')) h += row('Material', M.FAB_TYPES, 'ffb', it.fb || '');
+      h += `<div class="fa"><button class="btn btn-ghost btn-sm" data-a="rot90">${IC.rot} 90°</button><button class="btn btn-ghost btn-sm" data-a="rot15">${IC.rot} 15°</button><button class="btn btn-ghost btn-sm" data-a="copy">${IC.copy} Nusqa</button><button class="btn btn-danger btn-sm" data-a="del">${IC.trash} Óshiriw</button></div>
+        <p class="fn">${IC.move} ${info.ceil ? 'Shiftten asılǵan — súyrep ornın ózgertiń' : info.wall ? 'Diywal boylap súyreń' : 'Súyrep ornın ózgertiń'}</p>`;
+      box.innerHTML = h;
       box.hidden = false;
+      const act = (...x) => st.eng && st.eng.furnAct(...x);
       $('.fx', box).addEventListener('click', () => st.eng && st.eng.selectFurn(null));
-      $$('[data-a]', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct(b.dataset.a)));
-      $$('.fm', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct('model', b.dataset.m)));
-      $$('.fz', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct('size', +b.dataset.z)));
+      $$('[data-a]', box).forEach((b) => b.addEventListener('click', () => act(b.dataset.a)));
+      $$('.fsw', box).forEach((b) => b.addEventListener('click', () => { if (b.dataset.v === 'rug' && it.k === 'rug') act('model', 'p'); else act('swap', b.dataset.v); }));
+      $$('.fst', box).forEach((b) => b.addEventListener('click', () => act('style', b.dataset.v)));
+      $$('.ffb', box).forEach((b) => b.addEventListener('click', () => act('fab', b.dataset.v)));
+      $$('.fz', box).forEach((b) => b.addEventListener('click', () => act('size', +b.dataset.z)));
+      $$('button.sw', box).forEach((b) => b.addEventListener('click', () => act('color', b.dataset.g, b.dataset.c)));
+      $$('input[type=color]', box).forEach((inp) => inp.addEventListener('change', () => { if (isHex(inp.value)) act('color', inp.dataset.g, inp.value); }));
     }
 
     /* ---- «Mebel qosıw» oynası ---- */
     let thumbs = null;
     function furnModal() {
       const r = room();
-      if (st.eng && !thumbs) { try { thumbs = st.eng.furnThumbs(M.FURN.map((f) => f.k), 220, 165); } catch (e) { thumbs = {}; } }
+      if (st.eng && !thumbs) { try { thumbs = st.eng.furnThumbs(M.FURN.filter((f) => f.lib !== false).map((f) => f.k), 220, 165); } catch (e) { thumbs = {}; } }
       const hidden = r.showFurn === false;
-      const m = modal('Mebel qosıw', `<p class="muted small" style="margin:0 0 12px">Saylań — bólmeniń ortasına qoyıladı, keyin súyrep ornalastırasız.</p>
-        <div class="fgrid">${M.FURN.map((f) => `<button class="fcard" data-k="${f.k}">${thumbs && thumbs[f.k] ? `<img src="${thumbs[f.k]}" alt="">` : `<span class="ph">${IC.sofa}</span>`}<b>${esc(f.name)}</b></button>`).join('')}</div>
+      const m = modal('Mebel qosıw', `<p class="muted small" style="margin:0 0 12px">Saylań — bólmeniń ortasına qoyıladı, keyin súyrep ornalastırasız. Reńi, modeli hám ólshemi zattı basqanda ózgertiledi.</p>
+        <div class="fgrid">${M.FURN.filter((f) => f.lib !== false).map((f) => `<button class="fcard" data-k="${f.k}">${thumbs && thumbs[f.k] ? `<img src="${thumbs[f.k]}" alt="">` : `<span class="ph">${IC.sofa}</span>`}<b>${esc(f.name)}</b></button>`).join('')}</div>
         <div class="row" style="flex-wrap:wrap;margin-top:14px"><button class="btn btn-ghost btn-sm f-vis">${IC.eye} ${hidden ? 'Mebeldi kórsetiw' : 'Mebeldi jasırıw'}</button><button class="btn btn-ghost btn-sm f-reset">${IC.undo} Zona úlgisine qaytarıw</button><button class="btn btn-danger btn-sm f-clear">${IC.trash} Hámmesin alıw</button></div>`, 'wide');
       $$('.fcard', m).forEach((b) => b.addEventListener('click', () => {
         closeModal(m);
@@ -925,7 +945,7 @@
   function prodCard(P) {
     const img = panelImg(P);
     return `<button class="prod" data-id="${esc(P.id)}"><span class="im${img ? '' : ' tex'}${P.kind === 'reyka' ? ' reyka' : ''}" style="${img ? `background-image:url('${esc(img)}'),url('${esc(P.tex)}')` : `background-image:url('${esc(P.tex)}')`};background-color:${esc(P.color)}"></span>
-      <span class="bd"><span class="eyebrow">${esc(P.groupName)}</span><b>${esc(P.name)}</b><small>${P.kind === 'reyka' ? 'Reyka · ' : ''}${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm${P.t ? ' · ' + P.t + ' mm' : ''}${P.price ? ' · ' + fmtSum(P.price) : ''}</small></span></button>`;
+      <span class="bd"><span class="eyebrow">${esc(P.groupName)}${P.tier ? `<i class="tier t-${esc(P.tier.toLowerCase())}">${esc(P.tier)}</i>` : ''}</span><b>${esc(P.name)}</b><small>${P.kind === 'reyka' ? 'Reyka · ' : ''}${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm${P.t ? ' · ' + P.t + ' mm' : ''}${P.price ? ' · ' + fmtSum(P.price) : ''}</small></span></button>`;
   }
   function viewCatalog(gsel) {
     const groups = M.GROUPS.concat([{ id: 'custom', name: 'Meniń panellerim', items: customPanels() }]);
@@ -939,17 +959,24 @@
     const main = shell('katalog', `<div class="page">
       <div class="page-h"><div class="eyebrow">${esc(C.brand || 'NEO')} katalogı</div><h1>Bambuk paneller — premium kórinis, tez ornatıw</h1><p>Dekordı saylań, óz bólmeńizde 3D-de kóriń hám smetanı sol jerde alıń.${S.address ? ' Dúkan: ' + esc(S.address) + '.' : ''}${S.hours ? ' ' + esc(S.hours) + '.' : ''}</p></div>
       ${tel || tg ? `<div class="ccard"><span><b>Tolıq maǵlıwmat ushın</b><small>Dekor, ólshew hám baxa boyınsha qońıraw etiń yamasa jazıń</small></span><span class="row" style="flex-wrap:wrap">${tel ? `<a class="btn btn-primary" href="${esc(tel)}">${IC.phone} ${esc(C.phone)}</a>` : ''}${tg ? `<a class="btn btn-ghost" href="${esc(tg)}" target="_blank" rel="noopener">${IC.tg} Telegram</a>` : ''}</span></div>` : ''}
-      <div class="stats"><div><b>${all.length}</b><small>dekor katalogta</small></div><div><b>${M.GROUPS.length}</b><small>topar: aǵash, mramor, tas, reyka…</small></div>${size ? `<div><b>${size[0]}</b><small>mm — list ólshemi</small></div>` : ''}<div><b>3D + PDF</b><small>smeta hám raskroy biypul</small></div></div>
+      <div class="stats"><div><b>${all.length}</b><small>dekor katalogta</small></div><div><b>${M.GROUPS.length + 1}</b><small>topar: ${esc(M.GROUPS.slice(0, 3).map((x) => x.name.toLowerCase()).join(', '))}…</small></div>${size ? `<div><b>${size[0]}</b><small>mm — list ólshemi</small></div>` : ''}<div><b>3D + PDF</b><small>smeta hám raskroy biypul</small></div></div>
       ${feats.length ? `<div class="fchips">${feats.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
       <div class="row cbar"><div class="chips scroll cg"></div><input class="f cq" type="search" placeholder="Izlew" aria-label="Izlew"></div>
+      <p class="gnote" hidden></p>
       <div class="prods"></div></div>`);
+    // alyuminiy profil (stik) — panel arasındaǵı profil, dekor emes
+    const aluCards = () => Object.entries(M.STIK).filter(([, x]) => x.color).map(([k, x]) => `<div class="prod alu"><span class="im" style="--c:${esc(x.color)}"><i></i><i></i><i></i></span><span class="bd"><span class="eyebrow">Alyuminiy profil</span><b>${esc(x.name)}</b><small>Panel arasındaǵı stik · ${fmtNum((+C.stikLen || 2.8) * 1000)} mm</small></span></div>`).join('');
     let g = gsel || 'all', q = '';
     const draw = () => {
-      $('.cg', main).innerHTML = [['all', 'Hámmesi']].concat(groups.map((x) => [x.id, x.name])).map(([k, t]) => `<button class="chip${g === k ? ' on' : ''}" data-g="${k}">${esc(t)}</button>`).join('');
+      $('.cg', main).innerHTML = [['all', 'Hámmesi']].concat(M.GROUPS.map((x) => [x.id, x.name]), [['alu', 'Alyuminiy profil'], ['custom', 'Meniń panellerim']]).map(([k, t]) => `<button class="chip${g === k ? ' on' : ''}" data-g="${k}">${esc(t)}</button>`).join('');
       $$('.cg .chip', main).forEach((b) => b.addEventListener('click', () => { g = b.dataset.g; draw(); }));
+      const gr = groups.find((x) => x.id === g), gn = $('.gnote', main);
+      gn.hidden = !(gr && gr.note) && g !== 'alu';
+      gn.innerHTML = g === 'alu' ? 'Alyuminiy profil (stik) panellerdiń arasına qoyıladı. Reńin redaktordaǵı «Dekor» bóliminen saylaysız, sanı smetada esaplanadı.' : gr && gr.note ? `${gr.tier ? `<i class="tier t-${esc(gr.tier.toLowerCase())}">${esc(gr.tier)}</i>` : ''}${esc(gr.note)}` : '';
+      if (g === 'alu') { $('.prods', main).innerHTML = aluCards(); return; }
       const items = groups.filter((x) => g === 'all' || x.id === g).flatMap((x) => x.items.map((it) => M.panel(it.id))).filter((P) => P && (!q || (P.name + ' ' + P.groupName + ' ' + (P.code || '')).toLowerCase().includes(q)));
       const add = (g === 'all' || g === 'custom') && !q ? `<label class="prod add"><span class="im">${IC.upload}</span><span class="bd"><span class="eyebrow">Meniń panellerim</span><b>Panel qosıw</b><small>súwretten — óz dekorıńız</small></span><input type="file" accept="image/*" class="cu" hidden></label>` : '';
-      $('.prods', main).innerHTML = items.map(prodCard).join('') + add || '<p class="empty">Tabılmadı</p>';
+      $('.prods', main).innerHTML = (items.map(prodCard).join('') + (g === 'all' && !q ? aluCards() : '') + add) || '<p class="empty">Tabılmadı</p>';
       $$('.prods .prod[data-id]', main).forEach((b) => b.addEventListener('click', () => panelModal(b.dataset.id, draw)));
       const cu = $('.cu', main);
       if (cu) cu.addEventListener('change', () => cu.files[0] && customPanelModal(cu.files[0], () => { groups[groups.length - 1].items = customPanels(); g = 'custom'; draw(); }));
@@ -962,7 +989,7 @@
     if (!P) return;
     const img = panelImg(P);
     const m = modal(P.name, `${img ? `<img class="pshot" src="${esc(img)}" alt="${esc(P.name)} — interyerde">` : ''}<div class="pdet"><div class="im${P.kind === 'reyka' ? ' reyka' : ''}" style="background-image:url('${esc(P.tex)}');background-color:${esc(P.color)}"></div>
-      <div style="display:flex;flex-direction:column;gap:14px"><dl class="kv"><dt>Toparı</dt><dd>${esc(P.groupName)}</dd>${P.code ? `<dt>Artikul</dt><dd>${esc(P.code)}</dd>` : ''}<dt>Ólshemi</dt><dd>${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm</dd><dt>Qalıńlıǵı</dt><dd>${P.t || '—'} mm</dd><dt>Bir dana</dt><dd>${fmtNum(P.w * P.h, 2)} m²</dd>${P.price ? `<dt>Baxası</dt><dd>${fmtSum(P.price)}</dd>` : ''}</dl>
+      <div style="display:flex;flex-direction:column;gap:14px"><dl class="kv"><dt>Toparı</dt><dd>${esc(P.groupName)}${P.tier ? ` · ${esc(P.tier)}` : ''}</dd>${P.code ? `<dt>Artikul</dt><dd>${esc(P.code)}</dd>` : ''}<dt>Ólshemi</dt><dd>${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm</dd><dt>Qalıńlıǵı</dt><dd>${P.t || '—'} mm</dd><dt>Bir dana</dt><dd>${fmtNum(P.w * P.h, 2)} m²</dd>${P.price ? `<dt>Baxası</dt><dd>${fmtSum(P.price)}</dd>` : ''}</dl>
       <button class="btn btn-primary try">${IC.cube} Bos diywalda sınap kóriw</button>
       ${P.custom ? `<button class="btn btn-danger del">${IC.trash} Óshiriw</button>` : ''}</div></div>`, 'wide');
     $('.try', m).addEventListener('click', () => { closeModal(m); createProject('devor', 'devor', { panel: P.id, name: P.name + ' — bos diywal' }); });
@@ -1169,6 +1196,10 @@
         R.fi = r.fi.slice(0, 80).filter((x) => x && M.furn(x.k)).map((x) => {
           const it = { k: x.k, a: (Array.isArray(x.a) ? x.a : []).slice(0, 4).map((v) => (typeof v === 'number' && isFinite(v) ? clamp(v, 0.05, 12) : typeof v === 'boolean' ? v : typeof v === 'string' && /^[a-z]{1,3}$/.test(v) ? v : null)), x: n(x.x, -31, 31), y: n(x.y, 0, 10), z: n(x.z, -31, 31), r: n(x.r, -100, 100) };
           if (Array.isArray(x.s) && x.s.length === 3) it.s = x.s.map((v) => clamp(+v || 1, 0.1, 3));
+          const info = M.furn(x.k);
+          if (x.c && typeof x.c === 'object') { const c = {}; ['fabric', 'wood', 'metal', 'rug'].forEach((g) => { if (isHex(x.c[g])) c[g] = x.c[g]; }); if (Object.keys(c).length) it.c = c; }
+          if (M.FAB_TYPES.some(([v]) => v && v === x.fb)) it.fb = x.fb;
+          if (x.st && info.st && info.st.some(([v]) => v && v === x.st)) it.st = x.st;
           return it;
         });
       }
