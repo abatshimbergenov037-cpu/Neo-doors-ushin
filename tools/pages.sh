@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Saytı GitHub Pages'ke shıǵarıw: sayt faylları (index.html, css, js, img, dukan, videolar, PDF)
+# Saytı GitHub Pages'ke shıǵarıw: sayt faylları (index.html, css, js, img, dukan, studio, videolar, PDF)
 # kórsetilgen repozitoriy hám tarmaqqa salınadı. Sayt: https://neodoors-uz.github.io/
 # Tarmaqta bul dizimde joq basqa nárse bolsa (mısalı sklad/), ol óshirilmeydi.
 #   bash tools/pages.sh            # ózgeris bolsa, commit hám push
@@ -10,7 +10,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REPO=${PAGES_REPO:-https://github.com/neodoors-uz/neodoors-uz.github.io}
 BRANCH=${PAGES_BRANCH:-main}
 URL=${PAGES_URL:-https://neodoors-uz.github.io/}
-FILES=(index.html css js img dukan videolar neo-doors-katalog.pdf)
+FILES=(index.html css js img dukan studio videolar neo-doors-katalog.pdf)
 for f in "${FILES[@]}"; do
   [ -e "$ROOT/$f" ] || { echo "joq: $f (videolar: tools/videos/, PDF: node tools/pdf.js)"; exit 1; }
 done

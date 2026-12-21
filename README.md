@@ -68,6 +68,37 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## 3D Studio — bambuk panel konfiguratorı (`studio/`)
+
+[Decopol Studio](https://studio.decopoluzbekistan.uz/) sıyaqlı programma, bambuk (WPC) panelleri ushın. Dizayner yamasa satıwshı obyektte planshette yamasa telefonda isleydi:
+
+1. **Obyekt túri**: bos diywal, kvartira, hawlı úy yamasa obyekt (ofis, kafe, salon, dúkan…), keyin zona (mehmanxana, jatın bólme, as úy, dáliz…) yamasa «Pútkil úy».
+2. **Ólshem**: uzınlıǵı × eni × biyikligi, stil (Zamanagóy / Minimalizm / Neoklassika / Loft). Bólme sol waqıtta 3D-de quriladı, mebeli, aynası hám esigi menen.
+3. **Úsh variant**: Standart (bir aktsent diywal), Premium (eki diywal), VIP (reyka + mramor + barlıq diywallar). Hár variant ústinde sanı hám m² jazılıp turadı.
+4. **Dekor**: 3D-de diywaldı basıń — panel tańlaw aynası ashıladı. Diywaldı bóleklerge bóliw (mısalı ortası mramor, eki shetinde reyka), boyaw reńi, stik (profil) reńi.
+5. **Smeta**: hár panel boyınsha dana (+10% zapas), m², stik hám jelim sanı; diywallar boyınsha; panel baǵanaları hám raskroy sxeması (qaysı bólek qaysı listten kesiledi, qaldıq); úsh variant salıstırıw.
+6. **PDF smeta** (muqaba, úsh variant súwreti, smeta, raskroy) hám **Klientke jiberiw**: silteme, Telegram / WhatsApp, QR kod. Klient siltemeni ashsa, 3D bólmeni aylandırıp kóredi, variant saylaydı, PDF júkleydi hám dizaynerge jazadı.
+
+Kórinisler: Ulıwma / Ishinen / Joqarıdan, 360°, kúndiz / keshki jarıq (LED), mebeldi jasırıw, súwret (PNG). Joybarlar brauzerde saqlanadı («Joybarlarım»), server kerek emes. «Tayar dizaynlar» — 12 tayar joybar.
+
+**Házirgi dekorlar — úlgi.** Olardıń súwretleri `tools/studio-textures.py` menen jasalǵan. Óz panellerińizdi qosıw ushın:
+
+- súwretin `studio/tex/` papkasına salıń: bir listtiń tik súwreti (JPEG, mısalı 512 × 1176 px — 1220 × 2800 mm listke sáykes);
+- `studio/catalog.js` faylında kerekli toparǵa bir qatar qosıń: `id`, `name`, `code` (artikul), `tex`, `w` × `h` (metr), `t` (qalıńlıǵı, mm), `rough` (0 — jıltır, 1 — matovıy), `price` (1 dana baxası, so'm);
+- yamasa programmanıń ózinde: Katalog → «Meniń panellerim» → súwret júklew (tek usı brauzerde saqlanadı).
+
+Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw baxası — `studio/config.js` (`prices`). Zapas (10%), stik uzınlıǵı (2,8 m) hám jelim normı da sonda.
+
+- `studio/index.html`, `studio/studio.css`, `studio/app.js` — programma (betler, redaktor, smeta, klient beti)
+- `studio/model.js` — bólme, variantlar, smeta hám raskroy esabı
+- `studio/engine.js` — 3D bólme ([three.js](https://threejs.org/) r128, MIT, `studio/vendor/`)
+- `studio/pdf.js` — PDF smeta ([jsPDF](https://github.com/parallax/jsPDF) 2.5.1, MIT; DejaVu Sans shrifti, `studio/vendor/pdf-font.js`)
+- `studio/config.js`, `studio/catalog.js` — sazlawlar hám dekorlar
+- `tools/studio-textures.py` — úlgi dekor súwretlerin jasaw (`python3 tools/studio-textures.py`, numpy hám Pillow kerek)
+- `tools/studio-font.py` — PDF shriftin qaytadan jasaw (fonttools kerek)
+
+Telefon hám Telegram `dukan/config.js` faylınan alınadı. `tools/pages.sh` saytqa shıǵarǵanda `studio/` da birge ketedi: mánzil `https://neodoors-uz.github.io/studio/`.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
