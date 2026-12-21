@@ -109,7 +109,7 @@ export async function estimatePages(d) {
   d.lines.forEach(l => l.prod && prods.add(l.prod));
   d.rooms.forEach(r => r.walls.forEach(w => w.lay.zones.forEach(z => z.prod && prods.add(z.prod))));
   const pics = new Map(await Promise.all([...prods].map(async p => [p, await prodPic(p)])));
-  const shots = await Promise.all(d.rooms.map(r => loadImg(r.shot)));
+  const shots = await Promise.all(d.rooms.map(r => Promise.all([r.shot, r.ph].map(u => u ? loadImg(u) : null))));
 
   const g0 = document.createElement('canvas').getContext('2d');
   const items = [];
@@ -161,8 +161,9 @@ export async function estimatePages(d) {
       g.font = F(700, 32);
       text(g, r.dims, M + g.measureText(r.title).width + 16, y + 38, F(500, 24), C.mute);
     }, { keep: true });
-    const im = shots[ri];
-    if (im) {
+    // the 3D picture, then the client's own photo with the panels on it
+    for (const im of shots[ri]) {
+      if (!im) continue;
       const h = Math.min(560, Math.round(CW * im.height / im.width));
       add(h + 24, (g, y) => {
         g.save(); rrect(g, M, y, CW, h, 16); g.clip();
