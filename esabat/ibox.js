@@ -31,6 +31,9 @@
     cashBal: 'dashboard/dashboard/cashbox-stock',
     dstat: 'dashboard/dashboard/daily-statistic',
     ship: 'document/shipment',
+    ms: 'report/outlet-report/mutual-settlement',
+    act: 'outlet/client/act',
+    curs: 'core/currency',
     cashBal2: 'report/by-cashbox/stock',
     cashMov: 'report/by-payment/movement-by-cashbox',
   };
@@ -486,6 +489,125 @@
     return { list, n };
   }
 
+  // атлардың салыстырыўы ушын: кишкене ҳәрип, артық бос орынсыз
+  const nameKey = v => str(v).toLowerCase().replace(/[«»"'`]/g, '').replace(/\s+/g, ' ').trim();
+  const pkey = d => (d.id != null ? 'i' + d.id : '');
+
+  // «Взаиморасчёты» (report/outlet-report/mutual-settlement): ҳәр клиент ҳәм валюта бойынша
+  // debt — жәми алғаны (жибериленген), payment — жәми төлегени, balance — бүгинги қалдық (минус — бизге қарыз)
+  function msList(rows, cur) {
+    const m = new Map();
+    for (const r of rows || []) {
+      if (!r || typeof r !== 'object') continue;
+      const io = r.id && typeof r.id === 'object' ? r.id : null;
+      const id = io ? io.id ?? null : r.id ?? r.outlet_id ?? r.counter_party_id ?? null;
+      const party = str(r.name || r.outlet_name || r.counter_party_name || (io && io.name));
+      if (!party) continue;
+      const c = curOf(r.currency_code || fld(r, 'currency.code')) || cur;
+      const got = num(r.debt), paid = num(r.payment), b = num(r.balance);
+      if (got === null && paid === null && b === null) continue;
+      const key = id != null ? 'i' + id : 'n' + nameKey(party);
+      let x = m.get(key);
+      if (!x) m.set(key, x = { id, party, got: {}, paid: {}, bal: {}, cid: {} });
+      x.got[c] = (x.got[c] || 0) + (got || 0);
+      x.paid[c] = (x.paid[c] || 0) + (paid || 0);
+      x.bal[c] = (x.bal[c] || 0) + (b !== null ? b : (paid || 0) - (got || 0));
+      const cid = r.currency_id ?? fld(r, 'currency.id') ?? (io && io.currency_id);
+      if (cid != null) x.cid[c] = cid;
+    }
+    return [...m.values()];
+  }
+
+  // Клиенттиң ҳақыйқый қарызы (валюта бойынша, оң сан) — iBox «Должники» ямаса «Взаиморасчёты» қалдығынан
+  function truthMap(list) {
+    const byId = new Map(), byName = new Map();
+    for (const d of list || []) {
+      const t = {};
+      for (const [c, n] of Object.entries(d.bal || {})) if (n < -0.005) t[c] = -n;
+      if (d.id != null) byId.set(String(d.id), { t, name: nameKey(d.party) });
+      const nk = nameKey(d.party);
+      if (nk) { const o = byName.get(nk) || {}; for (const [c, n] of Object.entries(t)) o[c] = (o[c] || 0) + n; byName.set(nk, o); }
+    }
+    return { byId, byName };
+  }
+
+  // Магазинлер бойынша (төленбеген сатыўлардан) қарызларды клиенттиң iBox-тағы ҳақыйқый қалдығына сәйкеслеў.
+  // Клиент сатыўдан кейин кассаға бөлек төлесе, iBox сатыўды «төленбеген» деп қалдырады. Бундай төлемлер
+  // ең ески сатыўлардан баслап есапқа алынады: қарыз ретинде тек ең жаңа сатыўлар қалады (жәми — ҳақыйқый қалдық).
+  // Қалдығы жоқ клиент дизимнен шығады.
+  function reconcile(per1, T) {
+    // id-лер бир түрли ме (сатыўдағы клиент id = «Должники» id): атлары сәйкес келиўи керек
+    let hit = 0, agree = 0;
+    for (const s of per1) for (const d of s.list) if (d.id != null && T.byId.has(String(d.id))) { hit++; if (T.byId.get(String(d.id)).name === nameKey(d.party)) agree++; }
+    const useId = hit > 0 && agree / hit >= 0.6;
+    const truthOf = d => {
+      if (useId && d.id != null) { const x = T.byId.get(String(d.id)); return x ? x.t : {}; }
+      return T.byName.get(nameKey(d.party)) || {};
+    };
+    const groups = new Map();
+    for (const s of per1) for (const d of s.list) {
+      const k = useId && d.id != null ? 'i' + d.id : 'n' + nameKey(d.party);
+      let g = groups.get(k);
+      if (!g) groups.set(k, g = { t: truthOf(d), xs: [] });
+      for (const x of d.sh || []) g.xs.push(x);
+    }
+    const keep = new Map();
+    let cut = 0, gone = 0;
+    for (const g of groups.values()) {
+      for (const c of new Set(g.xs.map(x => x[1]))) {
+        let left = g.t[c] || 0;
+        const xs = g.xs.filter(x => x[1] === c).sort((a, b) => String(b[0] || '').localeCompare(String(a[0] || '')));
+        for (const x of xs) {
+          const v = Math.max(0, Math.min(x[2], left));
+          left -= v;
+          if (v > 0.005) keep.set(x, Math.round(v * 100) / 100);
+          if (x[2] - v > 0.005) cut += x[2] - v;
+        }
+      }
+    }
+    for (const s of per1) {
+      s.list = s.list.map(d => {
+        const sh = (d.sh || []).filter(x => keep.has(x)).map(x => [x[0], x[1], keep.get(x)]);
+        if (!sh.length) { gone++; return null; }
+        const bal = {};
+        let d0 = '';
+        for (const x of sh) { bal[x[1]] = (bal[x[1]] || 0) - x[2]; if (x[0] && (!d0 || x[0] < d0)) d0 = x[0]; }
+        const D = Object.assign({}, d, { bal, sh, ships: sh.length });
+        if (d0) D.date = ymd2dmy(d0);
+        return D;
+      }).filter(Boolean);
+    }
+    return { useId, gone, cut: Math.round(cut) };
+  }
+
+  // клиенттиң есап-кесабы (акт сверки): ҳәр ҳүжжет — алды / берди / қалдық
+  function actRows(res) {
+    const rows = rowsOf(res) || [];
+    const out = [];
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const got = num(r.debt), paid = num(r.payment), bal = num(r.balance);
+      if (got === null && paid === null && bal === null) continue;
+      out.push({ date: ymd2dmy(r.document_date || r.date || r.created_at), num: str(r.number || r.document_number || r.name), type: str(r.payment_type_name || r.type_name || r.document_type_name), note: str(r.comment), got: got || 0, paid: paid || 0, bal });
+    }
+    const T = res && typeof res === 'object' && !Array.isArray(res) ? (res.totals && typeof res.totals === 'object' && !Array.isArray(res.totals) ? res.totals : res) : {};
+    const tot = { got: num(T.total_debt), paid: num(T.total_payment), bal: num(T.total_balance) };
+    if (tot.got === null) tot.got = out.reduce((a, x) => a + x.got, 0);
+    if (tot.paid === null) tot.paid = out.reduce((a, x) => a + x.paid, 0);
+    if (tot.bal === null && out.length) tot.bal = out[out.length - 1].bal;
+    return { rows: out, tot };
+  }
+  async function currencies(o) {
+    const { rows } = await allRows(P.curs, o, {}, undefined, 100);
+    const m = {};
+    for (const r of rows) { const c = curOf(r && (r.code || r.name)); if (c && r.id != null && m[c] == null) m[c] = r.id; }
+    return m;
+  }
+  // бир клиенттиң бир валютадағы есап-кесабы
+  async function act(o, id, cid) {
+    return actRows(await api(P.act, { ...o, json: { filters: { counter_party_id: id, currency_id: cid, sort_by: 'date' } } }));
+  }
+
   // dashboard/daily-statistic → {debtors:{client:{count,total:[{total,currency_code}]}, supplier}, creditors:{client, supplier}}
   function dashDebts(res, cur) {
     const b = res && typeof res === 'object' ? (res.debtors || res.creditors ? res : res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : null) : null;
@@ -565,6 +687,7 @@
     // 3) қарызлар
     step('debts');
     const seen = new Set();
+    let gList = null; // «Должники» — клиентлердиң ҳақыйқый қалдығы
     // iBox «Должники»: қарым-қатнас 1 тек клиент, 2 тек поставщик, 4 екеўи де; «Кредиторы»: 1 клиент, 2 поставщик
     const DEBT_Q = { sort_by: 'counter_party.due_date', available: 1 };
     for (const [path, role, rel] of [[P.debtors, 'c', [1, 2, 4]], [P.creditors, 's', [1, 2]]]) {
@@ -589,6 +712,7 @@
         }
         const k = (role === 'c' ? pos > neg : neg > pos) ? -1 : 1;
         const list = debtList(rows, role, cur, k).filter(d => { if (d.id == null) return true; if (seen.has(d.id)) return false; seen.add(d.id); return true; });
+        if (role === 'c') gList = list;
         const dg = { part, n: rows.length, m: list.length };
         if (how) dg.how = how;
         if (k < 0) dg.flip = true;
@@ -611,6 +735,41 @@
       else diag.push({ part: 'dsum', fail: true, code: 'shape' });
     } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox dashboard', e); diag.push({ part: 'dsum', fail: true, code: e.ib || 'shape', status: e.status, info: e.info }); }
 
+    // 3а) «Взаиморасчёты»: ҳәр клиенттиң жәми алғаны, төлегени ҳәм бүгинги қалдығы
+    let ms = null;
+    try {
+      let rows;
+      try { rows = (await allRows(P.ms, o, {}, { filters: { outlet: 1, balance: 2 } }, 100)).rows; } catch (e) {
+        if (e.ib === 'auth' || !['http', 'shape'].includes(e.ib)) throw e;
+        rows = (await allRows(P.ms, o, {}, { filters: { outlet: 1 } }, 100)).rows;
+      }
+      ms = msList(rows, cur);
+      const dg = { part: 'ms', n: rows.length, m: ms.filter(x => Object.values(x.bal).some(n => n < -0.005)).length };
+      if (rows.length && !ms.length && rows[0] && typeof rows[0] === 'object') dg.keys = Object.keys(rows[0]).slice(0, 16).join(', ');
+      diag.push(dg);
+    } catch (e) { if (e.ib === 'auth') throw e; console.warn('iBox взаиморасчёты', e); diag.push({ part: 'ms', fail: true, code: e.ib || 'shape', status: e.status, info: e.info }); }
+    // «Должники» алынбаса — қарызлар дизими «Взаиморасчёты»дан
+    if ((!gList || !gList.length) && ms && ms.length) {
+      const list = ms.filter(x => Object.values(x.bal).some(n => n < -0.005)).map(x => ({ id: x.id, party: x.party, bal: Object.assign({}, x.bal), role: 'c' }));
+      if (list.length) {
+        gList = list;
+        const f = out.find(x => x.kind === 'debts' && x.side === 'c' && !x.bs);
+        if (f) f.list = list.concat(f.list.filter(d => d.role !== 'c')); else out.push({ kind: 'debts', store: '', side: 'c', cur, list });
+        diag.push({ part: 'debtors', n: list.length, m: list.length, how: 'ms' });
+      }
+    }
+    const msBy = new Map();
+    for (const x of ms || []) { if (x.id != null) msBy.set('i' + x.id, x); msBy.set('n' + nameKey(x.party), x); }
+    const msOf = d => (d.id != null && msBy.get('i' + d.id)) || msBy.get('n' + nameKey(d.party));
+    const T = truthMap(gList && gList.length ? gList : null);
+    // ҳәр клиентке: жәми алғаны / төлегени (барлық магазинлер), валюта id (есап-кесап ушын)
+    const enrich = d => {
+      const x = msOf(d);
+      if (x) { d.got = Object.assign({}, x.got); d.paid = Object.assign({}, x.paid); d.cid = Object.assign({}, x.cid); if (d.id == null && x.id != null) d.id = x.id; }
+      return d;
+    };
+    for (const f of out) if (f.kind === 'debts' && f.side === 'c') f.list.forEach(enrich);
+
     // 3б) ҳәр магазинниң клиент қарызлары — склад бойынша төленбеген сатыўлардан
     if (whs.length > 1) {
       try {
@@ -626,6 +785,18 @@
         const same = per1.length > 1 && per1.every(x => x.list.length && sig(x.list) === sig(per1[0].list));
         if (same) diag.push({ part: 'sdebt', n, same: true });
         else {
+          // ҳақыйқый қалдыққа сәйкеслеў (бөлек төленген сатыўлар — қарыз емес)
+          if (gList && gList.length) {
+            const r = reconcile(per1, T);
+            diag.push({ part: 'recon', n: r.gone, m: r.cut, how: r.useId ? 'id' : 'name' });
+          } else diag.push({ part: 'recon', fail: true, code: 'none' });
+          for (const x of per1) for (const d of x.list) {
+            enrich(d);
+            // клиенттиң барлық магазинлердеги бүгинги қарызы
+            const xi = d.id != null && T.byId.get(String(d.id));
+            const tb = xi && xi.name === nameKey(d.party) ? xi.t : T.byName.get(nameKey(d.party));
+            if (tb && Object.keys(tb).length) d.tb = Object.assign({}, tb);
+          }
           for (const x of per1) if (x.list.length) out.push({ kind: 'debts', store: x.w.name, side: 'c', bs: true, cur, list: x.list });
           diag.push({ part: 'sdebt', n, m: per1.reduce((a, x) => a + x.list.length, 0) });
         }
@@ -698,6 +869,8 @@
           if (v > 0) D.debt[k] = (D.debt[k] || 0) + v; else if (v < 0) D.adv[k] = (D.adv[k] || 0) - v;
         }
         for (const f of ['phone', 'date', 'note', 'ships']) if (d[f]) D[f] = d[f];
+        if (d.id != null) D.id = d.id;
+        for (const f of ['got', 'paid', 'cid', 'tb']) if (d[f] && Object.keys(d[f]).length) D[f] = Object.assign({}, d[f]);
         if (Array.isArray(d.sh)) D.sh = d.sh.map(x => [x[0], x[1] || c, x[2]]);
         return D;
       });
@@ -721,5 +894,5 @@
     return out;
   }
 
-  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, _: { salesLines, pnlExp, debtList, dashDebts, shipDebts, balances, stockItems, addParams, partyList, boxBalances, buckets } };
+  return { DEF_HOST, HOST_RE, api, login, info, logout, warehouses, fetchAll, fetchDaily, range, result, setLabel, curOf, act, currencies, _: { msList, truthMap, reconcile, actRows, salesLines, pnlExp, debtList, dashDebts, shipDebts, balances, stockItems, addParams, partyList, boxBalances, buckets } };
 });

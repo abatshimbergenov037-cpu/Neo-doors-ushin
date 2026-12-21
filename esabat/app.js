@@ -247,6 +247,12 @@
     sd_note: 'Ҳәр магазинниң төленбеген ҳәм жартылай төленген сатыўлары бойынша (iBox «Отгрузки»). Жәми клиент қарызынан сәл парқ етиўи мүмкин: алдын төлем ҳәм сатыўға байланыспаған төлемлер бул жерде есапқа алынбайды.',
     sd_store: '{s}: клиентлердиң усы магазиндеги төленбеген сатыўлары', sd_glob_s: 'Поставщиклер магазинге бөлинбейди — барлық магазинлер бойынша',
     ib_part_sdebt: 'магазинлер бойынша қарызлар', ib_dg_same: 'склад бойынша бөлинбеди',
+    ib_part_ms: 'клиентлердиң алғаны ҳәм төлегени (Взаиморасчёты)', ib_part_recon: 'магазин қарызлары ҳақыйқый қалдыққа сәйкесленди',
+    ib_dg_recon: '{n} клиент алып тасланды (бөлек төлеген), {m} азайды', ib_dg_ms: '«Взаиморасчёты»дан алынды', ib_dg_nob: 'қалдықлар алынбады',
+    d_got: 'Алған', d_gave: 'Берген', d_tb: 'Бүгинги қарызы (барлық магазинлерде)', d_here: 'Бул магазинде', d_gp: 'Оң жақтағы сан — бүгинги қарызы. «Алған» ҳәм «Берген» — iBox бойынша барлық ўақыт ҳәм барлық магазинлер.',
+    act_h: 'Есап-кесап (iBox акт сверки)', act_load: 'iBox-тан алынып атыр…', act_fail: 'iBox есап-кесапты бермеди: {e}', act_none: 'Операция жоқ.',
+    act_got: 'Алды', act_paid: 'Берди', act_debt: 'Қарызы', act_more: 'Соңғы {n} операция көрсетилди (жәми {m}).', act_tot: 'Жәми',
+    sd_recon: 'Сатыўдан кейин кассаға бөлек төленген қарызлар есапқа алынды — суммалар iBox-тағы ҳақыйқый қалдық пенен бирдей.',
     ib_d_fail: 'iBox-тан қарызлар алынбады: {e}', ib_d_none: 'iBox-та қарызлар табылмады — клиентлер ҳәм поставщиклер менен есап-ақыбет нол.',
     ib_d_shape: 'iBox қарызлар дизимин берди ({n} қатар), бирақ суммалар танылмады. Сазлаўлардағы «Соңғы жаңалаў» бөлиминиң скриншотын жибериң.',
   });
@@ -322,6 +328,12 @@
     sd_note: 'По неоплаченным и частично оплаченным отгрузкам каждого магазина (iBox «Отгрузки»). Может немного отличаться от общего долга клиента: авансы и оплаты без привязки к отгрузке здесь не учтены.',
     sd_store: '{s}: неоплаченные отгрузки клиентов в этом магазине', sd_glob_s: 'Поставщики не делятся по магазинам — по всем магазинам',
     ib_part_sdebt: 'долги по магазинам', ib_dg_same: 'по складам не разделилось',
+    ib_part_ms: 'взаиморасчёты клиентов (купил и оплатил)', ib_part_recon: 'долги магазинов сверены с реальным остатком',
+    ib_dg_recon: 'убрано клиентов: {n} (оплатили отдельно), уменьшено на {m}', ib_dg_ms: 'взято из «Взаиморасчётов»', ib_dg_nob: 'остатки не получены',
+    d_got: 'Взял', d_gave: 'Оплатил', d_tb: 'Долг на сегодня (все магазины)', d_here: 'В этом магазине', d_gp: 'Справа — долг на сегодня. «Взял» и «Оплатил» — по iBox за всё время, по всем магазинам.',
+    act_h: 'Акт сверки (iBox)', act_load: 'Загружаем из iBox…', act_fail: 'iBox не отдал акт сверки: {e}', act_none: 'Операций нет.',
+    act_got: 'Взял', act_paid: 'Оплатил', act_debt: 'Долг', act_more: 'Показаны последние {n} операций (всего {m}).', act_tot: 'Итого',
+    sd_recon: 'Учтены оплаты, внесённые в кассу отдельно от продажи, — суммы совпадают с реальным остатком в iBox.',
     ib_d_fail: 'Долги из iBox не получены: {e}', ib_d_none: 'В iBox долгов нет — расчёты с клиентами и поставщиками на нуле.',
     ib_d_shape: 'iBox отдал список долгов ({n} строк), но суммы не распознаны. Пришлите скриншот раздела «Последнее обновление» в настройках.',
   });
@@ -495,7 +507,7 @@
       if (r.kind === 'day') { M.day = r; continue; }
       if (r.kind === 'dsum') { M.dsum = r; continue; }
       if (r.kind === 'sales') for (const l of r.lines) M.sales.push(Object.assign({}, l, { sk: sk(l), rev: nm(l.rev), cost: nm(l.cost), profit: nm(l.profit), hasCost: !isZero(l.cost) }));
-      else if (r.kind === 'debts') for (const d of r.parties) M.debts.push(Object.assign({}, d, { bs: !!r.bs, sk: sk(d), debt: nm(d.debt), adv: nm(d.adv), paid: d.paid && nm(d.paid), total: d.total && nm(d.total), src: f.src }));
+      else if (r.kind === 'debts') for (const d of r.parties) M.debts.push(Object.assign({}, d, { bs: !!r.bs, sk: sk(d), debt: nm(d.debt), adv: nm(d.adv), paid: d.paid && nm(d.paid), got: d.got && nm(d.got), tb: d.tb && nm(d.tb), total: d.total && nm(d.total), src: f.src }));
       else if (r.kind === 'exp') for (const e of r.list) M.exp.push(Object.assign({}, e, { sk: sk(e), amt: nm(e.amt) }));
       else if (r.kind === 'stock') for (const it of r.items) {
         M.stock.push({ name: it.name, qty: it.qty, sk: sk(it), cost: nm(it.cost || (it.avg && mulM(it.avg, it.qty))), rev: nm(it.revenue || (it.price && mulM(it.price, it.qty))) });
@@ -1119,8 +1131,9 @@
     const row = (k, name, sub, m) => `<${k != null ? `button type="button" data-sdk="${esc(k)}"` : 'div'} class="row sdr${k != null ? '' : ' rest'}">
         <span class="c-name"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="c-d">${moneyHtml(m)}</span>${k != null ? '<span class="chev" aria-hidden="true">›</span>' : ''}</${k != null ? 'button' : 'div'}>`;
     return `<div class="sdb"><div class="list sdl">${rows.map(x => row(x.k, sname(x.k), t('d_n_c', { n: fmt(x.n, 0) }), x.sum)).join('')}${showRest ? row(null, t('sd_rest'), t('sd_rest_s'), rest) : ''}</div>
-      <p class="soft">${t('sd_note2')}</p></div>`;
+      <p class="soft">${t('sd_note2')}</p>${ibRecon() ? `<p class="soft">${t('sd_recon')}</p>` : ''}</div>`;
   }
+  const ibRecon = () => ibOn() && (ib.diag || []).some(d => d.part === 'recon' && !d.fail);
   function renderDebts() {
     const el = $('#v-debts');
     if (!S.M.debts.length) {
@@ -1143,6 +1156,7 @@
     const allNote = t('all_stores');
     const w = daily ? S.db.when : null;
     // клиентлер (поставщиклер) дизими, астында — жәми
+    const gpLine = d => (d.got || d.paid ? `<small class="dgp">${t('d_got')}: ${moneyText(d.got || {})} · ${t('d_gave')}: ${moneyText(d.paid || {})}</small>` : '');
     const listBlock = () => {
       const lh = w ? t('dv_lh', { p: whenLabel(w), n: fmt(list.length, 0) }) : t(c ? 'd_lh_c' : 'd_lh_s', { n: fmt(list.length, 0) });
       const tot = list.reduce((a, d) => addM(a, d.debt), {});
@@ -1156,9 +1170,10 @@
       </div>
       <div class="list dlst" id="dlist">${list.length ? list.map((d, i) => `
         <div class="row dr" data-di="${i}" tabindex="0" role="button">
-          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, (multi && !d.bs) || (S.store == null && d.bs) ? S.M.stores.get(d.sk) : '', w && d.ships ? t('dv_n', { n: fmt(d.ships, 0) }) : d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small></div>
+          <div class="c-name"><b>${esc(d.party)}</b><small>${[d.phone, (multi && !d.bs) || (S.store == null && d.bs) ? S.M.stores.get(d.sk) : '', w && d.ships ? t('dv_n', { n: fmt(d.ships, 0) }) : d.date].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small>${gpLine(d)}</div>
           <div class="c-d">${moneyHtml(d.debt)}${!isZero(d.adv) ? `<small class="adv">${t('d_advs')}: ${moneyText(d.adv)}</small>` : ''}</div>
-        </div>`).join('') + totRow : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>`;
+        </div>`).join('') + totRow : `<div class="none">${S.db.q ? t('nothing') : t('d_none')}</div>`}</div>
+      ${list.some(d => d.got || d.paid) ? `<p class="soft tip">${t('d_gp')}</p>` : ''}`;
     };
     // күнлик қарызлар: өз алдына бет (ҳәр магазинде ислейди — жоқарыдағы магазин таңлаўы бойынша)
     if (daily) {
@@ -1249,23 +1264,68 @@
   function openDebt(d) {
     const c = d.side !== 's';
     const msg = t('d_msg_t', { p: d.party, a: moneyText(d.debt) }).replace(/\u00a0/g, ' ');
+    const here = d.bs && S.store != null;
     openDlg(esc(d.party), `
-      <div class="big-q ${c ? 'low' : 'out'}"><b>${moneyText(d.debt)}</b> <span>${alt(d.debt)}</span><i>${t(c ? 'd_owes' : 'd_owe')}</i></div>
+      <div class="big-q ${c ? 'low' : 'out'}"><b>${moneyText(d.debt)}</b> <span>${alt(d.debt)}</span><i>${t(c ? 'd_owes' : 'd_owe')}${here ? ' · ' + esc(t('d_here').toLowerCase()) : ''}</i></div>
       <dl class="kv">
         ${d.phone ? kvRow(t('d_phone'), `<a href="tel:${esc(d.phone.replace(/[^\d+]/g, ''))}">${esc(d.phone)}</a>`) : ''}
         ${kvRow(t('f_store'), S.M.stores.get(d.sk) ? esc(sname(d.sk)) : '')}
+        ${d.bs && d.tb && !isZero(d.tb) ? kvRow(t('d_tb'), moneyHtml(d.tb, true)) : ''}
+        ${d.got ? kvRow(t('d_got'), moneyHtml(d.got, true)) : ''}
+        ${d.paid ? kvRow(t(d.got ? 'd_gave' : 'd_paid'), moneyHtml(d.paid, true)) : ''}
         ${kvRow(t(d.bs ? 'd_date_bs' : 'd_date'), esc(d.date))}
         ${d.ships ? kvRow(t('d_ships'), fmt(d.ships, 0)) : ''}
         ${!isZero(d.adv) ? kvRow(t('d_advs'), moneyHtml(d.adv, true)) : ''}
-        ${d.paid ? kvRow(t('d_paid'), moneyHtml(d.paid, true)) : ''}
         ${d.total ? kvRow(t('d_total2'), moneyHtml(d.total, true)) : ''}
         ${kvRow(t('d_note'), esc(d.note))}
         ${kvRow(t('d_file'), esc(d.src))}
       </dl>
+      ${c && ibOn() && d.id != null ? `<h3 class="h3">${t('act_h')}</h3><div id="dact" class="dact"><p class="soft">${t('act_load')}</p></div>` : ''}
       ${c ? `<h3 class="h3">${t('d_msg')}</h3><textarea id="dmsg" rows="3">${esc(msg)}</textarea>` : ''}`,
       `<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     dlg._copy = c ? msg : `${d.party}${d.phone ? ' (' + d.phone + ')' : ''} — ${moneyText(d.debt)}`.replace(/\u00a0/g, ' ');
+    if (c && ibOn() && d.id != null) loadAct(d);
+  }
+  // клиенттиң iBox-тағы есап-кесабы: ҳәр валюта бойынша соңғы операциялар
+  async function loadAct(d) {
+    const box = () => { const b = $('#dact'); return b && b.dataset.for === tok ? b : null; };
+    const tok = String(Math.random());
+    $('#dact').dataset.for = tok;
+    try {
+      const cs = [...new Set(curs(d.tb || {}).concat(curs(d.debt), curs(d.paid || {})))];
+      let ids = Object.assign({}, d.cid || {});
+      if (cs.some(cc => ids[cc] == null)) {
+        if (!ib.curIds) { ib.curIds = await IBX.currencies(ibO()); saveIb(); }
+        ids = Object.assign({}, ib.curIds, ids);
+      }
+      const parts = [];
+      for (const cc of cs) {
+        if (ids[cc] == null) continue;
+        const a = await IBX.act(ibO(), d.id, ids[cc]);
+        parts.push({ cc, a });
+      }
+      const b = box();
+      if (!b) return;
+      if (!parts.length || parts.every(x => !x.a.rows.length)) { b.innerHTML = `<p class="soft">${t('act_none')}</p>`; return; }
+      const N = 40;
+      // қалдық: минус — клиент қарыз, плюс — алдын төлеген (аванс)
+      const balTxt = (v, cc) => (v === null || v === undefined ? '' : v < -0.005 ? `${t('act_debt')}: ${money1(-v, cc, true)}` : v > 0.005 ? `${t('d_advs')}: ${money1(v, cc, true)}` : `${t('act_debt')}: 0`);
+      b.innerHTML = parts.filter(x => x.a.rows.length).map(({ cc, a }) => {
+        const rows = a.rows.slice(-N).reverse();
+        return `<div class="list actl">${rows.map(r => `<div class="row ar">
+            <div class="c-name"><b>${esc(r.num || '—')}</b><small>${[r.date, r.type, r.note].filter(Boolean).map(esc).join(' · ')}</small></div>
+            <div class="c-d">${r.got ? `<span class="v ag">${t('act_got')} ${money1(r.got, cc, true)}</span>` : ''}${r.paid ? `<span class="v ap">${t('act_paid')} ${money1(r.paid, cc, true)}</span>` : ''}<small class="ab ${r.bal < -0.005 ? 'neg' : ''}">${esc(balTxt(r.bal, cc))}</small></div>
+          </div>`).join('')}
+          <div class="row ar atot"><div class="c-name"><b>${t('act_tot')}</b></div>
+            <div class="c-d"><span class="v ag">${t('act_got')} ${money1(a.tot.got || 0, cc, true)}</span><span class="v ap">${t('act_paid')} ${money1(a.tot.paid || 0, cc, true)}</span><small class="ab ${(a.tot.bal || 0) < -0.005 ? 'neg' : ''}">${esc(balTxt(a.tot.bal, cc))}</small></div></div></div>
+          ${a.rows.length > N ? `<p class="soft">${t('act_more', { n: N, m: fmt(a.rows.length, 0) })}</p>` : ''}`;
+      }).join('');
+    } catch (e) {
+      if (e && e.ib === 'auth') { console.warn('iBox act', e); }
+      const b = box();
+      if (b) b.innerHTML = `<p class="soft">${esc(t('act_fail', { e: ibMsg({ code: (e && e.ib) || 'shape', status: e && e.status, info: e && e.info }) }))}</p>`;
+    }
   }
 
   const KINDS = ['sales', 'pnl', 'exp', 'debts', 'stock'];
@@ -1313,7 +1373,7 @@
         <div class="acts"><button type="button" class="btn" data-act="ibsync">${ic('refresh')}<span>${t('ib_upd')}</span></button>
         ${(ib.filials || []).length > 1 ? `<button type="button" class="btn" data-act="ibfil">${t('ib_fil')}: ${esc(ib.filialName || '')}</button>` : ''}
         <button type="button" class="btn ghost-red" data-act="ibout">${t('ib_out')}</button></div>
-        ${(ib.diag || []).length ? `<details class="ibd"><summary>${t('ib_diag')}</summary><ul>${ib.diag.map(d => `<li class="${d.fail ? 'bad' : ''}"><b>${esc(t('ib_part_' + d.part))}</b> — ${d.fail ? esc(ibMsg(d)) : esc(d.m !== undefined ? t('ib_dg_nm', { n: fmt(d.n, 0), m: fmt(d.m, 0) }) : t(d.part === 'dsum' ? 'ib_dg_ppl' : 'ib_dg_n', { n: fmt(d.n, 0) }))}${d.how ? ' · ' + t('ib_dg_plain') : ''}${d.same ? ' · ' + t('ib_dg_same') : ''}${d.flip ? ' · ' + t('ib_dg_flip') : ''}${d.keys ? `<br><code>${esc(d.keys)}</code>` : ''}</li>`).join('')}</ul></details>` : ''}`
+        ${(ib.diag || []).length ? `<details class="ibd"><summary>${t('ib_diag')}</summary><ul>${ib.diag.map(d => `<li class="${d.fail ? 'bad' : ''}"><b>${esc(t('ib_part_' + d.part))}</b> — ${d.part === 'recon' ? (d.fail ? t('ib_dg_nob') : esc(t('ib_dg_recon', { n: fmt(d.n, 0), m: fmt(d.m, 0) }))) : d.fail ? esc(ibMsg(d)) : esc(d.m !== undefined ? t('ib_dg_nm', { n: fmt(d.n, 0), m: fmt(d.m, 0) }) : t(d.part === 'dsum' ? 'ib_dg_ppl' : 'ib_dg_n', { n: fmt(d.n, 0) }))}${d.how === 'plain' ? ' · ' + t('ib_dg_plain') : d.how === 'ms' ? ' · ' + t('ib_dg_ms') : ''}${d.same ? ' · ' + t('ib_dg_same') : ''}${d.flip ? ' · ' + t('ib_dg_flip') : ''}${d.keys ? `<br><code>${esc(d.keys)}</code>` : ''}</li>`).join('')}</ul></details>` : ''}`
         : `<small>${t('ib_off')}</small><div class="acts"><button type="button" class="btn red" data-act="ib">${ic('plug')}<span>${t('ib_connect')}</span></button></div>`}</div>`}
       <div class="fld"><span>${t('set_lang')}</span><div class="seg">
         <button type="button" data-lang="kk" aria-pressed="${cfg.lang === 'kk'}">Қарақалпақша</button>
