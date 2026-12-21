@@ -112,6 +112,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
+- `freellmapi/` — [FreeLLMAPI](freellmapi/README.md) biypul LLM API serverin ornatıw qollanbası (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)
