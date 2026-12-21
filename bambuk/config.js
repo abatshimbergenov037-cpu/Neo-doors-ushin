@@ -12,6 +12,8 @@
    Ekewin de «Каталог ҳәм бахалар» → «Файлға сақлаў» berip alǵan fayldan kóshirip qoyıwǵa boladı. */
 window.BAMBUK = {
   shop: { name: 'Бамбук панель', phone: '', address: '' },
+  // Claude qosımshasındaǵı nusqası: «Сүўреттен сызыў» sonda isleydi (Claude súwretti sizdiń akkauntıńız arqalı kóredi)
+  aiLink: 'https://claude.ai/artifact/GF2xTkJLPRWPBPtXBzeHSQ',
 
   prof: { len: 2.8, joint: 45000, inner: 45000, outer: 45000, edge: 40000 }, // profil uzınlıǵı (m) hám 1 dana baxası
   glue: { price: 38000, m2: 2.5 },                              // 1 klej neshe m² ge jetedi

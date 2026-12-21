@@ -91,6 +91,35 @@ export function planOf(room, min = 0) {
   return { shape: s, n, walls, pts, L: x1 - x0, W: z1 - z0, mid: [-cx, -cz], area, per: walls.reduce((a, w) => a + w.len, 0) };
 }
 
+// a room told as walls clockwise from above (each wall's length in metres, the room's angle in degrees
+// at its end: 90 a square corner, 135 a cut one, 270 one jutting in) to its corners, the first wall along x,
+// centred, in metres to the centimetre. Measured or guessed sizes never quite close: the turns share what is left over
+// to 360°, so the angles stay as told, then each wall gives or takes a little length, the long ones more,
+// till the last corner meets the first. null when the walls are too far from closing.
+export function closeWalls(len, angle) {
+  const n = len.length;
+  if (n < 3 || angle.length !== n || len.some(v => !(v >= 0.05 && v <= 60))) return null;
+  let turn = angle.map(a => (a > 0 && a < 360 ? 180 - a : 90) * Math.PI / 180);
+  const left = (2 * Math.PI - turn.reduce((s, v) => s + v, 0)) / n;
+  turn = turn.map(v => v + left);
+  const u = [];
+  let dir = 0;
+  for (let i = 0; i < n; i++) { u.push([Math.cos(dir), Math.sin(dir)]); dir += turn[i]; }
+  // the gap e = Σ len·u; the smallest change δ, weighed by length, with Σ δ·u = −e
+  const e = [0, 0], M = [0, 0, 0];
+  u.forEach(([a, b], i) => { e[0] += len[i] * a; e[1] += len[i] * b; M[0] += len[i] * a * a; M[1] += len[i] * a * b; M[2] += len[i] * b * b; });
+  const tot = len.reduce((s, v) => s + v, 0), det = M[0] * M[2] - M[1] * M[1];
+  if (Math.hypot(e[0], e[1]) > tot * 0.35 || Math.abs(det) < 1e-9) return null;
+  const lx = (M[2] * e[0] - M[1] * e[1]) / det, lz = (M[0] * e[1] - M[1] * e[0]) / det;
+  const L2 = len.map((l, i) => l - l * (u[i][0] * lx + u[i][1] * lz));
+  if (L2.some(v => !(v >= 0.05))) return null;
+  const p = [[0, 0]];
+  for (let i = 0; i < n - 1; i++) p.push([p[i][0] + L2[i] * u[i][0], p[i][1] + L2[i] * u[i][1]]);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return p.map(([x, z]) => [Math.round((x - (x0 + x1) / 2) * 100) / 100 || 0, Math.round((z - (z0 + z1) / 2) * 100) / 100 || 0]);
+}
+
 // the angle (radians) the room turns at the corner where wall w ends and wall w2 starts:
 // more than 0 — an ordinary (inner) corner, less than 0 — a corner that juts into the room (outer), about 0 — no corner
 export function cornerTurn(w, w2) {
