@@ -112,6 +112,29 @@ input[type=color]{padding:3px;width:52px}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px;padding:10px;border-radius:var(--r);background:var(--bg2)}
 .plan svg{width:100%;height:auto;max-height:180px;stroke:none;fill:none;overflow:visible}
 /* a room drawn by hand: the same plan, big, with corners to drag */
+/* a room drawn by Claude from photos */
+.aibox{margin:0 0 10px}
+.aibox .hint{margin:6px 0 0}
+.btn.aibtn{width:100%;border-style:dashed;border-color:var(--acc);color:var(--acc);cursor:pointer}
+.btn.aibtn:hover{border-color:var(--acc);background:var(--bg2)}
+.aibtn svg{width:20px;height:20px}
+.aist{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--bg2);font-size:14px}
+.aist span{flex:1;min-width:0}
+.spin{flex:none;width:18px;height:18px;border:2.5px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.aiinfo,.aires{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13.5px;line-height:1.45}
+.aiinfo p,.aires p{margin:0 0 8px}
+.aiinfo .btn,.aires .btn{width:100%}
+.ainote{color:var(--soft)}
+.aires ol{margin:0 0 10px;padding-left:22px}
+.aires li small{color:var(--mute)}
+.aiph{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+.aiph button{flex:none;width:64px;height:48px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none;cursor:zoom-in}
+.aiph button.on{border-color:var(--acc)}
+.aiph img,.aibig img{display:block;width:100%;height:100%;object-fit:cover}
+.aibig{display:block;width:100%;margin-top:6px;padding:0;border:0;border-radius:10px;overflow:hidden;background:none;cursor:zoom-out}
+.aibig img{height:auto;max-height:60vh;object-fit:contain}
 .fed{margin-bottom:10px;padding:10px;border-radius:var(--r);background:var(--bg2)}
 .ftpl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
 .ftpl>span{font-size:13px;color:var(--mute);margin-right:2px}

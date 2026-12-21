@@ -1,6 +1,6 @@
 // Bambuk panel esabın tekseriw: node tools/bambuk-test.mjs
 import assert from 'node:assert/strict';
-import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn } from '../bambuk/js/calc.js';
+import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls } from '../bambuk/js/calc.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -162,6 +162,20 @@ t('drawn room: a cut corner is a short wall with two corners of 135°', () => {
   assert.equal(calcProject({ rooms: [r] }, S).rooms[0].walls.flatMap(w => w.prof).filter(l => l.t === 'inner').length, 5);
   // without its corners a drawn room is the old rectangle
   assert.equal(wallCount({ shape: 'free', pts: [[0, 0], [1, 1]] }), 4);
+});
+
+t('walls told with lengths and angles close into a room', () => {
+  // a room with a cut corner as read off a photo: 4.6, 5.5, 5.4, 4.7 and 1.1 across the corner — 2 cm off closing
+  const pts = closeWalls([4.6, 5.5, 5.4, 4.7, 1.1], [90, 90, 90, 135, 135]);
+  const r = { shape: 'free', pts, H: 2.8, walls: pts.map(() => wall('')) }, P = planOf(r);
+  // the angles stay as told
+  assert.deepEqual(P.walls.map((w, i) => Math.round(180 - cornerTurn(w, P.walls[(i + 1) % 5]) * 180 / Math.PI)), [90, 90, 90, 135, 135]);
+  // the lengths move by a centimetre or two
+  P.walls.forEach((w, i) => assert.ok(Math.abs(w.len - [4.6, 5.5, 5.4, 4.7, 1.1][i]) < 0.03, `wall ${i + 1}: ${w.len}`));
+  assert.equal(closeWalls([4, 3, 4, 3], [90, 90, 90, 90]).join(';'), '-2,-1.5;2,-1.5;2,1.5;-2,1.5');
+  // walls that can not make a room
+  assert.equal(closeWalls([5, 1, 1], [90, 90, 90]), null);
+  assert.equal(closeWalls([4, 3], [90, 90]), null);
 });
 
 t('pack and bars', () => {
