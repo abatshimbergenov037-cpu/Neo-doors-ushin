@@ -29,6 +29,11 @@
   const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
   const chain = (list) => list.reduce((p, s) => p.then(() => loadScript(s)), Promise.resolve());
   let p3d = null, ppdf = null;
+  const hasGL = () => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } };
+  const no3D = (stage) => {
+    const l = $('.loading', stage) || stage.appendChild(Object.assign(document.createElement('div'), { className: 'loading' }));
+    l.textContent = hasGL() ? '3D júklenbedi — internetti tekserip, betti jańalań.' : 'Bul brauzerde 3D islemeydi. Chrome yamasa Safari-dıń jańa núsqasında ashıń — smeta hám PDF bul jerde de isleydi.';
+  };
   const need3D = () => p3d || (p3d = chain(['vendor/three.min.js', 'vendor/OrbitControls.js', 'vendor/RoundedBoxGeometry.js', 'vendor/RoomEnvironment.js', 'engine.js']).catch((e) => { p3d = null; throw e; }));
   const needPDF = () => ppdf || (ppdf = chain(['vendor/jspdf.umd.min.js', 'vendor/pdf-font.js', 'pdf.js']).catch((e) => { ppdf = null; throw e; }));
 
@@ -290,6 +295,7 @@
     const rebuild = debounce(() => { if (st.eng) st.eng.setRoom(room(), st.vi, st.P.style, true); }, 60);
     need3D().then(() => {
       if (!document.body.contains(stage)) return;
+      if (!hasGL()) throw new Error('WebGL joq');
       st.eng = new window.NeoEngine(stage, {
         onPick: (w, s) => { st.tab = 'dekor'; st.selW = w; st.selS = s; renderPane(); st.eng.highlight(w); const el = $(`.wcard[data-w="${w}"]`, pane); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
         onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); if (st.selW && st.tab === 'dekor') st.eng.highlight(st.selW); }
@@ -298,7 +304,7 @@
       st.eng.showStik = st.P.stikShow !== false;
       st.eng.setRoom(room(), st.vi, st.P.style).then(() => st.eng.setStik(st.eng.showStik));
       syncTools();
-    }).catch(() => { const l = $('.loading', stage); if (l) l.textContent = '3D júklenbedi — internetti tekserip, betti jańalań.'; });
+    }).catch(() => { st.eng = null; st.no3d = true; no3D(stage); });
 
     function changed(opts = {}) {
       st.P.vi = st.vi; st.P.ri = st.ri;
@@ -607,7 +613,7 @@
     }
 
     async function makePDF() {
-      if (!st.eng) return toast('3D ele tayar emes');
+      if (!st.eng && !st.no3d) return toast('3D ele tayar emes');
       const btn = $('.b-pdf', pane);
       btn.disabled = true;
       btn.innerHTML = 'PDF tayarlanıp atır…';
@@ -680,13 +686,24 @@
     }
     return 'j' + b64u(new TextEncoder().encode(s));
   }
+  async function inflate(data) {
+    if (window.DecompressionStream) {
+      try {
+        const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Uint8Array(await new Response(st).arrayBuffer());
+      } catch (e) { /* eski brauzer: 'deflate-raw' joq — tómende */ }
+    }
+    if (!window.NeoInflate) await loadScript('vendor/tiny-inflate.js');
+    for (let n = Math.max(65536, data.length * 16); n <= 1 << 26; n *= 4) {
+      const out = window.NeoInflate(data, new Uint8Array(n));
+      if (out.length < n) return out; // tolıq sıydı
+    }
+    throw new Error('silteme júdá úlken');
+  }
   async function decode(str) {
     const k = str[0], data = unb64u(str.slice(1));
-    if (k === 'z') {
-      const st = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return JSON.parse(await new Response(st).text());
-    }
-    return JSON.parse(new TextDecoder().decode(data));
+    const bytes = k === 'z' ? await inflate(data) : data;
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
   function shareData(P) {
     const used = new Set();
@@ -778,11 +795,12 @@
     $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); if (st.eng) st.eng.setView('over'); });
     try {
       await need3D();
+      if (!hasGL()) throw new Error('WebGL joq');
       st.eng = new window.NeoEngine(stage, { onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); } });
       st.eng.setLight(P.light || 'day');
       st.eng.setRoom(room(), st.vi, P.style);
       cleanup = () => st.eng && st.eng.dispose();
-    } catch (e) { $('.loading', stage).textContent = '3D júklenbedi — internetti tekserip, betti jańalań.'; }
+    } catch (e) { st.eng = null; no3D(stage); }
   }
 
   /* ================= katalog ================= */

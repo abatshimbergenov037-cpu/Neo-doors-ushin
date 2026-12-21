@@ -45,17 +45,21 @@
     const contact = [profile.name, profile.phone || cfg.phone, profile.tg ? (String(profile.tg).startsWith('@') || /^\+?\d/.test(profile.tg) ? profile.tg : '@' + profile.tg) : ''].filter(Boolean).join(' · ');
 
     // ---- súwretler ----
+    // 3D islemese de (eski telefon) PDF súwretsiz tayarlanadı
     const shots = [];
-    const prevView = eng.view;
-    for (let v = 0; v < 3; v++) {
-      await eng.setRoom(room, v, style, true);
-      shots[v] = eng.snapshot(1500, 940, 'over');
+    let inside = null, top = null;
+    if (eng) {
+      const prevView = eng.view;
+      for (let v = 0; v < 3; v++) {
+        await eng.setRoom(room, v, style, true);
+        shots[v] = eng.snapshot(1500, 940, 'over');
+      }
+      await eng.setRoom(room, vi, style, true);
+      inside = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'in');
+      top = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'top');
+      eng.setViewLimits(prevView);
+      eng.dirty = true;
     }
-    await eng.setRoom(room, vi, style, true);
-    const inside = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'in');
-    const top = room.zone === 'devor' ? null : eng.snapshot(1200, 800, 'top');
-    eng.setViewLimits(prevView);
-    eng.dirty = true;
 
     let y = 0;
     const header = (title) => {
