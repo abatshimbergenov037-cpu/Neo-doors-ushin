@@ -104,27 +104,62 @@ input[type=color]{padding:3px;width:52px}
 #roomTabs{margin-bottom:12px}
 .rform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;margin-bottom:8px}
 .rdims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.shapes .chip{flex-direction:column;justify-content:center;gap:3px;height:auto;min-height:58px;padding:6px 4px;border-radius:12px;font-size:12.5px;line-height:1.2;min-width:0}
-.shapes .chip span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:380px){.shapes .chip{font-size:11.5px;padding:6px 2px}}
-.shapes .chip svg{width:18px;height:18px}
+.shapes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.shapes .chip{justify-content:flex-start;gap:8px;height:auto;min-height:44px;padding:6px 10px;border-radius:12px;font-size:13px;line-height:1.2;min-width:0}
+.shapes .chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.shapes .chip svg{width:20px;height:20px;flex:none}
 /* the room from above */
 .plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px;padding:10px;border-radius:var(--r);background:var(--bg2)}
 .plan svg{width:100%;height:auto;max-height:180px;stroke:none;fill:none;overflow:visible}
-.plan .pfl{fill:var(--card)}
-.plan .pw{cursor:pointer}
-.plan polyline{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.plan .hit{stroke:transparent;stroke-width:24px}
-.plan .pl{stroke:#b9b2a6;stroke-width:5px}
-.plan .pan .pl{stroke:var(--gtext)}
-.plan .on .pl{stroke:var(--acc);stroke-width:7px}
-.plan .pwn{stroke:#79b4e0;stroke-width:5px;stroke-linecap:butt}
-.plan .pd{stroke:#fff;stroke-width:5px;stroke-linecap:butt}
-.plan circle{fill:var(--card);stroke:#b9b2a6;stroke-width:1px;vector-effect:non-scaling-stroke}
-.plan .on circle{fill:var(--acc);stroke:var(--acc)}
-.plan text{fill:var(--ink);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.plan .on text{fill:#fff}
+/* a room drawn by hand: the same plan, big, with corners to drag */
+.fed{margin-bottom:10px;padding:10px;border-radius:var(--r);background:var(--bg2)}
+.ftpl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.ftpl>span{font-size:13px;color:var(--mute);margin-right:2px}
+#fsvg{display:block;width:100%;height:min(62vh,380px);stroke:none;fill:none;border-radius:10px;background:var(--card);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#fsvg .fbg{fill:transparent}
+#fsvg line{vector-effect:non-scaling-stroke;stroke-width:1px}
+#fsvg .g1{stroke:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.05))}
+#fsvg .g2{stroke:light-dark(rgba(0,0,0,.11),rgba(255,255,255,.11))}
+#fsvg .pfl{fill:light-dark(#f4efe4,#232b25)}
+#fsvg line{pointer-events:none}
+#fsvg .flen{font-weight:600;fill:var(--mute)}
+#fsvg .fadd{cursor:pointer}
+#fsvg .fadd circle{fill:var(--card);stroke:var(--acc);stroke-width:1.5px}
+#fsvg .fadd path{stroke:var(--acc);stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linecap:round}
+#fsvg .fpt{cursor:grab;touch-action:none}
+#fsvg .fpt .fh{fill:transparent;stroke:none}
+#fsvg .fpt circle:not(.fh){fill:var(--card);stroke:var(--ink);stroke-width:2px}
+#fsvg .fpt.on circle:not(.fh){fill:var(--acc);stroke:#fff;stroke-width:2.5px}
+#ftools{margin-top:8px}
+#ftools .hint{margin:0}
+.ftool{padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.fth{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+.fth b{flex:1;min-width:0;font-weight:600}
+.fth span{font-weight:700;color:var(--acc)}
+.ftr{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.ftr label{flex:0 1 110px}
+.ftr .btn{flex:1 1 auto}
+.fwarn{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:light-dark(#fdecea,#3a1d1a);color:light-dark(#a3261b,#f3a59c);font-size:13px}
+#fwalls{display:grid;gap:4px;margin:10px 0 8px}
+.fw{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.fw>b{font-size:14px;text-align:center}
+.fwh{font-size:12px;color:var(--mute)}
+.fw .unit input{min-height:38px}
+.fauto{padding-left:10px;font-size:13.5px;color:var(--mute)}
+#fwalls .hint{grid-column:1/-1;margin:2px 0 0}
+:is(.plan,#fsvg) .pfl{fill:var(--card)}
+:is(.plan,#fsvg) .pw{cursor:pointer}
+:is(.plan,#fsvg) polyline{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none}
+:is(.plan,#fsvg) .hit{stroke:transparent;stroke-width:24px}
+:is(.plan,#fsvg) .pl{stroke:#b9b2a6;stroke-width:5px}
+:is(.plan,#fsvg) .pan .pl{stroke:var(--gtext)}
+:is(.plan,#fsvg) .on .pl{stroke:var(--acc);stroke-width:7px}
+:is(.plan,#fsvg) .pwn{stroke:#79b4e0;stroke-width:5px;stroke-linecap:butt}
+:is(.plan,#fsvg) .pd{stroke:#fff;stroke-width:5px;stroke-linecap:butt}
+:is(.plan,#fsvg) circle{fill:var(--card);stroke:#b9b2a6;stroke-width:1px;vector-effect:non-scaling-stroke}
+:is(.plan,#fsvg) .on circle{fill:var(--acc);stroke:var(--acc)}
+:is(.plan,#fsvg) text{fill:var(--ink);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+:is(.plan,#fsvg) .on text{fill:#fff}
 #rpinfo{margin:0;font-size:13px;line-height:1.6;color:var(--mute)}
 #rpinfo b{color:var(--ink);font-weight:600}
 #rpinfo small{display:block;margin-top:6px;line-height:1.35;font-size:12px}
