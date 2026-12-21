@@ -1,6 +1,6 @@
 // Bambuk panel esabın tekseriw: node tools/bambuk-test.mjs
 import assert from 'node:assert/strict';
-import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls } from '../bambuk/js/calc.js';
+import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls, roomFromWalls } from '../bambuk/js/calc.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -176,6 +176,30 @@ t('walls told with lengths and angles close into a room', () => {
   // walls that can not make a room
   assert.equal(closeWalls([5, 1, 1], [90, 90, 90]), null);
   assert.equal(closeWalls([4, 3], [90, 90]), null);
+});
+
+t('a room told left to right as a photo shows it', () => {
+  const corners = pts => { const P = planOf({ shape: 'free', pts, walls: pts.map(() => wall('')) }); return P.walls.map((w, i) => Math.round(180 - cornerTurn(w, P.walls[(i + 1) % P.n]) * 180 / Math.PI)); };
+  const lens = pts => planOf({ shape: 'free', pts, walls: pts.map(() => wall('')) }).walls.map(w => Math.round(w.len * 10) / 10);
+  // left wall, the slanted corner, the wall ahead, the right wall, the wall behind the camera
+  const a = roomFromWalls([4.7, 1.1, 4.6, 5.5, 5.4], [135, 135, 90, 90, 90], 2);
+  assert.equal(a.added, false);
+  assert.deepEqual(corners(a.pts), [90, 90, 90, 135, 135]);
+  assert.deepEqual(lens(a.pts), [4.6, 5.5, 5.4, 4.7, 1.1]);
+  // the wall ahead is at the top of the plan
+  assert.ok(a.pts[0][1] < 0 && Math.abs(a.pts[0][1] - a.pts[1][1]) < 1e-9);
+  // without the wall behind the camera: a straight wall closes the room
+  const b = roomFromWalls([4.7, 1.1, 4.6, 5.5], [135, 135, 90, 90], 2);
+  assert.equal(b.added, true);
+  assert.deepEqual(corners(b.pts), [90, 90, 90, 135, 135]);
+  assert.deepEqual(lens(b.pts), [4.6, 5.5, 5.38, 4.7, 1.1].map(v => Math.round(v * 10) / 10));
+  // the closing wall comes out square to its neighbours
+  assert.ok(Math.abs(b.pts[2][1] - b.pts[3][1]) < 0.011, JSON.stringify(b.pts));
+  // three walls of a rectangle
+  const c = roomFromWalls([4, 5, 4], [90, 90, 90], 1);
+  assert.deepEqual(lens(c.pts), [5, 4, 5, 4]);
+  // walls that cross are no room
+  assert.equal(roomFromWalls([4, 5, 4], [90, 270, 90], 0), null);
 });
 
 t('pack and bars', () => {

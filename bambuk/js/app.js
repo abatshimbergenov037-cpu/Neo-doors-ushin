@@ -1,5 +1,5 @@
 /* Bambuk panel — interfeys: ólshemler, dizayn (3D), smeta, katalog, saqlanǵan esaplar. */
-import { calcProject, wallLen, zonesOf, r2, wallCount, shapeOf, wallAt, toPlan, planOf, closeWalls } from './calc.js';
+import { calcProject, wallLen, zonesOf, r2, wallCount, shapeOf, wallAt, toPlan, planOf, roomFromWalls, goodPlan } from './calc.js';
 import { t, tx, setLang, getLang, LANGS, latin } from './i18n.js';
 import { swatchURL, productCanvas, texSize, FLOORS, floorSwatch, floorCanvas, shrinkPhoto } from './tex.js';
 
@@ -382,19 +382,7 @@ const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 const turnAt = (p, i) => { const n = p.length, a = ang(p[(i + n - 1) % n], p[i]), b = ang(p[i], p[(i + 1) % n]); let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return d; };
 // the room's own angle at corner i, as a builder measures it: 90° — square, 135° — a cut corner, 270° — jutting in
 const cornerDeg = (p, i) => Math.round((180 - turnAt(p, i) * 180 / Math.PI) * 10) / 10;
-// do any two walls (not side by side) cross, or does the room go round the wrong way
-function badPlan(p) {
-  const n = p.length, cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  let area = 0;
-  for (let i = 0; i < n; i++) area += p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1];
-  if (area <= 0) return true;
-  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
-    if (i === 0 && j === n - 1) continue;
-    const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n];
-    if (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) return true;
-  }
-  return false;
-}
+const badPlan = p => !goodPlan(p);
 function renderFree() {
   const svg = byId('fsvg');
   if (!svg || !calc) return;
@@ -588,7 +576,7 @@ function freeHooks() {
    account) to look at the photos and give the walls in order: length, the room's angle at the end, doors and
    windows. Sizes read off a photo are a guess, so the owner measures and corrects them in the list.
    Anywhere else the button says where it works. */
-const ai = { fn: null, max: 1, state: 'wait', run: null, t0: 0, tick: 0, files: [], photos: [], big: -1, res: null, err: '', info: false };
+const ai = { fn: null, max: 1, state: 'wait', run: null, t0: 0, tick: 0, files: [], photos: [], big: -1, res: null, err: '', info: false, hint: '' };
 // state: wait — still asking whether Claude is here, off — not here, ready, busy, done, err
 (async () => {
   try {
@@ -609,7 +597,9 @@ function renderAI() {
   if (st === 'busy') html = `<div class="aist"><i class="spin"></i><span id="aitime">${sec()}</span><button type="button" class="btn" data-act="aistop">${esc(t('aiStop'))}</button></div>`;
   else {
     const can = st === 'ready' || st === 'done' || st === 'err';
-    html = (can ? `<label class="btn aibtn">${IC.cam}<span>${esc(t(ai.photos.length ? 'aiNew' : 'aiBtn'))}</span><input type="file" id="aifile" accept="image/jpeg,image/png,image/webp,image/gif"${ai.max > 1 ? ' multiple' : ''} class="sr"></label>`
+    // what the owner already knows about the room (the client's words, a size) goes to Claude with the photo
+    html = (can ? `<label class="aihint"><span>${esc(t('aiHint'))}</span><input id="aihint" value="${esc(ai.hint)}" placeholder="${esc(t('aiHintPh'))}" maxlength="300" autocomplete="off"></label>` : '')
+      + (can ? `<label class="btn aibtn">${IC.cam}<span>${esc(t(ai.photos.length ? 'aiNew' : 'aiBtn'))}</span><input type="file" id="aifile" accept="image/jpeg,image/png,image/webp,image/gif"${ai.max > 1 ? ' multiple' : ''} class="sr"></label>`
       : `<button type="button" class="btn aibtn" data-act="aiinfo">${IC.cam}<span>${esc(t('aiBtn'))}</span></button>`)
       + (can && !ai.photos.length ? `<p class="hint">${esc(t(ai.max > 1 ? 'aiTip' : 'aiSub'))}</p>` : '');
     if (ai.info && !can) html += `<div class="aiinfo"><p>${esc(ai.err || t(st === 'wait' ? 'aiWait' : 'aiNo'))}</p>${st === 'off' && DEF.aiLink && /^https:\/\//.test(DEF.aiLink) ? `<a class="btn" href="${esc(DEF.aiLink)}" target="_blank" rel="noopener">${esc(t('aiOpen'))}</a>` : ''}</div>`;
@@ -621,37 +611,41 @@ function renderAI() {
   box.innerHTML = html + thumbs;
 }
 const AI_LANG = { kk: 'Karakalpak in Cyrillic script', kl: 'Karakalpak in Latin script', ru: 'Russian' };
-function aiPrompt(n) {
+function aiPrompt(n, hint) {
   const L = AI_LANG[getLang()] || AI_LANG.kk;
-  return `You help a shop that sells and fits wall panels. A client sent ${n > 1 ? n + ' photos' : 'a photo'} of ONE room taken from inside${n > 1 ? ' (different photos may show different sides of the same room)' : ''}. Work out the room's floor plan as seen from above.
+  return `You help a shop that sells and fits wall panels draw a client's room. Attached ${n > 1 ? 'are ' + n + ' photos' : 'is a photo'} of ONE room taken from inside${n > 1 ? ' (they may show different sides of the same room)' : ''}. Work out the shape of the room's floor as seen from above.
+${hint ? `\nThe shop owner adds (trust this over what the photo seems to show): «${hint}»\n` : ''}
+How to read the photo:
+- Go through the walls in the order the first photo shows them FROM LEFT TO RIGHT. Then keep turning right past the right edge of the photo: list the walls behind the camera too, as far as you can tell (usually one wall, parallel to the wall straight ahead), until you are back at the first wall. If you cannot tell anything about the walls behind the camera, leave them out: they will be closed with a straight wall.
+- Every flat piece of wall is a wall of its own, however short. Look hard at each corner: where the ceiling cornice, the floor skirting or a pipe bends, there is a corner. A short wall set at a slant across a corner (often with an air conditioner on it) is a wall of its own between two "slant" corners: do not merge it into the walls beside it. Columns and parts of the wall that jut into the room are walls too.
+- Mark the wall straight ahead of the camera in the first photo with "ahead": true.
 
-List EVERY wall of the room in order going CLOCKWISE as seen from above. Start with the wall straight ahead of the camera in the first photo (the far wall), then the wall to its right, and so on all the way round, including walls behind the camera, which you must estimate (usually the wall behind the camera is parallel to the far wall). Short walls count as walls: a corner cut off diagonally (a slanted wall across a corner, often with an air conditioner on it), a niche, a column or a part of the wall that juts into the room.
-
-For each wall give:
-- "what": 2-5 words in ${L} saying which wall it is (for example "far wall", "right wall", "wall behind the camera", "slanted corner with the air conditioner");
-- "seen": true if it can be seen in a photo, false if you estimated it;
+For each wall, in that order, give:
+- "what": 2-5 words in ${L} saying which wall it is, for example "left wall with the window", "slanted corner with the air conditioner", "wall straight ahead", "right wall", "wall behind the camera";
+- "seen": true if it can be seen in a photo, false if you guessed it;
 - "len": its length along the floor in metres;
-- "angle": the room's inside angle in degrees at the END of this wall, where it meets the next wall clockwise: 90 for an ordinary corner, about 135 at each end of a corner cut off diagonally, 270 for a corner that juts into the room, 180 if the wall goes on straight;
-- "open": its windows and doors, each {"type": "window" or "door", "x": metres from the START of the wall (the corner it shares with the previous wall clockwise) to the nearer edge of the opening, "w": width in metres, "h": height in metres, "y": for a window, metres from the floor to its bottom}. An empty list if there are none.
+- "end": the corner where this wall meets the NEXT wall in your list (the wall to its right): "square" for an ordinary inside corner of about 90 degrees, "slant" where a slanted corner wall meets a wall (about 135 degrees inside the room), "outer" for a corner that juts into the room (about 270 degrees inside the room), "straight" if the wall goes on flat, or a number of degrees measured inside the room for anything else;
+- "open": its windows and doors, each {"type": "window" or "door", "x": metres from the wall's LEFT end, as you face the wall from inside the room, to the nearer edge of the opening, "w": width in metres, "h": height in metres, "y": for a window, metres from the floor to its bottom}; an empty list if none.
 
-The inside angles of a room with N walls add up to (N-2)*180, and the walls must close into one outline: opposite walls of a rectangular part have equal lengths, and a cut corner takes its share off both walls next to it.
-Judge sizes from things of known size: an interior door is about 0.9 x 2.05 m, a window sill is usually 0.8-0.9 m above the floor, a wall air conditioner is about 0.8-0.9 m wide, a power socket is about 0.3 m above the floor, a radiator is about 0.5-0.6 m high, a ceiling is usually 2.6-3.0 m high.
-"height": the ceiling height in metres.
-"note": one or two short sentences in ${L} for the shop owner: which sizes are least certain and should be measured with a tape.
+Judge sizes from things of known size: an interior door is about 0.9 x 2.05 m, a window sill is usually 0.8-0.9 m above the floor, a wall air conditioner is about 0.8-0.9 m wide and 0.3 m high, a power socket is about 0.3 m above the floor, a radiator is about 0.5-0.6 m high, a ceiling is usually 2.6-3.0 m high. Walls opposite each other in a rectangular room are equal; a slanted corner takes its share off both walls next to it.
 
-Reply with only one JSON object like this:
-{"height": 2.8, "walls": [{"what": "...", "seen": true, "len": 4.6, "angle": 90, "open": [{"type": "window", "x": 1.2, "w": 0.9, "h": 1.5, "y": 0.85}]}], "note": "..."}
+Reply with only one JSON object, in this order:
+{"look": "in English, what you see from left to right, corner by corner", "height": 2.8, "walls": [{"what": "...", "seen": true, "ahead": false, "len": 4.2, "end": "slant", "open": [{"type": "window", "x": 1.6, "w": 0.9, "h": 1.5, "y": 0.85}]}], "note": "one or two short sentences in ${L} for the shop owner: which sizes are least certain and should be measured with a tape"}
 If the photos do not show the inside of a room, reply {"error": "a short reason in ${L}"}.`;
 }
-// Claude's walls (length, the room's angle at the end) to corners
+// Claude's walls, left to right as the photo shows them, to corners: the wall straight ahead goes to the top
+const AI_CORNER = { square: 90, slant: 135, outer: 270, straight: 180 };
 function aiPlan(d) {
-  const W = d && Array.isArray(d.walls) ? d.walls.filter(w => w && typeof w === 'object') : [];
-  const n = W.length;
-  if (n < 3 || n > 40) return null;
+  let W = d && Array.isArray(d.walls) ? d.walls.filter(w => w && typeof w === 'object') : [];
+  if (W.length < 2 || W.length > 40) return null;
   const len = W.map(w => num(w.len));
-  if (len.some(v => !(v >= 0.05 && v <= 60))) return null;
-  const pts = closeWalls(len, W.map(w => num(w.angle)));
-  if (!pts) return null;
+  const angle = W.map(w => { const e = w.end ?? w.angle, a = AI_CORNER[String(e).trim().toLowerCase()] ?? num(e); return a > 0 && a < 360 ? a : 90; });
+  const R0 = roomFromWalls(len, angle, Math.max(0, W.findIndex(w => w.ahead === true)));
+  if (!R0) return null;
+  // a closing wall made for the walls Claude could not see: the last one, before the turn to the wall ahead
+  if (R0.added) W = W.concat([{ what: t('aiBehind'), seen: false, open: [] }]);
+  W = W.slice(R0.first).concat(W.slice(0, R0.first));
+  const pts = R0.pts, n = pts.length;
   const H = num(d.height), h = H >= 2 && H <= 6 ? H : num(R().H) || 2.8;
   const walls = W.map((w, i) => {
     const a = pts[i], b = pts[(i + 1) % n], wl = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -689,7 +683,7 @@ async function aiDraw(files, fresh) {
   renderAI();
   try {
     // the most careful model: a plan read off a photo is hard work; a new try asks again
-    const d = await ai.fn.json(aiPrompt(ai.files.length), { images: ai.files, modelTier: 'complex', signal: ctl.signal, ...(fresh ? { cache: false } : {}) });
+    const d = await ai.fn.json(aiPrompt(ai.files.length, ai.hint.trim()), { images: ai.files, modelTier: 'complex', signal: ctl.signal, ...(fresh ? { cache: false } : {}) });
     if (d && typeof d.error === 'string' && !Array.isArray(d.walls)) throw { code: 'no_room', message: d.error };
     const plan = aiPlan(d);
     if (!plan) throw { code: 'bad_plan' };
@@ -1989,6 +1983,7 @@ function setPath(k, v) {
 }
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'aihint') { ai.hint = el.value.slice(0, 300); return; }
   if (el.dataset.k) {
     remember();
     setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
