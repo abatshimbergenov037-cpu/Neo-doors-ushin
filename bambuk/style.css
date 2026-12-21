@@ -241,6 +241,42 @@ a.btn{color:var(--ink)}
 .ptprog i{display:block;height:100%;width:0;background:var(--cane);transition:width .3s}
 .ptbar small{opacity:.75;font-size:12px}
 .wlabels{position:absolute;inset:0;pointer-events:none}
+/* "Design for me" and panels on the client's photo */
+.autod{margin:0 0 12px}
+.aurow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.aurow .btn{flex:1 1 auto}
+.autod .aist{margin-bottom:8px}
+.autod .fwarn,.autod .ainote{margin:4px 0 8px}
+.autod .hint{margin:0}
+.sw.presets.aulist button.on img,.sw.presets.phps button.on img{border-color:var(--acc)}
+.dlg.ph{width:min(1100px,calc(100vw - 24px))}
+.phwrap{display:flex;justify-content:center;padding:0 0 6px;overflow:hidden}
+.phbox{position:relative;flex:none;border-radius:10px;overflow:visible;background:#111}
+#phCv{display:block;width:100%;height:100%;border-radius:10px}
+#phSvg{position:absolute;overflow:visible;fill:none;stroke:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#phSvg .phm{fill:rgba(128,128,128,.14);pointer-events:none}
+#phSvg polygon{vector-effect:non-scaling-stroke;stroke-width:2;cursor:pointer}
+#phSvg .phw{stroke:rgba(255,255,255,.85);fill:rgba(255,255,255,.02);stroke-dasharray:6 4}
+#phSvg .phw.on{stroke:var(--acc);stroke-dasharray:none;stroke-width:2.5;touch-action:none;cursor:move}
+#phSvg .phh{stroke:#7fd3ff;fill:rgba(127,211,255,.12);stroke-dasharray:4 3}
+#phSvg .phh.on{stroke:var(--acc);touch-action:none;cursor:move}
+#phSvg .phn circle{fill:rgba(23,63,46,.85);stroke:#fff;vector-effect:non-scaling-stroke;stroke-width:2}
+#phSvg .phn.on circle{fill:var(--acc)}
+#phSvg .phn text{fill:#fff;font-weight:800;text-anchor:middle;pointer-events:none}
+#phSvg .phn{cursor:pointer}
+#phSvg .phc{touch-action:none;cursor:grab}
+#phSvg .phc circle{fill:#fff;stroke:var(--acc);vector-effect:non-scaling-stroke;stroke-width:3}
+#phSvg .phc .fh{fill:transparent;stroke:none}
+.phrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.phrow .btn{flex:0 1 auto}
+#phTools .hint{margin:4px 0 10px}
+#phTools .aist{margin-bottom:8px}
+#phTools h3{margin:12px 0 8px}
+.phwall{display:flex;align-items:center;gap:12px;margin:6px 0 8px}
+.phwall label{display:flex;align-items:center;gap:6px}
+.phwall input{width:84px}
+.phwall i{font-style:normal;color:var(--mute)}
+#phOrig{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 /* furniture: the add menu (top right) and the bar of the chosen piece (bottom) */
 .fadd{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 13px;border:0;border-radius:12px;background:rgba(255,255,255,.94);color:#1b2a21;font-weight:700;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .fadd.on{background:var(--green);color:#fff}

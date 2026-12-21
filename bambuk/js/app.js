@@ -46,7 +46,9 @@ const IC = {
   rotr: sv('<path d="M20 4v5h-5"/><path d="M19.4 9A8 8 0 1 0 18 16.5"/>'),
   copy: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
   trash: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
-  ok: sv('<path d="M5 12.5l4.5 4.5L19 7"/>')
+  ok: sv('<path d="M5 12.5l4.5 4.5L19 7"/>'),
+  spark: sv('<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>'),
+  eye: sv('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')
 };
 const TYPES = ['zal', 'yatoq', 'as', 'ofis', 'koridor', 'bos'];
 const PAINTS = ['#efebe4', '#e4dac9', '#d2d5d3', '#c9d2c1', '#a3adb4', '#3b4045'];
@@ -601,6 +603,7 @@ const ai = { fn: null, max: 1, state: 'wait', run: null, t0: 0, tick: 0, files: 
     else ai.state = 'off';
   } catch (e) { ai.state = 'off'; }
   renderAI();
+  Promise.resolve().then(renderAuto);
 })();
 function renderAI() {
   const box = byId('faibox');
@@ -621,7 +624,7 @@ function renderAI() {
     if (st === 'err') html += `<p class="fwarn">${esc(ai.err)}</p>`;
     if (st === 'done' && ai.res) html += `<div class="aires"><p><b>${esc(t('aiDone'))}</b></p>${ai.res.note ? `<p class="ainote">${esc(ai.res.note)}</p>` : ''}
       <ol>${ai.res.walls.map(w => `<li>${esc(w.what || '—')}${w.seen ? '' : ` <small>${esc(t('aiGuess'))}</small>`}</li>`).join('')}</ol>
-      <button type="button" class="btn" data-act="aiagain">${esc(t('aiAgain'))}</button></div>`;
+      <div class="acts2"><button type="button" class="btn" data-act="aiagain">${esc(t('aiAgain'))}</button><button type="button" class="btn aibtn" data-act="phfromai">${IC.cam}<span>${esc(t('phFromAI'))}</span></button></div></div>`;
   }
   box.innerHTML = html + thumbs;
 }
@@ -754,6 +757,7 @@ function renderDesign() {
   const cur = targetMat();
   byId('presets').innerHTML = `<button type="button" class="add" data-act="savedesign"><i>${IC.plus}</i><span>${esc(t('saveDesign'))}</span></button>`
     + `<label class="add" title="${esc(t('fromPhotoHint'))}"><i>${IC.img}</i><span>${esc(t('fromPhoto'))}</span><input type="file" accept="image/*" id="dsFromPhoto" class="sr"></label>`
+    + `<label class="add" title="${esc(t('phTileHint'))}"><i>${IC.cam}</i><span>${esc(t('phTile'))}</span><input type="file" accept="image/*" id="phFile" class="sr"></label>`
     + S.designs.map(d => `<div class="ps"><button type="button" data-act="design" data-v="${esc(d.id)}"><img src="${esc(d.img || designURL(d))}" alt=""><span>${esc(d.name)}</span></button>`
       + (d.photo ? `<button type="button" class="psv" data-act="viewdesign" data-v="${esc(d.id)}" aria-label="${esc(t('view'))}">${IC.zoom}</button>` : '')
       + `<button type="button" class="psx" data-act="deldesign" data-v="${esc(d.id)}" aria-label="${esc(t('remove'))}">${IC.x}</button></div>`).join('')
@@ -767,6 +771,7 @@ function renderDesign() {
   byId('paintSw').innerHTML = PAINTS.map(c => `<button type="button" data-act="paint" data-v="${c}"${r.paint === c ? ' class="on"' : ''} aria-label="${c}"><i style="background:${c}"></i></button>`).join('')
     + `<label class="pick" title="${esc(t('paint'))}"><i></i><input type="color" id="paintPick" data-k="r.paint" value="${esc(r.paint)}" class="sr"></label>`;
   renderLabels();
+  renderAuto();
 }
 /* ---------------- furniture: a tap on a piece in 3D chooses it, then it is dragged across the floor ---------------- */
 const fu = { keys: [], it: null, menu: false };
@@ -868,16 +873,8 @@ function applyPreset(id) {
   const ps = PRESETS.find(p => p.id === id), r = R();
   if (!ps) return;
   remember();
-  const have = x => prodById(x) ? x : '';
-  r.walls.forEach((w, wi) => {
-    const width = wallLen(r, wi);
-    if (wi === sel.wi) {
-      const c = width >= 3.6 ? 2.44 : width >= 2.4 ? 1.22 : 0, side = (width - c) / 2;
-      w.zones = c && side > 0.15 ? [{ w: fm(side), mat: have(ps.s) }, { w: fm(c), mat: have(ps.c) }, { mat: have(ps.s) }] : [{ mat: have(ps.c) }];
-    } else w.zones = [{ mat: have(ps.b) }];
-    w.h = '';
-  });
-  prj.prof = ps.prof; r.floor = ps.floor; r.paint = ps.paint;
+  recipeOn(r, ps, sel.wi);
+  prj.prof = ps.prof;
   sel.zi = -1;
   changed('walls');
 }
@@ -989,6 +986,488 @@ byId('dsSave').addEventListener('click', () => {
 });
 byId('dsName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('dsSave').click(); } });
 byId('ds3d').addEventListener('click', () => { const d = draftDesign; if (!d) return; delete d.photo; d.img = draftShot; draftShow(); });
+
+/* ---------------- designs for any room: recipes ----------------
+   A recipe: c — the middle of the accent wall, s — its sides, b — the other walls, the profile, floor and paint.
+   The ready designs are recipes; more are made from the catalog, Claude can make them too. */
+const texKind = p => p.img ? 'photo' : (p.tex && p.tex.k) || 'solid';
+// how light a product is, 0…1 (an uploaded photo: middling)
+function lumOf(p) {
+  const c = p && !p.img && p.tex && p.tex.c && p.tex.c[0];
+  if (!c || !/^#[0-9a-f]{6}$/i.test(c)) return 0.55;
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const warmOf = p => { const c = p && p.tex && p.tex.c && p.tex.c[0]; if (!c || !/^#[0-9a-f]{6}$/i.test(c)) return true; const r = parseInt(c.slice(1, 3), 16), b = parseInt(c.slice(5, 7), 16); return r >= b; };
+const presetRecipes = () => PRESETS.filter(ps => prodById(ps.c) && !S.hidePs.includes(ps.id)).map(ps => ({ ...ps, name: t('ps_' + ps.id) }));
+// new combinations out of the shop's own catalog: the shop's photographed panels first
+function autoRecipes(n, seed, skip = new Set()) {
+  let a = seed | 0;
+  const rnd = () => { a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+  const pick = l => l[Math.floor(rnd() * l.length)];
+  const P = S.catalog.filter(p => p.type === 'panel'), SL = S.catalog.filter(p => p.type === 'slat');
+  const C = P.filter(p => ['photo', 'marble', 'onyx', 'mirror', 'wood', 'stone'].includes(texKind(p)));
+  const B = P.filter(p => ['solid', 'fabric', 'wood', 'stone'].includes(texKind(p)) && lumOf(p) > 0.55);
+  const Sd = SL.length ? SL : P.filter(p => texKind(p) === 'wood');
+  const own = C.filter(p => p.img);
+  if (!C.length) return [];
+  const out = [];
+  for (let k = 0; out.length < n && k < 200; k++) {
+    const c = own.length && rnd() < 0.5 ? pick(own) : pick(C), bl = B.filter(x => x !== c), b = bl.length ? pick(bl) : c;
+    // dark slats with a dark middle, light ones with a light middle, any with wood
+    const sl = Sd.filter(x => x !== c && (texKind(c) === 'wood' || Math.abs(lumOf(x) - lumOf(c)) < 0.5)), s = sl.length ? pick(sl) : Sd.length ? pick(Sd) : b;
+    const key = [c.id, s.id, b.id].join();
+    if (skip.has(key)) continue;
+    skip.add(key);
+    const lc = lumOf(c), kc = texKind(c);
+    const prof = kc === 'wood' ? (lc < 0.4 ? 'gold' : 'black') : lc < 0.35 ? 'gold' : warmOf(c) ? 'gold' : 'silver';
+    const floor = lc < 0.35 ? pick(['lam-oak', 'tile-white', 'lam-grey']) : pick(['lam-oak', 'lam-walnut', 'tile-white', 'lam-oak']);
+    const paint = lc < 0.35 ? pick(['#d2d5d3', '#efebe4']) : pick(['#efebe4', '#e4dac9']);
+    out.push({ id: 'a' + key, c: c.id, s: s.id, b: b.id, prof, floor, paint, name: tx(c.name).split(',')[0] || c.code || '' });
+  }
+  return out;
+}
+// the accent wall of a drawn room: the widest free one (doors count more than windows); the first wall,
+// where the TV stands, a little more
+function accentWall(r) {
+  let best = 0, bs = -Infinity;
+  r.walls.forEach((w, wi) => {
+    const s = wallLen(r, wi) - w.open.reduce((a, o) => a + num(o.w) * (o.t === 'door' ? 2 : 1.2), 0) + (wi === 0 ? 0.8 : 0);
+    if (s > bs) { bs = s; best = wi; }
+  });
+  return best;
+}
+// the accent wall's zones: whole panels in the middle (two on a wide wall), slats either side
+function accentZones(rc, width) {
+  const have = x => prodById(x) ? x : '';
+  const c = width >= 3.6 ? 2.44 : width >= 2.4 ? 1.22 : 0, side = (width - c) / 2;
+  return c && side > 0.15 ? [{ w: fm(side), mat: have(rc.s) }, { w: fm(c), mat: have(rc.c) }, { mat: have(rc.s) }] : [{ mat: have(rc.c) }];
+}
+// a recipe on the room: wi — the accent wall
+function recipeOn(r, rc, wi) {
+  r.walls.forEach((w, k) => {
+    w.zones = k === wi ? accentZones(rc, wallLen(r, k)) : [{ mat: prodById(rc.b) ? rc.b : '' }];
+    w.h = '';
+  });
+  if (FLOORS[rc.floor]) r.floor = rc.floor;
+  if (rc.paint) r.paint = rc.paint;
+}
+
+/* ---------------- "Design for me": new designs for the room, with their 3D pictures ---------------- */
+const au = { list: [], shots: new Map(), busy: false, seed: 1, skip: new Set(), hint: '', ai: '', err: '', run: null, t0: 0, tick: 0, cur: '', done: 0 };
+// the wall the recipe's accent goes on in this room
+const accentOf = (r, rc) => Number.isInteger(rc.wi) && rc.wi >= 0 && rc.wi < r.walls.length ? rc.wi : accentWall(r);
+function renderAuto() {
+  const box = byId('autoD');
+  if (!box) return;
+  const can = ai.fn && au.ai !== 'busy';
+  let h = `<div class="aurow"><button type="button" class="btn aibtn" data-act="autod"${au.busy ? ' disabled' : ''}>${IC.spark}<span>${esc(t('autoD'))}</span></button>`
+    + (ai.fn ? `<button type="button" class="btn" data-act="autoai"${can && !au.busy ? '' : ' disabled'}>${IC.spark}<span>${esc(t('autoAI'))}</span></button>` : '') + '</div>';
+  if (ai.fn) h += `<label class="aihint"><span>${esc(t('autoWish'))}</span><input id="auhint" value="${esc(au.hint)}" placeholder="${esc(t('autoWishPh'))}" maxlength="300" autocomplete="off"></label>`;
+  if (au.ai === 'busy') h += `<div class="aist"><i class="spin"></i><span id="autime">${esc(t('autoAIWork', { s: Math.round((Date.now() - au.t0) / 1000) }))}</span><button type="button" class="btn" data-act="autostop">${esc(t('aiStop'))}</button></div>`;
+  else if (au.busy) h += `<div class="aist"><i class="spin"></i><span>${esc(t('autoWork', { n: au.done, m: au.list.length }))}</span></div>`;
+  if (au.err) h += `<p class="fwarn">${esc(au.err)}</p>`;
+  if (au.list.length) {
+    h += `<div class="sw presets aulist">${au.list.map(rc => `<button type="button" data-act="auapply" data-v="${esc(rc.id)}"${au.cur === rc.id ? ' class="on"' : ''}><img src="${esc(au.shots.get(rc.id) || presetURL(rc))}" alt=""><span>${esc(rc.name || '')}</span></button>`).join('')}</div>`;
+    const idea = (au.list.find(x => x.id === au.cur) || {}).idea;
+    if (idea) h += `<p class="ainote">${esc(idea)}</p>`;
+  } else h += `<p class="hint">${esc(t('autoHint'))}</p>`;
+  box.innerHTML = h;
+}
+// the room with the recipe on it, as the 3D view shows it: a picture for the card
+async function variantShot(rc) {
+  if (!r3d || r3dState !== 'ok' || r3d.photoing || !calc) return null;
+  const r = clone(R());
+  recipeOn(r, rc, accentOf(r, rc));
+  const p = { ...prj, rooms: [r], cur: 0, prof: PROFS[rc.prof] ? rc.prof : prj.prof };
+  r3d.update(r, calcProject(p, S).rooms[0], { sel: -1, prof: p.prof });
+  await new Promise(res => requestAnimationFrame(res));
+  try { return await thumbOf(r3d.shot()); } catch (e) { return null; }
+}
+async function auShots() {
+  au.busy = true; au.done = 0;
+  renderAuto();
+  if (r3d && r3d.lastView === 'top') r3d.view('in', null, true);
+  for (const rc of au.list) {
+    if (!au.shots.has(rc.id)) { const u = await variantShot(rc); if (u) au.shots.set(rc.id, u); }
+    au.done++;
+    renderAuto();
+  }
+  au.busy = false;
+  update3D();
+  renderAuto();
+}
+function autoDesign() {
+  if (au.busy) return;
+  let list = autoRecipes(4, au.seed++, au.skip);
+  // a small catalog runs out of new combinations: the ready designs then
+  if (list.length < 4) list = list.concat(presetRecipes().filter(p => !list.some(x => x.id === p.id))).slice(0, 4);
+  au.list = list; au.err = ''; au.cur = '';
+  auShots();
+}
+function applyRecipe(rc) {
+  const r = R();
+  remember();
+  const wi = accentOf(r, rc);
+  recipeOn(r, rc, wi);
+  if (PROFS[rc.prof]) prj.prof = rc.prof;
+  sel = { wi, zi: -1 };
+  au.cur = rc.id;
+  changed('walls');
+  renderAuto();
+}
+const AI_FLOORS = Object.keys(FLOORS);
+// Claude designs the room out of the shop's catalog (the client's photo and wishes, if there are)
+async function autoAI() {
+  if (!ai.fn || au.ai === 'busy' || au.busy) return;
+  const r = R(), L = AI_LANG[getLang()] || AI_LANG.kk, ctl = new AbortController();
+  const walls = r.walls.map((w, wi) => `${wi + 1}: ${fm(wallLen(r, wi))} m${w.open.length ? ' (' + w.open.map(o => `${o.t === 'door' ? 'door' : 'window'} ${fm(o.w)} m`).join(', ') + ')' : ''}`).join('; ');
+  const cat = S.catalog.map(p => `${p.id} | ${p.type === 'slat' ? '3D slat' : 'panel'} | ${tx(p.name)} | ${p.img ? 'photo of the real product' : `${(p.tex && p.tex.k) || 'solid'} ${((p.tex && p.tex.c) || []).join(' ')}`} | ${num(p.price)}`).join('\n');
+  const photo = phd.file || ai.files[0] || null;
+  const prompt = `You are an interior designer for a shop that sells and fits wall panels (panels that look like marble, onyx, wood, stone, fabric or mirror, and 3D slats). Suggest 3 clearly different designs for this room using ONLY products from the shop's catalog below.
+Room: ${t('room_' + r.type)}, ceiling ${fm(r.H)} m, walls in order round the room — ${walls}.
+${photo ? 'Attached is a photo of the client\'s room as it is now: take its light, windows and feel into account.\n' : ''}${au.hint.trim() ? `The client wants: «${au.hint.trim()}» — follow this first.\n` : ''}
+Each design: an accent wall — its middle gets whole panels "c", its two sides "s" (3D slats look best there); every other wall gets "b" (calm, usually light); "prof" — the colour of the aluminium profiles between panels: gold, silver, black or white; "floor": one of ${AI_FLOORS.join(', ')}; "paint": #rrggbb for the wall parts without panels; "accent": the number of the accent wall — the widest wall without a door, where a TV or a bed head would stand.
+Make the designs differ: for example light and calm, dark and rich, warm wood. "name": 1-3 words, "idea": one short sentence for the client; both in ${L}.
+Catalog (id | kind | name | look | price):
+${cat}
+Answer only JSON: {"designs":[{"name":"","idea":"","accent":1,"c":"id","s":"id","b":"id","prof":"gold","floor":"lam-oak","paint":"#efebe4"}]}`;
+  Object.assign(au, { ai: 'busy', run: ctl, t0: Date.now(), err: '' });
+  clearInterval(au.tick);
+  au.tick = setInterval(() => { const el = byId('autime'); if (el) el.textContent = t('autoAIWork', { s: Math.round((Date.now() - au.t0) / 1000) }); }, 1000);
+  renderAuto();
+  try {
+    const d = await ai.fn.json(prompt, { ...(photo ? { images: [photo] } : {}), modelTier: 'complex', signal: ctl.signal });
+    const ok = id => typeof id === 'string' && prodById(id) ? id : '';
+    const calm = (S.catalog.find(p => p.type === 'panel' && texKind(p) === 'solid' && lumOf(p) > 0.6) || {}).id || '';
+    const list = (d && Array.isArray(d.designs) ? d.designs : []).slice(0, 4).map((x, i) => ({
+      id: 'ai' + Date.now() + i, name: String(x.name || '').slice(0, 40), idea: String(x.idea || '').slice(0, 300),
+      c: ok(x.c), s: ok(x.s) || ok(x.c), b: ok(x.b) || calm, prof: PROFS[x.prof] ? x.prof : 'gold',
+      floor: FLOORS[x.floor] ? x.floor : 'lam-oak', paint: /^#[0-9a-f]{6}$/i.test(x.paint || '') ? x.paint : '#efebe4',
+      wi: Number.isInteger(x.accent) ? x.accent - 1 : null
+    })).filter(x => x.c);
+    if (!list.length) throw { code: 'no_design' };
+    au.ai = 'done'; au.list = list; au.cur = '';
+    clearInterval(au.tick);
+    auShots();
+  } catch (e) {
+    au.ai = '';
+    const c = e && e.code;
+    if (c !== 'cancelled') au.err = c === 'rate_limited' ? t('aiBusy') : c === 'image_rejected' ? t('aiImg') : c === 'session_expired' ? t('aiSign') : t('aiErr');
+  } finally {
+    clearInterval(au.tick);
+    if (au.run === ctl) au.run = null;
+    renderAuto();
+  }
+}
+
+/* ---------------- panels on the client's own photo ----------------
+   Each wall of the photo is a quad (its corners on the picture); the panels follow it in perspective, the photo's
+   light stays on them. Windows and doors marked on it stay as they are. */
+const phd = { url: '', file: null, W: 0, H: 0, img: null, walls: [], holes: [], sel: null, orig: false, src: null, L: null, k: 1, raf: 0, prof: 'gold', Hm: 2.8, ai: '', aiErr: '', run: null, t0: 0, tick: 0, tex: new Map(), cur: '' };
+let PH = null;
+const PH_M = 0.1; // the margin round the photo where corners can go, part of its size
+const phShots = new Map(); // room id → the photo with panels, for the estimate
+const loadImage = url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+async function phOpen(file) {
+  try {
+    PH = PH || await import('./photo.js');
+    const p = await shrinkPhoto(file, 1600), im = await loadImage(p.url);
+    Object.assign(phd, { url: p.url, file, img: im, W: im.naturalWidth, H: im.naturalHeight, walls: [], holes: [], sel: null, orig: false, aiErr: '', cur: '', prof: prj.prof, Hm: num(R().H) || 2.8 });
+    phd.tex.clear();
+  } catch (e) { toast(t('badFile')); return; }
+  byId('dlgPh').showModal();
+  renderPhTools();
+  requestAnimationFrame(() => {
+    phFit();
+    // Claude finds the walls when it is here; else one wall to start with
+    if (ai.fn) phFind(); else { phAddWall(); phRecipe(au.list[0] || presetRecipes()[0]); phSvg(); phDraw(); renderPhTools(); }
+  });
+}
+function phFit() {
+  const box = byId('phBox'), wrap = byId('phWrap');
+  if (!phd.img || !wrap.clientWidth) return;
+  const maxH = Math.max(220, innerHeight * (innerWidth < 700 ? 0.46 : 0.58));
+  const M = 1 + 2 * PH_M;
+  let w = wrap.clientWidth / M, h = w * phd.H / phd.W;
+  if (h * M > maxH) { h = maxH / M; w = h * phd.W / phd.H; }
+  const px = Math.min(phd.W, Math.round(w * Math.min(2, devicePixelRatio || 1))), cv = byId('phCv');
+  phd.k = px / phd.W;
+  cv.width = px; cv.height = Math.max(1, Math.round(phd.H * phd.k));
+  box.style.width = w + 'px'; box.style.height = h + 'px';
+  box.style.margin = `${h * PH_M}px ${w * PH_M}px`;
+  const sv = byId('phSvg'), mx = phd.W * PH_M, my = phd.H * PH_M;
+  sv.setAttribute('viewBox', `${-mx} ${-my} ${phd.W + 2 * mx} ${phd.H + 2 * my}`);
+  Object.assign(sv.style, { left: -w * PH_M + 'px', top: -h * PH_M + 'px', width: w * M + 'px', height: h * M + 'px' });
+  const g = cv.getContext('2d');
+  g.drawImage(phd.img, 0, 0, cv.width, cv.height);
+  phd.src = g.getImageData(0, 0, cv.width, cv.height);
+  phd.L = PH.lightMap(phd.src, Math.max(4, Math.round(cv.width / 160)));
+  phd.tex.clear();
+  phDraw(); phSvg();
+}
+// the wall's real width: typed, or worked out from its shape on the photo and the ceiling height
+function phWidth(w) {
+  const m = num(w.m);
+  if (m >= 0.3) return m;
+  const a = PH && PH.quadAspect(w.q, phd.W, phd.H);
+  return a ? Math.round(a * phd.Hm * 10) / 10 : 3;
+}
+// the wall's picture: its zones side by side, panels and slats to scale, the profiles between them
+function phTex(w, k) {
+  if (!w.zones.some(z => prodById(z.mat))) return null;
+  const wm = Math.max(0.3, phWidth(w)), q = w.q;
+  const pu = (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) / 2 * k;
+  const tw = Math.max(32, Math.min(2048, Math.round(pu * 1.3))), key = JSON.stringify([w.zones, wm, phd.Hm, phd.prof, tw, S.edgeTop]);
+  if (phd.tex.has(key)) return phd.tex.get(key);
+  const th = Math.max(16, Math.min(4096, Math.round(tw * phd.Hm / wm))), ppm = tw / wm;
+  const cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+  const g = cv.getContext('2d'), pc = PROFS[phd.prof] || PROFS.gold, line = Math.max(1, 0.012 * ppm);
+  const tot = w.zones.reduce((a, z) => a + (num(z.f) || 0), 0) || 1;
+  let x = 0, wait = false;
+  const zs = w.zones.map(z => { const x0 = x; x += (num(z.f) || 0) / tot * tw; return { x0, x1: x, p: prodById(z.mat) }; });
+  for (const z of zs) {
+    if (!z.p) continue;
+    const src = productCanvas(z.p, 'full', () => { phd.tex.clear(); phSoon(); });
+    if (src.wait) wait = true;
+    const [mw, mh] = texSize(z.p), sw = mw * ppm, sh = mh * ppm;
+    g.save(); g.beginPath(); g.rect(z.x0, 0, z.x1 - z.x0, th); g.clip();
+    for (let xx = z.x0; xx < z.x1; xx += sw) for (let yy = 0; yy < th; yy += sh) g.drawImage(src, xx, yy, sw + 0.5, sh + 0.5);
+    g.fillStyle = pc;
+    if (z.p.type === 'panel') for (let xx = z.x0 + sw; xx < z.x1 - line; xx += sw) g.fillRect(xx - line / 2, 0, line, th);
+    if (S.edgeTop) g.fillRect(z.x0, 0, z.x1 - z.x0, line * 1.3);
+    g.restore();
+  }
+  g.fillStyle = pc;
+  zs.forEach((z, i) => { if (i && (z.p || zs[i - 1].p)) g.fillRect(z.x0 - line / 2, 0, line, th); });
+  const data = g.getImageData(0, 0, tw, th);
+  if (!wait) { if (phd.tex.size > 40) phd.tex.clear(); phd.tex.set(key, data); }
+  return data;
+}
+function phDraw() {
+  const cv = byId('phCv');
+  if (!phd.src || !cv) return;
+  const g = cv.getContext('2d'), k = phd.k, sc = q => q.map(([x, y]) => [x * k, y * k]);
+  if (phd.orig) { g.putImageData(phd.src, 0, 0); return; }
+  const walls = phd.walls.map(w => ({ q: sc(w.q), tex: phTex(w, k) })).filter(w => w.tex);
+  g.putImageData(walls.length ? PH.renderPhoto(phd.src, walls, phd.holes.map(h => sc(h.q)), phd.L) : phd.src, 0, 0);
+}
+const phSoon = () => { if (!phd.raf) phd.raf = requestAnimationFrame(() => { phd.raf = 0; phDraw(); }); };
+// the outlines over the photo: walls with their numbers, windows and doors dashed, the chosen one's corners
+function phSvg() {
+  const s = byId('phSvg');
+  if (!s || !phd.W) return;
+  const mx = phd.W * PH_M, my = phd.H * PH_M, k = (phd.W + 2 * mx) / (s.clientWidth || phd.W), R0 = (s.clientWidth < 520 ? 8.5 : 11) * k, on = (tp, i) => phd.sel && phd.sel[0] === tp && phd.sel[1] === i;
+  // a corner far outside the photo: its handle at the edge of the margin, dragging brings it in
+  const inV = ([x, y]) => [Math.min(phd.W + mx * 0.92, Math.max(-mx * 0.92, x)), Math.min(phd.H + my * 0.92, Math.max(-my * 0.92, y))];
+  const pts = q => q.map(p => p.map(v => v.toFixed(1)).join(',')).join(' '), mid = q => [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
+  // the margin, shaded: corners may go there
+  let h = `<path class="phm" fill-rule="evenodd" d="M${-mx} ${-my}H${phd.W + mx}V${phd.H + my}H${-mx}Z M0 0V${phd.H}H${phd.W}V0Z"/>`;
+  phd.walls.forEach((w, i) => {
+    const [cx, cy] = inV(mid(w.q));
+    h += `<polygon class="phw${on('w', i) ? ' on' : ''}" data-pm="w:${i}" points="${pts(w.q)}"/>`
+      + `<g class="phn${on('w', i) ? ' on' : ''}" data-pm="w:${i}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(R0 * 1.35).toFixed(1)}"/><text x="${cx.toFixed(1)}" y="${(cy + R0 * 0.5).toFixed(1)}" font-size="${(R0 * 1.4).toFixed(1)}">${i + 1}</text></g>`;
+  });
+  phd.holes.forEach((o, i) => { h += `<polygon class="phh${on('h', i) ? ' on' : ''}" data-pm="h:${i}" points="${pts(o.q)}"/>`; });
+  const it = phd.sel && (phd.sel[0] === 'w' ? phd.walls : phd.holes)[phd.sel[1]];
+  if (it) it.q.forEach((p, c) => {
+    const [x, y] = inV(p);
+    h += `<g class="phc" data-pc="${phd.sel[0]}:${phd.sel[1]}:${c}"><circle class="fh" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(R0 * 2.6).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R0.toFixed(1)}"/></g>`;
+  });
+  s.innerHTML = h;
+}
+const phItem = () => phd.sel && (phd.sel[0] === 'w' ? phd.walls : phd.holes)[phd.sel[1]];
+function renderPhTools() {
+  const box = byId('phTools');
+  if (!box) return;
+  const it = phItem(), w = it && phd.sel[0] === 'w' ? it : null, busy = phd.ai === 'busy';
+  let h = `<div class="phrow">
+    <button type="button" class="btn" data-act="phaddw">${IC.plus}<span>${esc(t('phWall'))}</span></button>
+    <button type="button" class="btn" data-act="phaddh">${IC.win}<span>${esc(t('phHole'))}</span></button>
+    ${it ? `<button type="button" class="btn" data-act="phdel">${IC.trash}<span>${esc(t('remove'))}</span></button>` : ''}
+    <button type="button" class="btn" id="phOrig">${IC.eye}<span>${esc(t('phBefore'))}</span></button>
+    ${ai.fn && !busy ? `<button type="button" class="btn aibtn" data-act="phai">${IC.spark}<span>${esc(t('phFind'))}</span></button>` : ''}
+  </div>`;
+  if (busy) h += `<div class="aist"><i class="spin"></i><span id="phtime">${esc(t('phWork', { s: Math.round((Date.now() - phd.t0) / 1000) }))}</span><button type="button" class="btn" data-act="phstop">${esc(t('aiStop'))}</button></div>`;
+  h += `<p class="hint">${esc(t(!phd.walls.length ? 'phHint0' : it && phd.sel[0] === 'h' ? 'phHintH' : 'phHintW'))}</p>`;
+  if (phd.aiErr) h += `<p class="fwarn">${esc(phd.aiErr)}</p>`;
+  if (w) {
+    h += `<div class="phwall"><b>${esc(t('wall', { n: phd.sel[1] + 1 }))}</b><label><span>${esc(t('W'))}</span><input id="phM" inputmode="decimal" value="${esc(w.m || '')}" placeholder="≈ ${fm(phWidth(w))}" autocomplete="off"><i>${esc(t('m'))}</i></label></div>`
+      + `<div class="sw mini phmat"><button type="button" data-act="phmat" data-id=""${!w.zones.some(z => prodById(z.mat)) ? ' class="on"' : ''}><i class="ns"></i><span>${esc(t('noPanel'))}</span></button>`
+      + S.catalog.map(p => `<button type="button" data-act="phmat" data-id="${esc(p.id)}"${w.zones.length === 1 && w.zones[0].mat === p.id ? ' class="on"' : ''} title="${esc(pname(p))}"><img src="${swatchURL(p)}" alt="" loading="lazy"><span>${esc(pname(p))}</span></button>`).join('') + '</div>';
+  }
+  const rcs = [...au.list, ...presetRecipes()];
+  if (phd.walls.length) h += `<h3>${esc(t('ideas'))}</h3><div class="sw presets phps"><button type="button" class="add" data-act="phauto"><i>${IC.spark}</i><span>${esc(t('autoD'))}</span></button>`
+    + rcs.map(rc => `<button type="button" data-act="phrc" data-v="${esc(rc.id)}"${phd.cur === rc.id ? ' class="on"' : ''}><img src="${esc(presetURL(rc))}" alt=""><span>${esc(rc.name || '')}</span></button>`).join('') + '</div>';
+  h += `<div class="acts2"><button type="button" class="btn pri" data-act="phsave"${phd.walls.length ? '' : ' disabled'}>${IC.down}<span>${esc(t('phSave'))}</span></button><button type="button" class="btn" data-act="phba"${phd.walls.length ? '' : ' disabled'}>${IC.split}<span>${esc(t('phBA'))}</span></button></div>`;
+  box.innerHTML = h;
+}
+// a new wall beside the chosen (or the last) one, sharing its edge; the first one in the middle
+function phAddWall() {
+  const W = phd.W, H = phd.H, last = phd.sel && phd.sel[0] === 'w' ? phd.walls[phd.sel[1]] : phd.walls[phd.walls.length - 1];
+  let q;
+  if (!last) q = [[W * 0.22, H * 0.14], [W * 0.78, H * 0.14], [W * 0.78, H * 0.86], [W * 0.22, H * 0.86]];
+  else {
+    const [, tr, br] = last.q, d = W * 0.22;
+    q = tr[0] + d < W * 1.05 ? [tr.slice(), [tr[0] + d, tr[1] - H * 0.04], [br[0] + d, br[1] + H * 0.04], br.slice()]
+      : [[last.q[0][0] - d, last.q[0][1] - H * 0.04], last.q[0].slice(), last.q[3].slice(), [last.q[3][0] - d, last.q[3][1] + H * 0.04]];
+  }
+  phd.walls.push({ q, zones: [{ f: 1, mat: '' }], m: '' });
+  phd.sel = ['w', phd.walls.length - 1];
+}
+// a window in the chosen wall's middle, in its perspective
+function phAddHole() {
+  const w = phd.sel && phd.sel[0] === 'w' ? phd.walls[phd.sel[1]] : phd.walls[0];
+  const m = w ? PH.squareToQuad(w.q) : null;
+  const q = m ? [[0.35, 0.25], [0.65, 0.25], [0.65, 0.7], [0.35, 0.7]].map(([u, v]) => PH.apply3(m, u, v))
+    : [[phd.W * 0.4, phd.H * 0.3], [phd.W * 0.6, phd.H * 0.3], [phd.W * 0.6, phd.H * 0.6], [phd.W * 0.4, phd.H * 0.6]];
+  phd.holes.push({ q });
+  phd.sel = ['h', phd.holes.length - 1];
+}
+// a design on the photo: the accent on the chosen wall (or on the biggest one)
+function phRecipe(rc) {
+  if (!rc || !phd.walls.length) return;
+  let ai0 = phd.sel && phd.sel[0] === 'w' ? phd.sel[1] : -1;
+  if (ai0 < 0) ai0 = phd.walls.findIndex(w => w.ahead);
+  if (ai0 < 0) {
+    let best = -Infinity;
+    phd.walls.forEach((w, i) => {
+      const holes = phd.holes.filter(o => PH.inQuad(w.q, ...o.q.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0])));
+      const a = (PH.clipArea(w.q, phd.W, phd.H) - holes.reduce((s, o) => s + Math.abs(PH.quadArea(o.q)) * 3, 0)) * PH.facing(w.q) ** 2;
+      if (a > best) { best = a; ai0 = i; }
+    });
+  }
+  const have = x => prodById(x) ? x : '';
+  phd.walls.forEach((w, i) => {
+    if (i !== ai0) { w.zones = [{ f: 1, mat: have(rc.b) }]; return; }
+    const wm = phWidth(w), c = wm >= 3.6 ? 2.44 : wm >= 2.4 ? 1.22 : 0, side = (wm - c) / 2;
+    w.zones = c && side > 0.15 ? [{ f: side / wm, mat: have(rc.s) }, { f: c / wm, mat: have(rc.c) }, { f: side / wm, mat: have(rc.s) }] : [{ f: 1, mat: have(rc.c) }];
+  });
+  if (PROFS[rc.prof]) phd.prof = rc.prof;
+  phd.cur = rc.id;
+}
+const AI_PH = L => `You help a shop that fits wall panels show a client their own room with panels on the walls. Attached is a photo of the room.
+Find every wall that can be seen in the photo, from left to right. Every flat piece of wall is a wall of its own (a short wall set at a slant across a corner, often with an air conditioner on it, is one too).
+Mark the wall straight ahead of the camera with "ahead": true.
+For each wall give the four corners of the whole wall surface as points on the photo: "tl" where its left edge meets the ceiling, "tr" where its right edge meets the ceiling, "br" where its right edge meets the floor, "bl" where its left edge meets the floor. The left and right edges are the vertical corners where this wall meets the next wall, or the edge of the photo if the wall goes on out of the picture. The top edge is where the wall meets the ceiling (just under a ceiling cornice), the bottom edge where it meets the floor (just above the skirting). Furniture, ladders, bags and people in front of a wall do not change its corners: follow the lines of the ceiling and the floor behind them.
+A point is [x, y]: x from the left edge of the photo, y from the top edge, both as a fraction of the photo's width and height, from 0 to 1. A corner outside the photo: continue the wall's edges as straight lines and give where they would meet, even if that is well below 0 or above 1 (a wall running out of the side of the photo often has its far corners far outside it).
+Also give every window and door in those walls with its four corners the same way (the whole opening with its frame).
+"what": 2-4 words in ${L}.
+Answer only JSON: {"walls":[{"what":"","ahead":false,"tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}],"openings":[{"what":"window","tl":[0,0],"tr":[0,0],"br":[0,0],"bl":[0,0]}]}
+If the photo shows no room, answer {"error":"…"} in ${L}.`;
+async function phFind() {
+  if (!ai.fn || phd.ai === 'busy' || !phd.file) return;
+  const ctl = new AbortController();
+  Object.assign(phd, { ai: 'busy', run: ctl, t0: Date.now(), aiErr: '' });
+  clearInterval(phd.tick);
+  phd.tick = setInterval(() => { const el = byId('phtime'); if (el) el.textContent = t('phWork', { s: Math.round((Date.now() - phd.t0) / 1000) }); }, 1000);
+  renderPhTools();
+  try {
+    const d = await ai.fn.json(AI_PH(AI_LANG[getLang()] || AI_LANG.kk), { images: [phd.file], modelTier: 'complex', signal: ctl.signal });
+    const okp = p => Array.isArray(p) && p.length >= 2 && Number.isFinite(+p[0]) && Number.isFinite(+p[1]);
+    const quad = o => {
+      if (!o || ![o.tl, o.tr, o.br, o.bl].every(okp)) return null;
+      let q = [o.tl, o.tr, o.br, o.bl].map(([x, y]) => [Math.min(2, Math.max(-1, +x)) * phd.W, Math.min(2, Math.max(-1, +y)) * phd.H]);
+      // left on the left, top on the top, whatever order it came in
+      if (q[0][0] + q[3][0] > q[1][0] + q[2][0]) q = [q[1], q[0], q[3], q[2]];
+      if (q[0][1] + q[1][1] > q[2][1] + q[3][1]) q = [q[3], q[2], q[1], q[0]];
+      return PH.clipArea(q, phd.W, phd.H) > phd.W * phd.H * 0.004 ? q : null;
+    };
+    const walls = (d && Array.isArray(d.walls) ? d.walls : []).map(o => ({ q: quad(o), ahead: !!(o && o.ahead) })).filter(o => o.q).slice(0, 10);
+    if (!walls.length) throw { code: 'no_walls', message: d && d.error };
+    phd.walls = walls.map(o => ({ q: o.q, ahead: o.ahead, zones: [{ f: 1, mat: '' }], m: '' }));
+    phd.holes = (Array.isArray(d.openings) ? d.openings : []).map(quad).filter(Boolean).slice(0, 12).map(q => ({ q }));
+    phd.sel = null;
+    // a design straight away: the client sees the room with panels at once
+    phRecipe(au.list[0] || presetRecipes()[0]);
+    phd.ai = '';
+  } catch (e) {
+    phd.ai = '';
+    const c = e && e.code;
+    if (c !== 'cancelled') phd.aiErr = c === 'no_walls' ? (e.message ? String(e.message).slice(0, 300) : t('phNoWalls')) : c === 'rate_limited' ? t('aiBusy') : c === 'image_rejected' ? t('aiImg') : c === 'session_expired' ? t('aiSign') : t('aiErr');
+    if (!phd.walls.length) phAddWall();
+  } finally {
+    clearInterval(phd.tick);
+    if (phd.run === ctl) phd.run = null;
+    renderPhTools(); phSvg(); phDraw();
+  }
+}
+// the photo with the panels at its full size
+function phFull() {
+  const cv = document.createElement('canvas'); cv.width = phd.W; cv.height = phd.H;
+  const g = cv.getContext('2d');
+  g.drawImage(phd.img, 0, 0);
+  const src = g.getImageData(0, 0, phd.W, phd.H), walls = phd.walls.map(w => ({ q: w.q, tex: phTex(w, 1) })).filter(w => w.tex);
+  g.putImageData(PH.renderPhoto(src, walls, phd.holes.map(h => h.q), PH.lightMap(src, Math.max(4, Math.round(phd.W / 160)))), 0, 0);
+  return cv;
+}
+// before and after, one under the other (a tall photo: side by side)
+function phBefore(after) {
+  const tall = phd.H > phd.W, W = tall ? phd.W * 2 + 24 : phd.W, H = tall ? phd.H : phd.H * 2 + 24;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.drawImage(phd.img, 0, 0);
+  g.drawImage(after, tall ? phd.W + 24 : 0, tall ? 0 : phd.H + 24);
+  const tag = (s, x, y) => {
+    const f = Math.round(Math.max(18, phd.W / 32));
+    g.font = `800 ${f}px system-ui, sans-serif`;
+    const w = g.measureText(s).width + f;
+    g.fillStyle = 'rgba(23,63,46,.88)'; g.fillRect(x, y, w, f * 1.6);
+    g.fillStyle = '#ffffff'; g.fillText(s, x + f / 2, y + f * 1.15);
+  };
+  tag(t('phBeforeL'), 16, 16);
+  tag(t('phAfterL'), (tall ? phd.W + 24 : 0) + 16, (tall ? 0 : phd.H + 24) + 16);
+  return cv.toDataURL('image/jpeg', 0.88);
+}
+// the overlay: corners dragged, a chosen quad dragged whole, a tap chooses
+(() => {
+  const svg = byId('phSvg');
+  if (!svg) return;
+  let drag = null;
+  const pt = e => { const r = svg.getBoundingClientRect(), mx = phd.W * PH_M, my = phd.H * PH_M; return [(e.clientX - r.left) / r.width * (phd.W + 2 * mx) - mx, (e.clientY - r.top) / r.height * (phd.H + 2 * my) - my]; };
+  svg.addEventListener('pointerdown', e => {
+    const c = e.target.closest('[data-pc]'), m = e.target.closest('[data-pm]'), p = pt(e);
+    if (c) { const [tp, i, k] = c.dataset.pc.split(':'); drag = { kind: 'c', tp, i: +i, c: +k, p0: p, id: e.pointerId }; }
+    else if (m) {
+      const [tp, i] = m.dataset.pm.split(':'), on = phd.sel && phd.sel[0] === tp && phd.sel[1] === +i, it = (tp === 'w' ? phd.walls : phd.holes)[+i];
+      drag = { kind: on ? 'm' : 'tap', tp, i: +i, p0: p, q0: it ? clone(it.q) : null, id: e.pointerId };
+    } else drag = { kind: 'bg', p0: p, id: e.pointerId };
+    if (drag.kind === 'c' || drag.kind === 'm') { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = pt(e), k = phd.W / (svg.getBoundingClientRect().width || phd.W);
+    if (!drag.moved && Math.hypot(p[0] - drag.p0[0], p[1] - drag.p0[1]) < 4 * k) return;
+    drag.moved = true;
+    const it = (drag.tp === 'w' ? phd.walls : phd.holes)[drag.i];
+    if (!it || (drag.kind !== 'c' && drag.kind !== 'm')) return;
+    const cl = ([x, y]) => [Math.min(phd.W * (1 + PH_M), Math.max(-phd.W * PH_M, x)), Math.min(phd.H * (1 + PH_M), Math.max(-phd.H * PH_M, y))];
+    if (drag.kind === 'c') {
+      // a corner near another wall's corner joins it
+      let best = 16 * k, at = cl(p);
+      for (const o of [...phd.walls, ...phd.holes]) if (o !== it) for (const q of o.q) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; at = q.slice(); } }
+      it.q[drag.c] = at;
+    } else it.q = drag.q0.map(([x, y]) => cl([x + p[0] - drag.p0[0], y + p[1] - drag.p0[1]]));
+    phSvg(); phSoon();
+  });
+  const up = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (d.kind === 'tap' && !d.moved) { phd.sel = [d.tp, d.i]; phSvg(); renderPhTools(); }
+    else if (d.kind === 'bg' && !d.moved) { phd.sel = null; phSvg(); renderPhTools(); }
+    else if (d.moved && d.tp === 'w') { const el = byId('phM'); const w = phItem(); if (el && w && phd.sel[0] === 'w') el.placeholder = '≈ ' + fm(phWidth(w)); }
+  };
+  svg.addEventListener('pointerup', up);
+  svg.addEventListener('pointercancel', up);
+  // "Before": held down, the photo as it was
+  const hold = on => { if (phd.orig === on) return; phd.orig = on; phDraw(); };
+  document.addEventListener('pointerdown', e => { if (e.target.closest('#phOrig')) hold(true); });
+  ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, () => hold(false)));
+  byId('dlgPh').addEventListener('close', () => { if (phd.run) phd.run.abort(); });
+  addEventListener('resize', () => { if (byId('dlgPh').open) phFit(); });
+})();
 
 /* ---------------- 3D ---------------- */
 const stageShown = () => { const p = byId('p-dizayn'); return p && getComputedStyle(p).display !== 'none'; };
@@ -1222,6 +1701,7 @@ function estimateDoc(o) {
         title: r.name || t('room_' + r.type),
         dims: dimsOf(r),
         shot: o.pic ? shotOf(r) : null,
+        ph: o.pic ? phShots.get(r.id) || null : null,
         walls: o.walls ? c.rooms[ri].walls.filter(w => w.area > 0).map(w => ({ title: t('wall', { n: w.wi + 1 }) + (w.R ? ' ⌒' : ''), w: `${fm(w.width)} ${t('m')}`, h: fm(w.H), lay: w, paint: r.paint || PAINTS[0], prof: PROFS[prj.prof] || PROFS.gold })) : []
       })),
       head: ['№', t('name'), t('qty'), t('price'), t('sum')],
@@ -2032,6 +2512,8 @@ function setPath(k, v) {
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'aihint') { ai.hint = el.value.slice(0, 300); return; }
+  if (el.id === 'auhint') { au.hint = el.value.slice(0, 300); return; }
+  if (el.id === 'phM') { const w = phItem(); if (w && phd.sel[0] === 'w') { w.m = el.value.trim(); phSoon(); } return; }
   if (el.dataset.k) {
     remember();
     setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
@@ -2138,6 +2620,7 @@ document.addEventListener('change', e => {
     }).catch(() => toast(t('badFile')));
     el.value = '';
   }
+  if (el.id === 'phFile' && el.files && el.files[0]) { phOpen(el.files[0]); el.value = ''; return; }
   if (el.id === 'dsFromPhoto' && el.files && el.files[0]) { saveDesignDlg(el.files[0]); el.value = ''; }
   if (el.id === 'dsPhoto' && el.files && el.files[0] && draftDesign) {
     designPhoto(draftDesign, el.files[0]).then(draftShow).catch(() => toast(t('badFile')));
@@ -2250,6 +2733,32 @@ document.addEventListener('click', e => {
     case 'prof': remember(); prj.prof = b.dataset.v; changed(); break;
     case 'type': remember(); r.type = b.dataset.v; changed('room'); break;
     case 'furn': if (r3d) fuMenu(!fu.menu); break;
+    case 'autod': autoDesign(); break;
+    case 'autoai': autoAI(); break;
+    case 'autostop': if (au.run) au.run.abort(); break;
+    case 'auapply': { const rc = au.list.find(x => x.id === b.dataset.v); if (rc) applyRecipe(rc); break; }
+    case 'phfromai': if (ai.files[0]) phOpen(ai.files[0]); break;
+    case 'phaddw': phAddWall(); phSvg(); phDraw(); renderPhTools(); break;
+    case 'phaddh': phAddHole(); phSvg(); phDraw(); renderPhTools(); break;
+    case 'phdel': { const s = phd.sel; if (s) { (s[0] === 'w' ? phd.walls : phd.holes).splice(s[1], 1); phd.sel = null; phSvg(); phDraw(); renderPhTools(); } break; }
+    case 'phai': phFind(); break;
+    case 'phstop': if (phd.run) phd.run.abort(); break;
+    case 'phmat': { const w = phItem(); if (w && phd.sel[0] === 'w') { w.zones = [{ f: 1, mat: b.dataset.id }]; phd.cur = ''; phDraw(); renderPhTools(); } break; }
+    case 'phauto': {
+      const list = autoRecipes(1, au.seed++, au.skip);
+      const rc = list[0] || presetRecipes()[Math.floor(Math.random() * presetRecipes().length)];
+      if (rc) { if (list[0]) au.list = [rc, ...au.list].slice(0, 8); phRecipe(rc); phDraw(); renderPhTools(); renderAuto(); }
+      break;
+    }
+    case 'phrc': { const rc = [...au.list, ...presetRecipes()].find(x => x.id === b.dataset.v); if (rc) { phRecipe(rc); phDraw(); renderPhTools(); } break; }
+    case 'phsave': {
+      const url = phFull().toDataURL('image/jpeg', 0.9);
+      phShots.set(R().id, url);
+      showShot(url, 'phTitle');
+      toast(t('phEst'));
+      break;
+    }
+    case 'phba': showShot(phBefore(phFull()), 'phBA'); break;
     case 'fuadd': fuMenu(false); if (r3d) r3d.furnAdd(b.dataset.v); break;
     case 'fureset':
       fuMenu(false);

@@ -77,6 +77,7 @@
       </div>
     </div>
     <div class="dtools">
+      <div class="autod" id="autoD"></div>
       <h3 data-i="ideas">Дайын дизайнлар</h3>
       <div class="sw presets" id="presets"></div>
       <p class="hint" data-i="ideasHint"></p>
@@ -181,6 +182,14 @@
     <p class="hint" data-i="saveDesignHint"></p>
     <label><span data-i="designName">Дизайн аты</span><input id="dsName" autocomplete="off" maxlength="60"></label>
     <div class="acts2"><button type="button" class="btn pri" id="dsSave" data-i="save">Сақлаў</button><button type="button" class="btn" data-close data-i="cancel">Бийкарлаў</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgPh" class="dlg ph">
+  <div class="dhead"><h2 data-i="phTitle">Сүўретке панель</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dbody">
+    <div class="phwrap" id="phWrap"><div class="phbox" id="phBox"><canvas id="phCv"></canvas><svg id="phSvg" aria-hidden="true"></svg></div></div>
+    <div id="phTools"></div>
   </div>
 </dialog>
 

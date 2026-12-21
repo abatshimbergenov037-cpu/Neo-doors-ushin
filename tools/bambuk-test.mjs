@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls, roomFromWalls } from '../bambuk/js/calc.js';
 import { fits, furnAuto, FURN } from '../bambuk/js/room3d.js';
+import { squareToQuad, invert3, apply3, quadAspect, inQuad, quadArea, clipArea, facing } from '../bambuk/js/photo.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -224,6 +225,35 @@ t('furniture: what fits inside the room, where a room type puts it', () => {
   }
   assert.deepEqual(furnAuto('bos', fr), []);
   assert.deepEqual(furnAuto('zal', fr).map(i => i.k), ['tv', 'rug', 'sofa', 'ctable', 'flamp', 'plant']);
+});
+
+t('photo: a wall seen in perspective, its real width, what is in the picture', () => {
+  const W = 1280, H = 720, f = 0.73 * W, near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+  const proj = ([X, Y, Z]) => [f * X / Z + W / 2, f * Y / Z + H / 2];
+  // a wall w × 2.8 m, turned away by ang, seen by a phone camera: the quad gives back its width : height
+  for (const [ang, w] of [[0, 4], [50, 4], [-35, 5.5], [70, 2]]) {
+    const a = ang * Math.PI / 180, O = [-1.5, -1.5, 3.2], U = [Math.cos(a), 0, Math.sin(a)];
+    const P = (s, v) => proj([O[0] + s * U[0], O[1] + v, O[2] + s * U[2]]);
+    const q = [P(0, 0), P(w, 0), P(w, 2.8), P(0, 2.8)];
+    assert.ok(near(quadAspect(q, W, H), w / 2.8, 1e-3), `${ang}°`);
+    // the unit square's corners land on the quad's, and back
+    const m = squareToQuad(q), mi = invert3(m);
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => {
+      const [x, y] = apply3(m, u, v);
+      assert.ok(near(x, q[i][0], 1e-6) && near(y, q[i][1], 1e-6));
+      const [u2, v2] = apply3(mi, x, y);
+      assert.ok(near(u2, u, 1e-9) && near(v2, v, 1e-9));
+    });
+    // straight on, the top and bottom are level; turned away, they slope
+    assert.ok(ang ? facing(q) < 0.999 : near(facing(q), 1));
+  }
+  const sq = [[100, 100], [300, 100], [300, 250], [100, 250]];
+  assert.ok(inQuad(sq, 200, 200) && !inQuad(sq, 350, 200));
+  assert.equal(quadArea(sq), 200 * 150);
+  // a corner far outside the picture: only the part inside counts
+  assert.equal(clipArea(sq, W, H), 200 * 150);
+  assert.equal(clipArea([[1180, 600], [1480, 600], [1480, 900], [1180, 900]], W, H), 100 * 120);
+  assert.equal(clipArea([[1400, 0], [1600, 0], [1600, 100], [1400, 100]], W, H), 0);
 });
 
 t('pack and bars', () => {
