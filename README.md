@@ -96,6 +96,7 @@ Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw
 - `studio/engine.js` — 3D bólme ([three.js](https://threejs.org/) r128, MIT, `studio/vendor/`)
 - `studio/pdf.js` — PDF smeta ([jsPDF](https://github.com/parallax/jsPDF) 2.5.1, MIT; DejaVu Sans shrifti, `studio/vendor/pdf-font.js`)
 - `studio/config.js`, `studio/catalog.js` — sazlawlar hám dekorlar
+- Kodtı ózgertip saytqa shıǵarǵanda `studio/index.html` ishindegi `?v=20261221` belgisin jańa sánege almastırıń: sonda brauzer eski fayllardı keshten almaydı (`engine.js`, `pdf.js` te sol belgi menen júklenedi)
 - `studio/vendor/tiny-inflate.js` — eski telefon brauzerlerinde klient siltemesin ashıw ([tiny-inflate](https://github.com/foliojs/tiny-inflate), MIT)
 - `studio/img/` — kartalardaǵı interyer súwretleri: óz 3D dvijogımız benen render. Jańa panel qosılsa yamasa tayar dizayn ózgerse: `python3 -m http.server 8123 &` hám `NODE_PATH=$(npm root -g) node tools/studio-renders.js` (Playwright kerek; `node tools/studio-renders.js p-` — tek panel kartaları)
 - `tools/studio-textures.py` — úlgi dekor súwretlerin jasaw (`python3 tools/studio-textures.py`, numpy hám Pillow kerek)

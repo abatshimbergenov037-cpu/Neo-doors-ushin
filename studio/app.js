@@ -26,7 +26,9 @@
     w.appendChild(t);
     setTimeout(() => t.remove(), 3400);
   }
-  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
+  // óz fayllarımız núsqa belgisi menen júklenedi — jańalanǵanda brauzerdiń eski keshi aralaspaydı
+  const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = VER && !src.startsWith('vendor/') ? src + '?v=' + VER : src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
   const chain = (list) => list.reduce((p, s) => p.then(() => loadScript(s)), Promise.resolve());
   let p3d = null, ppdf = null;
   const hasGL = () => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } };
