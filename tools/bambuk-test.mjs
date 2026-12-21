@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { calcProject, pack, packBars, subtract, planOf, wallCount, cornerTurn, closeWalls, roomFromWalls } from '../bambuk/js/calc.js';
 import { fits, furnAuto, FURN } from '../bambuk/js/room3d.js';
-import { squareToQuad, invert3, apply3, quadAspect, inQuad, quadArea, clipArea, facing } from '../bambuk/js/photo.js';
+import { squareToQuad, invert3, apply3, quadAspect, inQuad, quadArea, clipArea, facing, floorMap, fitLight } from '../bambuk/js/photo.js';
 
 const P = { id: 'p', type: 'panel', w: 1.22, l: 2.8, price: 100 };
 const R = { id: 'r', type: 'slat', w: 0.16, l: 2.9, price: 10 };
@@ -254,6 +254,32 @@ t('photo: a wall seen in perspective, its real width, what is in the picture', (
   assert.equal(clipArea(sq, W, H), 200 * 150);
   assert.equal(clipArea([[1180, 600], [1480, 600], [1480, 900], [1180, 900]], W, H), 100 * 120);
   assert.equal(clipArea([[1400, 0], [1600, 0], [1600, 100], [1400, 100]], W, H), 0);
+});
+
+t('photo: the floor laid from a wall, the light without the stains', () => {
+  const W = 1280, H = 960, f = 0.73 * W, near = (a, b, e) => Math.abs(a - b) < e;
+  const proj = ([X, Y, Z]) => [f * X / Z + W / 2, f * Y / Z + H / 2];
+  // the camera 1.4 m above the floor; a wall 5 m wide, 2.7 m high, 4 m ahead, turned 20°
+  const a = 20 * Math.PI / 180, U = [Math.cos(a), 0, Math.sin(a)], N = [-Math.sin(a), 0, Math.cos(a)], O = [-2.2, -1.3, 4];
+  const at = (s, v, b = 0) => [O[0] + s * U[0] - b * N[0], O[1] + v, O[2] + s * U[2] - b * N[2]];
+  const q = [proj(at(0, 0)), proj(at(5, 0)), proj(at(5, 2.7)), proj(at(0, 2.7))];
+  const m = floorMap(q, 2.7, W, H);
+  // points on the floor in front of the wall come back as metres along it and towards the camera
+  for (const [s, b] of [[0, 0], [5, 0], [2.5, -1.5], [1, -2.2], [4, -0.7]]) {
+    const [x, y] = proj(at(s, 2.7, -b)), [A, B] = apply3(m, x, y);
+    assert.ok(near(A, s, 1e-6) && near(B, b, 1e-6), `${s} ${b} → ${A} ${B}`);
+  }
+  // the light: a smooth fall from left to right, a dark stain and a bright cable on it — the fit keeps only the fall
+  const L = { w: 100, h: 80, k: 1, m: new Float32Array(8000) };
+  const light = (x, y) => 200 - x * 0.6 + y * 0.2;
+  for (let y = 0; y < 80; y++) for (let x = 0; x < 100; x++) {
+    let l = light(x, y);
+    if (Math.hypot(x - 40, y - 40) < 12) l *= 0.5;
+    if (x >= 70 && x < 72) l = 255;
+    L.m[y * 100 + x] = l;
+  }
+  const fit = fitLight(L, { x0: 0, y0: 0, x1: 100, y1: 80 }, () => true);
+  for (const [x, y] of [[40, 40], [10, 10], [90, 70], [71, 30]]) assert.ok(Math.abs(fit.at(x, y) / light(x, y) - 1) < 0.03, `${x},${y}`);
 });
 
 t('pack and bars', () => {

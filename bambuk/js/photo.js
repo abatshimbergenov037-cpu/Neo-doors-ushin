@@ -52,7 +52,7 @@ export const quadArea = q => q.reduce((a, p, i) => { const n = q[(i + 1) % 4]; r
 
 /* how the light falls: brightness of the picture, smoothed (marks, holes and cables on the wall go away,
    the light from the window and the lamp stays), k times smaller than the picture */
-export function lightMap(src, k = 8) {
+export function lightMap(src, k = 8, r = 2, passes = 2) {
   const { width: W, height: H, data } = src, w = Math.max(1, Math.ceil(W / k)), h = Math.max(1, Math.ceil(H / k));
   let m = new Float32Array(w * h);
   const n = new Float32Array(w * h);
@@ -62,8 +62,8 @@ export function lightMap(src, k = 8) {
   }
   for (let j = 0; j < m.length; j++) m[j] /= n[j] || 1;
   // a box blur, twice each way
-  const r = 2, tmp = new Float32Array(w * h);
-  for (let pass = 0; pass < 2; pass++) {
+  const tmp = new Float32Array(w * h);
+  for (let pass = 0; pass < passes; pass++) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       let s = 0, c = 0;
       for (let d = -r; d <= r; d++) { const xx = x + d; if (xx >= 0 && xx < w) { s += m[y * w + xx]; c++; } }
@@ -84,45 +84,218 @@ const lightAt = (L, x, y) => {
   return (m[y0 * w + x0] * (1 - ax) + m[y0 * w + x1] * ax) * (1 - ay) + (m[y1 * w + x0] * (1 - ax) + m[y1 * w + x1] * ax) * ay;
 };
 
-/* the picture with the panels: src — the photo (ImageData), walls: [{q, tex: ImageData of the whole wall}],
-   holes: [q] — left as they are. Returns a new ImageData. */
-export function renderPhoto(src, walls, holes = [], L = lightMap(src)) {
-  const W = src.width, H = src.height, out = new ImageData(new Uint8ClampedArray(src.data), W, H), o = out.data;
+/* the light on one surface, smooth: a quadratic over the picture fitted to its brightness. Dark marks
+   (stains on bare concrete, cables, a ladder in front, its shadow) are left out of the fit, so they do not
+   come onto the panels; the light from the window and the lamp stays. inside(x, y) — the surface's points. */
+export function fitLight(L, box, inside) {
+  const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, S = Math.max(1, box.x1 - box.x0, box.y1 - box.y0) / 2;
+  const pts = [];
+  const st = Math.max(L.k, Math.sqrt((box.x1 - box.x0) * (box.y1 - box.y0) / 3000));
+  for (let y = box.y0 + st / 2; y < box.y1; y += st) for (let x = box.x0 + st / 2; x < box.x1; x += st) {
+    if (inside(x, y)) pts.push([(x - cx) / S, (y - cy) / S, lightAt(L, x, y)]);
+  }
+  const base = (X, Y) => [1, X, Y, X * X, X * Y, Y * Y];
+  let c = null;
+  if (pts.length >= 12) {
+    const wt = pts.map(() => 1);
+    for (let it = 0; it < 4; it++) {
+      const A = Array.from({ length: 6 }, () => new Float64Array(7));
+      pts.forEach(([X, Y, l], i) => {
+        const b = base(X, Y), w = wt[i];
+        for (let r = 0; r < 6; r++) { for (let k = 0; k < 6; k++) A[r][k] += w * b[r] * b[k]; A[r][6] += w * b[r] * l; }
+      });
+      for (let r = 0; r < 6; r++) A[r][r] += 1e-6 * (A[0][0] || 1);
+      const sol = solve6(A);
+      if (!sol) break;
+      c = sol;
+      pts.forEach(([X, Y, l], i) => {
+        const f = base(X, Y).reduce((a, v, k) => a + v * c[k], 0), r = l / Math.max(1, f) - 1;
+        wt[i] = r < -0.1 ? 0.05 : r > 0.25 ? 0.4 : 1;
+      });
+    }
+  }
+  const at = c ? (x, y) => { const X = (x - cx) / S, Y = (y - cy) / S; return Math.max(8, c[0] + c[1] * X + c[2] * Y + c[3] * X * X + c[4] * X * Y + c[5] * Y * Y); } : null;
+  const vals = pts.map(([X, Y, l]) => at ? at(X * S + cx, Y * S + cy) : l).sort((a, b) => a - b);
+  const ref = vals.length ? Math.max(30, vals[Math.floor(vals.length * 0.8)]) : 200;
+  return { at: at || (() => ref), ref };
+}
+function solve6(A) {
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-12) return null;
+    [A[i], A[p]] = [A[p], A[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let k = i; k <= n; k++) A[r][k] -= f * A[i][k]; }
+  }
+  return A.map((row, i) => row[n] / row[i]);
+}
+
+/* the photo's own light over the smooth one, on a grid over the box: thin bright things (a trestle's legs, a cable)
+   and thin dark ones (their shadows) are taken out (opening and closing, R cells), wide patches stay */
+function detailGrid(LF, box, at, R) {
+  const k = LF.k, gx0 = Math.floor(box.x0 / k), gy0 = Math.floor(box.y0 / k);
+  const gw = Math.max(1, Math.ceil(box.x1 / k) - gx0), gh = Math.max(1, Math.ceil(box.y1 / k) - gy0), n = gw * gh;
+  const up = new Float32Array(n), dn = new Float32Array(n);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const cx = Math.min(LF.w - 1, gx0 + i), cy = Math.min(LF.h - 1, gy0 + j);
+    const r = LF.m[cy * LF.w + cx] / at((gx0 + i + 0.5) * k, (gy0 + j + 0.5) * k);
+    up[j * gw + i] = Math.max(1, r); dn[j * gw + i] = Math.min(1, r);
+  }
+  const tmp = new Float32Array(n);
+  const pass = (a, big) => {
+    const pick = big ? Math.max : Math.min;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      let v = a[j * gw + i];
+      for (let d = Math.max(0, i - R); d <= Math.min(gw - 1, i + R); d++) v = pick(v, a[j * gw + d]);
+      tmp[j * gw + i] = v;
+    }
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      let v = tmp[j * gw + i];
+      for (let d = Math.max(0, j - R); d <= Math.min(gh - 1, j + R); d++) v = pick(v, tmp[d * gw + i]);
+      a[j * gw + i] = v;
+    }
+  };
+  pass(up, false); pass(up, true); // opening: bright things narrower than the window go
+  pass(dn, true); pass(dn, false); // closing: dark ones too
+  const v = up.map((x, i) => x * dn[i]);
+  // softened, so the window's square leaves no square marks
+  for (let it = 0; it < 2; it++) {
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      let a = 0, c = 0;
+      for (let d = Math.max(0, i - R); d <= Math.min(gw - 1, i + R); d++) { a += v[j * gw + d]; c++; }
+      tmp[j * gw + i] = a / c;
+    }
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      let a = 0, c = 0;
+      for (let d = Math.max(0, j - R); d <= Math.min(gh - 1, j + R); d++) { a += tmp[d * gw + i]; c++; }
+      v[j * gw + i] = a / c;
+    }
+  }
+  return (x, y) => {
+    const fx = Math.min(gw - 1.001, Math.max(0, x / k - gx0 - 0.5)), fy = Math.min(gh - 1.001, Math.max(0, y / k - gy0 - 0.5));
+    const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1);
+    return (v[y0 * gw + x0] * (1 - ax) + v[y0 * gw + x1] * ax) * (1 - ay) + (v[y1 * gw + x0] * (1 - ax) + v[y1 * gw + x1] * ax) * ay;
+  };
+}
+
+/* the floor under a wall: the wall (its quad q on the picture, Hm metres high) gives where the camera stands;
+   the floor is the plane at the wall's foot, square to it. Returns the matrix from the picture to the floor
+   in metres: a along the wall from its left corner, b away from the camera (b = 0 at the wall). */
+export function floorMap(q, Hm, W, H, f = 0.73 * Math.max(W, H)) {
+  const m = squareToQuad(q), u0 = W / 2, v0 = H / 2;
+  const back = (x, y, z) => [(x - u0 * z) / f, (y - v0 * z) / f, z];
+  const h1 = back(m[0], m[3], m[6]), h2 = back(m[1], m[4], m[7]), h3 = back(m[2], m[5], m[8]);
+  const len = v => Math.hypot(...v), n2 = len(h2);
+  if (!n2 || !len(h1)) return null;
+  const s = n2 / Hm, t = h3.map(v => v / s), r1 = h1.map(v => v / len(h1));
+  let r2 = h2.map(v => v / n2);
+  const d = r1[0] * r2[0] + r1[1] * r2[1] + r1[2] * r2[2];
+  r2 = r2.map((v, i) => v - d * r1[i]);
+  const l2 = len(r2);
+  if (!l2 || t[2] <= 0) return null;
+  r2 = r2.map(v => v / l2);
+  const r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+  const o = t.map((v, i) => v + Hm * r2[i]);
+  // picture = K · [r1 r3 o] · (a, b, 1)
+  const K = [f, 0, u0, 0, f, v0, 0, 0, 1], M = [r1[0], r3[0], o[0], r1[1], r3[1], o[1], r1[2], r3[2], o[2]];
+  const G = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) G.push(K[i * 3] * M[j] + K[i * 3 + 1] * M[3 + j] + K[i * 3 + 2] * M[6 + j]);
+  return invert3(G);
+}
+// a repeating picture made smaller step by step, for the far floor (no ripples)
+export function mips(T) {
+  const out = [T];
+  while (out.length < 5) {
+    const a = out[out.length - 1], w = a.width >> 1, h = a.height >> 1;
+    if (w < 8 || h < 8) break;
+    const b = new ImageData(w, h), s = a.data, d = b.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * 2 * a.width + x * 2) * 4, j = (y * w + x) * 4, r = a.width * 4;
+      for (let c = 0; c < 4; c++) d[j + c] = (s[i + c] + s[i + 4 + c] + s[i + r + c] + s[i + r + 4 + c]) / 4;
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+/* the picture with the panels: src — the photo (ImageData); walls: [{q, tex: ImageData of the whole wall}] and
+   floors: [{q, tex: [ImageData…] from mips, map: picture → floor in tiles (repeats), wrap: true}] (a floor first,
+   walls over it); holes: [q] — left as they are; o.block — every wall's quad, the floor keeps off them;
+   o.fine — a sharper light map (sun patches on the floor). Returns a new ImageData. */
+export function renderPhoto(src, walls, holes = [], L = lightMap(src), o = {}) {
+  const W = src.width, H = src.height, out = new ImageData(new Uint8ClampedArray(src.data), W, H), px8 = out.data;
   const hinv = holes.map(q => ({ q, box: bbox(q, W, H) }));
+  const blk = (o.block || []).map(q => ({ q, box: bbox(q, W, H) }));
+  const inBox = (h, x, y) => x >= h.box.x0 && x < h.box.x1 && y >= h.box.y0 && y < h.box.y1 && inQuad(h.q, x, y);
   for (const wl of walls) {
-    const inv = invert3(squareToQuad(wl.q)), T = wl.tex;
-    if (!inv || !T) continue;
-    const box = bbox(wl.q, W, H), q = wl.q;
+    const q = wl.q, qi = invert3(squareToQuad(q)), T = wl.tex;
+    if (!qi || !T) continue;
+    // a floor: fm — picture → metres on the floor (a across, b away from the camera); its planks run away from the camera
+    const wrap = !!wl.wrap, fm = wl.fm, levels = wrap ? T : [T], back = wl.back ?? 0.8;
+    if (wrap && !fm) continue;
+    const [fw, fh] = wl.size || [1, 1];
+    const tileAt = (x, y) => { const d = fm[6] * x + fm[7] * y + fm[8]; return d > 0 ? [(fm[3] * x + fm[4] * y + fm[5]) / d, (fm[0] * x + fm[1] * y + fm[2]) / d] : null; }; // [b, a]
+    const box = bbox(q, W, H);
     // pixels across the quad near each side: soft edges a pixel wide
     const pu = (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) / 2;
     const pv = (Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) + Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1])) / 2;
-    // the wall's own light: most of the wall is this bright, a panel there keeps its colour
-    const ls = [];
-    for (let y = box.y0; y < box.y1; y += L.k) for (let x = box.x0; x < box.x1; x += L.k) {
-      const [u, v] = apply3(inv, x, y);
-      if (u > 0.02 && u < 0.98 && v > 0.02 && v < 0.98 && !hinv.some(h => inQuad(h.q, x, y))) ls.push(lightAt(L, x, y));
-    }
-    ls.sort((a, b) => a - b);
-    const ref = ls.length ? Math.max(30, ls[Math.floor(ls.length * 0.8)]) : 200;
-    const td = T.data, tw = T.width, th = T.height;
+    const uvOf = (x, y) => apply3(qi, x, y);
+    const mine = (x, y) => {
+      const [u, v] = uvOf(x, y);
+      if (!(u > 0.01 && u < 0.99 && v > 0.01 && v < 0.99)) return false;
+      if (hinv.some(h => inBox(h, x, y))) return false;
+      if (wrap && (blk.some(h => inBox(h, x, y)) || !onFloor(x, y))) return false;
+      return true;
+    };
+    // the floor: only in front of the camera, not behind the wall it was taken from
+    const onFloor = (x, y) => { const ba = tileAt(x, y); return !!ba && ba[0] < back; };
+    // what is left of the photo's own light over the smooth one: only strong bright patches (the sun through the
+    // window) and a little of the dark; a thing that stood there (a trestle, a bag) and its shadow go
+    const lf = fitLight(L, box, mine), LF = o.fine || L, dg = detailGrid(LF, box, lf.at, Math.max(1, Math.round(W / 90 / LF.k)));
+    const [lo, knee, hi] = wrap ? [0.92, 1.2, 1.9] : [0.95, 1.15, 1.25];
+    const keep = r => r >= 1 ? Math.min(hi, 1 + Math.max(0, r - knee) * 1.4) : Math.max(lo, 1 - Math.max(0, 1 - r - 0.05));
     for (let y = box.y0; y < box.y1; y++) {
       for (let x = box.x0; x < box.x1; x++) {
-        const px = x + 0.5, py = y + 0.5, den = inv[6] * px + inv[7] * py + inv[8];
-        const u = (inv[0] * px + inv[1] * py + inv[2]) / den, v = (inv[3] * px + inv[4] * py + inv[5]) / den;
+        const px = x + 0.5, py = y + 0.5, den = qi[6] * px + qi[7] * py + qi[8];
+        const u = (qi[0] * px + qi[1] * py + qi[2]) / den, v = (qi[3] * px + qi[4] * py + qi[5]) / den;
         if (u < -0.01 || u > 1.01 || v < -0.01 || v > 1.01) continue;
         let cov = Math.min(1, Math.max(0, Math.min(u * pu, (1 - u) * pu, v * pv, (1 - v) * pv) + 0.5));
         if (cov <= 0) continue;
-        if (hinv.length && hinv.some(h => x >= h.box.x0 && x < h.box.x1 && y >= h.box.y0 && y < h.box.y1 && inQuad(h.q, px, py))) continue;
-        // the wall picture, bilinear
-        const fx = Math.min(tw - 1.001, Math.max(0, u * tw - 0.5)), fy = Math.min(th - 1.001, Math.max(0, v * th - 0.5));
-        const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, i00 = (y0 * tw + x0) * 4, i10 = i00 + 4, i01 = i00 + tw * 4, i11 = i01 + 4;
+        if (hinv.length && hinv.some(h => inBox(h, px, py))) continue;
+        let tu = u, tv = v, lv = 0;
+        if (wrap) {
+          if (blk.length && blk.some(h => inBox(h, px, py))) continue;
+          const ba = tileAt(px, py), bb = tileAt(px + 1, py);
+          if (!ba || !bb || ba[0] > back) continue; // behind the wall: not this floor
+          tu = ba[0] / fw; tv = ba[1] / fh;
+          // how many texels one pixel covers: the smaller copy for the far floor
+          const span = Math.hypot((bb[0] - ba[0]) / fw * T[0].width, (bb[1] - ba[1]) / fh * T[0].height);
+          lv = Math.max(0, Math.min(levels.length - 1, Math.floor(Math.log2(Math.max(1, span)))));
+        }
+        const A = levels[lv], td = A.data, tw = A.width, th = A.height;
+        let i00, i10, i01, i11, ax, ay;
+        if (wrap) {
+          let fx = tu * tw - 0.5, fy = tv * th - 0.5;
+          fx -= Math.floor(fx / tw) * tw; fy -= Math.floor(fy / th) * th;
+          const x0 = fx | 0, y0 = fy | 0, x1 = (x0 + 1) % tw, y1 = (y0 + 1) % th;
+          ax = fx - x0; ay = fy - y0;
+          i00 = (y0 * tw + x0) * 4; i10 = (y0 * tw + x1) * 4; i01 = (y1 * tw + x0) * 4; i11 = (y1 * tw + x1) * 4;
+        } else {
+          const fx = Math.min(tw - 1.001, Math.max(0, u * tw - 0.5)), fy = Math.min(th - 1.001, Math.max(0, v * th - 0.5));
+          const x0 = fx | 0, y0 = fy | 0;
+          ax = fx - x0; ay = fy - y0;
+          i00 = (y0 * tw + x0) * 4; i10 = i00 + 4; i01 = i00 + tw * 4; i11 = i01 + 4;
+        }
         const a = (td[i00 + 3] * (1 - ax) + td[i10 + 3] * ax) * (1 - ay) + (td[i01 + 3] * (1 - ax) + td[i11 + 3] * ax) * ay;
         if (a < 8) continue; // no panel here: the photo stays
         cov *= a / 255;
-        const s = Math.min(1.15, Math.max(0.18, lightAt(L, px, py) / ref)) ** 0.9, j = (y * W + x) * 4;
+        // the light: the smooth one, with the bright patches (sun) and a little of the dark kept
+        const sm = lf.at(px, py), det = keep(dg(px, py));
+        const s = Math.min(hi, Math.max(0.18, sm * det / lf.ref)) ** 0.9, j = (y * W + x) * 4;
         for (let c = 0; c < 3; c++) {
           const t = ((td[i00 + c] * (1 - ax) + td[i10 + c] * ax) * (1 - ay) + (td[i01 + c] * (1 - ax) + td[i11 + c] * ax) * ay) * s;
-          o[j + c] = o[j + c] * (1 - cov) + t * cov;
+          px8[j + c] = px8[j + c] * (1 - cov) + t * cov;
         }
       }
     }
