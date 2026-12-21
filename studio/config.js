@@ -18,6 +18,9 @@ window.NEO_STUDIO = {
     montaj: null                    // ornatıw, 1 m² ushın
   },
 
+  // Katalog betindegi qásiyetler (chip). Óz panellerińizge saylap ózgertiń; kerek bolmasa: features: []
+  features: ['Tez ornatıladı', 'Kútiwi ańsat', '3D-de aldınnan kóriw', 'Anıq smeta hám raskroy', 'Nókis boyınsha jetkerip beriw'],
+
   // Joybarlar ushın Telegram (klient «Dizaynerge jazıw» basqanda). Profil betinde ózgertiwge boladı.
   telegram: (window.NEO_SHOP && window.NEO_SHOP.telegram) || '',
   phone: (window.NEO_SHOP && window.NEO_SHOP.phone && window.NEO_SHOP.phone[0]) || ''

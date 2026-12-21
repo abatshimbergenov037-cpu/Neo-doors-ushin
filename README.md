@@ -79,7 +79,9 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 5. **Smeta**: hár panel boyınsha dana (+10% zapas), m², stik hám jelim sanı; diywallar boyınsha; panel baǵanaları hám raskroy sxeması (qaysı bólek qaysı listten kesiledi, qaldıq); úsh variant salıstırıw.
 6. **PDF smeta** (muqaba, úsh variant súwreti, smeta, raskroy) hám **Klientke jiberiw**: silteme, Telegram / WhatsApp, QR kod. Klient siltemeni ashsa, 3D bólmeni aylandırıp kóredi, variant saylaydı, PDF júkleydi hám dizaynerge jazadı.
 
-Kórinisler: Ulıwma / Ishinen / Joqarıdan, 360°, kúndiz / keshki jarıq (LED), mebeldi jasırıw, súwret (PNG). Joybarlar brauzerde saqlanadı («Joybarlarım»), server kerek emes. «Tayar dizaynlar» — 12 tayar joybar.
+Kórinisler: Ulıwma (aldınan, úsh diywal), Ishinen (W A S D yamasa poldı basıp júriw, kishi karta), Joqarıdan (plan), 360° HD, kúndiz / keshki jarıq (LED), stik. **Mebel**: mebeldi basıp tańlań — súyrep ornın ózgertiw, 90° / 15° buriw, ólshem hám model (mısalı gilem: naǵıslı / túkli), nusqa, óshiriw; «Mebel» túymesi — 25 túrli mebel qosıw. **✨ Render** — házirgi kameradan HD súwret (júklep alıw yamasa PDF-tiń birinshi betine qoyıw). Mebel ornı joybarda hám klient siltemesinde saqlanadı.
+
+Kiriw beti: telefon hám at (usı brauzerde saqlanadı, server hám parol joq) yamasa «Dizimnen ótpey sınap kóriw». Joybarlar brauzerde saqlanadı («Joybarlarım»). «Tayar dizaynlar» — 12 tayar joybar hám óz dizaynlarıńız (súwret yamasa Pinterest siltemesi), zonalar boyınsha; redaktorda smeta astında usı zonanıń úlgileri shıǵadı. Profil — jaqtı (krem) yamasa qaraltım (espresso) tema.
 
 **Házirgi dekorlar — úlgi.** Olardıń súwretleri `tools/studio-textures.py` menen jasalǵan. Óz panellerińizdi qosıw ushın:
 
@@ -95,6 +97,7 @@ Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw
 - `studio/pdf.js` — PDF smeta ([jsPDF](https://github.com/parallax/jsPDF) 2.5.1, MIT; DejaVu Sans shrifti, `studio/vendor/pdf-font.js`)
 - `studio/config.js`, `studio/catalog.js` — sazlawlar hám dekorlar
 - `studio/vendor/tiny-inflate.js` — eski telefon brauzerlerinde klient siltemesin ashıw ([tiny-inflate](https://github.com/foliojs/tiny-inflate), MIT)
+- `studio/img/` — kartalardaǵı interyer súwretleri: óz 3D dvijogımız benen render. Jańa panel qosılsa yamasa tayar dizayn ózgerse: `python3 -m http.server 8123 &` hám `NODE_PATH=$(npm root -g) node tools/studio-renders.js` (Playwright kerek; `node tools/studio-renders.js p-` — tek panel kartaları)
 - `tools/studio-textures.py` — úlgi dekor súwretlerin jasaw (`python3 tools/studio-textures.py`, numpy hám Pillow kerek)
 - `tools/studio-font.py` — PDF shriftin qaytadan jasaw (fonttools kerek)
 

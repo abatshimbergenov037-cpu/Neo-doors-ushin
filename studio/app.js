@@ -77,13 +77,51 @@
     view: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
     check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     minus: sv('<path d="M5 12h14"/>'),
-    save: sv('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>')
+    save: sv('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
+    rot: sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'),
+    magic: sv('<path d="M4 20L15 9M13.5 7.5l3 3"/><path d="M17.5 3v3M16 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2"/>'),
+    move: sv('<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'),
+    eye: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+    undo: sv('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')
+  };
+  const ZI = {
+    bed: sv('<path d="M3 18.5V8M21 18.5V13a2 2 0 0 0-2-2h-8v5M3 16h18"/><circle cx="7" cy="12.5" r="1.6"/>'),
+    stove: sv('<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M4 12h16M8 4.5V6M12 4v2M16 4.5V6"/><circle cx="12" cy="16" r="1.2"/>'),
+    door: sv('<path d="M6 21V4h12v17M4 21h16"/><circle cx="14.5" cy="12.5" r=".9"/>'),
+    star: sv('<path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4L12 16.2l-4.8 2.6 1-5.4-4-3.7 5.4-.7z"/>'),
+    desk: sv('<path d="M3 8.5h18M5 8.5V19M19 8.5V19M13.5 8.5v6h5.5M15.5 11.5h1.5"/>'),
+    bath: sv('<path d="M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M6.5 12V6.5a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2"/>'),
+    monitor: sv('<rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M9 20h6M12 16v4"/>'),
+    board: sv('<rect x="3" y="4" width="18" height="11" rx="1"/><path d="M12 15v5M8 20h8M7 8h6M7 11h9"/>'),
+    bell: sv('<path d="M5.5 17v-3.5a6.5 6.5 0 0 1 13 0V17M12 5v2M3.5 17h17M4 20h16"/>'),
+    clinic: sv('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'),
+    cup: sv('<path d="M5 8h11v5.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2M12 3.5v2"/>'),
+    glass: sv('<path d="M7 3.5h10l-1 6.5a4 4 0 0 1-8 0zM12 14v6M8 20.5h8"/>'),
+    bag: sv('<path d="M5 8h14l-1.2 12H6.2zM9 10V6.5a3 3 0 0 1 6 0V10"/>'),
+    scissors: sv('<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/>'),
+    dumbbell: sv('<path d="M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11"/>'),
+    grid: sv('<rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/>')
+  };
+  const ZONE_IC = { all: IC.cube, living: IC.sofa, guest: IC.sofa, bedroom: ZI.bed, hotel: ZI.bed, kitchen: ZI.stove, hall: ZI.door, dahliz: ZI.door, kids: ZI.star, cabinet: ZI.desk, boss: ZI.desk, bath: ZI.bath, office: ZI.monitor, meeting: ZI.board, school: ZI.board, reception: ZI.bell, clinic: ZI.clinic, cafe: ZI.cup, restaurant: ZI.cup, banquet: ZI.glass, shop: ZI.bag, showroom: ZI.bag, salon: ZI.scissors, fitness: ZI.dumbbell, other: ZI.grid, devor: IC.wall };
+  // tayar dizayn toparları (zona boyınsha)
+  const ZCAT = [['tv', 'TV zona / mehmanxana', ['living', 'guest']], ['bed', 'Jatın bólme', ['bedroom', 'hotel']], ['kit', 'As úy', ['kitchen']], ['hall', 'Koridor / dálız', ['hall', 'dahliz']], ['kids', 'Balalar bólmesi', ['kids']], ['cab', 'Kabinet', ['cabinet', 'boss']], ['bath', 'Vanna bólme', ['bath']]];
+  const zcat = (type, zone) => { if (type === 'obyekt' && zone !== 'boss') return 'obj'; const c = ZCAT.find((x) => x[2].includes(zone)); return c ? c[0] : 'obj'; };
+  const ZCAT_NAME = Object.assign({ obj: 'Kommerciya obyektleri' }, Object.fromEntries(ZCAT.map((x) => [x[0], x[1]])));
+  const HINT = {
+    over: 'Diywaldı basıń — dekorın almastırıń. Mebeldi basıp tańlań, súyrep ornın ózgertiń',
+    top: 'Joqarıdan plan: mebeldi súyrep ornın ózgertiń, diywaldı basıp dekorın almastırıń',
+    in: 'Poldı basıń yamasa W A S D menen júriń · súyrep átirapqa qarań'
   };
 
   /* ================= saqlaw ================= */
-  const K = { prj: 'neo-studio:projects', prof: 'neo-studio:profile', pan: 'neo-studio:panels' };
+  const K = { prj: 'neo-studio:projects', prof: 'neo-studio:profile', pan: 'neo-studio:panels', ent: 'neo-studio:entered', theme: 'neo-studio:theme', dz: 'neo-studio:designs' };
+  const entered = () => load(K.ent, null);
+  const isGuest = () => entered() !== 'user';
+  const myDesigns = () => load(K.dz, []);
+  const setTheme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#15110E' : '#1c1714'; };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('Brauzerde orın qalmadı — eski joybarlardı óshiriń', 'err'); return false; } };
+  setTheme(load(K.theme, 'light'));
   const projects = () => load(K.prj, []);
   const getProject = (id) => projects().find((p) => p.id === id) || null;
   function putProject(p) {
@@ -111,10 +149,11 @@
     window.scrollTo(0, 0);
     if (a === 'p' && parts[1]) return viewEditor(parts[1]);
     if (a === 'k' && parts[1]) return viewClient(h.slice(2));
-    if (a === 'home') return viewHome();
+    if (a === 'kiriw') return viewGate();
+    if (a === 'home') return entered() ? viewTypes() : viewGate();
     if (a === 'new') return parts[1] ? viewZones(parts[1]) : viewTypes();
     if (a === 'katalog') return viewCatalog(parts[1]);
-    if (a === 'dizaynlar') return viewDesigns();
+    if (a === 'dizaynlar') return viewDesigns(parts[1]);
     if (a === 'joybarlar') return viewProjects();
     if (a === 'profil') return viewProfile();
     location.hash = '#/home';
@@ -136,10 +175,11 @@
         <a class="logo" href="#/home">${esc(C.brand || 'NEO')} <b>Studio</b></a>
         ${NAV.map(([k, h, t, i]) => `<a class="nav${k === active ? ' on' : ''}" href="${h}">${i}<span>${t}</span></a>`).join('')}
         <span class="grow"></span>
-        ${tg ? `<a class="nav" href="${esc(tg)}" target="_blank" rel="noopener">${IC.tg}<span>Baylanıs</span></a>` : ''}
+        ${tg ? `<a class="nav" href="${esc(tg)}" target="_blank" rel="noopener">${IC.phone}<span>Baylanıs</span></a>` : ''}
+        ${isGuest() ? `<a class="nav" href="#/kiriw">${IC.tg}<span>Kiriw</span></a>` : ''}
       </nav>
       <main class="main">${html}</main>
-      <nav class="mnav" aria-label="Bólimler">${NAV.map(([k, h, t, i]) => `<a class="${k === active ? 'on' : ''}" href="${h}">${i}<span>${t.split(' ')[0]}</span></a>`).join('')}</nav>
+      <nav class="mnav" aria-label="Bólimler">${NAV.map(([k, h, t, i]) => `<a class="${k === active ? 'on' : ''}" href="${h}">${i}<span>${t}</span></a>`).join('')}${isGuest() ? `<a href="#/kiriw">${IC.tg}<span>Kiriw</span></a>` : ''}</nav>
     </div>`;
     return $('.main', app);
   }
@@ -182,29 +222,35 @@
       <text x="${c2[0] + 22}" y="${c2[1] - H * s / 2 + 5}">2,80 m</text>
     </svg>`;
   }
-  function viewHome() {
-    const rec = projects().slice(0, 4);
+  function viewGate() {
+    const pr = profile();
     app.innerHTML = `<div class="hero">
       <section class="hero-l">
-        <div class="brand">${esc(C.brand || 'NEO')} <b>Studio</b></div>
+        <div class="brand">${esc(C.brand || 'NEO')}</div>
         <div class="hero-art"><div class="vchips">${M.VARIANTS.map((v, i) => `<span data-i="${i}" class="${i === 1 ? 'on' : ''}">${v}</span>`).join('')}</div>${isoSVG()}</div>
         <p class="foot">Ólshemdi kirgiziń — bólme dál sol ólshemde quriladı hám úsh variantta, smetası menen kórinedi.</p>
       </section>
       <section class="hero-r">
-        <div class="eyebrow">${esc(C.tagline || 'bambuk panel 3D konfiguratorı')}</div>
-        <h1>${esc(C.title || 'NEO Studio')}</h1>
-        <p class="lead">Obyektte planshette yamasa telefonda bólme ólshemin kirgiziń hám klientke Standart, Premium hám VIP variantlardı bambuk panel katalogındaǵı dekorlar menen sol jerdiń ózinde kórsetiń. Panel sanı, raskroy hám PDF smeta avtomat tayarlanadı.</p>
-        <div class="cta"><a class="btn btn-primary" href="#/new">${IC.plus} Jańa joybar baslaw</a><a class="btn btn-ghost" href="#/katalog">${IC.book} Panel katalogı</a></div>
-        <div class="feats">
-          <div class="feat">${IC.cube}<span><b>3D bólme hám 360°</b>Ishinen, joqarıdan, mebel menen</span></div>
-          <div class="feat">${IC.calc}<span><b>Anıq smeta</b>Panel sanı, zapas, raskroy, stik</span></div>
-          <div class="feat">${IC.pdf}<span><b>PDF</b>Klientke tayın smeta hám súwretler</span></div>
-          <div class="feat">${IC.link}<span><b>Klientke silteme</b>Telegram yamasa QR arqalı</span></div>
-        </div>
-        ${rec.length ? `<div class="recent"><h3>Sońǵı joybarlar</h3><div class="recent-list">${rec.map(prjRow).join('')}</div></div>` : ''}
-        <p class="small muted">Joybarlar usı qurılmanıń brauzerinde saqlanadı — dizimge kiriw kerek emes. <a href="#/joybarlar">Joybarlarım</a> · <a href="#/dizaynlar">Tayar dizaynlar</a> · <a href="#/profil">Profil</a></p>
+        <h1>${esc(C.brand || 'NEO')} Studio</h1>
+        <p class="lead">Obyektte planshette bólme ólshemin kirgiziń hám klientke Standart, Premium hám VIP variantlardı ${esc(C.brand || 'NEO')} katalogındaǵı bambuk paneller menen sol jerdiń ózinde kórsetiń. Smeta hám PDF avtomat tayarlanadı.</p>
+        <form class="gate" novalidate>
+          <div class="field"><label class="l" for="gp">Telefon nomer</label><input class="f" id="gp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+998 90 123 45 67" value="${esc(pr.phone)}"></div>
+          <div class="field"><label class="l" for="gn">Atıńız yamasa kompaniya</label><input class="f" id="gn" autocomplete="name" maxlength="60" value="${esc(pr.name)}"></div>
+          <button class="btn btn-primary" type="submit">Kiriw</button>
+        </form>
+        <button class="btn btn-ghost guest" type="button">Dizimnen ótpey sınap kóriw</button>
+        <p class="note">Joybarlarıńız usı qurılmanıń brauzerinde saqlanadı — server hám parol joq. Atıńız hám telefonıńız PDF smetada hám klientke jiberilgen siltemede kórinedi.</p>
       </section>
     </div>`;
+    $('.gate', app).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const phone = $('#gp', app).value.trim(), name = $('#gn', app).value.trim();
+      if (phone.replace(/\D/g, '').length < 9) { toast('Telefon nomerin tolıq jazıń'); $('#gp', app).focus(); return; }
+      store(K.prof, Object.assign(profile(), { phone: phone.slice(0, 20), name: name.slice(0, 60) }));
+      store(K.ent, 'user');
+      go('#/home');
+    });
+    $('.guest', app).addEventListener('click', () => { if (!entered()) store(K.ent, 'guest'); go('#/home'); });
     let i = 1;
     const tm = setInterval(() => {
       const iso = $('#iso');
@@ -221,17 +267,16 @@
 
   /* ================= 1-qádem: obyekt túri ================= */
   function viewTypes() {
+    const rec = projects().slice(0, 4);
+    const card = (t, img, cls, tag) => `<button class="phc ${cls || ''}" data-t="${t}" style="background-image:var(--phg),url('img/${img}')">${tag ? `<span class="tag">${tag}</span>` : ''}<span class="tx"><h3>${esc(M.TYPES[t].name)}</h3><p>${esc(M.TYPES[t].note)}${t === 'obyekt' ? ` — ${M.ZONES.obyekt.length} túr` : ''}</p></span><span class="go" aria-hidden="true">${IC.right}</span></button>`;
     const main = shell('home', `<div class="page">
-      <a class="back" href="#/home">${IC.back} Bas bet</a>
       <div class="page-h"><div class="eyebrow">1-qádem</div><h1>Qayerge dizayn qılamız?</h1><p>Obyekt túrin saylań.</p></div>
-      <div class="tiles">
-        <button class="tile wide" data-t="devor"><span class="ic">${IC.wall}</span><span><span class="tag">Tez esap</span><h3>Bos diywal</h3><p>${esc(M.TYPES.devor.note)}</p></span></button>
-        <button class="tile" data-t="kvartira"><span class="ic">${IC.flat}</span><h3>Kvartira</h3><p>${esc(M.TYPES.kvartira.note)}</p></button>
-        <button class="tile" data-t="uy"><span class="ic">${IC.house}</span><h3>Hawlı úy</h3><p>${esc(M.TYPES.uy.note)}</p></button>
-        <button class="tile" data-t="obyekt"><span class="ic">${IC.shop}</span><h3>Obyekt</h3><p>${esc(M.TYPES.obyekt.note)} — ${M.ZONES.obyekt.length} túr</p></button>
-      </div>
+      ${isGuest() ? `<div class="gbanner">Qonaq rejimi. PDF hám klientke siltemede atıńız hám telefonıńız shıǵıwı ushın <a href="#/kiriw">kiriń</a>.</div>` : ''}
+      ${card('devor', 't-devor.jpg', 'wide', 'Tez esap')}
+      <div class="phrow">${card('kvartira', 't-kvartira.jpg')}${card('uy', 't-uy.jpg')}${card('obyekt', 't-obyekt.jpg')}</div>
+      ${rec.length ? `<div class="recent"><h3>Sońǵı joybarlar</h3><div class="recent-list">${rec.map(prjRow).join('')}</div></div>` : ''}
     </div>`);
-    $$('.tile', main).forEach((b) => b.addEventListener('click', () => {
+    $$('.phc', main).forEach((b) => b.addEventListener('click', () => {
       const t = b.dataset.t;
       if (t === 'devor') return createProject('devor', 'devor');
       go('#/new/' + t);
@@ -244,11 +289,11 @@
     if (!T) return go('#/new');
     const zs = M.ZONES[type];
     const main = shell('home', `<div class="page">
-      <a class="back" href="#/new">${IC.back} Artqa</a>
+      <a class="back" href="#/home">${IC.back} Artqa</a>
       <div class="page-h"><div class="eyebrow">2-qádem · ${esc(T.name)}</div><h1>Qaysı zona ushın?</h1><p>Zonanı saylań — ólshemlerin keyingi qádemde ózgertesiz.</p></div>
-      <div class="zones">${zs.map((z) => `<button class="zone${z.rooms ? ' all' : ''}" data-z="${z.id}"><span><b>${esc(z.name)}</b><small>${z.rooms ? esc(z.note) : `${fmtNum(z.L, 1)} × ${fmtNum(z.W, 1)} m, shift ${fmtNum(z.H, 2)} m`}</small></span>${IC.right}</button>`).join('')}</div>
+      <div class="zgrid">${zs.map((z) => `<button class="zcard${z.rooms ? ' all' : ''}" data-z="${z.id}"><span class="ic">${ZONE_IC[z.id] || ZI.grid}</span><b>${esc(z.name)}</b><small>${z.rooms ? esc(z.note) : `${fmtNum(z.L, 1)} × ${fmtNum(z.W, 1)} m, shift ${fmtNum(z.H, 2)} m`}</small></button>`).join('')}</div>
     </div>`);
-    $$('.zone', main).forEach((b) => b.addEventListener('click', () => createProject(type, b.dataset.z)));
+    $$('.zcard', main).forEach((b) => b.addEventListener('click', () => createProject(type, b.dataset.z)));
   }
 
   function createProject(type, zid, opts = {}) {
@@ -269,20 +314,22 @@
     const st = { P, ri: clamp(P.ri || 0, 0, P.rooms.length - 1), vi: P.vi == null ? 1 : P.vi, tab: 'olshem', selW: null, selS: 0, eng: null, calc: null };
     const main = shell('', `<div class="ed">
       <section class="pane"></section>
-      <section class="stage" aria-label="3D kórinis">
+      <section class="stage" aria-label="3D kórinis"><div class="v3d"></div>
         <div class="loading">3D tayarlanıp atır…</div>
         <div class="vtabs" role="tablist"></div>
-        <div class="shint">Diywaldı basıń — dekorın almastırıń. Tıshqan menen aylandırıń, dóńgelek menen jaqınlatıń</div>
-        <div class="ptop"><span><b>360° kórinis</b><small class="psm"></small></span><button class="btn btn-icon px" aria-label="Jabıw">${IC.x}</button></div>
+        <div class="shint">${HINT.over}</div>
+        <div class="fpop" hidden></div>
+        <canvas class="mini" width="320" height="240" aria-label="Bólme kartası: basıp sol jerge barıń"></canvas>
+        <div class="ptop"><span><b>360° HD kórinis</b><small class="psm"></small></span><button class="btn btn-icon px" aria-label="Jabıw">${IC.x}</button></div>
         <div class="phint">Barmaq yamasa tıshqan menen jılıstırıp, átirapqa qarań</div>
         <div class="sbar">
           <div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}">${t}</button>`).join('')}</div>
           <div class="tools">
             <button class="tbtn t-furn">${IC.sofa}<span class="lb">Mebel</span></button>
-            <button class="tbtn t-360">${IC.view}<span>360°</span></button>
+            <button class="tbtn t-360">${IC.view}<span>360° HD</span></button>
+            <button class="tbtn gold t-render">${IC.magic}<span>Render</span></button>
             <button class="tbtn t-light">${IC.bulb}<span class="lb">Jarıq</span></button>
             <button class="tbtn t-stik">${IC.stik}<span class="lb">Stik</span></button>
-            <button class="tbtn t-shot" title="Súwretti júklep alıw">${IC.cam}<span class="lb">Súwret</span></button>
           </div>
         </div>
       </section>
@@ -296,10 +343,14 @@
     need3D().then(() => {
       if (!document.body.contains(stage)) return;
       if (!hasGL()) throw new Error('WebGL joq');
-      st.eng = new window.NeoEngine(stage, {
-        onPick: (w, s) => { st.tab = 'dekor'; st.selW = w; st.selS = s; renderPane(); st.eng.highlight(w); const el = $(`.wcard[data-w="${w}"]`, pane); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-        onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); if (st.selW && st.tab === 'dekor') st.eng.highlight(st.selW); }
+      st.eng = new window.NeoEngine($('.v3d', stage), {
+        edit: true,
+        onPick: (w, s) => { st.tab = 'dekor'; st.selW = w; st.selS = s; renderPane(); st.eng.highlight(w); const el = $(`.wcard[data-w="${w}"]`, pane); if (el && window.innerWidth > 900) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+        onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); if (st.selW && st.tab === 'dekor') st.eng.highlight(st.selW); },
+        onFurn: (items, rid) => { const r = st.P.rooms.find((x) => x.id === rid); if (r) { r.fi = items; saveSoon(); } },
+        onFurnSelect: (i, it) => furnPop(i, it)
       });
+      st.eng.setMinimap($('.mini', stage));
       st.eng.setLight(st.P.light || 'day');
       st.eng.showStik = st.P.stikShow !== false;
       st.eng.setRoom(room(), st.vi, st.P.style).then(() => st.eng.setStik(st.eng.showStik));
@@ -325,31 +376,83 @@
 
     /* ---- sahna túymeleri ---- */
     function syncTools() {
-      $('.t-furn', stage).classList.toggle('on', room().showFurn !== false && !!room().furn && room().furn !== 'none');
       $('.t-light', stage).classList.toggle('on', st.P.light === 'evening');
       $('.t-light', stage).innerHTML = (st.P.light === 'evening' ? IC.moon : IC.bulb) + `<span class="lb">${st.P.light === 'evening' ? 'Keshki' : 'Jarıq'}</span>`;
       $('.t-stik', stage).classList.toggle('on', st.P.stikShow !== false);
     }
-    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => {
-      $$('.views button', stage).forEach((x) => x.classList.toggle('on', x === b));
-      if (st.eng) st.eng.setView(b.dataset.v);
-    }));
+    const setView = (v) => {
+      $$('.views button', stage).forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+      stage.dataset.view = v;
+      $('.shint', stage).textContent = HINT[v] || HINT.over;
+      if (st.eng) st.eng.setView(v);
+    };
+    stage.dataset.view = 'over';
+    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
     $('.t-furn', stage).addEventListener('click', () => {
-      const r = room();
-      if (!r.furn || r.furn === 'none') return toast(r.zone === 'devor' ? 'Bos diywalda mebel joq' : 'Bul zona ushın mebel joq');
-      if (+r.dims.L * +r.dims.W > 100.5) return toast('100 m² den úlken bólmede mebel qoyılmaydı');
-      r.showFurn = r.showFurn === false;
-      changed({ pane: false }); syncTools();
+      if (room().zone === 'devor') return toast('Bos diywalda mebel joq — bólme saylań');
+      furnModal();
     });
+    $('.t-render', stage).addEventListener('click', () => renderModal());
+
+    /* ---- mebel: tańlanǵanda shıǵatuǵın panel ---- */
+    function furnPop(i, it) {
+      const box = $('.fpop', stage);
+      stage.classList.toggle('fsel', i != null && !!it);
+      if (i == null || !it) { box.hidden = true; box.innerHTML = ''; return; }
+      const info = M.furn(it.k) || { name: it.k };
+      const a = it.a || [];
+      const cur = a[0];
+      box.innerHTML = `<div class="fh"><b>${esc(info.name)}</b><button class="btn btn-icon fx" aria-label="Jabıw">${IC.x}</button></div>
+        ${info.models ? `<div class="fl">Model</div><div class="chips">${info.models.map(([k, t]) => `<button class="chip fm${(a[2] || 'p') === k ? ' on' : ''}" data-m="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
+        ${info.sizes ? `<div class="fl">Ólshem, m</div><div class="chips">${info.sizes.map((z) => `<button class="chip fz${Math.abs(+cur - z) < 0.01 ? ' on' : ''}" data-z="${z}">${fmtNum(z, 2)}</button>`).join('')}</div>` : ''}
+        <div class="fa"><button class="btn btn-ghost btn-sm" data-a="rot90">${IC.rot} 90°</button><button class="btn btn-ghost btn-sm" data-a="rot15">${IC.rot} 15°</button><button class="btn btn-ghost btn-sm" data-a="copy">${IC.copy} Nusqa</button><button class="btn btn-danger btn-sm" data-a="del">${IC.trash} Óshiriw</button></div>
+        <p class="fn">${IC.move} Súyrep ornın ózgertiń</p>`;
+      box.hidden = false;
+      $('.fx', box).addEventListener('click', () => st.eng && st.eng.selectFurn(null));
+      $$('[data-a]', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct(b.dataset.a)));
+      $$('.fm', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct('model', b.dataset.m)));
+      $$('.fz', box).forEach((b) => b.addEventListener('click', () => st.eng && st.eng.furnAct('size', +b.dataset.z)));
+    }
+
+    /* ---- «Mebel qosıw» oynası ---- */
+    let thumbs = null;
+    function furnModal() {
+      const r = room();
+      if (st.eng && !thumbs) { try { thumbs = st.eng.furnThumbs(M.FURN.map((f) => f.k), 220, 165); } catch (e) { thumbs = {}; } }
+      const hidden = r.showFurn === false;
+      const m = modal('Mebel qosıw', `<p class="muted small" style="margin:0 0 12px">Saylań — bólmeniń ortasına qoyıladı, keyin súyrep ornalastırasız.</p>
+        <div class="fgrid">${M.FURN.map((f) => `<button class="fcard" data-k="${f.k}">${thumbs && thumbs[f.k] ? `<img src="${thumbs[f.k]}" alt="">` : `<span class="ph">${IC.sofa}</span>`}<b>${esc(f.name)}</b></button>`).join('')}</div>
+        <div class="row" style="flex-wrap:wrap;margin-top:14px"><button class="btn btn-ghost btn-sm f-vis">${IC.eye} ${hidden ? 'Mebeldi kórsetiw' : 'Mebeldi jasırıw'}</button><button class="btn btn-ghost btn-sm f-reset">${IC.undo} Zona úlgisine qaytarıw</button><button class="btn btn-danger btn-sm f-clear">${IC.trash} Hámmesin alıw</button></div>`, 'wide');
+      $$('.fcard', m).forEach((b) => b.addEventListener('click', () => {
+        closeModal(m);
+        if (!st.eng) return;
+        if (r.showFurn === false) { r.showFurn = true; syncTools(); }
+        if (st.eng.view === '360') setView('over');
+        st.eng.addFurn(b.dataset.k);
+        toast('Qoyıldı — súyrep ornın ózgertiń');
+      }));
+      $('.f-vis', m).addEventListener('click', () => { r.showFurn = r.showFurn === false; closeModal(m); changed({ pane: false }); syncTools(); });
+      $('.f-reset', m).addEventListener('click', () => { delete r.fi; r.showFurn = true; closeModal(m); changed({ pane: false }); syncTools(); });
+      $('.f-clear', m).addEventListener('click', () => { r.fi = []; closeModal(m); changed({ pane: false }); });
+    }
+
+    /* ---- ✨ Render ---- */
+    function renderModal() {
+      if (!st.eng) return toast('3D ele tayar emes');
+      const m = modal('Render', `<div class="rbox"><div class="rwait">${IC.magic} HD súwret tayarlanıp atır…</div></div>`, 'wide render');
+      setTimeout(() => {
+        let res;
+        try { res = st.eng.renderHD(window.innerWidth < 700 ? 1800 : 2400); } catch (e) { $('.rbox', m).innerHTML = '<p class="muted">Render shıqpadı — qurılma júdá álsiz bolıwı múmkin.</p>'; return; }
+        const name = slug(st.P.name) + '-' + M.VARIANTS[st.vi].toLowerCase() + '-render.jpg';
+        $('.rbox', m).innerHTML = `<img src="${res.url}" alt="Render: ${esc(room().name)}, ${M.VARIANTS[st.vi]}">
+          <div class="row" style="flex-wrap:wrap;margin-top:12px"><a class="btn btn-primary" href="${res.url}" download="${esc(name)}">${IC.pdf} Júklep alıw</a><button class="btn btn-ghost r-pdf">${IC.save} PDF-tiń birinshi betine qoyıw</button><span class="muted small">${res.w} × ${res.h} px · kamera házirgi kórinisten</span></div>`;
+        $('.r-pdf', m).addEventListener('click', async () => {
+          try { st.P.render = await urlToJpeg(res.url, 1600, 1000, 0.82); putProject(st.P); toast('Render PDF smetanıń birinshi betine qoyıldı'); closeModal(m); if (st.tab === 'smeta') renderPane(); } catch (e) { toast('Saqlanbadı', 'err'); }
+        });
+      }, 60);
+    }
     $('.t-light', stage).addEventListener('click', () => { st.P.light = st.P.light === 'evening' ? 'day' : 'evening'; if (st.eng) st.eng.setLight(st.P.light); saveSoon(); syncTools(); });
     $('.t-stik', stage).addEventListener('click', () => { st.P.stikShow = st.P.stikShow === false; if (st.eng) st.eng.setStik(st.P.stikShow !== false); saveSoon(); syncTools(); if (!M.stikColor(room().variants[st.vi].stik)) toast('Bul variantta stik joq — «Dekor» bóliminde stik reńin saylań'); });
-    $('.t-shot', stage).addEventListener('click', () => {
-      if (!st.eng) return;
-      const url = st.eng.snapshot(1920, 1200);
-      const a = document.createElement('a');
-      a.href = url; a.download = slug(st.P.name) + '-' + M.VARIANTS[st.vi].toLowerCase() + '.jpg';
-      document.body.appendChild(a); a.click(); a.remove();
-    });
     let prevView = 'over';
     $('.t-360', stage).addEventListener('click', () => {
       if (!st.eng) return;
@@ -358,7 +461,7 @@
       $('.psm', stage).textContent = room().name + ' · ' + M.VARIANTS[st.vi];
       st.eng.setView('360');
     });
-    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); if (st.eng) st.eng.setView(prevView); });
+    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); setView(prevView); });
     const onKey = (e) => { if (e.key === 'Escape' && stage.classList.contains('full')) $('.px', stage).click(); };
     document.addEventListener('keydown', onKey);
 
@@ -370,7 +473,7 @@
       const sub = r.zone === 'devor' ? `Bos diywal, ${fmtNum(r.dims.L, 2)} × ${fmtNum(r.dims.H, 2)} m` : `${T.name}, ${r.name}, ${fmtNum(r.dims.L, 1)} × ${fmtNum(r.dims.W, 1)} m, shift ${fmtNum(r.dims.H, 2)} m`;
       const scrollTop = $('.pane-b', pane) ? $('.pane-b', pane).scrollTop : 0;
       pane.innerHTML = `<div class="pane-h">
-          <a class="back" href="${st.P.type === 'devor' ? '#/new' : '#/new/' + esc(st.P.type)}">${IC.back} ${esc(T.name)} · zonanı almastırıw</a>
+          <a class="back" href="${st.P.type === 'devor' ? '#/home' : '#/new/' + esc(st.P.type)}">${IC.back} ${esc(T.name)} · zonanı almastırıw</a>
           <input class="pname" value="${esc(st.P.name)}" aria-label="Joybar atı" maxlength="80">
           <div class="psub">${esc(sub)}</div>
           ${multi ? `<div class="rooms">${st.P.rooms.map((x, i) => `<button class="chip${i === st.ri ? ' on' : ''}" data-ri="${i}">${esc(x.name)}</button>`).join('')}<button class="chip add-room">${IC.plus}</button></div>` : ''}
@@ -489,7 +592,16 @@
           <tr><td>Reyka</td>${all.map((x, i) => `<td class="r num${i === st.vi ? ' on' : ''}">${x.reykaN}</td>`).join('')}</tr>
           <tr><td>Maydanı, m²</td>${all.map((x, i) => `<td class="r num${i === st.vi ? ' on' : ''}">${fmtNum(x.area, 1)}</td>`).join('')}</tr>
           ${all.some((x) => x.anyPrice) ? `<tr><td>Baxası</td>${all.map((x, i) => `<td class="r num${i === st.vi ? ' on' : ''}">${x.sum ? fmtNum(x.sum / 1e6, 1) + ' mln' : '—'}</td>`).join('')}</tr>` : ''}
-        </tbody></table></div>`;
+        </tbody></table></div>
+        ${zoneSamples(r)}`;
+    }
+    function zoneSamples(r) {
+      if (r.zone === 'devor') return '';
+      const c = zcat(st.P.type, r.zone);
+      const mine = myDesigns().filter((d) => d.cat === c).slice(0, 4);
+      const ours = M.DESIGNS.filter((d) => zcat(d.type, d.zone) === c).slice(0, 6 - mine.length);
+      if (!mine.length && !ours.length) return '';
+      return `<div class="sec samples"><h4>Bul zona ushın úlgiler</h4><div class="dgrid sm">${mine.map(myCard).join('')}${ours.map(dCard).join('')}</div><a class="small" href="#/dizaynlar/${c}">Barlıq úlgiler ${IC.right}</a></div>`;
     }
 
     function bindPane(r) {
@@ -526,6 +638,7 @@
           const lim = k === 'H' ? [1.5, 10] : [0.5, 60];
           const nv = clamp(Math.round(v * 100) / 100, lim[0], lim[1]);
           if (nv !== v) bad = true;
+          if (r.dims[k] !== nv) delete r.fi;
           r.dims[k] = nv;
         });
         if (r.zone !== 'devor' && r.dims.L * r.dims.W > 800) { r.dims.W = Math.floor((800 / r.dims.L) * 100) / 100; bad = true; }
@@ -539,9 +652,9 @@
       $$('.dim', pane).forEach((inp) => { inp.addEventListener('input', upd); inp.addEventListener('change', () => { upd(); setTimeout(() => renderPane(), 420); }); });
       const acc = $('.acc', pane);
       if (acc) acc.addEventListener('toggle', () => (st.accOpen = acc.open));
-      $$('.w-acc .chip', pane).forEach((b) => b.addEventListener('click', () => { r.accent = b.dataset.k; regen(r); changed(); }));
-      $$('.w-win .chip', pane).forEach((b) => b.addEventListener('click', () => { r.win.wall = b.dataset.k; if (r.win.wall !== 'none') r.win.n = Math.max(1, r.win.n || M.winAuto(M.wallLen(r, r.win.wall))); if (r.win.wall === r.door.wall && r.win.wall !== 'none') toast('Ayna hám esik bir diywalda — aynalar esikten bos jerge qoyıladı'); regen(r); changed(); }));
-      $$('.w-door .chip', pane).forEach((b) => b.addEventListener('click', () => { r.door.wall = b.dataset.k; regen(r); changed(); }));
+      $$('.w-acc .chip', pane).forEach((b) => b.addEventListener('click', () => { r.accent = b.dataset.k; delete r.fi; regen(r); changed(); }));
+      $$('.w-win .chip', pane).forEach((b) => b.addEventListener('click', () => { r.win.wall = b.dataset.k; delete r.fi; if (r.win.wall !== 'none') r.win.n = Math.max(1, r.win.n || M.winAuto(M.wallLen(r, r.win.wall))); if (r.win.wall === r.door.wall && r.win.wall !== 'none') toast('Ayna hám esik bir diywalda — aynalar esikten bos jerge qoyıladı'); regen(r); changed(); }));
+      $$('.w-door .chip', pane).forEach((b) => b.addEventListener('click', () => { r.door.wall = b.dataset.k; delete r.fi; regen(r); changed(); }));
       const wm = $('.wn-', pane), wp = $('.wn\\+', pane);
       if (wm) wm.addEventListener('click', () => { r.win.n = Math.max(1, r.win.n - 1); changed(); });
       if (wp) wp.addEventListener('click', () => { r.win.n = Math.min(16, r.win.n + 1); changed(); });
@@ -593,6 +706,7 @@
     }
 
     function bindSmeta() {
+      bindDesignCards(pane);
       const up = $('.r-up', pane);
       if (up) up.addEventListener('change', async () => {
         const f = up.files[0];
@@ -748,8 +862,8 @@
     const dz = D.d || {};
     const st = { ri: 0, vi: P.vi == null ? 1 : P.vi, eng: null };
     app.innerHTML = `<div class="client">
-      <section class="stage"><div class="brandbar">${esc(C.brand || 'NEO')} <b>Studio</b></div><div class="loading">3D tayarlanıp atır…</div><div class="vtabs"></div>
-        <div class="shint">Tıshqan yamasa barmaq penen aylandırıń</div>
+      <section class="stage" data-view="over"><div class="v3d"></div><div class="brandbar">${esc(C.brand || 'NEO')} <b>Studio</b></div><div class="loading">3D tayarlanıp atır…</div><div class="vtabs"></div>
+        <div class="shint">Tıshqan yamasa barmaq penen aylandırıń</div><canvas class="mini" width="320" height="240" aria-label="Bólme kartası: basıp sol jerge barıń"></canvas>
         <div class="sbar"><div class="seg views">${[['over', 'Ulıwma'], ['in', 'Ishinen'], ['top', 'Joqarıdan']].map(([k, t]) => `<button data-v="${k}" class="${k === 'over' ? 'on' : ''}">${t}</button>`).join('')}</div>
           <div class="tools"><button class="tbtn t-360">${IC.view}<span>360°</span></button><button class="tbtn t-light">${IC.bulb}<span class="lb">Jarıq</span></button></div></div>
         <div class="ptop"><span><b>360° kórinis</b><small class="psm"></small></span><button class="btn btn-icon px" aria-label="Jabıw">${IC.x}</button></div><div class="phint">Barmaq yamasa tıshqan menen jılıstırıp, átirapqa qarań</div>
@@ -789,14 +903,15 @@
       });
     };
     draw();
-    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => { $$('.views button', stage).forEach((x) => x.classList.toggle('on', x === b)); if (st.eng) st.eng.setView(b.dataset.v); }));
+    $$('.views button', stage).forEach((b) => b.addEventListener('click', () => { $$('.views button', stage).forEach((x) => x.classList.toggle('on', x === b)); stage.dataset.view = b.dataset.v; $('.shint', stage).textContent = b.dataset.v === 'in' ? HINT.in : 'Tıshqan yamasa barmaq penen aylandırıń'; if (st.eng) st.eng.setView(b.dataset.v); }));
     $('.t-light', stage).addEventListener('click', (e) => { P.light = P.light === 'evening' ? 'day' : 'evening'; if (st.eng) st.eng.setLight(P.light); e.currentTarget.classList.toggle('on', P.light === 'evening'); });
     $('.t-360', stage).addEventListener('click', () => { stage.classList.add('full'); $('.psm', stage).textContent = room().name + ' · ' + M.VARIANTS[st.vi]; if (st.eng) st.eng.setView('360'); });
-    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); if (st.eng) st.eng.setView('over'); });
+    $('.px', stage).addEventListener('click', () => { stage.classList.remove('full'); stage.dataset.view = 'over'; $$('.views button', stage).forEach((x) => x.classList.toggle('on', x.dataset.v === 'over')); if (st.eng) st.eng.setView('over'); });
     try {
       await need3D();
       if (!hasGL()) throw new Error('WebGL joq');
-      st.eng = new window.NeoEngine(stage, { onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); } });
+      st.eng = new window.NeoEngine($('.v3d', stage), { onBuilt: () => { const l = $('.loading', stage); if (l) l.remove(); } });
+      st.eng.setMinimap($('.mini', stage));
       st.eng.setLight(P.light || 'day');
       st.eng.setRoom(room(), st.vi, P.style);
       cleanup = () => st.eng && st.eng.dispose();
@@ -804,22 +919,36 @@
   }
 
   /* ================= katalog ================= */
+  const panelImg = (P) => (P.custom ? '' : `img/p-${P.id}.jpg`);
+  function prodCard(P) {
+    const img = panelImg(P);
+    return `<button class="prod" data-id="${esc(P.id)}"><span class="im${img ? '' : ' tex'}${P.kind === 'reyka' ? ' reyka' : ''}" style="${img ? `background-image:url('${esc(img)}'),url('${esc(P.tex)}')` : `background-image:url('${esc(P.tex)}')`};background-color:${esc(P.color)}"></span>
+      <span class="bd"><span class="eyebrow">${esc(P.groupName)}</span><b>${esc(P.name)}</b><small>${P.kind === 'reyka' ? 'Reyka · ' : ''}${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm${P.t ? ' · ' + P.t + ' mm' : ''}${P.price ? ' · ' + fmtSum(P.price) : ''}</small></span></button>`;
+  }
   function viewCatalog(gsel) {
-    const groups = M.GROUPS.concat([{ id: 'custom', name: 'Meniń panellerim', note: 'Óz panelińizdiń súwretin júklep, katalogqa qosıń', items: customPanels() }]);
+    const groups = M.GROUPS.concat([{ id: 'custom', name: 'Meniń panellerim', items: customPanels() }]);
+    const S = window.NEO_SHOP || {};
+    const all = M.GROUPS.flatMap((x) => x.items);
+    const sizes = {};
+    all.forEach((P) => { if (P.kind !== 'reyka') { const k = fmtNum(P.w * 1000) + ' × ' + fmtNum(P.h * 1000); sizes[k] = (sizes[k] || 0) + 1; } });
+    const size = Object.entries(sizes).sort((a, b) => b[1] - a[1])[0];
+    const tel = telLink(C.phone), tg = tgLink(C.telegram, 'Assalawma áleykum! Bambuk panel boyınsha soraw.');
+    const feats = (C.features || []).filter(Boolean);
     const main = shell('katalog', `<div class="page">
-      <div class="page-h"><h1>Panel katalogı</h1><p>Bambuk panelleriniń dekorları: aǵash, mramor, tas, bir reńli, metall hám reyka. Dekordı basıń — bos diywalda sınap kóriń.</p></div>
-      <div class="row" style="flex-wrap:wrap;gap:10px"><input class="f cq" type="search" placeholder="Izlew" style="max-width:320px"><div class="chips cg"></div></div>
-      <div class="cat"></div></div>`);
+      <div class="page-h"><div class="eyebrow">${esc(C.brand || 'NEO')} katalogı</div><h1>Bambuk paneller — premium kórinis, tez ornatıw</h1><p>Dekordı saylań, óz bólmeńizde 3D-de kóriń hám smetanı sol jerde alıń.${S.address ? ' Dúkan: ' + esc(S.address) + '.' : ''}${S.hours ? ' ' + esc(S.hours) + '.' : ''}</p></div>
+      ${tel || tg ? `<div class="ccard"><span><b>Tolıq maǵlıwmat ushın</b><small>Dekor, ólshew hám baxa boyınsha qońıraw etiń yamasa jazıń</small></span><span class="row" style="flex-wrap:wrap">${tel ? `<a class="btn btn-primary" href="${esc(tel)}">${IC.phone} ${esc(C.phone)}</a>` : ''}${tg ? `<a class="btn btn-ghost" href="${esc(tg)}" target="_blank" rel="noopener">${IC.tg} Telegram</a>` : ''}</span></div>` : ''}
+      <div class="stats"><div><b>${all.length}</b><small>dekor katalogta</small></div><div><b>${M.GROUPS.length}</b><small>topar: aǵash, mramor, tas, reyka…</small></div>${size ? `<div><b>${size[0]}</b><small>mm — list ólshemi</small></div>` : ''}<div><b>3D + PDF</b><small>smeta hám raskroy biypul</small></div></div>
+      ${feats.length ? `<div class="fchips">${feats.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
+      <div class="row cbar"><div class="chips scroll cg"></div><input class="f cq" type="search" placeholder="Izlew" aria-label="Izlew"></div>
+      <div class="prods"></div></div>`);
     let g = gsel || 'all', q = '';
     const draw = () => {
       $('.cg', main).innerHTML = [['all', 'Hámmesi']].concat(groups.map((x) => [x.id, x.name])).map(([k, t]) => `<button class="chip${g === k ? ' on' : ''}" data-g="${k}">${esc(t)}</button>`).join('');
       $$('.cg .chip', main).forEach((b) => b.addEventListener('click', () => { g = b.dataset.g; draw(); }));
-      $('.cat', main).innerHTML = groups.filter((x) => g === 'all' || x.id === g).map((x) => {
-        const items = x.items.map((it) => M.panel(it.id)).filter((P) => P && (!q || (P.name + ' ' + P.groupName + ' ' + (P.code || '')).toLowerCase().includes(q)));
-        if (!items.length && (x.id !== 'custom' || q)) return '';
-        return `<section class="grp"><h2>${esc(x.name)}</h2>${x.note ? `<p>${esc(x.note)}</p>` : ''}<div class="pgrid">${items.map((P) => pCard(P)).join('')}${x.id === 'custom' ? `<label class="pcard add"><span class="im">${IC.upload}</span><span class="bd"><b>Panel qosıw</b><small>súwretten</small></span><input type="file" accept="image/*" class="cu" hidden></label>` : ''}</div></section>`;
-      }).join('') || '<p class="empty">Tabılmadı</p>';
-      $$('.cat .pcard[data-id]', main).forEach((b) => b.addEventListener('click', () => panelModal(b.dataset.id, draw)));
+      const items = groups.filter((x) => g === 'all' || x.id === g).flatMap((x) => x.items.map((it) => M.panel(it.id))).filter((P) => P && (!q || (P.name + ' ' + P.groupName + ' ' + (P.code || '')).toLowerCase().includes(q)));
+      const add = (g === 'all' || g === 'custom') && !q ? `<label class="prod add"><span class="im">${IC.upload}</span><span class="bd"><span class="eyebrow">Meniń panellerim</span><b>Panel qosıw</b><small>súwretten — óz dekorıńız</small></span><input type="file" accept="image/*" class="cu" hidden></label>` : '';
+      $('.prods', main).innerHTML = items.map(prodCard).join('') + add || '<p class="empty">Tabılmadı</p>';
+      $$('.prods .prod[data-id]', main).forEach((b) => b.addEventListener('click', () => panelModal(b.dataset.id, draw)));
       const cu = $('.cu', main);
       if (cu) cu.addEventListener('change', () => cu.files[0] && customPanelModal(cu.files[0], () => { groups[groups.length - 1].items = customPanels(); g = 'custom'; draw(); }));
     };
@@ -829,7 +958,8 @@
   function panelModal(id, redraw) {
     const P = M.panel(id);
     if (!P) return;
-    const m = modal(P.name, `<div class="pdet"><div class="im${P.kind === 'reyka' ? ' reyka' : ''}" style="background-image:url('${esc(P.tex)}');background-color:${esc(P.color)}"></div>
+    const img = panelImg(P);
+    const m = modal(P.name, `${img ? `<img class="pshot" src="${esc(img)}" alt="${esc(P.name)} — interyerde">` : ''}<div class="pdet"><div class="im${P.kind === 'reyka' ? ' reyka' : ''}" style="background-image:url('${esc(P.tex)}');background-color:${esc(P.color)}"></div>
       <div style="display:flex;flex-direction:column;gap:14px"><dl class="kv"><dt>Toparı</dt><dd>${esc(P.groupName)}</dd>${P.code ? `<dt>Artikul</dt><dd>${esc(P.code)}</dd>` : ''}<dt>Ólshemi</dt><dd>${fmtNum(P.w * 1000)} × ${fmtNum(P.h * 1000)} mm</dd><dt>Qalıńlıǵı</dt><dd>${P.t || '—'} mm</dd><dt>Bir dana</dt><dd>${fmtNum(P.w * P.h, 2)} m²</dd>${P.price ? `<dt>Baxası</dt><dd>${fmtSum(P.price)}</dd>` : ''}</dl>
       <button class="btn btn-primary try">${IC.cube} Bos diywalda sınap kóriw</button>
       ${P.custom ? `<button class="btn btn-danger del">${IC.trash} Óshiriw</button>` : ''}</div></div>`, 'wide');
@@ -880,6 +1010,20 @@
       r.readAsDataURL(file);
     });
   }
+  function urlToJpeg(url, W, H, q) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, W / img.width, H / img.height);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', q));
+      };
+      img.onerror = rej;
+      img.src = url;
+    });
+  }
   function avgColor(url) {
     try {
       const img = new Image(); img.src = url;
@@ -893,33 +1037,68 @@
   }
 
   /* ================= tayar dizaynlar ================= */
-  const DESIGNS = [
-    { name: 'TV zona — Kalakatta hám jańǵaq', type: 'kvartira', zone: 'living', style: 'modern', vi: 2 },
-    { name: 'Jatın bólme — aq emen', type: 'kvartira', zone: 'bedroom', style: 'minimal', vi: 1 },
-    { name: 'Neoklassika mehmanxana', type: 'uy', zone: 'living', style: 'neoclassic', vi: 2 },
-    { name: 'Loft kabinet — beton hám venge', type: 'kvartira', zone: 'cabinet', style: 'loft', vi: 1 },
-    { name: 'Resepshn — Qara Markina', type: 'obyekt', zone: 'reception', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'marble-marquina', 'wood-walnut': 'wood-teak' } },
-    { name: 'As úy — Karrara mramor', type: 'kvartira', zone: 'kitchen', style: 'neoclassic', vi: 1 },
-    { name: 'Kafe — loft stilinde', type: 'obyekt', zone: 'cafe', style: 'loft', vi: 2 },
-    { name: 'Gózzallıq salonı — oniks hám altın', type: 'obyekt', zone: 'salon', style: 'neoclassic', vi: 1, swap: { 'marble-carrara': 'onyx-beige', 'solid-milk': 'metal-gold' } },
-    { name: 'Balalar bólmesi — záytún reń', type: 'kvartira', zone: 'kids', style: 'minimal', vi: 1, swap: { 'wood-white-oak': 'solid-olive' } },
-    { name: 'Jatın bólme — jasıl mramor', type: 'kvartira', zone: 'bedroom', style: 'modern', vi: 2, swap: { 'marble-calacatta': 'marble-verde', 'reyka-walnut': 'reyka-oak' } },
-    { name: 'Ofis — kúlreń emen', type: 'obyekt', zone: 'boss', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'wood-grey-oak', 'wood-walnut': 'stone-slate' } },
-    { name: 'Koridor — tereń kók hám altın', type: 'kvartira', zone: 'hall', style: 'modern', vi: 1, swap: { 'marble-calacatta': 'solid-navy', 'wood-walnut': 'metal-gold' } }
-  ];
-  function viewDesigns() {
-    const main = shell('dizaynlar', `<div class="page"><div class="page-h"><h1>Tayar dizaynlar</h1><p>Tayar joybardı ashıń — ólshemlerin óz bólmeńizge ózgertiń, smeta hám PDF birden jańalanadı.</p></div><div class="prj">${DESIGNS.map((d, i) => {
-      const p = M.newProject(d.type, d.zone, d.style);
-      const V = p.rooms[0].variants[d.vi];
-      const ids = [];
-      Object.values(V.walls).forEach((w) => w.segs.forEach((s) => s.p && !ids.includes(s.p) && ids.push(s.p)));
-      const sw = ids.map((id) => (d.swap && d.swap[id]) || id).map((id) => M.panel(id)).filter(Boolean);
-      const z = M.zone(d.type, d.zone);
-      return `<div class="pj dsg"><a class="im" href="#" data-i="${i}">${sw.map((P) => `<i class="${P.kind === 'reyka' ? 'reyka' : ''}" style="background-image:url('${esc(P.tex)}');background-color:${esc(P.color)}"></i>`).join('')}</a>
-        <div class="bd"><b>${esc(d.name)}</b><small>${esc(M.TYPES[d.type].name)} · ${esc(z.name)} · ${fmtNum(z.L, 1)} × ${fmtNum(z.W, 1)} m · ${M.VARIANTS[d.vi]}</small><small>${sw.map((P) => esc(P.name)).join(', ')}</small></div>
-        <div class="act"><button class="btn btn-primary btn-sm" data-i="${i}">${IC.cube} Ashıw</button></div></div>`;
-    }).join('')}</div></div>`);
-    $$('[data-i]', main).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); const d = DESIGNS[+b.dataset.i]; createProject(d.type, d.zone, { style: d.style, vi: d.vi, swap: d.swap, name: d.name }); }));
+  const openDesign = (d) => { const p = M.fromDesign(d); putProject(p); go('#/p/' + p.id); };
+  function dCard(d) {
+    const z = M.zone(d.type, d.zone);
+    return `<button class="dcard" data-d="${esc(d.id)}"><img src="img/d-${esc(d.id)}.jpg" alt="" loading="lazy"><span class="bd"><span class="eyebrow">${esc(C.brand || 'NEO')}</span><b>${esc(d.name)}</b><small>${esc(z ? z.name : '')} · ${M.VARIANTS[d.vi]}</small></span></button>`;
+  }
+  function myCard(d) {
+    return `<button class="dcard mine" data-my="${esc(d.id)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : `<span class="lk">${IC.link}<small>${esc(String(d.url || '').replace(/^https?:\/\//, '').slice(0, 40))}</small></span>`}<span class="bd"><span class="eyebrow">Meniń dizaynım</span><b>${esc(d.name)}</b><small>${esc(ZCAT_NAME[d.cat] || '')}</small></span></button>`;
+  }
+  function bindDesignCards(root) {
+    $$('[data-d]', root).forEach((b) => b.addEventListener('click', () => { const d = M.DESIGNS.find((x) => x.id === b.dataset.d); if (d) openDesign(d); }));
+    $$('[data-my]', root).forEach((b) => b.addEventListener('click', () => myDesignModal(b.dataset.my)));
+  }
+  function viewDesigns(cat) {
+    let f = cat || 'all';
+    const main = shell('dizaynlar', `<div class="page">
+      <div class="page-h hrow"><div><div class="eyebrow">Usınıslar</div><h1>Tayar dizaynlar</h1><p>${esc(C.brand || 'NEO')} úlgileri, Pinterest ideyaları hám óz jumıslarıńız — zonalar boyınsha. Redaktorda smeta astında usı zonanıń úlgileri shıǵadı.</p></div>
+        <div class="row acts"><button class="btn btn-ghost d-pin">Pinterest siltemesi</button><button class="btn btn-primary d-add">${IC.plus} Dizayn qosıw</button></div></div>
+      <div class="chips scroll zf"></div>
+      <div class="dz"></div></div>`);
+    const draw = () => {
+      const cats = ['all', 'obj'].concat(ZCAT.map((x) => x[0]));
+      $('.zf', main).innerHTML = cats.map((k) => `<button class="chip${f === k ? ' on' : ''}" data-c="${k}">${k === 'all' ? 'Hámmesi' : esc(ZCAT_NAME[k])}</button>`).join('');
+      $$('.zf .chip', main).forEach((b) => b.addEventListener('click', () => { f = b.dataset.c; draw(); }));
+      const mine = myDesigns().filter((d) => f === 'all' || d.cat === f);
+      const ours = M.DESIGNS.filter((d) => f === 'all' || zcat(d.type, d.zone) === f);
+      $('.dz', main).innerHTML = `<h2 class="sh">Meniń dizaynlarım</h2>${mine.length ? `<div class="dgrid">${mine.map(myCard).join('')}</div>` : '<p class="muted">Hár zona ushın ózińiz islegen jumıslardı qosıń — olar usınıslarda birinshi shıǵadı.</p>'}
+        <h2 class="sh">${esc(C.brand || 'NEO')} úlgileri</h2>${ours.length ? `<div class="dgrid">${ours.map(dCard).join('')}</div>` : '<p class="muted">Bul zona ushın úlgi ele joq.</p>'}`;
+      bindDesignCards(main);
+    };
+    $('.d-add', main).addEventListener('click', () => addDesignModal(false, f, draw));
+    $('.d-pin', main).addEventListener('click', () => addDesignModal(true, f, draw));
+    draw();
+  }
+  function addDesignModal(link, cat, done) {
+    const m = modal(link ? 'Pinterest siltemesi' : 'Dizayn qosıw', `<div class="form" style="max-width:none">
+      <div class="field"><label class="l" for="dn">Atı</label><input class="f" id="dn" maxlength="60" placeholder="Mısalı: Mramor TV zona, Nókis"></div>
+      <div class="field"><label class="l" for="dc">Zona</label><select class="f" id="dc">${['obj'].concat(ZCAT.map((x) => x[0])).map((k) => `<option value="${k}"${k === cat ? ' selected' : ''}>${esc(ZCAT_NAME[k])}</option>`).join('')}</select></div>
+      ${link ? '' : `<div class="field"><label class="l">Súwret</label><label class="btn btn-ghost">${IC.upload} Súwret saylaw<input type="file" accept="image/*" class="di" hidden></label><img class="dprev" alt="" hidden></div>`}
+      <div class="field"><label class="l" for="du">${link ? 'Pinterest yamasa basqa silteme' : 'Silteme (qálesez)'}</label><input class="f" id="du" type="url" maxlength="300" placeholder="https://pin.it/…"></div>
+      <button class="btn btn-primary ok">${IC.check} Saqlaw</button>
+      <p class="note">Usı qurılmanıń brauzerinde saqlanadı.</p></div>`);
+    let img = null;
+    const fi = $('.di', m);
+    if (fi) fi.addEventListener('change', async () => { if (!fi.files[0]) return; try { img = await fileToJpeg(fi.files[0], 1000, 700, 0.78, false); const pv = $('.dprev', m); pv.src = img; pv.hidden = false; } catch (e) { toast('Súwretti oqıp bolmadı', 'err'); } });
+    $('.ok', m).addEventListener('click', () => {
+      const url = $('#du', m).value.trim();
+      if (!img && !/^https?:\/\/\S+$/i.test(url)) return toast(link ? 'Siltemeni kirgiziń (https://…)' : 'Súwret saylań yamasa silteme kirgiziń');
+      const d = { id: 'd' + Date.now().toString(36), name: ($('#dn', m).value.trim() || 'Meniń dizaynım').slice(0, 60), cat: $('#dc', m).value, img, url: /^https?:\/\//i.test(url) ? url.slice(0, 300) : '' };
+      const list = myDesigns();
+      list.unshift(d);
+      if (!store(K.dz, list)) return;
+      closeModal(m);
+      toast('Dizayn qosıldı');
+      done && done();
+    });
+  }
+  function myDesignModal(id) {
+    const d = myDesigns().find((x) => x.id === id);
+    if (!d) return;
+    const m = modal(d.name, `${d.img ? `<img class="pshot" src="${esc(d.img)}" alt="">` : ''}<p class="muted">${esc(ZCAT_NAME[d.cat] || '')}</p>
+      <div class="row" style="flex-wrap:wrap">${d.url ? `<a class="btn btn-primary" href="${esc(d.url)}" target="_blank" rel="noopener">${IC.link} Siltemeni ashıw</a>` : ''}<button class="btn btn-danger del">${IC.trash} Óshiriw</button></div>`, 'wide');
+    $('.del', m).addEventListener('click', () => { store(K.dz, myDesigns().filter((x) => x.id !== id)); closeModal(m); route(); });
   }
 
   /* ================= joybarlarım ================= */
@@ -937,19 +1116,31 @@
   /* ================= profil ================= */
   function viewProfile() {
     const p = profile();
+    const th = load(K.theme, 'light');
+    const user = !isGuest();
     const main = shell('profil', `<div class="page"><div class="page-h"><h1>Profil</h1><p>Atıńız hám baylanısıńız PDF smetada hám klientke jiberilgen siltemede kórinedi — klient sizge tuwrıdan-tuwrı jazadı.</p></div>
-      <div class="form">
-        <div class="field"><label class="l" for="pn">Atı-familiyası yamasa kompaniya</label><input class="f" id="pn" maxlength="60" value="${esc(p.name)}"></div>
-        <div class="field"><label class="l" for="pp">Telefon</label><input class="f" id="pp" type="tel" maxlength="20" value="${esc(p.phone)}" placeholder="+998 90 123 45 67"></div>
-        <div class="field"><label class="l" for="pt">Telegram (username yamasa nomer)</label><input class="f" id="pt" maxlength="40" value="${esc(p.tg)}" placeholder="@username"></div>
-        <div class="field"><label class="l" for="pi">Instagram</label><input class="f" id="pi" maxlength="40" value="${esc(p.insta)}" placeholder="@profil"></div>
-        <button class="btn btn-primary sv" style="align-self:flex-start">${IC.check} Saqlaw</button>
-        <p class="note">Bos qaldırılsa, ${esc(C.brand || '')} dúkanınıń telefonı (${esc(C.phone || '')}) hám Telegramı kórsetiledi.</p>
-      </div></div>`);
+      <div class="pcols">
+      <section class="card pad"><h3>${user ? 'Siz kirgensiz' : 'Kiriw'}</h3><p class="muted small">${user ? 'Maǵlıwmatlar usı qurılmada saqlanadı.' : 'Qonaq rejimi — telefonıńızdı jazıp saqlasańız, PDF hám siltemede kórinedi.'}</p>
+        <div class="form">
+          <div class="field"><label class="l" for="pp">Telefon</label><input class="f" id="pp" type="tel" maxlength="20" value="${esc(p.phone)}" placeholder="+998 90 123 45 67"></div>
+          <div class="field"><label class="l" for="pn">Atı-familiyası yamasa kompaniya</label><input class="f" id="pn" maxlength="60" value="${esc(p.name)}"></div>
+          <div class="field"><label class="l" for="pt">Telegram (username yamasa nomer)</label><input class="f" id="pt" maxlength="40" value="${esc(p.tg)}" placeholder="@username"></div>
+          <div class="field"><label class="l" for="pi">Instagram</label><input class="f" id="pi" maxlength="40" value="${esc(p.insta)}" placeholder="@profil"></div>
+          <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary sv">${IC.check} Saqlaw</button>${user ? '<button class="btn btn-ghost out">Shıǵıw</button>' : ''}</div>
+          <p class="note">Bos qaldırılsa, ${esc(C.brand || '')} dúkanınıń telefonı (${esc(C.phone || '')}) hám Telegramı kórsetiledi.</p>
+        </div></section>
+      <section class="card pad"><h3>Kórinis</h3><p class="muted small">Programmanıń reń teması.</p>
+        <div class="themes"><button class="th${th !== 'dark' ? ' on' : ''}" data-th="light"><i style="background:linear-gradient(135deg,#F6F1E9 50%,#1C1714 50%)"></i><b>Jaqtı</b><small>krem</small></button><button class="th${th === 'dark' ? ' on' : ''}" data-th="dark"><i style="background:linear-gradient(135deg,#2A211C 50%,#D3BA92 50%)"></i><b>Qaraltım</b><small>espresso</small></button></div>
+      </section></div></div>`);
     $('.sv', main).addEventListener('click', () => {
-      store(K.prof, { name: $('#pn', main).value.trim().slice(0, 60), phone: $('#pp', main).value.trim().slice(0, 20), tg: $('#pt', main).value.trim().slice(0, 40), insta: $('#pi', main).value.trim().slice(0, 40) });
+      const phone = $('#pp', main).value.trim().slice(0, 20);
+      store(K.prof, { name: $('#pn', main).value.trim().slice(0, 60), phone, tg: $('#pt', main).value.trim().slice(0, 40), insta: $('#pi', main).value.trim().slice(0, 40) });
+      if (phone.replace(/\D/g, '').length >= 9 && isGuest()) { store(K.ent, 'user'); viewProfile(); }
       toast('Saqlandı');
     });
+    const out = $('.out', main);
+    if (out) out.addEventListener('click', () => { store(K.ent, 'guest'); toast('Qonaq rejimine óttińiz'); viewProfile(); });
+    $$('.th', main).forEach((b) => b.addEventListener('click', () => { store(K.theme, b.dataset.th); setTheme(b.dataset.th); $$('.th', main).forEach((x) => x.classList.toggle('on', x === b)); }));
   }
 
   /* ================= maǵlıwmattı tekseriw (silteme hám eski joybarlar) ================= */
@@ -971,6 +1162,14 @@
         door: { wall: M.WALLS.includes(r.door && r.door.wall) ? r.door.wall : 'none', pos: clamp(+(r.door && r.door.pos) || 0.5, 0, 1) }
       };
       if (R.zone !== 'devor' && R.dims.W < 0.5) R.dims.W = 3;
+      if (Array.isArray(r.fi) && R.zone !== 'devor') {
+        const n = (v, a, b) => clamp(+v || 0, a, b);
+        R.fi = r.fi.slice(0, 80).filter((x) => x && M.furn(x.k)).map((x) => {
+          const it = { k: x.k, a: (Array.isArray(x.a) ? x.a : []).slice(0, 4).map((v) => (typeof v === 'number' && isFinite(v) ? clamp(v, 0.05, 12) : typeof v === 'boolean' ? v : typeof v === 'string' && /^[a-z]{1,3}$/.test(v) ? v : null)), x: n(x.x, -31, 31), y: n(x.y, 0, 10), z: n(x.z, -31, 31), r: n(x.r, -100, 100) };
+          if (Array.isArray(x.s) && x.s.length === 3) it.s = x.s.map((v) => clamp(+v || 1, 0.1, 3));
+          return it;
+        });
+      }
       const vs = Array.isArray(r.variants) ? r.variants.slice(0, 3) : [];
       const def = M.makeVariants(R, P.style);
       R.variants = [0, 1, 2].map((i) => {
