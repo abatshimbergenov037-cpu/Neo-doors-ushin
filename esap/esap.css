@@ -293,6 +293,7 @@ dialog .dh .x:hover{color:var(--ink)}
   .days td:nth-child(n+3){font-size:13px}
   .days td:nth-child(n+3)::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}
   .days .u{display:none}
+  .days td{white-space:normal}
   .mob{display:inline;font-weight:400;color:var(--mute);font-size:14px}
   .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
   .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}
