@@ -94,6 +94,7 @@ Baxa qoyılsa, smetada hám PDF-te summa kórsetiledi. Stik, jelim hám ornatıw
 - `studio/engine.js` — 3D bólme ([three.js](https://threejs.org/) r128, MIT, `studio/vendor/`)
 - `studio/pdf.js` — PDF smeta ([jsPDF](https://github.com/parallax/jsPDF) 2.5.1, MIT; DejaVu Sans shrifti, `studio/vendor/pdf-font.js`)
 - `studio/config.js`, `studio/catalog.js` — sazlawlar hám dekorlar
+- `studio/vendor/tiny-inflate.js` — eski telefon brauzerlerinde klient siltemesin ashıw ([tiny-inflate](https://github.com/foliojs/tiny-inflate), MIT)
 - `tools/studio-textures.py` — úlgi dekor súwretlerin jasaw (`python3 tools/studio-textures.py`, numpy hám Pillow kerek)
 - `tools/studio-font.py` — PDF shriftin qaytadan jasaw (fonttools kerek)
 
