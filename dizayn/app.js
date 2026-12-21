@@ -36,22 +36,39 @@
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     up: '<svg viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/><path d="M4.5 4h15"/></svg>',
+    grid: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>',
     tg: '<svg viewBox="0 0 24 24" class="fillic"><path d="M20.7 4.3L2.9 11.2c-1.2.5-1.2 1.2-.2 1.5l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14.1c.3-1.2-.5-1.8-1.6-1.4zM17.3 7.6l-8 7.2-.3 3.3-1.6-4.6 9.4-5.9c.4-.3.8-.1.5 0z"/></svg>'
   };
 
   const cv = $('#cv'), ov = $('#ov'), board = $('#board'), stage = $('#stage'), side = $('#side'), loupe = $('#loupe');
 
   /* ---------------- state ---------------- */
-  const S = { items: [], prices: {}, custom: [], sel: null, hole: -1, tab: null, split: false, splitX: 0.5, lines: true, help: true, doorF: 'all', uid: 1 };
-  let photo = null;  // {cv, w, h, blob, sample}
+  const S = { items: [], prices: {}, custom: [], sel: null, hole: -1, tab: null, split: false, splitX: 0.5, lines: true, help: true, doorF: 'all', uid: 1, style: 'mramor' };
+  let photo = null;  // {cv, w, h, blob, sample, n}
+  let photoN = 0;
   let lum = null;    // {data, w, h, s}
   let R = null;
   const cur = () => S.items.find(x => x.id === S.sel) || null;
-  const sorted = () => S.items.slice().sort((a, b) => KIND[a.kind].o - KIND[b.kind].o || a.id - b.id);
+  const sortedOf = items => items.slice().sort((a, b) => KIND[a.kind].o - KIND[b.kind].o || a.id - b.id);
+  const sorted = () => sortedOf(S.items);
   const nameOf = it => {
-    const same = S.items.filter(x => x.kind === it.kind);
+    if (it.name) return it.name;
+    const same = S.items.filter(x => x.kind === it.kind && !x.name);
     return KIND[it.kind].t + (same.length > 1 ? ' ' + (same.indexOf(it) + 1) : '');
   };
+  // bezew (plintus, karniz, molding), potolok shıraları hám perde: joq bolsa usı mánisler
+  const NO_TR = { pl: 0, plc: '#f3f2ee', co: 0, coc: '#f3f2ee', mold: 0, moc: '#f3f2ee', led: 0 };
+  const NO_CEIL = { spots: 0, two: 0, led: 0 };
+  const NO_CURT = { t: 'none', c: '#cdb89a' };
+  // fields added after the first version: older saved projects get them here
+  function fix(it) {
+    if (it.kind === 'wall') {
+      it.tr = Object.assign({}, NO_TR, it.tr);
+      it.curt = Object.assign({}, NO_CURT, it.curt);
+    }
+    if (it.kind === 'ceiling') it.ceil = Object.assign({}, NO_CEIL, it.ceil);
+    return it;
+  }
 
   function defLay(kind) {
     return {
@@ -72,6 +89,7 @@
     };
     const m = mat(it.mat);
     if (m.pat) it.lay.pat = m.pat;
+    fix(it);
     syncDims(it);
     return it;
   }
@@ -95,8 +113,7 @@
   const texCache = new Map();
   let pending = 0;
   // variant 'pol': straight-grained boards for a laminate floor (tex/pol-<id>.jpg)
-  function texFor(m, variant) {
-    if (m.color) return null;
+  function texEntry(m, variant) {
     const key = variant ? variant + '-' + m.id : m.id;
     let e = texCache.get(key);
     if (!e) {
@@ -105,12 +122,18 @@
       const url = m.custom ? m.custom.url : m.door ? '../img/doors/' + pad2(m.door) + '.jpg' : 'tex/' + key + '.jpg';
       const img = new Image();
       busy(+1);
-      img.onload = () => { e.tex = R.texture(img, { clamp: !!m.door }); busy(-1); need(); };
-      img.onerror = () => { e.err = true; busy(-1); toast('Tekstura júklenbedi: ' + m.t); };
+      e.p = new Promise(res => {
+        img.onload = () => { e.tex = R.texture(img, { clamp: !!m.door }); busy(-1); need(); res(); };
+        img.onerror = () => { e.err = true; busy(-1); toast('Tekstura júklenbedi: ' + m.t); res(); };
+      });
       img.src = url;
     }
-    return e.tex;
+    return e;
   }
+  function texFor(m, variant) { return m.color ? null : texEntry(m, variant).tex; }
+  // wood laid as boards or slats uses the straight-grained board texture
+  const texVariant = (it, m) => it.kind !== 'door' && (it.lay.type === 'plank' || it.lay.type === 'slat') && m.g === 'agash' ? 'pol' : '';
+  const texReady = items => Promise.all(items.map(it => { const m = mat(it.mat); return m.color ? null : texEntry(m, texVariant(it, m)).p; }));
   function busy(d) { pending += d; $('#busy').hidden = pending <= 0; }
 
   function cropOf(it) {
@@ -149,6 +172,109 @@
     return Math.max(0, a);
   }
 
+  // holes in metres on the surface: [x0, y0, x1, y1], y up from the bottom edge
+  function holeBoxes(it) {
+    if (!G.isConvex(it.pts)) return [];
+    const Hi = G.quadInverse(it.pts), W = it.dims.w, H = it.dims.h;
+    return it.holes.filter(G.isConvex).map(q => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of q) {
+        const r = G.app3(Hi, x, y), mx = clamp(r[0], 0, 1) * W, my = (1 - clamp(r[1], 0, 1)) * H;
+        x0 = Math.min(x0, mx); x1 = Math.max(x1, mx); y0 = Math.min(y0, my); y1 = Math.max(y1, my);
+      }
+      return [x0, y0, x1, y1];
+    });
+  }
+  // the window: the biggest hole that does not reach the floor
+  function winBox(it) {
+    let best = null, ba = 0;
+    for (const b of holeBoxes(it)) {
+      const a = (b[2] - b[0]) * (b[3] - b[1]);
+      if (a >= 0.5 && b[1] >= 0.2 && a > ba) { ba = a; best = b; }
+    }
+    return best;
+  }
+  // classic wall frames: a lower row under the chair rail and a tall upper row; frames over holes are left out
+  function moldRects(it) {
+    const t = it.tr || NO_TR;
+    if (!t.mold || it.role === 'beam') return [];
+    const W = it.dims.w, H = it.dims.h, g = 0.14;
+    const yb = (t.pl || 0) + 0.1, rail = 0.86, top = H - (t.co || 0) - 0.12;
+    const rows = top - (rail + 0.14) >= 0.45 && rail - yb >= 0.3 ? [[yb, rail], [rail + 0.14, top]] : top - yb >= 0.3 ? [[yb, top]] : [];
+    const n = clamp(Math.round((W - g) / 1.05), 1, 8);
+    const cw = (W - (n + 1) * g) / n;
+    if (cw < 0.25) return [];
+    const hb = holeBoxes(it).map(b => [b[0] - 0.05, b[1] - 0.05, b[2] + 0.05, b[3] + 0.05]);
+    const out = [];
+    for (const [y0, y1] of rows) for (let i = 0; i < n; i++) {
+      const x0 = g + i * (cw + g), x1 = x0 + cw;
+      if (!hb.some(b => b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0)) out.push([x0, y0, x1, y1]);
+    }
+    return out.slice(0, 16);
+  }
+
+  /* ---------------- room: back wall, side walls, floor and ceiling in one go ----------------
+     Corners carry keys: b0..b3 the back wall (from top left, clockwise), f0..f3 the near ends of the
+     side walls, floor and ceiling. A corner shared by several surfaces moves in all of them. */
+  const RK = { back: ['b0', 'b1', 'b2', 'b3'], left: ['f0', 'b0', 'b3', 'f3'], right: ['b1', 'f1', 'f2', 'b2'], floor: ['b3', 'b2', 'f2', 'f3'], ceiling: ['f0', 'f1', 'b1', 'b0'] };
+  function diagX(b) {
+    const p = b[0], q = b[2], r = b[1], t = b[3];
+    const d1 = [q[0] - p[0], q[1] - p[1]], d2 = [t[0] - r[0], t[1] - r[1]];
+    const den = d1[0] * d2[1] - d1[1] * d2[0];
+    if (Math.abs(den) < 1e-9) return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const k = ((r[0] - p[0]) * d2[1] - (r[1] - p[1]) * d2[0]) / den;
+    return [p[0] + k * d1[0], p[1] + k * d1[1]];
+  }
+  // near corners: the back wall scaled up from its centre until it covers the whole photo
+  function outerPts(b) {
+    const V = diagX(b), w = photo.w, h = photo.h, m = 0.02;
+    const k = clamp(Math.max(
+      (V[0] + m * w) / Math.max(1, V[0] - Math.min(b[0][0], b[3][0])),
+      (w * (1 + m) - V[0]) / Math.max(1, Math.max(b[1][0], b[2][0]) - V[0]),
+      (V[1] + m * h) / Math.max(1, V[1] - Math.min(b[0][1], b[1][1])),
+      (h * (1 + m) - V[1]) / Math.max(1, Math.max(b[2][1], b[3][1]) - V[1])), 1.3, 6);
+    return b.map(p => [V[0] + k * (p[0] - V[0]), V[1] + k * (p[1] - V[1])]);
+  }
+  const roomBack = rid => S.items.find(x => x.room === rid && x.role === 'back');
+  function addRoom(b) {
+    const w = photo.w, h = photo.h;
+    b = b || [[0.3 * w, 0.27 * h], [0.7 * w, 0.27 * h], [0.7 * w, 0.7 * h], [0.3 * w, 0.7 * h]];
+    const P = {};
+    b.forEach((p, i) => { P['b' + i] = p; });
+    outerPts(b).forEach((p, i) => { P['f' + i] = p; });
+    const rid = S.uid++;
+    const mk = (kind, part, name, role) => {
+      const it = newItem(kind, RK[part].map(k => P[k].slice()));
+      Object.assign(it, { room: rid, keys: RK[part].slice(), name });
+      if (role) it.role = role;
+      return it;
+    };
+    const items = [mk('ceiling', 'ceiling', 'Potolok'), mk('floor', 'floor', 'Pol'), mk('wall', 'back', 'Artqı diywal', 'back'), mk('wall', 'left', 'Shep diywal'), mk('wall', 'right', 'Oń diywal')];
+    const back = items[2];
+    back.dims.h = 2.7;
+    S.items.push(...items);
+    syncRoom(rid);
+    return back;
+  }
+  // side walls take the back wall's height, floor and ceiling its width
+  function syncRoom(rid) {
+    const back = roomBack(rid);
+    if (!back) return;
+    syncDims(back);
+    for (const x of S.items) {
+      if (x.room !== rid || x === back) continue;
+      if (x.kind === 'wall') { x.dims.h = back.dims.h; x.dims.anchor = 'h'; } else { x.dims.w = back.dims.w; x.dims.anchor = 'w'; }
+      syncDims(x);
+    }
+  }
+  function moveRoomPt(it, i, p) {
+    const rid = it.room, key = it.keys[i], back = roomBack(rid);
+    const set = (k, pt) => { for (const x of S.items) if (x.room === rid && x.keys) { const j = x.keys.indexOf(k); if (j >= 0) x.pts[j] = pt.slice(); } };
+    set(key, p);
+    if (key[0] === 'f') { if (back) back.rman = true; } else if (back && !back.rman) outerPts(back.pts).forEach((pt, j) => set('f' + j, pt));
+    syncRoom(rid);
+  }
+
   /* ---------------- photo ---------------- */
   function useImage(img, blob, sample) {
     let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -157,7 +283,7 @@
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, 0, 0, w, h);
-    photo = { cv: c, w, h, blob, sample };
+    photo = { cv: c, w, h, blob, sample, n: ++photoN };
     R.setPhoto(c, w, h);
     // lighting source: small linear-luminance copy
     const ls = LUM_MAX / Math.max(w, h);
@@ -193,29 +319,37 @@
     if (withPreset) preset();
   }
 
-  // úlgi bólme (ulgi.jpg, 1280 x 956): artqı hám oń diywal, pol, shep tárepte esik
+  // úlgi bólme (ulgi.jpg, 1280 x 956): potolok, pol, artqı, oń hám shep diywal, kolonna, balka, esik
   function preset() {
     freeAll();
     S.items = [];
     const k = photo.w / 1280;
     const P = q => q.map(([x, y]) => [x * k, y * k]);
-    const back = newItem('wall', P([[249, 264], [1097, 267], [1099, 749], [249, 745]]), 'kalakatta');
+    const named = (it, name, role) => { it.name = name; if (role) it.role = role; return it; };
+    const ceil = named(newItem('ceiling', P([[-197, -30], [1664, -30], [1135, 262], [220, 240]])), 'Potolok');
+    const floor = named(newItem('floor', P([[177, 746], [1099, 749], [1445, 960], [-233, 960]])), 'Pol');
+    const back = named(newItem('wall', P([[249, 264], [1097, 267], [1099, 749], [249, 745]])), 'Artqı diywal', 'back');
     back.holes = [
       P([[483, 349], [791, 351], [791, 617], [483, 616]]),
       P([[464, 616], [809, 617], [809, 635], [464, 634]]),
       P([[504, 639], [769, 640], [769, 741], [504, 740]])
     ];
     back.dims.h = 2.7; syncDims(back);
-    back.lay.joint = 'gold';
-    const right = newItem('wall', P([[1098, 231], [1330, 92], [1330, 890], [1099, 749]]), 'kalakatta');
-    right.holes = [P([[1096, 227], [1131, 226], [1131, 271], [1096, 272]])];
-    right.dims.h = 2.9; syncDims(right);
-    right.lay.joint = 'gold';
-    const floor = newItem('floor', P([[249, 746], [1099, 749], [1445, 960], [-100, 960]]), 'emen');
-    floor.dims.w = back.dims.w; syncDims(floor);
-    const door = newItem('door', P([[183, 268], [248, 298], [248, 746], [183, 778]]), 'd:63');
-    S.items.push(back, right, floor, door);
-    S.sel = back.id; S.hole = -1; S.tab = 'mramor';
+    ceil.dims.w = r2(back.dims.w * 1.03); syncDims(ceil);
+    floor.dims.w = r2(back.dims.w * 922 / 850); syncDims(floor);
+    const right = named(newItem('wall', P([[1098, 244], [1330, 150], [1330, 890], [1099, 749]])), 'Oń diywal');
+    right.dims.h = 2.85; syncDims(right);
+    const left = named(newItem('wall', P([[-5, 85], [249, 237], [249, 746], [-5, 902]])), 'Shep diywal');
+    left.holes = [P([[-10, 836], [101, 836], [101, 920], [-10, 920]])];
+    left.dims.h = 2.85; syncDims(left);
+    const pier = named(newItem('wall', P([[-5, 229], [100, 229], [100, 843], [-5, 843]])), 'Kolonna');
+    pier.dims.h = 2.5; syncDims(pier);
+    const beam = named(newItem('wall', P([[228, 232], [1127, 237], [1127, 268], [228, 265]])), 'Balka', 'beam');
+    beam.dims = { w: 4.95, h: 0.2, auto: false, anchor: 'h' };
+    const door = named(newItem('door', P([[183, 268], [248, 298], [248, 746], [183, 778]]), 'd:63'), 'Esik');
+    S.items.push(ceil, floor, back, right, left, pier, beam, door);
+    applyStyle(styleOf(S.style));
+    S.sel = back.id; S.hole = -1; S.tab = mat(back.mat).g;
   }
 
   async function onPhotoFile(f) {
@@ -235,14 +369,13 @@
       freeAll();
       S.items = [];
       useImage(c, blob, false);
-      const w = photo.w, h = photo.h;
-      const it = newItem('wall', [[w * 0.22, h * 0.2], [w * 0.78, h * 0.2], [w * 0.78, h * 0.78], [w * 0.22, h * 0.78]]);
-      S.items.push(it);
+      const back = addRoom();
+      applyStyle(styleOf(S.style));
       S.split = false; S.lines = true;
-      select(it.id);
+      select(back.id);
       syncButtons();
       layout(); need(); save();
-      toast('Qızıl noqatlardı diywaldıń 4 múyeshine súyreń', 4500);
+      toast('Qızıl noqatlardı artqı diywaldıń 4 múyeshine súyreń — pol, potolok hám qaptal diywallar ózi ergesedi', 6000);
     } catch (e) {
       toast('Súwret ashılmadı');
     } finally {
@@ -257,12 +390,23 @@
 
   const hex2lin = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
 
+  const baseU = () => ({
+    lay: 0, cell: [1.22, 2.8], texM: [1.22, 2.8], orient: 0, pat: 0, joint: 0, jcol: [0, 0, 0], jw: 0.002,
+    slat: [0.04, 0.012, 1], color: [1, 1, 1], crop: [0, 0, 1, 1], off: [0, 0], kind: 0
+  });
   function uni(it, m) {
     const L = it.lay;
-    const u = {
-      lay: 0, cell: [1.22, 2.8], texM: [1.22, 2.8], orient: L.orient ? 1 : 0, pat: 0, joint: 0, jcol: [0, 0, 0], jw: 0.002,
-      slat: [0.04, 0.012, 1], color: m.color ? hex2lin(m.color) : [1, 1, 1], crop: [0, 0, 1, 1], off: [(L.off || 0) / 1000, 0]
-    };
+    const u = Object.assign(baseU(), { orient: L.orient ? 1 : 0, color: m.color ? hex2lin(m.color) : [1, 1, 1], off: [(L.off || 0) / 1000, 0] });
+    u.kind = { wall: 0, floor: 1, ceiling: 2, door: 3 }[it.kind];
+    if (it.kind === 'wall' && it.role !== 'beam') {
+      const t = it.tr || NO_TR, mold = moldRects(it);
+      u.trim = [t.pl || 0, t.co || 0, mold.length, t.led ? 1 : 0];
+      u.plc = hex2lin(t.plc); u.coc = hex2lin(t.coc); u.moc = hex2lin(t.moc); u.mold = mold;
+    }
+    if (it.kind === 'ceiling') {
+      const c = it.ceil || NO_CEIL;
+      u.ceil = [c.spots ? 1.25 : 0, c.two ? 0.5 : 0, c.led ? 1 : 0, 0];
+    }
     if (m.custom) u.texM = [m.custom.tw, m.custom.th];
     const t = it.kind === 'door' ? 'image' : L.type;
     if (t === 'panel') {
@@ -282,6 +426,7 @@
   }
 
   function shadeOf(it) {
+    if (it._src) return shadeOf(it._src);   // a styled copy uses the lighting of its original
     const key = JSON.stringify([it.pts, it.holes]);
     const c = it._sh || (it._sh = {});
     if (c.key === key && c.tex) return c.tex;
@@ -292,17 +437,42 @@
     return c.tex;
   }
 
-  function list() {
-    const out = [];
-    for (const it of sorted()) {
+  function list(items) {
+    const out = [], curt = [];
+    for (const it of sortedOf(items || S.items)) {
       if (it.hidden || !G.isConvex(it.pts)) continue;
       const m = mat(it.mat);
-      const tex = texFor(m, it.kind !== 'door' && (it.lay.type === 'plank' || it.lay.type === 'slat') && m.g === 'agash' ? 'pol' : '');
+      const tex = texFor(m, texVariant(it, m));
       if (!m.color && !tex) continue;
+      const shade = shadeOf(it);
       out.push({
         pts: it.pts, holes: it.holes, size: [it.dims.w, it.dims.h], lay: uni(it, m), tex,
-        shade: shadeOf(it), light: it.light, bright: it.bright * photo.expo
+        shade, light: it.light, bright: it.bright * photo.expo
       });
+      if (it.kind === 'wall') curt.push(...curtainDraws(it, shade));
+    }
+    return out.concat(curt);
+  }
+
+  // tulle and curtains in front of a wall's window, hung from the ceiling (or under the cornice) to the floor
+  function curtainDraws(it, shade) {
+    const cu = it.curt;
+    if (!cu || cu.t === 'none') return [];
+    const b = winBox(it);
+    if (!b) return [];
+    const W = it.dims.w, H = it.dims.h, t = it.tr || NO_TR;
+    const top = H - (t.co || 0) - 0.005, bot = 0.012;
+    const Hq = G.sq2quad(it.pts);
+    const part = (x0, x1, color, curt) => {
+      x0 = clamp(x0, 0, W); x1 = clamp(x1, 0, W);
+      const pts = [[x0, top], [x1, top], [x1, bot], [x0, bot]].map(([x, y]) => { const r = G.app3(Hq, x / W, 1 - y / H); return [r[0], r[1]]; });
+      return { pts, holes: [], size: [x1 - x0, top - bot], tex: null, shade, light: 0.55, bright: it.bright * photo.expo, lay: Object.assign(baseU(), { lay: 6, kind: 4, color: hex2lin(color), curt }) };
+    };
+    const out = [];
+    if (cu.t === 'tul' || cu.t === 'ekewi') out.push(part(b[0] - 0.3, b[2] + 0.3, '#f7f5f0', [0.08, 0.62, 1, 0]));
+    if (cu.t === 'perde' || cu.t === 'ekewi') {
+      out.push(part(b[0] - 0.45, b[0] + 0.2, cu.c, [0.13, 1, 0, 0]));
+      out.push(part(b[2] - 0.2, b[2] + 0.45, cu.c, [0.13, 1, 0, 0]));
     }
     return out;
   }
@@ -361,8 +531,17 @@
       for (const x of sorted()) {
         if (x.id === S.sel) continue;
         h += `<polygon class="q" points="${x.pts.map(p => p.join(',')).join(' ')}"/>`;
+      }
+      // names: biggest surfaces first, inside the photo, none on top of another
+      const placed = [];
+      for (const x of sorted().filter(x => x.id !== S.sel && G.isConvex(x.pts)).sort((a, b) => Math.abs(shoelace(b.pts)) - Math.abs(shoelace(a.pts)))) {
+        const t = nameOf(x), w = (t.length * 7.4 + 8) / k, hh = 16 / k;
         const c = fromUV(x, 0.5, 0.5);
-        h += `<text class="lb" x="${c[0]}" y="${c[1]}" font-size="${12.5 / k}" stroke-width="${2.6 / k}">${esc(nameOf(x))}</text>`;
+        c[0] = clamp(c[0], view.x0 + w / 2, view.x0 + view.bw - w / 2);
+        c[1] = clamp(c[1], view.y0 + hh, view.y0 + view.bh - hh);
+        if (!inQuad(x.pts, c) || placed.some(r => Math.abs(r[0] - c[0]) < (r[2] + w) / 2 && Math.abs(r[1] - c[1]) < hh)) continue;
+        placed.push([c[0], c[1], w]);
+        h += `<text class="lb" x="${c[0]}" y="${c[1]}" font-size="${12.5 / k}" stroke-width="${2.6 / k}">${esc(t)}</text>`;
       }
       if (it) {
         if (drag && drag.t === 'pt') {
@@ -433,6 +612,9 @@
     d.start = p; d.sx = e.clientX; d.sy = e.clientY; d.moved = false;
     d.before = ser();
     if (it) d.orig = JSON.parse(JSON.stringify({ pts: it.pts, holes: it.holes }));
+    if (it && it.room != null && d.t === 'move' && d.hi < 0) {
+      d.group = S.items.filter(x => x.room === it.room).map(x => ({ x, pts: x.pts.map(q => q.slice()), holes: x.holes.map(q => q.map(r => r.slice())) }));
+    }
     drag = d;
     if (d.t === 'pt') { dragging = true; showLoupe(e, p); }
     need();
@@ -458,7 +640,13 @@
       const q = drag.hi >= 0 ? it.holes[drag.hi] : it.pts;
       const o = (drag.hi >= 0 ? drag.orig.holes[drag.hi] : drag.orig.pts)[drag.i];
       q[drag.i] = [clamp(o[0] + p[0] - drag.start[0], bx0, bx1), clamp(o[1] + p[1] - drag.start[1], by0, by1)];
+      if (drag.hi < 0 && it.room != null && it.keys) moveRoomPt(it, drag.i, q[drag.i]);
       showLoupe(e, q[drag.i]);
+    } else if (drag.group) {
+      // a room moves as one piece
+      const dx = p[0] - drag.start[0], dy = p[1] - drag.start[1];
+      const mv = q => q.map(([x, y]) => [x + dx, y + dy]);
+      for (const g of drag.group) { g.x.pts = mv(g.pts); g.x.holes = g.holes.map(mv); }
     } else {
       let dx = p[0] - drag.start[0], dy = p[1] - drag.start[1];
       const src = drag.hi >= 0 ? [drag.orig.holes[drag.hi]] : [drag.orig.pts, ...drag.orig.holes];
@@ -571,6 +759,8 @@
     snap();
     const c = JSON.parse(ser1(it));
     c.id = S.uid++;
+    ['room', 'keys', 'role', 'rman'].forEach(k => delete c[k]);
+    if (c.name) c.name += ' (kóshirme)';
     const dx = photo.w * 0.03;
     c.pts = c.pts.map(([x, y]) => [x + dx, y + dx]);
     c.holes = c.holes.map(q => q.map(([x, y]) => [x + dx, y + dx]));
@@ -596,6 +786,95 @@
     renderSide(); need(); save();
   }
 
+  /* ---------------- ready designs (styles) ---------------- */
+  const styleOf = k => D.styles.find(x => x.k === k) || D.styles[0];
+  function applySpec(it, sp) {
+    it.mat = sp.mat[0] === '#' ? 'c:' + sp.mat : sp.mat;
+    const m = mat(it.mat), L = it.lay;
+    L.type = sp.type || 'panel';
+    L.pat = m.pat || 'book';
+    L.joint = sp.joint || m.joint || 'line';
+    L.orient = sp.orient || 0;
+    L.off = 0;
+    if (L.type === 'panel') { L.sw = 1220; L.sh = 2800; }
+    if (sp.slat) { L.slat = sp.slat; L.gap = sp.gap; L.round = sp.round; }
+    if (L.type === 'tile') { L.tw = sp.tw || 600; L.th = sp.th || 600; }
+  }
+  // the main wall: the room's back wall, otherwise the biggest wall in the photo
+  function accentOf(items) {
+    const walls = items.filter(x => x.kind === 'wall' && x.role !== 'beam' && !x.hidden);
+    return walls.find(x => x.role === 'back') || walls.sort((a, b) => Math.abs(shoelace(b.pts)) - Math.abs(shoelace(a.pts)))[0];
+  }
+  function applyStyle(st, items) {
+    items = items || S.items;
+    const accent = accentOf(items);
+    for (const it of items) {
+      if (it.kind === 'door') { it.mat = 'd:' + st.door; it.crop = null; continue; }
+      fix(it);
+      if (it.kind === 'wall') {
+        if (it.role === 'beam') { applySpec(it, st.beam); continue; }
+        const sp = it === accent ? st.accent : st.wall;
+        applySpec(it, sp);
+        it.tr = Object.assign({}, NO_TR, st.trim, { mold: sp.mold ? 1 : 0 });
+        it.curt = Object.assign({}, NO_CURT, st.curt);
+      } else if (it.kind === 'floor') applySpec(it, st.floor);
+      else if (it.kind === 'ceiling') {
+        applySpec(it, st.ceiling);
+        it.ceil = { spots: st.ceiling.spots || 0, two: st.ceiling.two || 0, led: st.ceiling.led || 0 };
+      }
+    }
+    if (items === S.items) S.style = st.k;
+  }
+  function useStyle(k) {
+    snap();
+    applyStyle(styleOf(k));
+    const it = cur();
+    if (it && it.kind !== 'door') S.tab = mat(it.mat).g === 'door' ? 'mramor' : mat(it.mat).g;
+    renderSide(); need(); save();
+  }
+  // copies of the surfaces with a style applied; the lighting comes from the originals
+  function styledItems(st) {
+    const items = S.items.map(it => Object.assign(JSON.parse(ser1(it)), { _src: it }));
+    applyStyle(st, items);
+    return items;
+  }
+  function renderItems(items, W, H) {
+    const ow = cv.width, oh = cv.height;
+    cv.width = W; cv.height = H;
+    R.draw(list(items), 0);
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    cv.width = ow; cv.height = oh;
+    need();
+    return out;
+  }
+  const allStyled = () => D.styles.map(st => [st, styledItems(st)]);
+  const readyAll = sets => texReady([].concat(...sets.map(x => x[1])));
+
+  // small pictures of the client's own room in every style
+  let prevKey = '', prevUrls = {}, prevT = 0, prevBusy = false;
+  const geomKey = () => photo ? photo.n + JSON.stringify(S.items.map(x => [x.kind, x.role, x.pts, x.holes, x.dims, x.hidden ? 1 : 0, x.light, x.bright])) : '';
+  function schedulePreviews() { clearTimeout(prevT); prevT = setTimeout(makePreviews, 900); }
+  async function makePreviews() {
+    if (!R || !photo) return;
+    if (prevBusy || dragging) { schedulePreviews(); return; }
+    const key = geomKey();
+    if (key === prevKey) return;
+    prevBusy = true;
+    try {
+      const sets = allStyled();
+      await readyAll(sets);
+      if (key !== geomKey()) { schedulePreviews(); return; }
+      const tw = 360, th = Math.round(tw * photo.h / photo.w), urls = {};
+      for (const [st, items] of sets) urls[st.k] = renderItems(items, tw, th).toDataURL('image/jpeg', 0.8);
+      prevKey = key; prevUrls = urls;
+      side.querySelectorAll('[data-style]').forEach(b => { const u = urls[b.dataset.style], i = b.querySelector('.sti'); if (u && i) i.innerHTML = `<img src="${u}" alt="">`; });
+    } finally {
+      prevBusy = false;
+    }
+  }
+
   /* ---------------- undo & save ---------------- */
   const hist = [];
   const strip = (k, v) => (k && k[0] === '_') ? undefined : v;
@@ -611,7 +890,7 @@
     if (!s) return;
     const o = JSON.parse(s);
     freeAll();
-    S.items = o.items; S.sel = o.sel; S.hole = -1;
+    S.items = o.items.map(fix); S.sel = o.sel; S.hole = -1;
     if (S.items.some(x => x.id >= S.uid)) S.uid = Math.max(...S.items.map(x => x.id)) + 1;
     layout(); renderSide(); need(); save();
   }
@@ -637,18 +916,20 @@
     clearTimeout(saveT);
     saveT = setTimeout(() => {
       const o = {
-        v: 1, items: JSON.parse(ser()).items, sel: S.sel, prices: S.prices, help: S.help, uid: S.uid, splitX: S.splitX,
+        v: 2, items: JSON.parse(ser()).items, sel: S.sel, prices: S.prices, help: S.help, uid: S.uid, splitX: S.splitX, style: S.style,
         photo: photo && !photo.sample ? photo.blob : null,
         custom: S.custom.map(c => ({ id: c.id, name: c.name, tw: c.tw, th: c.th, blob: c.blob }))
       };
       DB.set('project', o).catch(() => {});
     }, 600);
+    schedulePreviews();
   }
 
   async function restore() {
     let o = null;
     try { o = await DB.get('project'); } catch (_) { o = null; }
     if (!o || !o.items) return false;
+    if (!o.photo && (o.v || 1) < 2) return false;   // the old sample room: open the new, complete one
     S.custom = (o.custom || []).map(c => Object.assign({}, c, { url: URL.createObjectURL(c.blob) }));
     S.prices = o.prices || {};
     S.help = o.help !== false;
@@ -659,7 +940,8 @@
     } else {
       await loadSample(false);
     }
-    S.items = o.items;
+    S.items = o.items.map(fix);
+    S.style = o.style || S.style;
     S.uid = Math.max(o.uid || 1, ...S.items.map(x => x.id + 1));
     S.sel = o.sel != null && S.items.some(x => x.id === o.sel) ? o.sel : null;
     const it = cur();
@@ -694,8 +976,44 @@
     e.key = it.mat + '|' + e.unit + '|' + (e.size || '');
     return e;
   }
-  const qtyT = e => (e.unit === 'm²' ? num(e.qty) : e.qty) + ' ' + e.unit;
+  const qtyT = e => (e.unit === 'm²' || e.unit === 'm' ? num(e.qty) : e.qty) + ' ' + e.unit;
   const costOf = e => (S.prices[e.key] || 0) * e.qty;
+  const up = v => Math.ceil(v * 10) / 10;
+  function spotCount(W, H, c) {
+    if (c.two) { const n = [W - 0.5, H - 0.5].map(v => Math.max(1, Math.round(v / 1.25))); return 2 * (n[0] + n[1]); }
+    return Math.max(1, Math.round(W / 1.25)) * Math.max(1, Math.round(H / 1.25));
+  }
+  // plintus, karniz, molding, LED, spot shıralar
+  function extras(it) {
+    const out = [];
+    if (it.kind === 'wall' && it.role !== 'beam') {
+      const t = it.tr || NO_TR, W = it.dims.w;
+      if (t.pl) out.push({ what: 'Plintus', qty: up(W), unit: 'm', key: 'x:pl|m' });
+      if (t.co) out.push({ what: 'Karniz', qty: up(W), unit: 'm', key: 'x:co|m' });
+      const L = moldRects(it).reduce((a, r) => a + 2 * (r[2] - r[0] + r[3] - r[1]), 0);
+      if (L) out.push({ what: 'Molding', qty: up(L * 1.05), unit: 'm', key: 'x:mo|m' });
+      if (t.led) out.push({ what: 'LED lenta', qty: up(W), unit: 'm', key: 'x:led|m' });
+    } else if (it.kind === 'ceiling') {
+      const c = it.ceil || NO_CEIL, W = it.dims.w, H = it.dims.h, e = c.two ? 0.5 : 0;
+      if (c.spots) out.push({ what: 'Spot shıra', qty: spotCount(W, H, c), unit: 'dana', key: 'x:spot|dana' });
+      if (c.led) out.push({ what: 'LED lenta', qty: up(2 * (W + H - 4 * e)), unit: 'm', key: 'x:led|m' });
+    }
+    return out;
+  }
+  const priceIn = (e, p) => `<label class="price">1 ${esc(e.unit)} baxası <span class="pin"><input type="number" inputmode="numeric" min="0" step="1000" data-price="${esc(e.key)}" value="${p}" placeholder="0"> swm</span></label>`;
+  // everything the room needs, extras summed over all surfaces
+  function allRows() {
+    const rows = [], ex = new Map();
+    for (const it of sorted()) {
+      if (it.hidden) continue;
+      rows.push([it, estimate(it)]);
+      for (const x of extras(it)) {
+        const o = ex.get(x.key);
+        if (o) o.qty = up(o.qty + x.qty); else ex.set(x.key, Object.assign({}, x));
+      }
+    }
+    return { rows, ex: [...ex.values()] };
+  }
 
   function esapHtml(it) {
     const e = estimate(it), p = S.prices[e.key] || '';
@@ -703,18 +1021,24 @@
       ${it.kind === 'door' ? '' : `<div class="kv"><span>Maydanı (teshiklersiz)</span><b>${num(e.area)} m²</b></div>`}
       <div class="kv"><span>Kerek${it.kind === 'door' ? '' : ' (+10% zapas)'}</span><b>${esc(qtyT(e))}${e.size ? ` <small>${esc(e.size)}</small>` : ''}</b></div>
       ${e.prof ? `<div class="kv"><span>${esc(e.profT)}, 3 m</span><b>${e.prof} dana</b></div>` : ''}
-      <label class="price">1 ${esc(e.unit)} baxası <span class="pin"><input type="number" inputmode="numeric" min="0" step="1000" data-price="${esc(e.key)}" value="${p}" placeholder="0"> swm</span></label>
-      ${p ? `<div class="kv tot"><span>Jámi</span><b>${money(costOf(e))}</b></div>` : ''}`;
+      ${priceIn(e, p)}
+      ${extras(it).map(x => `<div class="kv"><span>${esc(x.what)}</span><b>${esc(qtyT(x))}</b></div>${priceIn(x, S.prices[x.key] || '')}`).join('')}
+      ${(() => { const t = costOf(e) + extras(it).reduce((a, x) => a + costOf(x), 0); return t ? `<div class="kv tot"><span>Jámi</span><b>${money(t)}</b></div>` : ''; })()}`;
   }
 
   function summaryText() {
-    const lines = ['Neo Doors — dizayn esabı'];
+    const lines = ['Neo Doors — dizayn esabı' + (S.style ? ` (${styleOf(S.style).t})` : '')];
     let tot = 0;
-    for (const it of sorted()) {
-      if (it.hidden) continue;
-      const e = estimate(it), c = costOf(e);
+    const { rows, ex } = allRows();
+    for (const [it, e] of rows) {
+      const c = costOf(e);
       tot += c;
       lines.push(`• ${nameOf(it)}: ${e.what}${it.kind === 'door' ? '' : ` (${LAYS.find(l => l.k === it.lay.type).t.toLowerCase()})`} — ${qtyT(e)}${e.size ? ' ' + e.size : ''}${e.prof ? `, ${e.profT.toLowerCase()} ${e.prof} dana` : ''}${c ? ' — ' + money(c) : ''}`);
+    }
+    for (const x of ex) {
+      const c = costOf(x);
+      tot += c;
+      lines.push(`• ${x.what} — ${qtyT(x)}${c ? ' — ' + money(c) : ''}`);
     }
     if (tot) lines.push('Jámi: ' + money(tot));
     lines.push('', 'Neo Doors, ' + (SHOP.city || 'Nókis') + ': ' + SHOP.phone[0]);
@@ -742,14 +1066,52 @@
     return `<div class="card help">
       <h3>Qalay paydalanıw kerek</h3>
       <ol>
-        <li><b>Súwret</b> — bólmeniń súwretin júkleń yamasa telefonda túsiriń (diywal tolıq kórinsin).</li>
-        <li><b>Diywal</b> basıń, qızıl noqatlardı diywaldıń 4 múyeshine súyreń.</li>
-        <li>Paneldi saylań: mramor, aǵash, reyka yamasa bir reńli.</li>
-        <li>Ayna, radiator, esik ornın <b>«+ Teshik»</b> penen belgileń — ol jerge panel túspeydi.</li>
-        <li><b>Saqlaw</b> — súwretti saqlań yamasa klientke jiberiń.</li>
+        <li><b>Súwret</b> — bólmeniń súwretin júkleń yamasa telefonda túsiriń (artqı diywalǵa qarap, bólme tolıq kórinsin).</li>
+        <li>Qızıl noqatlardı <b>artqı diywaldıń</b> 4 múyeshine súyreń — pol, potolok hám qaptal diywallar ózi ergesedi. Keyin olardıń sırtqı noqatların potolok hám pol sızıqlarına qoyıń.</li>
+        <li>Ayna, radiator ornın <b>«+ Teshik»</b> penen belgileń — ol jerge panel túspeydi, aynaǵa perde iledi.</li>
+        <li><b>Tayın dizaynlar</b>dan birin saylań — bólme tolıq ózgeredi: panel, pol, potolok shıraları, plintus, karniz, perde, esik.</li>
+        <li>Hár betti bólek ózgertiw ushın onı basıń. <b>Saqlaw</b> — súwretti klientke jiberiń.</li>
       </ol>
       <div class="btnrow"><button class="btn sm red" type="button" data-act="helpOff">Túsinikli</button><button class="btn sm line" type="button" data-act="sample">Úlgi bólmeni ashıw</button></div>
     </div>`;
+  }
+
+  function stylesCard() {
+    return `<div class="card" id="stCard"><h4>Tayın dizaynlar</h4>
+      <div class="stl">${D.styles.map(st => `<button type="button" class="stb${S.style === st.k ? ' on' : ''}" data-style="${st.k}">
+        <span class="sti">${prevUrls[st.k] ? `<img src="${prevUrls[st.k]}" alt="">` : `<i style="background:linear-gradient(100deg,${st.sw[0]} 0 45%,${st.sw[1]} 45% 70%,${st.sw[2]} 70%)"></i>`}</span><span>${esc(st.t)}</span></button>`).join('')}</div>
+      <p class="muted">Bir basıwda barlıq diywal, pol, potolok, esik hám perde ózgeredi. Keyin hár betti bólek ózgertiwge boladı.</p>
+      <div class="btnrow"><button type="button" class="btn sm line" data-act="gallery">${IC.grid} Barlıq dizaynlar bir súwrette</button></div></div>`;
+  }
+
+  const dots = (k, v, colors) => `<div class="dots">${colors.map(([c, n]) => `<button type="button" class="dot${v === c ? ' on' : ''}" style="--c:${c}" data-set="${k}" data-v='"${c}"' title="${n}" aria-label="${n}"></button>`).join('')}
+    <label class="dot cust${colors.some(([c]) => c === v) ? '' : ' on'}" title="Basqa reń" style="--c:${v}"><input type="color" value="${v}" data-k="${k}" aria-label="Basqa reń"></label></div>`;
+
+  function trimCard(it) {
+    if (it.role === 'beam') return '';
+    const t = it.tr || NO_TR, C = D.trimColors;
+    return `<div class="card"><h4>Bezew</h4>
+      <div class="fld">Plintus${seg('tr.pl', [[0, 'Joq'], [0.06, '6 sm'], [0.08, '8 sm'], [0.1, '10 sm'], [0.12, '12 sm']], t.pl)}</div>${t.pl ? dots('tr.plc', t.plc, C) : ''}
+      <div class="fld">Karniz (potolok astında)${seg('tr.co', [[0, 'Joq'], [0.06, '6 sm'], [0.1, '10 sm'], [0.15, '15 sm']], t.co)}</div>${t.co ? dots('tr.coc', t.coc, C) : ''}
+      <div class="fld">Molding (diywaldaǵı ramkalar)${seg('tr.mold', [[0, 'Joq'], [1, 'Bar']], t.mold)}</div>${t.mold ? dots('tr.moc', t.moc, C) : ''}
+      <div class="fld">Diywal ústindegi podsvetka${seg('tr.led', [[0, 'Joq'], [1, 'Bar']], t.led)}</div></div>`;
+  }
+
+  function curtCard(it) {
+    if (it.role === 'beam') return '';
+    const c = it.curt || NO_CURT;
+    if (!winBox(it)) return `<div class="card"><h4>Perde</h4><p class="muted">Ayna ornın «+ Teshik» penen belgileseńiz, oǵan tyul hám perde iledi.</p></div>`;
+    return `<div class="card"><h4>Perde</h4>
+      ${seg('curt.t', [['none', 'Joq'], ['tul', 'Tyul'], ['perde', 'Perde'], ['ekewi', 'Ekewi']], c.t)}
+      ${c.t === 'perde' || c.t === 'ekewi' ? dots('curt.c', c.c, D.curtColors) : ''}</div>`;
+  }
+
+  function ceilCard(it) {
+    const c = it.ceil || NO_CEIL;
+    return `<div class="card"><h4>Jaqtılandırıw</h4>
+      <div class="fld">Spot shıralar${seg('ceil.spots', [[0, 'Joq'], [1, 'Bar']], c.spots)}</div>
+      <div class="fld">Eki qabatlı potolok${seg('ceil.two', [[0, 'Joq'], [1, 'Bar']], c.two)}</div>
+      <div class="fld">LED podsvetka${seg('ceil.led', [[0, 'Joq'], [1, 'Bar']], c.led)}</div></div>`;
   }
 
   function listCard() {
@@ -861,10 +1223,15 @@
   function summaryCard() {
     if (!S.items.length) return '';
     let tot = 0;
-    const rows = sorted().filter(x => !x.hidden).map(it => {
-      const e = estimate(it), c = costOf(e);
+    const all = allRows();
+    const rows = all.rows.map(([it, e]) => {
+      const c = costOf(e);
       tot += c;
       return `<div class="kv"><span>${esc(nameOf(it))} · ${esc(e.what)}</span><b>${esc(qtyT(e))}${c ? `<small>${money(c)}</small>` : ''}</b></div>`;
+    }).join('') + all.ex.map(x => {
+      const c = costOf(x);
+      tot += c;
+      return `<div class="kv"><span>${esc(x.what)}</span><b>${esc(qtyT(x))}${c ? `<small>${money(c)}</small>` : ''}</b></div>`;
     }).join('');
     const tg = SHOP.telegram;
     const tgUrl = tg ? (/^\+?\d[\d\s-]{8,}$/.test(tg) ? 'https://t.me/+' + tg.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(tg)) + '?text=' + encodeURIComponent(summaryText()) : '';
@@ -877,13 +1244,17 @@
   function renderSide() {
     const it = cur();
     let h = S.help ? helpCard() : '';
+    if (photo && S.items.length) h += stylesCard();
     h += listCard();
     if (it) {
       if (it.kind === 'door') h += doorCards(it);
       else {
         const tab = S.tab || 'mramor';
         h += headCard(it, `<div class="tabs">${D.groups.map(g => `<button type="button" class="tab${g.k === tab ? ' on' : ''}" data-tab="${g.k}">${g.t}</button>`).join('')}</div>${swatches(it)}`);
-        h += layCard(it) + dimsCard(it) + holesCard(it) + lightCard(it) + `<div class="card" id="esap">${esapHtml(it)}</div>`;
+        h += layCard(it);
+        if (it.kind === 'wall') h += trimCard(it) + curtCard(it);
+        if (it.kind === 'ceiling') h += ceilCard(it);
+        h += holesCard(it) + dimsCard(it) + lightCard(it) + `<div class="card" id="esap">${esapHtml(it)}</div>`;
       }
     }
     h += summaryCard();
@@ -919,6 +1290,7 @@
       select(+d.sel);
       return;
     }
+    if (d.style) { useStyle(d.style); return; }
     if (d.tab) { S.tab = d.tab; renderSide(); return; }
     if (d.mat) { setMat(d.mat); return; }
     if (d.dfil) { S.doorF = d.dfil; renderSide(); return; }
@@ -926,6 +1298,7 @@
     if (d.delhole && it) { snap(); it.holes.splice(+d.delhole, 1); S.hole = -1; renderSide(); need(); save(); return; }
     if (d.set && it) {
       snap();
+      fix(it);
       setPath(it, d.set, JSON.parse(d.v));
       if (d.set === 'lay.type') it.lay.off = 0;
       renderSide(); need(); save();
@@ -936,6 +1309,7 @@
       hide: () => { if (!it) return; it.hidden = !it.hidden; renderSide(); need(); save(); },
       top: () => { if (!it) return; snap(); it.id = S.uid++; S.sel = it.id; renderSide(); need(); save(); },
       helpOff: () => { S.help = false; renderSide(); save(); },
+      gallery: () => openSave('all'),
       sample: () => { snap(); loadSample(true).then(() => { S.lines = true; S.split = false; syncButtons(); layout(); renderSide(); need(); save(); }); },
       copy: () => copyText(summaryText()),
       delTex: () => {
@@ -992,6 +1366,7 @@
       it.dims[el.dataset.dim] = clamp(v, 0.1, 99);
       it.dims.anchor = el.dataset.dim;
       syncDims(it);
+      if (it.room != null && it.role === 'back') syncRoom(it.room);
       need(); refreshInfo(); save();
       return;
     }
@@ -1004,6 +1379,14 @@
       }
       if (el.dataset.pct != null) v = v / 100;
       snapSoft();
+      if (/^(tr|curt)\./.test(k)) {
+        fix(it);
+        setPath(it, k, v);
+        el.parentNode.style.setProperty('--c', v);
+        need(); save();
+        if (final) renderSide();
+        return;
+      }
       if (k.startsWith('crop.')) {
         it.crop = cropOf(it).slice();
         it.crop[+k.slice(5)] = v;
@@ -1049,9 +1432,28 @@
   document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => addItem(b.dataset.add)));
   $('#fPhoto').addEventListener('change', e => { onPhotoFile(e.target.files[0]); e.target.value = ''; });
   $('#bUndo').addEventListener('click', undo);
+  $('#bRoom').addEventListener('click', () => {
+    if (!photo) return;
+    snap();
+    const back = addRoom();
+    applyStyle(styleOf(S.style), S.items.filter(x => x.room === back.room));
+    S.lines = true; S.split = false; syncButtons();
+    select(back.id);
+    layout(); save();
+    toast('Qızıl noqatlardı artqı diywaldıń 4 múyeshine súyreń — pol, potolok hám qaptal diywallar ózi ergesedi', 6000);
+  });
+  $('#bStyle').addEventListener('click', () => {
+    const c = $('#stCard');
+    if (!c) return;
+    if (mobile()) {
+      // the photo stays stuck at the top of a phone screen: scroll the card to just below it
+      const top = c.getBoundingClientRect().top + window.scrollY - $('.stagecol').offsetHeight - 8;
+      window.scrollTo({ top, behavior: 'smooth' });
+    } else c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  });
   $('#bSplit').addEventListener('click', () => { S.split = !S.split; if (S.split) S.lines = false; syncButtons(); layout(); });
   $('#bLines').addEventListener('click', () => { S.lines = !S.lines; if (S.lines) S.split = false; syncButtons(); layout(); });
-  $('#bSave').addEventListener('click', openSave);
   $('#bSave2').addEventListener('click', openSave);
   function syncButtons() {
     $('#bSplit').setAttribute('aria-pressed', S.split);
@@ -1096,8 +1498,8 @@
     return out;
   }
 
-  function brand(x, W, H, y0) {
-    const f = Math.max(12, Math.round(W * 0.022));
+  function brand(x, W, H, y0, fs) {
+    const f = fs || Math.max(12, Math.round(W * 0.022));
     x.font = `800 ${f}px Manrope, system-ui, sans-serif`;
     const t1 = 'NEO', t2 = 'DOORS', t3 = '  ' + SHOP.phone[0];
     x.font = `800 ${f}px Manrope, system-ui, sans-serif`;
@@ -1156,22 +1558,68 @@
     return out;
   }
 
-  let lastBlob = null, lastUrl = null;
+  // the photo as it is and the room in every ready design, 3 to a row
+  async function composeGallery() {
+    const sets = allStyled();
+    await readyAll(sets);
+    const cols = 3, cells = [['ALDÍN', null], ...sets.map(([st, items]) => [st.t, items])];
+    const rows = Math.ceil(cells.length / cols);
+    const cw = Math.min(photo.w, 960), ch = Math.round(cw * photo.h / photo.w), gap = Math.round(cw * 0.025);
+    const foot = Math.round(cw * 0.1);
+    const out = document.createElement('canvas');
+    out.width = cols * cw + (cols + 1) * gap; out.height = rows * ch + (rows + 1) * gap + foot;
+    const x = out.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height);
+    cells.forEach(([t, items], i) => {
+      const cx = gap + (i % cols) * (cw + gap), cy = gap + Math.floor(i / cols) * (ch + gap);
+      x.drawImage(items ? renderItems(items, cw, ch) : photo.cv, cx, cy, cw, ch);
+      label(x, t, cx + gap, cy + gap, cw);
+    });
+    const f = Math.round(cw * 0.032);
+    x.fillStyle = '#1c1714'; x.textBaseline = 'middle';
+    x.font = `800 ${f}px Manrope, system-ui, sans-serif`;
+    const mid = out.height - foot / 2;
+    x.fillText('Bólmeńiz ushın dizayn variantları', gap, mid);
+    // brand box (height 1.9 f) centred on the footer line, right edge on the last column
+    const bf = Math.round(cw * 0.03);
+    brand(x, out.width - gap + bf * 0.8, mid + bf * 0.95 + bf * 0.8, 0, bf);
+    return out;
+  }
+
+  let lastBlob = null, lastUrl = null, mMode = 'one', buildN = 0;
   async function buildExport() {
-    const c = composeImage($('#mCmp').checked);
-    lastBlob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-    if (lastUrl) URL.revokeObjectURL(lastUrl);
-    lastUrl = URL.createObjectURL(lastBlob);
-    $('#mImg').src = lastUrl;
-  }
-  const fileName = () => 'neo-doors-dizayn' + ($('#mCmp').checked ? '-aldin-keyin' : '') + '.jpg';
-  async function openSave() {
-    if (!photo) return;
-    $('#mSave').hidden = false;
+    const n = ++buildN;
     busy(+1);
-    try { await buildExport(); } finally { busy(-1); }
+    try {
+      const c = mMode === 'all' ? await composeGallery() : composeImage(mMode === 'cmp');
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      if (n !== buildN) return;
+      lastBlob = blob;
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = URL.createObjectURL(lastBlob);
+      $('#mImg').src = lastUrl;
+    } finally {
+      busy(-1);
+    }
   }
-  $('#mCmp').addEventListener('change', buildExport);
+  const fileName = () => 'neo-doors-dizayn' + { one: '', cmp: '-aldin-keyin', all: '-variantlar' }[mMode] + '.jpg';
+  function syncMode() { document.querySelectorAll('#mMode [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mMode)); }
+  async function openSave(mode) {
+    if (!photo) return;
+    if (typeof mode === 'string') mMode = mode;
+    syncMode();
+    $('#mImg').removeAttribute('src');
+    $('#mSave').hidden = false;
+    await buildExport();
+  }
+  $('#mMode').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]');
+    if (!b || b.dataset.mode === mMode) return;
+    mMode = b.dataset.mode;
+    syncMode();
+    $('#mImg').removeAttribute('src');
+    buildExport();
+  });
   $('#mSave').addEventListener('click', e => { if (e.target.id === 'mSave' || e.target.closest('[data-close]')) $('#mSave').hidden = true; });
   function download() {
     const a = document.createElement('a');
@@ -1233,11 +1681,12 @@
     }
     syncButtons();
     layout(); renderSide(); need();
+    schedulePreviews();
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('Grafika qayta júklenip atır…'); });
     cv.addEventListener('webglcontextrestored', () => location.reload());
   }
   let rsT = 0;
   window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(layout, 80); });
-  window.NeoDizayn = { S, need, layout, renderSide, select, get photo() { return photo; } };
+  window.NeoDizayn = { S, need, layout, renderSide, select, useStyle, makePreviews, get photo() { return photo; } };
   boot();
 })();
