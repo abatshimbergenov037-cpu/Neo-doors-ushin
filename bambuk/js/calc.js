@@ -120,6 +120,64 @@ export function closeWalls(len, angle) {
   return p.map(([x, z]) => [Math.round((x - (x0 + x1) / 2) * 100) / 100 || 0, Math.round((z - (z0 + z1) / 2) * 100) / 100 || 0]);
 }
 
+// corners going round clockwise: no two walls (other than ones side by side) cross
+export function goodPlan(p) {
+  const n = p.length, cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  let area = 0;
+  for (let i = 0; i < n; i++) area += p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1];
+  if (!(area > 0)) return false;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n];
+    if (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) return false;
+  }
+  return true;
+}
+
+// a room told wall by wall as someone turns to the right inside it (the order a photo shows them from left to
+// right), maybe without the walls behind the camera. With all of them (the angles add up to (n-2)·180°) the
+// outline is closed as closeWalls does; with some missing, the walls told are laid end to end and one straight
+// wall closes the room. Wall `first` ends up along x (the far wall at the top of the plan).
+// → {pts, added} (added: the closing wall was made, it is the last one), or null
+export function roomFromWalls(len, angle, first = 0) {
+  const n = len.length;
+  if (n < 2 || angle.length !== n || len.some(v => !(v >= 0.05 && v <= 60))) return null;
+  const sum = angle.reduce((s, a) => s + a, 0), tot = len.reduce((s, v) => s + v, 0);
+  let p = null, added = false;
+  if (n >= 3 && Math.abs(sum - (n - 2) * 180) <= 20) p = closeWalls(len, angle);
+  if (!p) {
+    const q = [[0, 0]];
+    let dir = 0;
+    for (let i = 0; i < n; i++) {
+      q.push([q[i][0] + len[i] * Math.cos(dir), q[i][1] + len[i] * Math.sin(dir)]);
+      if (i < n - 1) dir += (180 - angle[i]) * Math.PI / 180;
+    }
+    const e = q.pop();
+    if (Math.hypot(e[0], e[1]) < tot * 0.04) { if (n < 3) return null; p = closeWalls(len, angle) || q; }
+    else {
+      q.push(e);
+      p = q; added = true;
+      // the two corners of the closing wall, as laid: when about square (or a multiple of 45°), made exactly so
+      const m = q.length, inner = i => { const a = q[(i + m - 1) % m], b = q[i], c = q[(i + 1) % m];
+        let d = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+        while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return 180 - d * 180 / Math.PI; };
+      const snap = a => Math.abs(a - Math.round(a / 45) * 45) <= 5 ? Math.round(a / 45) * 45 : a;
+      const L = len.concat([Math.hypot(e[0], e[1])]), A = angle.slice(0, n - 1).concat([snap(inner(n)), snap(inner(0))]);
+      const sq = L.length >= 3 && Math.abs(A.reduce((s, a) => s + a, 0) - (L.length - 2) * 180) <= 1 ? closeWalls(L, A) : null;
+      if (sq) p = sq;
+    }
+  }
+  if (!p || p.length < 3 || !goodPlan(p)) return null;
+  // wall `first` along x, its start first
+  const m = p.length, k = Math.min(Math.max(first | 0, 0), m - 1), r = p.slice(k).concat(p.slice(0, k));
+  const a = -Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]), c = Math.cos(a), s = Math.sin(a);
+  const t = r.map(([x, z]) => [x * c - z * s, x * s + z * c]);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of t) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const pts = t.map(([x, z]) => [Math.round((x - (x0 + x1) / 2) * 100) / 100 || 0, Math.round((z - (z0 + z1) / 2) * 100) / 100 || 0]);
+  return { pts, added, first: k };
+}
+
 // the angle (radians) the room turns at the corner where wall w ends and wall w2 starts:
 // more than 0 — an ordinary (inner) corner, less than 0 — a corner that juts into the room (outer), about 0 — no corner
 export function cornerTurn(w, w2) {
