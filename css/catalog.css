@@ -43,6 +43,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .dl.vd svg{color:var(--gold);fill:var(--gold);width:16px;height:16px}
 .dl.sh{background:var(--gold);color:#1c1714}
 .dl.sh:hover{background:#ffd24a}
+.dl.dz{background:#fff;color:#1c1714;box-shadow:inset 0 0 0 1.5px #1c1714}
+.dl.dz:hover{background:#f2ede6}
 
 .tools{
   height:46px;flex:none;background:var(--bar);position:relative;z-index:30;
@@ -253,6 +255,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 }
 @media (max-width:420px){
   .dl.vd{padding:0 9px}.dl.vd .lb{display:none}
+  .dl.dz{padding:0 8px}.dl.dz .lb{display:none}
 }
 @media (max-width:380px){
   .top{gap:3px}.top .mob{width:34px}
