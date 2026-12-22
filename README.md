@@ -40,7 +40,7 @@ Bambuk panel ushın interyer dizaynı hám smeta programması (ChatGPT Sites'ta�
 
 ## TAYHU katalogı (`tayhu/`)
 
-TAYHU bambuk panelleriniń katalogı: 29 panel, 4 túrli kórinis (`katalog-1.html` … `katalog-4.html`). claude.ai artefaktınıń anıq kóshirmesi, server kerek emes.
+TAYHU bambuk panelleriniń katalogı: 29 panel, 4 túrli kórinis (`katalog-1.html` … `katalog-4.html`). claude.ai artefaktınıń kóshirmesi (tek 4-katalogtıń telefondaǵı kórinisi dúzetilgen), server kerek emes.
 
 - `tayhu/tex/` — panel teksturaları, `tayhu/interyer/` — interyer súwretleri, `tayhu/vid/` — videolar (B-285 te video joq, súwreti `tayhu/media/` ishinde)
 - Basqarıw: ← → keyingi/aldıńǵı panel, probel — toqtatıw
