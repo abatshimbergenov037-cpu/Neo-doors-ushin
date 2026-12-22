@@ -1297,12 +1297,17 @@ export class Room3D {
     this.dnq.render(this.r);
   }
 
-  // picture of the current view, without the selection frame
-  shot() {
+  // picture of the current view, without the selection frame; min: drawn finer for a while, to be at least so wide
+  shot(min = 0) {
     const sel = [];
     this.group.traverse(o => { if (o.userData.sel && o.visible) { o.visible = false; sel.push(o); } });
+    const pr = this.r.getPixelRatio(), w = this.host.clientWidth, h = this.host.clientHeight;
+    const up = min && w && w * pr < min ? Math.min(3, min / w) : 0;
+    const ratio = k => { this.r.setPixelRatio(k); this.r.setSize(w, h); if (this.fx) { this.fx.setPixelRatio(k); this.fx.setSize(w, h); } };
+    if (up) ratio(up);
     this.render();
     const url = this.r.domElement.toDataURL('image/jpeg', 0.92);
+    if (up) ratio(pr);
     sel.forEach(o => { o.visible = true; });
     this.render();
     return url;

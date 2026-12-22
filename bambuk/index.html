@@ -68,6 +68,7 @@
       <div class="fbar" id="fbar" hidden></div>
       <div class="stagebtns">
         <button type="button" class="sbtn" id="shotBtn"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i="shot">Сүўрет</span></button>
+        <button type="button" class="sbtn ai" id="arBtn"><svg viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span data-i="arBtn">AI рендер</span></button>
         <button type="button" class="sbtn pri" id="photoBtn"><svg viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span data-i="real">Реал фото</span></button>
       </div>
       <div class="ptbar" id="ptBar" hidden>
@@ -142,6 +143,11 @@
 <dialog id="dlgShot" class="dlg shot">
   <div class="dhead"><h2 id="shotTitle">Сүўрет</h2><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dbody"><img id="shotImg" alt=""><p class="hint" data-i="shotHint"></p><div class="acts2" id="shotActs"></div></div>
+</dialog>
+
+<dialog id="dlgAi" class="dlg ai">
+  <div class="dhead"><div class="dtt"><h2><span aria-hidden="true">✨</span> <span data-i="arTitle">AI рендер</span></h2><p class="hint" id="arSub"></p></div><button type="button" class="x" data-close aria-label="Жабыў"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dbody" id="arBody"></div>
 </dialog>
 
 <dialog id="dlgSend" class="dlg">
