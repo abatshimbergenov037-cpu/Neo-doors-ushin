@@ -911,10 +911,40 @@ function fitZones(zones, ow, nw) {
   });
   return out;
 }
-function applyDesign(id) {
-  const d = S.designs.find(x => x.id === id), r = R();
+let dsReading = false;
+// the saved walls' accent already looks like the recipe's
+async function looksLike(d, rc) {
+  const zs = (d.walls[0] || {}).zones || [], mid = (zs[zs.length >> 1] || {}).mat || '';
+  if (!mid || !prodById(mid)) return false;
+  if (mid === rc.c) return true;
+  const a = await lookOf(prodById(mid)), b = await lookOf(prodById(rc.c));
+  return dLook(a.c, b.c) < 12 && (a.kind === b.kind || dLook(a.c, b.c) < 6);
+}
+async function applyDesign(id) {
+  const d = S.designs.find(x => x.id === id);
   if (!d) return;
+  // made from a picture before pictures were read: read it now, once; a room already decorated like the
+  // picture before it was saved keeps its own walls
+  if (d.photo && !d.rc && !d.own) {
+    if (dsReading) return;
+    dsReading = true;
+    toast(t('dsWorking'));
+    try {
+      const rc = await designRecipe(d.photo);
+      if (rc && !(await looksLike(d, rc))) d.rc = rc; else d.own = true;
+      saveSettings();
+    } catch (e) { console.error(e); }
+    dsReading = false;
+  }
+  const r = R();
   remember();
+  if (d.rc) {
+    recipeOn(r, d.rc, sel.wi);
+    if (PROFS[d.rc.prof]) prj.prof = d.rc.prof;
+    sel.zi = -1;
+    changed('walls');
+    return;
+  }
   const have = x => x && prodById(x) ? x : '';
   // the design's walls go round from the selected one; a room with more walls than the design
   // gives the extra ones the wall across from the accent wall, its last wall stays the left one
@@ -947,8 +977,8 @@ function thumbOf(url) {
 }
 // the 3D view as it is now
 function designShot() {
-  if (!r3d || r3d.photoing) return Promise.resolve(null);
-  try { return thumbOf(r3d.shot()); } catch (e) { return Promise.resolve(null); }
+  const url = shot3D();
+  return url ? thumbOf(url) : Promise.resolve(null);
 }
 // a picture from the internet or the phone: kept whole to show the client, and as the strip picture
 async function designPhoto(d, file) {
@@ -957,21 +987,44 @@ async function designPhoto(d, file) {
   d.img = await thumbOf(ph.url) || d.img;
 }
 let draftDesign = null, draftShot = '';
-function draftShow() {
+function draftShow(note) {
   const d = draftDesign;
   byId('dsImg').src = d.photo || d.img;
   byId('ds3d').hidden = !d.photo;
+  const n = byId('dsNote');
+  n.hidden = !note;
+  n.innerHTML = note === 'busy' ? `<i class="spin"></i><span>${esc(t('dsWorking'))}</span>` : note ? `<span>${esc(t(note))}</span>` : '';
 }
 async function saveDesignDlg(file) {
   const d = { id: 'd' + uid(), name: '', ...roomDesign() };
   draftShot = d.img = await designShot() || designURL(d);
   draftDesign = d;
   if (file) { try { await designPhoto(d, file); } catch (e) { toast(t('badFile')); } }
-  draftShow();
+  draftShow(d.photo ? 'busy' : '');
   const name = byId('dsName');
   name.value = t('designN', { n: S.designs.length + 1 });
   byId('dlgDesign').showModal();
   if (matchMedia('(pointer:fine)').matches) name.select();
+  if (d.photo) draftRead(d);
+}
+// the design in the picture: its panels from the catalog, put on the room to be seen in 3D
+async function draftRead(d) {
+  draftShow('busy');
+  let rc = null;
+  try { rc = await designRecipe(d.photo); } catch (e) { console.error(e); }
+  if (!rc) { if (draftDesign === d) draftShow(''); return; }
+  d.rc = rc;
+  const r = R();
+  remember();
+  recipeOn(r, rc, sel.wi);
+  if (PROFS[rc.prof]) prj.prof = rc.prof;
+  sel.zi = -1;
+  changed('walls');
+  Object.assign(d, roomDesign(), { rc });
+  const shot = await designShot() || designURL(d);
+  if (draftDesign === d) draftShot = shot;
+  if (S.designs.includes(d)) saveSettings();
+  if (draftDesign === d) draftShow('dsMatched');
 }
 byId('dsSave').addEventListener('click', () => {
   const d = draftDesign;
@@ -987,6 +1040,126 @@ byId('dsSave').addEventListener('click', () => {
 });
 byId('dsName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('dsSave').click(); } });
 byId('ds3d').addEventListener('click', () => { const d = draftDesign; if (!d) return; delete d.photo; d.img = draftShot; draftShow(); });
+
+/* ---------------- a design in a picture, matched to the shop's catalog ----------------
+   In the Claude app Claude looks at the picture and picks the products. Anywhere else the picture is read by its
+   colours: the middle of the wall in it gives the accent panels, its sides the slats (if they are striped up and
+   down) or panels, its far edges the calm panel for the other walls, the bottom the floor. */
+const toLab = (r, g, b) => {
+  const f = v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
+  const R0 = f(r), G0 = f(g), B0 = f(b);
+  const x = (0.4124 * R0 + 0.3576 * G0 + 0.1805 * B0) / 0.9505, y = 0.2126 * R0 + 0.7152 * G0 + 0.0722 * B0, z = (0.0193 * R0 + 0.1192 * G0 + 0.9505 * B0) / 1.089;
+  const h = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+  return [116 * h(y) - 16, 500 * (h(x) - h(y)), 200 * (h(y) - h(z))];
+};
+const hexLab = c => toLab(parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16));
+const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+// for a picture: the light's own brightness and tint count less than the colour itself
+const dLook = (a, b) => Math.hypot((a[0] - b[0]) * (a[0] > 45 && b[0] > 45 ? 0.5 : 1), (a[1] - b[1]) * 1.2, (a[2] - b[2]) * 1.2);
+const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+// a part of a picture: its usual colour (Lab), how striped up and down, how busy
+function partOf(g, W, H, [x0, y0, x1, y1]) {
+  const X = Math.round(x0 * W), Y = Math.round(y0 * H), w = Math.max(2, Math.round((x1 - x0) * W)), h = Math.max(2, Math.round((y1 - y0) * H));
+  const d = g.getImageData(X, Y, w, h).data, Ls = [], As = [], Bs = [];
+  let gx = 0, gy = 0;
+  const lum = i => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, c = toLab(d[i], d[i + 1], d[i + 2]);
+    Ls.push(c[0]); As.push(c[1]); Bs.push(c[2]);
+    if (x + 1 < w) gx += Math.abs(lum(i) - lum(i + 4));
+    if (y + 1 < h) gy += Math.abs(lum(i) - lum(i + w * 4));
+  }
+  // sp: how far its bright streaks stand out (marble veins far, wood grain little)
+  const Lsort = Ls.slice().sort((x, y) => x - y), q = k => Lsort[Math.min(Lsort.length - 1, Math.floor(Lsort.length * k))];
+  return { c: [median(Ls), median(As), median(Bs)], st: (gx + 1) / (gy + 1), busy: (gx + gy) / (w * h), sp: q(0.95) - q(0.5) };
+}
+// a product's usual colour, off its own picture (kept)
+const lookCache = new Map();
+async function lookOf(p) {
+  if (lookCache.has(p.id)) return lookCache.get(p.id);
+  let src = null;
+  try { src = p.img ? await loadImage(p.img) : productCanvas(p, 'sw'); } catch (e) { src = null; }
+  let c = null, sp = 0;
+  if (src && (src.width || src.naturalWidth)) {
+    const cv = document.createElement('canvas'); cv.width = 24; cv.height = 40;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, 0, 0, 24, 40);
+    const pt = partOf(g, 24, 40, [0, 0, 1, 1]);
+    c = pt.c; sp = pt.sp;
+  } else if (p.tex && p.tex.c && /^#[0-9a-f]{6}$/i.test(p.tex.c[0])) c = hexLab(p.tex.c[0]);
+  const look = { c: c || [70, 0, 10], sp, kind: texKind(p) };
+  lookCache.set(p.id, look);
+  return look;
+}
+async function photoRecipe(url) {
+  const im = await loadImage(url), W = 128, H = Math.max(32, Math.round(128 * im.naturalHeight / im.naturalWidth));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0, W, H);
+  // the light's tint taken away: the brightest of each colour is made equal (warm lamps make white look cream)
+  const img = g.getImageData(0, 0, W, H), px = img.data, ref = [0, 1, 2].map(k => { const v = []; for (let i = k; i < px.length; i += 4) v.push(px[i]); v.sort((x, y) => x - y); return v[Math.floor(v.length * 0.98)] || 255; });
+  const top = Math.max(...ref), mul = ref.map(v => Math.min(1.6, top / Math.max(1, v)));
+  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) px[i + k] = Math.min(255, px[i + k] * mul[k]);
+  g.putImageData(img, 0, 0);
+  // the middle high up (a TV usually hangs lower), the sides, the far edges, the floor
+  // the middle in two halves: a joint between two panels down the very middle is no grain
+  const m1 = partOf(g, W, H, [0.38, 0.12, 0.48, 0.34]), m2 = partOf(g, W, H, [0.52, 0.12, 0.62, 0.34]), m0 = partOf(g, W, H, [0.38, 0.12, 0.62, 0.34]);
+  const mid = { ...m0, st: Math.min(m1.st, m2.st) };
+  const sides = [partOf(g, W, H, [0.16, 0.14, 0.32, 0.6]), partOf(g, W, H, [0.68, 0.14, 0.84, 0.6])];
+  const edges = [partOf(g, W, H, [0, 0.15, 0.04, 0.6]), partOf(g, W, H, [0.96, 0.15, 1, 0.6])];
+  const floor = partOf(g, W, H, [0.25, 0.9, 0.75, 0.99]);
+  const panels = S.catalog.filter(p => p.type === 'panel'), slats = S.catalog.filter(p => p.type === 'slat');
+  if (!panels.length) return null;
+  const looks = new Map();
+  for (const p of S.catalog) looks.set(p.id, await lookOf(p));
+  const PAT = ['marble', 'onyx', 'stone', 'wood', 'photo', 'mirror'];
+  // nearest by colour; a busy part wants a patterned panel, a calm one a plain panel
+  const best = (part, list) => {
+    let top = null, sc = Infinity;
+    for (const p of list) {
+      const lk = looks.get(p.id), pat = PAT.includes(lk.kind);
+      // wood runs up and down, stone does not
+      const grain = !pat || part.busy <= 3.2 ? 0 : lk.kind === 'wood' ? (part.st < 1.25 ? 8 : 0) : (part.st > 1.4 ? 8 : 0);
+      const s = dLook(part.c, lk.c) + (part.busy > 3.2 ? (pat ? 0 : 14) : (pat ? 8 : 0)) + grain + Math.abs((part.sp || 0) - (lk.sp || 0)) * 0.25;
+      if (s < sc) { sc = s; top = p; }
+    }
+    return top;
+  };
+  const c = best(mid, panels);
+  // a side striped up and down: slats
+  const sd = sides.reduce((a, b) => a.busy * a.st >= b.busy * b.st ? a : b);
+  const striped = sd.st > 1.5 && sd.busy > 2.5;
+  const s = striped && slats.length ? best(sd, slats) : (dE(sd.c, mid.c) < 12 ? c : best(sd, panels));
+  // the calmer far edge: another wall seen from the side
+  const ed = edges.reduce((a, b) => a.busy <= b.busy ? a : b);
+  const b = best({ ...ed, busy: Math.min(ed.busy, 3) }, panels.filter(p => p !== c && looks.get(p.id).kind !== 'mirror'));
+  // the floor and the paint nearest to what is seen
+  const flc = k => { const F = FLOORS[k], cs = F.c || (F.tex && F.tex.c) || ['#cdb08a']; const a = hexLab(cs[0]), z = hexLab(cs[1] || cs[0]); return F.plank ? a.map((v, i) => (v + z[i]) / 2) : a; };
+  const floorK = Object.keys(FLOORS).reduce((a, k) => dLook(floor.c, flc(k)) < dLook(floor.c, flc(a)) ? k : a, 'lam-oak');
+  const paint = PAINTS.reduce((a, x) => dLook(ed.c, hexLab(x)) < dLook(ed.c, hexLab(a)) ? x : a, PAINTS[0]);
+  // the profile: gold with gold veins or dark panels, black with light wood, silver with white
+  const lc = lumOf(c), kc = texKind(c), vein = c.tex && c.tex.c && /^#[0-9a-f]{6}$/i.test(c.tex.c[1] || '') ? hexLab(c.tex.c[1])[2] : 0;
+  const prof = kc === 'wood' ? (lc < 0.4 ? 'gold' : 'black') : lc < 0.35 || vein > 18 ? 'gold' : lc > 0.8 ? 'silver' : warmOf(c) ? 'gold' : 'silver';
+  return { c: c.id, s: (s || c).id, b: (b || c).id, prof, floor: floorK, paint };
+}
+async function claudeRecipe(url) {
+  const L = AI_LANG[getLang()] || AI_LANG.kk;
+  const cat = S.catalog.map(p => `${p.id} | ${p.type === 'slat' ? '3D slat' : 'panel'} | ${tx(p.name)} | ${p.img ? 'photo of the real product' : `${(p.tex && p.tex.k) || 'solid'} ${((p.tex && p.tex.c) || []).join(' ')}`}`).join('\n');
+  const prompt = `The client likes the interior in the attached picture. Recreate its wall design with ONLY products from the wall-panel shop's catalog below, as close to the picture as the catalog allows.
+"c" — the panels in the middle of the feature wall (behind the TV or the bed head); "s" — what covers its two sides (a 3D slat if there are vertical slats there, else a panel); "b" — a calm panel for the other walls, in the picture's tone; "prof" — the colour of the thin metal lines between the panels: gold, silver, black or white (as in the picture, else what suits); "floor": one of ${AI_FLOORS.join(', ')}; "paint": #rrggbb for plain wall parts; "name": 1-3 words in ${L}.
+Catalog (id | kind | name | look):
+${cat}
+Answer only JSON: {"c":"id","s":"id","b":"id","prof":"gold","floor":"lam-oak","paint":"#efebe4","name":""}`;
+  const x = await ai.fn.json(prompt, { images: [dataFile(url, 'design.jpg')], modelTier: 'complex' });
+  const ok = id => typeof id === 'string' && prodById(id) ? id : '';
+  if (!x || !ok(x.c)) return null;
+  return { c: ok(x.c), s: ok(x.s) || ok(x.c), b: ok(x.b) || ok(x.c), prof: PROFS[x.prof] ? x.prof : 'gold', floor: FLOORS[x.floor] ? x.floor : 'lam-oak', paint: /^#[0-9a-f]{6}$/i.test(x.paint || '') ? x.paint : '#efebe4' };
+}
+// Claude where it is here, the colours otherwise (or when Claude cannot)
+async function designRecipe(url) {
+  if (ai.fn) { try { const rc = await claudeRecipe(url); if (rc) return rc; } catch (e) { console.error(e); } }
+  return photoRecipe(url);
+}
 
 /* ---------------- designs for any room: recipes ----------------
    A recipe: c — the middle of the accent wall, s — its sides, b — the other walls, the profile, floor and paint.
@@ -3048,7 +3221,8 @@ document.addEventListener('change', e => {
   if (el.id === 'phFile' && el.files && el.files[0]) { phOpen(el.files[0]); el.value = ''; return; }
   if (el.id === 'dsFromPhoto' && el.files && el.files[0]) { saveDesignDlg(el.files[0]); el.value = ''; }
   if (el.id === 'dsPhoto' && el.files && el.files[0] && draftDesign) {
-    designPhoto(draftDesign, el.files[0]).then(draftShow).catch(() => toast(t('badFile')));
+    const d = draftDesign;
+    designPhoto(d, el.files[0]).then(() => draftRead(d)).catch(() => toast(t('badFile')));
     el.value = '';
   }
   if (el.dataset.dimg && el.files && el.files[0]) {

@@ -667,3 +667,5 @@ button.pord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width
 .aichat{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg2)}
 .aichat .hint{margin:4px 0 8px}
 @media(max-width:520px){.stagebtns{left:10px;justify-content:flex-end}.sbtn{padding:0 10px}#shotBtn span{display:none}}
+.dsnote{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--bg2);font-size:14px}
+.dsnote[hidden]{display:none}
