@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAYHU paneller — interyer</title>
+<meta name="claude:search" content="A looping TV showroom catalogue of 29 TAYHU bamboo wall panels. Each slide shows a full room in one-point perspective whose back wall is clad in the current panel, lit by a warm ceiling cove, above a light linen band with the panel code, size, thickness and a framed real video of the sheet. Arrow keys and taps step through the panels; it reads like an interior design magazine spread or digital signage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: an interior design magazine spread, quiet and confident
+   IDEA an architect's perspective render of a room, the panel as the feature wall, with a spec strip beneath
+   PICTURE a full-width one-point perspective room: panel wall, cove light, oak floor, three furnished settings
+   COLOUR linen band and plaster neutrals, espresso ink, bronze accent
+   TYPE Syne 800 for codes and the brand, Manrope for text
+   LAYOUT TV: room 76% height across full width, spec band below, video card straddling both on the right; phone: room, card, specs stacked */
+:root{color-scheme:light;--band:#efe8dc;--ink:#231d17;--mute:#7b7064;--bronze:#9a6b3f;--line:rgba(35,29,23,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#1a1612;color:var(--ink);font:16px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+body.idle{cursor:none}
+.stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;background:var(--band);overflow:hidden}
+.scene{position:absolute;left:0;top:0;width:1920px;height:820px;overflow:hidden;background:#d9d0c2}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cam{position:absolute;inset:0;transform-origin:47% 52%}
+.go .cam{animation:push 18s ease-out forwards}
+@keyframes push{from{transform:scale(1.0)}to{transform:scale(1.05)}}
+.fade{transition:opacity .6s ease}
+.out .fade{opacity:0}
+.band{position:absolute;left:0;top:820px;width:1920px;height:260px}
+.brand{position:absolute;left:80px;top:26px;font:800 24px Syne,sans-serif;letter-spacing:.02em}
+.brand span{font:400 19px Manrope,sans-serif;color:var(--mute);margin-left:14px;letter-spacing:0}
+.code{position:absolute;left:76px;top:72px;font:800 104px/1 Syne,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.meta{position:absolute;left:80px;top:196px;display:flex;gap:14px;align-items:center;font-size:22px;color:var(--mute)}
+.pill{background:var(--ink);color:var(--band);border-radius:999px;padding:1px 14px;font-size:16px;font-weight:600;white-space:nowrap}
+.pill:empty{display:none}
+.spec{position:absolute;left:700px;top:34px;display:flex;gap:64px}
+.spec div{font-size:18px;color:var(--mute)}
+.spec b{display:block;font-weight:600;font-size:34px;color:var(--ink);line-height:1.2;white-space:nowrap}
+.sw{position:absolute;left:1300px;top:34px;width:110px;height:110px;border-radius:4px;background:#999 center/cover;box-shadow:0 0 0 1px var(--line)}
+.rack{position:absolute;left:700px;top:168px;width:560px;display:flex;gap:4px;align-items:flex-end;height:56px}
+.rack button{flex:1;height:36px;border:0;padding:0;border-radius:2px;background:#888 center/cover;cursor:pointer;opacity:.75;transition:height .3s,opacity .3s}
+.rack button.on{height:56px;opacity:1;box-shadow:0 0 0 2px var(--ink)}
+.rack button:focus-visible{outline:2px solid var(--bronze);outline-offset:2px}
+.count{position:absolute;left:1300px;top:184px;font-size:20px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.count b{color:var(--ink);font-size:28px;font-weight:600}
+.bar{position:absolute;left:700px;top:236px;width:560px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--bronze)}
+.card{position:absolute;left:1522px;top:478px;width:308px;padding:10px;background:#fbf8f3;border-radius:4px;box-shadow:0 18px 40px rgba(20,14,8,.28),0 2px 6px rgba(20,14,8,.2)}
+.frame{position:relative;width:288px;height:512px;background:#101010;overflow:hidden}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cap{font-size:15px;color:var(--mute);padding:8px 2px 0;display:flex;justify-content:space-between}
+.illu{position:absolute;left:24px;top:782px;font-size:14px;color:#fff;background:rgba(35,29,23,.55);padding:3px 10px;border-radius:3px}
+.fs{position:absolute;top:20px;right:20px;width:44px;height:44px;border:0;background:rgba(35,29,23,.55);color:#fff;border-radius:8px;cursor:pointer;font:600 20px Manrope,sans-serif;transition:opacity .4s}
+body.idle .fs{opacity:0}
+.render .fs,.render .bar{visibility:hidden}
+.render .frame video,.render .frame img{visibility:hidden}
+/* phone and narrow panes */
+html.narrow body{overflow:auto;background:var(--band)}
+html.narrow .stage{position:static;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column}
+html.narrow .scene{position:relative;width:100%;height:auto;aspect-ratio:1920/820}
+html.narrow .illu{top:auto;bottom:8px;left:8px;font-size:12px}
+html.narrow .band,html.narrow .band>*,html.narrow .card{position:static;width:auto;height:auto}
+html.narrow .band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 16px;padding:18px 16px 28px}
+html.narrow .brand,html.narrow .code,html.narrow .meta,html.narrow .rack,html.narrow .bar{grid-column:1/-1}
+html.narrow .brand{font-size:18px}
+html.narrow .brand span{font-size:14px}
+html.narrow .code{font-size:clamp(56px,18vw,110px)}
+html.narrow .meta{font-size:17px}
+html.narrow .spec{grid-column:1/-1;gap:28px;flex-wrap:wrap}
+html.narrow .spec b{font-size:clamp(18px,5.4vw,26px)}
+html.narrow .sw{width:100%;aspect-ratio:1}
+html.narrow .count b{font-size:22px}
+html.narrow .rack{height:40px;gap:2px}
+html.narrow .rack button{height:24px}
+html.narrow .rack button.on{height:40px}
+html.narrow .card{order:2;margin:16px 16px 0;align-self:center;width:min(300px,70vw);box-shadow:0 8px 24px rgba(20,14,8,.2)}
+html.narrow .frame{width:100%;height:auto;aspect-ratio:9/16}
+html.narrow .band{order:3}
+html.narrow .fs{display:none}
+@media (prefers-reduced-motion:reduce){.go .cam{animation:none}.fade{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="scene"><div class="cam fade" id="cam"></div><div class="illu">Interyer — illyustraciya</div></div>
+  <div class="band">
+    <div class="brand">TAYHU<span>Bambuk paneller</span></div>
+    <div class="code fade" id="code">B-4</div>
+    <div class="meta fade"><span id="grp">Aǵash</span><span class="pill" id="tag"></span></div>
+    <div class="spec">
+      <div>Ólshemi<b>1,22 × 3,00 m</b></div>
+      <div>Qalıńlıǵı<b>5 hám 8 mm</b></div>
+    </div>
+    <div class="sw fade" id="sw" role="img" aria-label="Panel betiniń jaqınnan kórinisi"></div>
+    <div class="rack" id="rack" aria-label="Barlıq paneller"></div>
+    <div class="count"><b id="n">1</b> / <span id="tot">29</span></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+  <div class="card fade"><div class="frame" id="frame"></div><div class="cap"><span>Haqıyqıy kórinisi</span><span id="code2"></span></div></div>
+  <button class="fs" id="fs" title="Tolıq ekran" aria-label="Tolıq ekran">⤢</button>
+</div>
+<script>
+{
+const D=[["B-4","","Aǵash"],["B-18","","Tegis reń"],["B-29","","Aǵash"],["B-112","","Tas"],["B-209","","Tegis reń"],["B-210","","Tas"],["B-224","","Tegis reń"],["B-229","","Tas"],["B-237","","Aǵash"],["B-242","","Aǵash"],["B-243","","Aǵash"],["B-244","","Aǵash"],["B-255","","Naǵıslı"],["B-258","","Naǵıslı"],["B-259","","Aǵash"],["B-260","","Naǵıslı"],["B-265","","Metallik"],["B-266","","Metallik"],["B-267","","Metallik"],["B-268","","Metallik"],["B-277","SOFT-TOUCH","Tegis reń"],["B-278","","Tegis reń"],["B-281","ZARLI","Tegis reń"],["B-285","","Aǵash"],["B-288","","Naǵıslı"],["B-289","","Aǵash"],["B-297","","Naǵıslı"],["B-584","","Tegis reń"],["B-606","","Tegis reń"]];
+const NOVID=new Set(["B-285"]);
+const $=id=>document.getElementById(id);
+const stage=$("stage"),cam=$("cam"),frame=$("frame"),bar=$("bar");
+const slug=c=>c.toLowerCase(),tex=c=>"tex/"+slug(c)+".jpg";
+const hm=location.hash.match(/^#render-(\d+)$/),RENDER=!!hm;
+if(RENDER)document.documentElement.classList.add("render");
+$("tot").textContent=D.length;
+
+/* ---------- perspective room: vanishing point, back wall ---------- */
+const W=1920,H=820,VX=900,VY=430,L=360,R=1440,T=90,B=640,PW=(R-L)/5;
+const P=(x,y,d)=>[x+(VX-x)*d,y+(VY-y)*d];            // move a point toward the vanishing point
+const pt=a=>a.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ");
+const yTopL=x=>VY-(VY-T)*(VX-x)/(VX-L),yBotL=x=>VY+(B-VY)*(VX-x)/(VX-L);
+const yTopR=x=>VY-(VY-T)*(x-VX)/(R-VX),yBotR=x=>VY+(B-VY)*(x-VX)/(R-VX);
+/* a box standing in the room: front face plus its top face receding by depth d */
+function box(x,y,w,h,d,front,top,r=0){
+  const a=P(x,y,d),b=P(x+w,y,d);
+  return `<polygon points="${pt([[x,y],[x+w,y],b,a])}" fill="${top}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${front}"/>`;
+}
+function shell(t){
+  const im=`<image href="${t}" x="${(PW-300)/2}" width="300" height="300"/><image href="${t}" x="${(PW-300)/2}" width="300" height="300" transform="translate(0,600) scale(1,-1)"/>`;
+  let s=`<defs>
+  <pattern id="pa" patternUnits="userSpaceOnUse" x="${L}" y="${T}" width="${PW}" height="600">${im}</pattern>
+  <pattern id="pb" patternUnits="userSpaceOnUse" x="${L}" y="${T}" width="${PW}" height="600"><g transform="translate(${PW},0) scale(-1,1)">${im}</g></pattern>
+  <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3dc" stop-opacity=".55"/><stop offset=".35" stop-color="#fff3dc" stop-opacity=".08"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+  <linearGradient id="side" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".12"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+  <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4ddd2"/><stop offset="1" stop-color="#f3efe8"/></linearGradient>
+  <linearGradient id="lw" x1="0" x2="1"><stop offset="0" stop-color="#efe9df"/><stop offset="1" stop-color="#e2dacd"/></linearGradient>
+  <linearGradient id="rw" x1="0" x2="1"><stop offset="0" stop-color="#cfc5b6"/><stop offset="1" stop-color="#bfb4a4"/></linearGradient>
+  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bca27d"/><stop offset="1" stop-color="#d2bb98"/></linearGradient>
+  <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7fbff"/><stop offset="1" stop-color="#dfe8ec"/></linearGradient>
+  <linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#fff6e2" stop-opacity=".55"/><stop offset="1" stop-color="#fff6e2" stop-opacity="0"/></linearGradient>
+  <linearGradient id="wd" x1="0" x2="1"><stop offset="0" stop-color="#76513a"/><stop offset="1" stop-color="#4a3122"/></linearGradient>
+  <linearGradient id="lin" x1="0" x2="1"><stop offset="0" stop-color="#f4efe6"/><stop offset="1" stop-color="#dcd2c1"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ffdfa8" stop-opacity=".6"/><stop offset="1" stop-color="#ffdfa8" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bulb"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f0cf96"/></radialGradient>
+  </defs>`;
+  // ceiling, side walls, floor
+  s+=`<polygon points="${pt([[0,-200],[W,-200],[R,T],[L,T]])}" fill="url(#ceil)"/>`;
+  s+=`<polygon points="${pt([[0,yTopL(0)],[L,T],[L,B],[0,yBotL(0)]])}" fill="url(#lw)"/>`;
+  s+=`<polygon points="${pt([[W,yTopR(W)],[R,T],[R,B],[W,yBotR(W)]])}" fill="url(#rw)"/>`;
+  s+=`<polygon points="${pt([[L,B],[R,B],[W,yBotR(W)],[W,H],[0,H],[0,yBotL(0)]])}" fill="url(#floor)"/>`;
+  for(let k=-14;k<=24;k++){const x=L+k*45,fx=VX+(x-VX)*(H-VY)/(B-VY);s+=`<line x1="${x}" y1="${B}" x2="${fx.toFixed(1)}" y2="${H}" stroke="#5a412a" stroke-opacity=".13" stroke-width="1.4"/>`}
+  // window on the left wall and its light on the floor
+  const wx0=50,wx1=270,f0=.1,f1=.86,wy=(x,f)=>yTopL(x)+(yBotL(x)-yTopL(x))*f;
+  s+=`<polygon points="${pt([[wx0,wy(wx0,f0)],[wx1,wy(wx1,f0)],[wx1,wy(wx1,f1)],[wx0,wy(wx0,f1)]])}" fill="#d8cfc2"/>`;
+  s+=`<polygon points="${pt([[wx0+10,wy(wx0+10,f0+.02)],[wx1-6,wy(wx1-6,f0+.02)],[wx1-6,wy(wx1-6,f1-.01)],[wx0+10,wy(wx0+10,f1-.01)]])}" fill="url(#win)"/>`;
+  s+=`<line x1="${(wx0+wx1)/2}" y1="${wy((wx0+wx1)/2,f0)}" x2="${(wx0+wx1)/2}" y2="${wy((wx0+wx1)/2,f1)}" stroke="#d8cfc2" stroke-width="6"/>`;
+  s+=`<polygon points="${pt([[wx0+40,yBotL(wx0)+20],[wx1,yBotL(wx1)+6],[1150,H],[520,H]])}" fill="url(#beam)"/>`;
+  // feature wall
+  for(let k=0;k<5;k++)s+=`<rect x="${L+k*PW}" y="${T}" width="${PW}" height="${B-T}" fill="url(#${k%2?"pb":"pa"})"/>`;
+  for(let k=1;k<5;k++)s+=`<rect x="${L+k*PW-1.2}" y="${T}" width="1.2" height="${B-T}" fill="#000" opacity=".35"/><rect x="${L+k*PW}" y="${T}" width="1" height="${B-T}" fill="#fff" opacity=".18"/>`;
+  s+=`<rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="url(#wash)"/><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="url(#side)"/>`;
+  s+=`<rect x="${L}" y="${T}" width="${R-L}" height="4" fill="#fff1d2"/><rect x="${L}" y="${T+4}" width="${R-L}" height="10" fill="#ffe7b8" opacity=".35"/>`;
+  s+=`<rect x="${L}" y="${B-3}" width="${R-L}" height="5" fill="#000" opacity=".3"/>`;
+  s+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="#000" stroke-opacity=".18"/><line x1="${R}" y1="${T}" x2="${R}" y2="${B}" stroke="#000" stroke-opacity=".25"/>`;
+  // recessed downlights
+  for(const [x,y] of [[560,40],[900,40],[1240,40],[480,-6],[1320,-6]])s+=`<ellipse cx="${x}" cy="${y+20}" rx="16" ry="4" fill="#fffaf0"/>`;
+  // wall reflection on the floor
+  s+=`<rect x="${L}" y="${B}" width="${R-L}" height="70" fill="#fff" opacity=".05"/>`;
+  return s;
+}
+const plant=(x,y,sc)=>{let s=`<g transform="translate(${x},${y}) scale(${sc})"><ellipse cx="0" cy="96" rx="46" ry="8" fill="#000" opacity=".2"/>`;
+  [[-20,-170,-26],[14,-196,10],[-46,-130,-46],[40,-150,32],[0,-220,-2],[-34,-196,-20],[30,-110,50]].forEach(([dx,dy,a],i)=>{s+=`<line x1="0" y1="10" x2="${dx}" y2="${dy*.5+26}" stroke="#3b5234" stroke-width="2"/><ellipse cx="${dx}" cy="${dy*.5}" rx="14" ry="${46+i%3*8}" transform="rotate(${a} ${dx} ${dy*.5})" fill="${i%2?"#5a7a4c":"#44603b"}"/>`});
+  return s+`<path d="M-34 6 L34 6 L28 96 L-28 96Z" fill="#e6dfd3"/><path d="M8 6 L34 6 L28 96 L6 96Z" fill="#c9bfb0"/></g>`};
+function living(){
+  let s=`<polygon points="${pt([[600,668],[1200,668],[1430,800],[370,800]])}" fill="#e4d9c7"/><polygon points="${pt([[600,668],[1200,668],[1206,672],[594,672]])}" fill="#efe7da"/>`;
+  s+=`<rect x="672" y="512" width="470" height="80" rx="22" fill="#000" opacity=".12" transform="translate(10,6)"/>`;
+  s+=`<rect x="672" y="508" width="456" height="84" rx="22" fill="url(#lin)"/>`;
+  for(let i=0;i<3;i++)s+=`<rect x="${686+i*146}" y="520" width="138" height="74" rx="18" fill="#f5f0e8"/>`;
+  s+=box(650,590,500,52,.04,"#e3dace","#efe8dc",10);
+  s+=`<rect x="636" y="548" width="52" height="96" rx="20" fill="#ebe4d8"/><rect x="1112" y="548" width="52" height="96" rx="20" fill="#d6ccbc"/>`;
+  s+=`<rect x="740" y="548" width="60" height="48" rx="12" fill="#a0805f" transform="rotate(-8 770 572)"/>`;
+  s+=`<ellipse cx="900" cy="770" rx="190" ry="14" fill="#000" opacity=".18"/>`;
+  s+=box(740,716,320,26,.10,"#3f2a1c","url(#wd)",3)+`<rect x="760" y="742" width="12" height="26" fill="#2b1d13"/><rect x="1028" y="742" width="12" height="26" fill="#2b1d13"/>`;
+  s+=`<rect x="830" y="694" width="80" height="10" fill="#e9e2d6"/><rect x="836" y="686" width="68" height="9" fill="#2f3a33"/><path d="M960 700 q-5 -34 13 -44 q18 10 13 44z" fill="#ece5d9"/>`;
+  s+=`<circle cx="560" cy="470" r="160" fill="url(#glow)"/><ellipse cx="540" cy="652" rx="34" ry="6" fill="#1d1a17"/><rect x="538" y="440" width="5" height="212" fill="#1d1a17"/><path d="M520 450 L560 450 L552 400 L528 400Z" fill="#f3e5c9"/>`;
+  s+=`<ellipse cx="1390" cy="806" rx="120" ry="12" fill="#000" opacity=".2"/><path d="M1290 640 Q1300 600 1350 598 L1460 598 Q1500 600 1500 650 L1500 790 L1290 790Z" fill="#7e6a52"/><path d="M1290 700 L1500 700 L1500 790 L1290 790Z" fill="#6a5843"/><rect x="1280" y="650" width="40" height="140" rx="14" fill="#8a765d"/><rect x="1300" y="790" width="10" height="16" fill="#1d1a17"/><rect x="1480" y="790" width="10" height="16" fill="#1d1a17"/>`;
+  return s+plant(420,560,1);
+}
+function bedroom(){
+  let s=`<polygon points="${pt([[560,700],[1240,700],[1400,812],[400,812]])}" fill="#d8cbb6"/>`;
+  s+=`<rect x="640" y="536" width="520" height="60" rx="16" fill="#000" opacity=".1" transform="translate(10,6)"/>`;
+  s+=`<rect x="690" y="520" width="190" height="64" rx="20" fill="#f7f3ec"/><rect x="920" y="520" width="190" height="64" rx="20" fill="#ece6db"/><rect x="760" y="548" width="110" height="52" rx="14" fill="#a88a6c"/><rect x="930" y="548" width="110" height="52" rx="14" fill="#917359"/>`;
+  s+=`<polygon points="${pt([[640,580],[1160,580],[1250,690],[550,690]])}" fill="url(#lin)"/><polygon points="${pt([[600,630],[1200,630],[1250,690],[550,690]])}" fill="#c8b597"/>`;
+  s+=`<rect x="550" y="690" width="700" height="42" rx="6" fill="#bfa98a"/><rect x="540" y="728" width="720" height="34" rx="4" fill="url(#wd)"/><ellipse cx="900" cy="772" rx="380" ry="12" fill="#000" opacity=".2"/>`;
+  for(const x of [520,1200]){
+    s+=box(x,578,80,72,.03,"url(#wd)","#8a6446",3)+`<rect x="${x+6}" y="612" width="68" height="1.5" fill="#000" opacity=".3"/><rect x="${x+24}" y="556" width="26" height="22" rx="4" fill="#e9e2d6"/>`;
+    s+=`<circle cx="${x+40}" cy="476" r="120" fill="url(#glow)"/><rect x="${x+39.5}" y="0" width="1.5" height="452" fill="#1d1a17"/><circle cx="${x+40}" cy="470" r="20" fill="url(#bulb)"/>`;
+  }
+  return s+plant(1520,700,1.2);
+}
+function tvwall(){
+  let s=`<polygon points="${pt([[620,680],[1180,680],[1340,800],[460,800]])}" fill="#e2d6c3"/>`;
+  s+=`<rect x="704" y="262" width="420" height="236" fill="#000" opacity=".18"/><rect x="690" y="254" width="420" height="236" rx="4" fill="#141414"/><rect x="696" y="260" width="408" height="224" fill="#1d2320"/><polygon points="${pt([[696,260],[860,260],[740,484],[696,484]])}" fill="#fff" opacity=".05"/>`;
+  s+=`<rect x="560" y="606" width="690" height="8" fill="#ffd9a0" opacity=".45"/>`;
+  s+=box(560,556,680,50,.03,"url(#wd)","#8a6446",2);
+  for(let x=572;x<1232;x+=14)s+=`<rect x="${x}" y="560" width="1.6" height="42" fill="#000" opacity=".22"/>`;
+  s+=`<path d="M640 556 C622 524 628 494 650 478 C672 494 678 524 660 556Z" fill="#ebe5da"/><path d="M650 480 C640 420 610 390 594 360 M652 480 C660 420 684 390 700 352" stroke="#5b4636" stroke-width="2" fill="none"/>`;
+  s+=`<rect x="1120" y="536" width="70" height="20" fill="#e9e2d6"/><rect x="1126" y="526" width="58" height="10" fill="#9c7b5c"/><ellipse cx="1050" cy="552" rx="34" ry="6" fill="#2f3a33"/>`;
+  s+=`<ellipse cx="560" cy="790" rx="110" ry="12" fill="#000" opacity=".2"/><path d="M450 700 Q455 660 520 660 L600 660 Q660 660 664 700 L664 784 L450 784Z" fill="#cfc4b2"/><rect x="450" y="720" width="214" height="64" fill="#bdb19e"/>`;
+  s+=`<ellipse cx="1240" cy="800" rx="70" ry="10" fill="#000" opacity=".2"/><rect x="1180" y="740" width="120" height="58" rx="28" fill="#8a6f55"/><ellipse cx="1240" cy="742" rx="60" ry="12" fill="#9c8166"/>`;
+  return s+plant(1520,700,1.2);
+}
+const ROOMS=[living,bedroom,tvwall];
+const scene=i=>`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-label="${D[i][0]} paneli menen bezelgen bólme">${shell(tex(D[i][0]))}${ROOMS[i%3]()}</svg>`;
+
+/* ---------- rack ---------- */
+$("rack").innerHTML=D.map((d,i)=>`<button data-i="${i}" title="${d[0]}" aria-label="${d[0]}" style="background-image:url(${tex(d[0])})"></button>`).join("");
+const btns=[...$("rack").children];
+$("rack").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)});
+
+/* ---------- slides ---------- */
+let cur=-1,timer=0,raf=0,t0=0,len=10000,paused=false;
+function start(ms){
+  clearTimeout(timer);len=ms;t0=performance.now();
+  if(RENDER)return;
+  timer=setTimeout(next,ms+600);cancelAnimationFrame(raf);
+  const tick=()=>{bar.style.width=Math.min(100,(performance.now()-t0)/len*100)+"%";raf=requestAnimationFrame(tick)};tick();
+}
+function fill(i){
+  const [c,tag,grp]=D[i];
+  $("code").textContent=c;$("code2").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;
+  $("n").textContent=i+1;$("sw").style.backgroundImage=`url(${tex(c)})`;
+  cam.innerHTML=scene(i);
+  btns.forEach((b,k)=>b.classList.toggle("on",k===i));
+  frame.textContent="";
+  if(NOVID.has(c)){const im=new Image();im.src="media/"+slug(c)+".jpg";im.alt=c;frame.append(im);start(10000)}
+  else{
+    const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src="vid/"+slug(c)+".mp4";frame.append(v);
+    if(!RENDER){
+      v.addEventListener("loadedmetadata",()=>start(Math.max(6,v.duration)*1000),{once:true});
+      v.addEventListener("ended",next,{once:true});
+      v.addEventListener("error",()=>start(9000),{once:true});
+      v.play().catch(()=>start(10000));
+    }
+  }
+  if(!RENDER)try{history.replaceState(null,"","#"+slug(c))}catch(e){}
+}
+function show(i){
+  i=(i+D.length)%D.length;if(i===cur)return;
+  clearTimeout(timer);bar.style.width="0";
+  const first=cur<0;cur=i;
+  if(first||RENDER){fill(i);stage.classList.add("go");return}
+  stage.classList.add("out");
+  setTimeout(()=>{fill(i);stage.classList.remove("go");void stage.offsetWidth;stage.classList.add("go");stage.classList.remove("out")},600);
+  const nx=new Image();nx.src=tex(D[(i+1)%D.length][0]);
+}
+function next(){if(!paused)show(cur+1)}
+
+/* ---------- fit ---------- */
+function fit(){
+  const narrow=innerWidth<760||innerWidth<innerHeight;
+  document.documentElement.classList.toggle("narrow",narrow);
+  if(!narrow){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+}
+const ro=new ResizeObserver(fit);ro.observe(document.documentElement);fit();
+
+/* ---------- controls ---------- */
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="PageDown"){show(cur+1);e.preventDefault()}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){show(cur-1);e.preventDefault()}
+  else if(e.key===" "){paused=!paused;const v=frame.querySelector("video");if(v)paused?v.pause():v.play().catch(()=>{});if(!paused&&!v)next();e.preventDefault()}
+});
+cam.parentElement.addEventListener("click",e=>{const r=e.currentTarget.getBoundingClientRect();show(cur+(e.clientX<r.left+r.width/3?-1:1))});
+$("fs").addEventListener("click",()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
+let idle=0;addEventListener("mousemove",()=>{document.body.classList.remove("idle");clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add("idle"),2500)});
+
+let s0=0;
+if(RENDER)s0=+hm[1];
+else{const h=location.hash.slice(1);const k=D.findIndex(d=>slug(d[0])===h);if(k>=0)s0=k}
+show(s0);
+}
+</script>
+</body>
+</html>

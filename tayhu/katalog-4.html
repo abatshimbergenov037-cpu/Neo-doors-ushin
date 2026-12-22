@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAYHU paneller — interyer jurnalı</title>
+<meta name="claude:search" content="A looping TV showroom catalogue of 29 TAYHU bamboo wall panels laid out like an interior design magazine page: a framed photorealistic AI-generated room on warm paper, a large serif panel code with size, thickness and a swatch beneath it, and a right column with the brand, a framed real video of the sheet and a progress counter. Arrow keys and taps step through the panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a printed interior design magazine page, warm and unhurried
+   IDEA the room photo is a framed plate; the panel code is its caption, set like a headline
+   PICTURE framed photorealistic room with a slow push-in, real sheet video in a white mount
+   COLOUR warm paper, espresso ink, bronze accent, the photo's own colours
+   TYPE Fraunces for code and brand, DM Sans for text
+   LAYOUT TV: photo plate top-left 1344×756, caption band beneath, right column brand/video/counter; phone: brand, photo, caption, video stacked */
+:root{color-scheme:light;--paper:#f2ede5;--ink:#1f1a15;--mute:#7a6f63;--bronze:#a8743f;--line:rgba(31,26,21,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e6dfd4;color:var(--ink);font:16px/1.5 "DM Sans","Segoe UI",system-ui,sans-serif;overflow:hidden}
+body.idle{cursor:none}
+.stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;overflow:hidden;background:var(--paper)}
+.photo{position:absolute;left:64px;top:64px;width:1344px;height:756px;border-radius:6px;overflow:hidden;background:#d8cfc2;box-shadow:0 24px 60px rgba(40,28,16,.22),0 2px 6px rgba(40,28,16,.12)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .9s ease;transform-origin:50% 50%}
+.photo img.on{opacity:1;animation:push 16s ease-out forwards}
+@keyframes push{from{transform:scale(1)}to{transform:scale(1.06)}}
+.room{position:absolute;left:92px;top:92px;background:rgba(242,237,229,.92);color:var(--ink);border-radius:999px;padding:6px 18px;font-size:18px;font-weight:500;letter-spacing:.02em}
+.fade{transition:opacity .6s ease}
+.out .fade{opacity:0}
+.code{position:absolute;left:56px;top:842px;font:600 140px/1 Fraunces,Georgia,serif;letter-spacing:-.02em;white-space:nowrap;font-variation-settings:"opsz" 144}
+.meta{position:absolute;left:66px;top:1000px;display:flex;gap:14px;align-items:center;font-size:24px;color:var(--mute)}
+.pill{background:var(--bronze);color:#fff;border-radius:999px;padding:1px 14px;font-size:16px;font-weight:600;white-space:nowrap}
+.pill:empty{display:none}
+.spec{position:absolute;left:700px;top:868px;display:flex;gap:56px}
+.spec div{font-size:18px;color:var(--mute)}
+.spec b{display:block;font-weight:500;font-size:34px;color:var(--ink);line-height:1.2;white-space:nowrap}
+.sw{position:absolute;left:1304px;top:860px;width:104px;height:104px;border-radius:4px;background:#999 center/cover;box-shadow:0 0 0 1px var(--line),0 6px 16px rgba(40,28,16,.15)}
+.rule{position:absolute;left:700px;top:990px;width:708px;height:1px;background:var(--line)}
+.note{position:absolute;left:700px;top:1004px;font-size:16px;color:var(--mute)}
+.brand{position:absolute;left:1482px;top:58px;font:600 46px/1 Fraunces,Georgia,serif;letter-spacing:.06em}
+.brand span{display:block;font:500 18px "DM Sans",sans-serif;color:var(--mute);letter-spacing:.14em;text-transform:uppercase;margin-top:10px}
+.card{position:absolute;left:1482px;top:170px;width:364px;padding:10px;background:#fff;border-radius:4px;box-shadow:0 18px 44px rgba(40,28,16,.18),0 2px 6px rgba(40,28,16,.1)}
+.frame{position:relative;width:344px;height:612px;background:#101010;overflow:hidden}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cap{font-size:15px;color:var(--mute);padding:8px 2px 0;display:flex;justify-content:space-between}
+.cap b{color:var(--ink);font-weight:600}
+.count{position:absolute;left:1484px;top:868px;font-size:22px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.count b{font:600 56px/1 Fraunces,Georgia,serif;color:var(--ink);margin-right:6px}
+.bar{position:absolute;left:1484px;top:960px;width:362px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--bronze)}
+.site{position:absolute;left:1484px;top:1000px;font-size:16px;color:var(--mute)}
+.nav{position:absolute;top:0;bottom:0;width:30%;border:0;background:none;cursor:pointer;padding:0}
+.nav.l{left:0}.nav.r{right:0}
+.fs{position:absolute;top:84px;left:1352px;width:40px;height:40px;border:0;background:rgba(31,26,21,.5);color:#fff;border-radius:8px;cursor:pointer;font:600 20px "DM Sans",sans-serif;transition:opacity .4s}
+body.idle .fs{opacity:0}
+/* render mode: paper with a transparent window where the photo goes */
+.render,.render body,.render .stage{background:transparent}
+.render .photo{background:transparent;box-shadow:0 24px 60px rgba(40,28,16,.22),0 2px 6px rgba(40,28,16,.12),0 0 0 3000px var(--paper)}
+.render .photo img,.render .fs,.render .bar,.render .nav{visibility:hidden}
+.render .frame video,.render .frame img{visibility:hidden}
+/* phone and narrow panes */
+html.narrow body{overflow:auto;background:var(--paper)}
+html.narrow .stage{position:static;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column;padding-bottom:28px}
+html.narrow .stage>*{position:static}
+html.narrow .brand{order:-2;padding:20px 16px 14px;font-size:30px}
+html.narrow .brand span{font-size:13px;margin-top:6px}
+html.narrow .photo{order:-1;position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;aspect-ratio:16/9;margin:0 12px}
+html.narrow .room{position:absolute;left:22px;top:97px;font-size:14px;padding:3px 12px}
+html.narrow .code{font-size:clamp(56px,17vw,120px);padding:18px 14px 0}
+html.narrow .meta{padding:6px 16px 0;font-size:19px}
+html.narrow .spec{padding:16px 16px 0;gap:26px;flex-wrap:wrap}
+html.narrow .spec b{font-size:clamp(18px,5.4vw,26px)}
+html.narrow .sw{margin:14px 16px 0;width:64px;height:64px}
+html.narrow .rule,html.narrow .bar,html.narrow .nav,html.narrow .fs{display:none}
+html.narrow .card{margin:20px 16px 0;align-self:center;width:min(320px,74vw)}
+html.narrow .frame{width:100%;height:auto;aspect-ratio:9/16}
+html.narrow .count{padding:16px 16px 0;align-self:center}
+html.narrow .count b{font-size:40px}
+html.narrow .note,html.narrow .site{padding:6px 16px 0;text-align:center}
+@media (prefers-reduced-motion:reduce){.photo img.on{animation:none}.fade,.photo img{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="photo" id="photo"></div>
+  <div class="room fade" id="room">Qonaq bólme</div>
+  <button class="nav l" id="prev" aria-label="Aldıńǵı panel"></button>
+  <button class="nav r" id="next" aria-label="Keyingi panel"></button>
+  <div class="brand">TAYHU<span>Bambuk paneller</span></div>
+  <div class="code fade" id="code">B-4</div>
+  <div class="meta fade"><span id="grp">Aǵash</span><span class="pill" id="tag"></span></div>
+  <div class="spec">
+    <div>Ólshemi<b>1,22 × 3,00 m</b></div>
+    <div>Qalıńlıǵı<b>5 hám 8 mm</b></div>
+  </div>
+  <div class="sw fade" id="sw" role="img" aria-label="Panel betiniń jaqınnan kórinisi"></div>
+  <div class="rule"></div>
+  <div class="note">Interyer súwreti — AI illyustraciya</div>
+  <div class="card fade"><div class="frame" id="frame"></div><div class="cap"><span>Haqıyqıy kórinisi</span><b id="code2"></b></div></div>
+  <div class="count"><b id="n">1</b>/ <span id="tot">29</span></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="site">Paneller kollekciyası</div>
+  <button class="fs" id="fs" title="Tolıq ekran" aria-label="Tolıq ekran">⤢</button>
+</div>
+<script>
+{
+const D=[["B-4","","Aǵash",0],["B-18","","Tegis reń",1],["B-29","","Aǵash",2],["B-112","","Tas",0],["B-209","","Tegis reń",1],["B-210","","Tas",2],["B-224","","Tegis reń",0],["B-229","","Tas",1],["B-237","","Aǵash",2],["B-242","","Aǵash",0],["B-243","","Aǵash",0],["B-244","","Aǵash",2],["B-255","","Naǵıslı",0],["B-258","","Naǵıslı",1],["B-259","","Aǵash",2],["B-260","","Naǵıslı",0],["B-265","","Metallik",1],["B-266","","Metallik",2],["B-267","","Metallik",0],["B-268","","Metallik",1],["B-277","SOFT-TOUCH","Tegis reń",2],["B-278","","Tegis reń",0],["B-281","ZARLI","Tegis reń",1],["B-285","","Aǵash",2],["B-288","","Naǵıslı",0],["B-289","","Aǵash",1],["B-297","","Naǵıslı",2],["B-584","","Tegis reń",0],["B-606","","Tegis reń",1]];
+const ROOMS=["Qonaq bólme","Jatın bólme","Televizor diywalı"];
+const NOVID=new Set(["B-285"]);
+const $=id=>document.getElementById(id);
+const stage=$("stage"),photo=$("photo"),frame=$("frame"),bar=$("bar");
+const slug=c=>c.toLowerCase(),tex=c=>"tex/"+slug(c)+".jpg",room=c=>"interyer/"+slug(c)+".jpg";
+const hm=location.hash.match(/^#render-(\d+)$/),RENDER=!!hm;
+if(RENDER)document.documentElement.classList.add("render");
+$("tot").textContent=D.length;
+
+let cur=-1,timer=0,raf=0,t0=0,len=10000,paused=false;
+function start(ms){
+  clearTimeout(timer);len=ms;t0=performance.now();
+  if(RENDER)return;
+  timer=setTimeout(next,ms+600);cancelAnimationFrame(raf);
+  const tick=()=>{bar.style.width=Math.min(100,(performance.now()-t0)/len*100)+"%";raf=requestAnimationFrame(tick)};tick();
+}
+function setPhoto(c,r){
+  const im=new Image();im.alt=c+" paneli menen bezelgen "+r.toLowerCase();im.src=room(c);
+  const put=()=>{photo.append(im);void im.offsetWidth;im.classList.add("on");[...photo.children].forEach(o=>{if(o!==im){o.classList.remove("on");setTimeout(()=>o.remove(),1000)}})};
+  im.decode?im.decode().then(put,put):put();
+}
+function fill(i){
+  const [c,tag,grp,r]=D[i];
+  $("code").textContent=c;$("code2").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;$("room").textContent=ROOMS[r];
+  $("n").textContent=i+1;$("sw").style.backgroundImage=`url(${tex(c)})`;
+  if(!RENDER)setPhoto(c,ROOMS[r]);
+  frame.textContent="";
+  if(NOVID.has(c)){const im=new Image();im.src="media/"+slug(c)+".jpg";im.alt=c;frame.append(im);start(10000)}
+  else{
+    const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src="vid/"+slug(c)+".mp4";frame.append(v);
+    if(!RENDER){
+      v.addEventListener("loadedmetadata",()=>start(Math.max(7,v.duration)*1000),{once:true});
+      v.addEventListener("ended",next,{once:true});
+      v.addEventListener("error",()=>start(9000),{once:true});
+      v.play().catch(()=>start(10000));
+    }
+  }
+  if(!RENDER)try{history.replaceState(null,"","#"+slug(c))}catch(e){}
+  const nx=new Image();nx.src=room(D[(i+1)%D.length][0]);
+}
+function show(i){
+  i=(i+D.length)%D.length;if(i===cur)return;
+  clearTimeout(timer);bar.style.width="0";
+  const first=cur<0;cur=i;
+  if(first||RENDER){fill(i);return}
+  stage.classList.add("out");
+  setTimeout(()=>{fill(i);stage.classList.remove("out")},600);
+}
+function next(){if(!paused)show(cur+1)}
+
+function fit(){
+  const narrow=innerWidth<760||innerWidth<innerHeight;
+  document.documentElement.classList.toggle("narrow",narrow);
+  if(!narrow){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+}
+new ResizeObserver(fit).observe(document.documentElement);fit();
+
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="PageDown"){show(cur+1);e.preventDefault()}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){show(cur-1);e.preventDefault()}
+  else if(e.key===" "){paused=!paused;const v=frame.querySelector("video");if(v)paused?v.pause():v.play().catch(()=>{});if(!paused&&!v)next();e.preventDefault()}
+});
+$("prev").addEventListener("click",()=>show(cur-1));
+$("next").addEventListener("click",()=>show(cur+1));
+photo.addEventListener("click",()=>{if(document.documentElement.classList.contains("narrow"))show(cur+1)});
+$("fs").addEventListener("click",()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
+let idle=0;addEventListener("mousemove",()=>{document.body.classList.remove("idle");clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add("idle"),2500)});
+
+let s0=0;
+if(RENDER)s0=+hm[1];
+else{const h=location.hash.slice(1);const k=D.findIndex(d=>slug(d[0])===h);if(k>=0)s0=k}
+show(s0);
+}
+</script>
+</body>
+</html>
