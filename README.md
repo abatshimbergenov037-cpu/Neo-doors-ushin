@@ -38,6 +38,13 @@ Bambuk panel ushın interyer dizaynı hám smeta programması (ChatGPT Sites'ta�
 - Túp nusqadan ayırması: «Magazin iyesi» bolıp kiriw, iyesine ǵana ashıq «Tayar dizaynlar» hám serverdegi GPT súwret joq (`static.css` kiriw siltemelerin jasıradı).
 - Kompyuterde sınaw: `python3 -m http.server`, keyin `http://localhost:8000/bambuk-studio/`
 
+## TAYHU katalogı (`tayhu/`)
+
+TAYHU bambuk panelleriniń katalogı: 29 panel, 4 túrli kórinis (`katalog-1.html` … `katalog-4.html`). claude.ai artefaktınıń anıq kóshirmesi, server kerek emes.
+
+- `tayhu/tex/` — panel teksturaları, `tayhu/interyer/` — interyer súwretleri, `tayhu/vid/` — videolar (B-285 te video joq, súwreti `tayhu/media/` ishinde)
+- Basqarıw: ← → keyingi/aldıńǵı panel, probel — toqtatıw
+
 ## Onlayn dúkan (`dukan/`)
 
 Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı hám **«Telegram arqalı jiberiw»** túymesin basadı. Telegram dúkannıń akkauntı menen ashıladı, buyırtpa teksti (nomeri, esikler, siltemeleri, ólshemi, klient maǵlıwmatları) tayın jazılıp turadı — klient tek «Jiberiw» basadı.

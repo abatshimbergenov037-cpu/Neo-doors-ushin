@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAYHU paneller — reallıq interyer</title>
+<meta name="claude:search" content="A looping TV showroom catalogue of 29 TAYHU bamboo wall panels shown in photorealistic AI-generated interiors. Each slide is a full-screen room photo (living room, bedroom or TV wall) whose feature wall is clad in the current panel, with the panel code, group, size and thickness over a dark gradient and a framed real video of the sheet on the right. Arrow keys and taps step through the panels; it reads like a premium showroom screen or interior magazine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a premium showroom screen, calm and confident
+   IDEA the real room is the hero; the panel's facts sit quietly over it like a magazine caption
+   PICTURE full-bleed photorealistic interior, slow push-in, real sheet video in a white frame
+   COLOUR the photo's own colours; ink-dark gradient, warm white text, bronze accent
+   TYPE Syne 800 for code and brand, Manrope for text
+   LAYOUT TV: photo fills 1920×1080, caption block bottom-left, video card right; phone: photo, caption, card stacked */
+:root{color-scheme:dark;--ink:#14110e;--paper:#f6f1ea;--mute:rgba(246,241,234,.72);--bronze:#d2a06a;--line:rgba(246,241,234,.22)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0d0b09;color:var(--paper);font:16px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+body.idle{cursor:none}
+.stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;overflow:hidden;background:#0d0b09}
+.photo{position:absolute;inset:0;overflow:hidden}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .9s ease;transform-origin:50% 50%}
+.photo img.on{opacity:1;animation:push 16s ease-out forwards}
+@keyframes push{from{transform:scale(1)}to{transform:scale(1.06)}}
+.shade{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(12,10,8,.72) 0,rgba(12,10,8,.30) 30%,rgba(12,10,8,0) 50%),
+             linear-gradient(0deg,rgba(12,10,8,.80) 0,rgba(12,10,8,.30) 26%,rgba(12,10,8,0) 46%),
+             linear-gradient(180deg,rgba(12,10,8,.40) 0,rgba(12,10,8,0) 14%)}
+.fade{transition:opacity .6s ease}
+.out .fade{opacity:0}
+.brand{position:absolute;left:80px;top:56px;font:800 30px Syne,sans-serif;letter-spacing:.04em}
+.brand span{font:400 21px Manrope,sans-serif;color:var(--mute);margin-left:16px;letter-spacing:0}
+.code{position:absolute;left:74px;top:676px;font:800 168px/1 Syne,sans-serif;letter-spacing:-.03em;white-space:nowrap;text-shadow:0 4px 30px rgba(0,0,0,.35)}
+.meta{position:absolute;left:82px;top:860px;display:flex;gap:16px;align-items:center;font-size:26px;color:var(--mute)}
+.pill{background:var(--bronze);color:var(--ink);border-radius:999px;padding:2px 16px;font-size:18px;font-weight:600;white-space:nowrap}
+.pill:empty{display:none}
+.spec{position:absolute;left:82px;top:924px;display:flex;gap:64px;align-items:flex-end}
+.spec div{font-size:18px;color:var(--mute)}
+.spec b{display:block;font-weight:600;font-size:34px;color:var(--paper);line-height:1.2;white-space:nowrap}
+.sw{width:92px;height:92px;border-radius:6px;background:#777 center/cover;box-shadow:0 0 0 2px var(--line)}
+.card{position:absolute;left:1560px;top:296px;width:290px;padding:10px;background:#f6f1ea;border-radius:6px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3)}
+.frame{position:relative;width:270px;height:480px;background:#101010;overflow:hidden;border-radius:2px}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cap{font-size:15px;color:#6f655a;padding:8px 2px 0;display:flex;justify-content:space-between}
+.cap b{color:var(--ink);font-weight:600}
+.count{position:absolute;left:1562px;top:880px;font-size:20px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.count b{color:var(--paper);font-size:30px;font-weight:600}
+.bar{position:absolute;left:1562px;top:930px;width:288px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--bronze)}
+.note{position:absolute;left:1562px;top:956px;width:300px;font-size:14px;color:var(--mute)}
+.nav{position:absolute;top:0;bottom:0;width:30%;border:0;background:none;cursor:pointer;padding:0}
+.nav.l{left:0}.nav.r{right:0}
+.fs{position:absolute;top:44px;right:56px;width:48px;height:48px;border:0;background:rgba(12,10,8,.5);color:#fff;border-radius:10px;cursor:pointer;font:600 22px Manrope,sans-serif;transition:opacity .4s}
+body.idle .fs{opacity:0}
+/* render mode: transparent overlay for the video maker */
+.render,.render body,.render .stage{background:transparent}
+.render .photo,.render .fs,.render .bar,.render .nav{visibility:hidden}
+.render .frame{background:transparent}
+.render .frame video,.render .frame img{visibility:hidden}
+/* phone and narrow panes */
+html.narrow body{overflow:auto}
+html.narrow .stage{position:static;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column}
+html.narrow .photo{position:relative;width:100%;aspect-ratio:16/9;inset:auto}
+html.narrow .shade,html.narrow .nav,html.narrow .fs,html.narrow .bar{display:none}
+html.narrow .brand,html.narrow .code,html.narrow .meta,html.narrow .spec,html.narrow .count,html.narrow .note,html.narrow .card{position:static}
+html.narrow .brand{order:-1;padding:16px 16px 12px;font-size:22px}
+html.narrow .brand span{font-size:15px}
+html.narrow .code{font-size:clamp(52px,17vw,120px);padding:18px 14px 0}
+html.narrow .meta{padding:8px 16px 0;font-size:19px}
+html.narrow .spec{padding:16px;gap:24px;flex-wrap:wrap}
+html.narrow .spec b{font-size:clamp(18px,5.4vw,26px)}
+html.narrow .sw{width:60px;height:60px}
+html.narrow .card{margin:4px 16px 0;align-self:center;width:min(290px,72vw)}
+html.narrow .frame{width:100%;height:auto;aspect-ratio:9/16}
+html.narrow .count{padding:14px 16px 0;align-self:center}
+html.narrow .note{width:auto;padding:6px 16px 28px;text-align:center}
+@media (prefers-reduced-motion:reduce){.photo img.on{animation:none}.fade,.photo img{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="photo" id="photo"></div>
+  <div class="shade"></div>
+  <button class="nav l" id="prev" aria-label="Aldıńǵı panel"></button>
+  <button class="nav r" id="next" aria-label="Keyingi panel"></button>
+  <div class="brand">TAYHU<span>Bambuk paneller</span></div>
+  <div class="code fade" id="code">B-4</div>
+  <div class="meta fade"><span id="grp">Aǵash</span><span class="pill" id="tag"></span></div>
+  <div class="spec">
+    <div>Ólshemi<b>1,22 × 3,00 m</b></div>
+    <div>Qalıńlıǵı<b>5 hám 8 mm</b></div>
+    <div class="sw fade" id="sw" role="img" aria-label="Panel betiniń jaqınnan kórinisi"></div>
+  </div>
+  <div class="card fade"><div class="frame" id="frame"></div><div class="cap"><span>Haqıyqıy kórinisi</span><b id="code2"></b></div></div>
+  <div class="count"><b id="n">1</b> / <span id="tot">29</span></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="note">Interyer súwreti — AI illyustraciya</div>
+  <button class="fs" id="fs" title="Tolıq ekran" aria-label="Tolıq ekran">⤢</button>
+</div>
+<script>
+{
+const D=[["B-4","","Aǵash"],["B-18","","Tegis reń"],["B-29","","Aǵash"],["B-112","","Tas"],["B-209","","Tegis reń"],["B-210","","Tas"],["B-224","","Tegis reń"],["B-229","","Tas"],["B-237","","Aǵash"],["B-242","","Aǵash"],["B-243","","Aǵash"],["B-244","","Aǵash"],["B-255","","Naǵıslı"],["B-258","","Naǵıslı"],["B-259","","Aǵash"],["B-260","","Naǵıslı"],["B-265","","Metallik"],["B-266","","Metallik"],["B-267","","Metallik"],["B-268","","Metallik"],["B-277","SOFT-TOUCH","Tegis reń"],["B-278","","Tegis reń"],["B-281","ZARLI","Tegis reń"],["B-285","","Aǵash"],["B-288","","Naǵıslı"],["B-289","","Aǵash"],["B-297","","Naǵıslı"],["B-584","","Tegis reń"],["B-606","","Tegis reń"]];
+const NOVID=new Set(["B-285"]);
+const $=id=>document.getElementById(id);
+const stage=$("stage"),photo=$("photo"),frame=$("frame"),bar=$("bar");
+const slug=c=>c.toLowerCase(),tex=c=>"tex/"+slug(c)+".jpg",room=c=>"interyer/"+slug(c)+".jpg";
+const hm=location.hash.match(/^#render-(\d+)$/),RENDER=!!hm;
+if(RENDER)document.documentElement.classList.add("render");
+$("tot").textContent=D.length;
+
+let cur=-1,timer=0,raf=0,t0=0,len=10000,paused=false;
+function start(ms){
+  clearTimeout(timer);len=ms;t0=performance.now();
+  if(RENDER)return;
+  timer=setTimeout(next,ms+600);cancelAnimationFrame(raf);
+  const tick=()=>{bar.style.width=Math.min(100,(performance.now()-t0)/len*100)+"%";raf=requestAnimationFrame(tick)};tick();
+}
+function setPhoto(c){
+  const im=new Image();im.alt=c+" paneli menen bezelgen bólme";im.src=room(c);
+  const put=()=>{photo.append(im);void im.offsetWidth;im.classList.add("on");[...photo.children].forEach(o=>{if(o!==im){o.classList.remove("on");setTimeout(()=>o.remove(),1000)}})};
+  im.decode?im.decode().then(put,put):put();
+}
+function fill(i){
+  const [c,tag,grp]=D[i];
+  $("code").textContent=c;$("code2").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;
+  $("n").textContent=i+1;$("sw").style.backgroundImage=`url(${tex(c)})`;
+  if(!RENDER)setPhoto(c);
+  frame.textContent="";
+  if(NOVID.has(c)){const im=new Image();im.src="media/"+slug(c)+".jpg";im.alt=c;frame.append(im);start(10000)}
+  else{
+    const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src="vid/"+slug(c)+".mp4";frame.append(v);
+    if(!RENDER){
+      v.addEventListener("loadedmetadata",()=>start(Math.max(7,v.duration)*1000),{once:true});
+      v.addEventListener("ended",next,{once:true});
+      v.addEventListener("error",()=>start(9000),{once:true});
+      v.play().catch(()=>start(10000));
+    }
+  }
+  if(!RENDER)try{history.replaceState(null,"","#"+slug(c))}catch(e){}
+  const nx=new Image();nx.src=room(D[(i+1)%D.length][0]);
+}
+function show(i){
+  i=(i+D.length)%D.length;if(i===cur)return;
+  clearTimeout(timer);bar.style.width="0";
+  const first=cur<0;cur=i;
+  if(first||RENDER){fill(i);return}
+  stage.classList.add("out");
+  setTimeout(()=>{fill(i);stage.classList.remove("out")},600);
+}
+function next(){if(!paused)show(cur+1)}
+
+function fit(){
+  const narrow=innerWidth<760||innerWidth<innerHeight;
+  document.documentElement.classList.toggle("narrow",narrow);
+  if(!narrow){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+}
+new ResizeObserver(fit).observe(document.documentElement);fit();
+
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="PageDown"){show(cur+1);e.preventDefault()}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){show(cur-1);e.preventDefault()}
+  else if(e.key===" "){paused=!paused;const v=frame.querySelector("video");if(v)paused?v.pause():v.play().catch(()=>{});if(!paused&&!v)next();e.preventDefault()}
+});
+$("prev").addEventListener("click",()=>show(cur-1));
+$("next").addEventListener("click",()=>show(cur+1));
+photo.addEventListener("click",()=>{if(document.documentElement.classList.contains("narrow"))show(cur+1)});
+$("fs").addEventListener("click",()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
+let idle=0;addEventListener("mousemove",()=>{document.body.classList.remove("idle");clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add("idle"),2500)});
+
+let s0=0;
+if(RENDER)s0=+hm[1];
+else{const h=location.hash.slice(1);const k=D.findIndex(d=>slug(d[0])===h);if(k>=0)s0=k}
+show(s0);
+}
+</script>
+</body>
+</html>

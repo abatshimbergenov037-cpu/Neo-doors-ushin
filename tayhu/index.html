@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAYHU bambuk katalog</title>
+<meta name="claude:search" content="A start page for the TAYHU bamboo wall panel catalogue, made for phones. It offers four versions of the same 29-panel showroom catalogue as large photo cards: an illustrated room, a perspective room, photorealistic interiors and an interior magazine layout. Tap a card to open that catalogue.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17231b;--bg2:#1f2e24;--ink:#efe9dd;--mute:#a7b2a3;--brass:#c9a56a;--line:rgba(239,233,221,.14)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 40px}
+header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+h1{margin:0;font-weight:600;font-size:clamp(36px,9vw,52px);line-height:1.05}
+header p{margin:6px 0 0;color:var(--mute);font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+a{display:block;color:inherit;text-decoration:none;background:var(--bg2);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line);transition:box-shadow .2s}
+a:hover,a:focus-visible{box-shadow:0 0 0 2px var(--brass);outline:none}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#2a3a2f}
+.t{padding:14px 16px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+b{font-weight:600;font-size:21px}
+.t span{color:var(--brass);font-size:15px;white-space:nowrap}
+small{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+footer{margin-top:26px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>TAYHU</h1><p>Bambuk paneller — 29 panel, 4 túrli katalog. Birewin tańlań.</p></header>
+<div class="grid" id="g"></div>
+<footer>Katalogtan shıǵıw ushın telefondaǵı «artqa» túymesin basıń. Interyer súwretleri — illyustraciya.</footer>
+</main>
+<script>
+{
+const K=[
+ ["katalog-1.html","tex/b-237.jpg","1","Jasıl showroom","Súwretlengen bólme, panel diywalda"],
+ ["katalog-2.html","tex/b-265.jpg","2","Perspektiva","Bólme perspektivada, jaqtı lenta"],
+ ["katalog-3.html","interyer/b-4.jpg","3","Reallıq interyer","Fotoreal bólmeler, tolıq ekran"],
+ ["katalog-4.html","interyer/b-255.jpg","4","Interyer jurnalı","Jurnal betindey kórinis"]
+];
+document.getElementById("g").innerHTML=K.map(([h,im,n,t,s])=>`<a href="${h}"><img src="${im}" alt="" loading="lazy"><div class="t"><div><b>${t}</b><small>${s}</small></div><span>${n}-variant</span></div></a>`).join("");
+}
+</script>
+</body>
+</html>

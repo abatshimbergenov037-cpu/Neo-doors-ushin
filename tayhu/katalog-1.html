@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="kaa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAYHU bambuk paneller</title>
+<meta name="claude:search" content="A full-screen TV catalogue that loops through 29 TAYHU bamboo wall panels on its own. Each slide shows the panel on the wall of an illustrated room (living room, bedroom or hallway), with the panel code, size, thickness and a short real video of the sheet. Works like a showroom display or digital signage slideshow; arrow keys and taps also move between panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a calm showroom display, few hues, air, fine detail
+   IDEA a material sample board in a design studio: the panel on a real wall, its code, its spec, the sample itself
+   PICTURE an illustrated room whose whole back wall is built from the current panel, book-matched sheets with seams
+   COLOUR deep bamboo green ground, warm linen ink, brass accent from the brand's copper
+   TYPE Jost 600 for codes, Jost 400 for text
+   LAYOUT TV 16:9: room left 64%, sample panel right; phone: room on top, details below */
+:root{color-scheme:dark;--bg:#17231b;--bg2:#1f2e24;--ink:#efe9dd;--mute:#a7b2a3;--brass:#c9a56a;--line:rgba(239,233,221,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+body.idle{cursor:none}
+.stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;display:grid;grid-template-columns:1230px 690px;background:var(--bg);overflow:hidden}
+.scene{position:relative;overflow:hidden;background:#cfc6b8}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kb{position:absolute;inset:0;transform-origin:45% 70%}
+.go .kb{animation:kb 16s ease-out forwards}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.045)}}
+.fade{transition:opacity .55s ease}
+.out .fade{opacity:0}
+.panel{position:relative;padding:52px 60px 40px;display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto auto;column-gap:34px;background:var(--bg)}
+.head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{font-weight:600;font-size:34px;letter-spacing:.01em}
+.brand small{display:block;font-weight:400;font-size:21px;color:var(--mute);letter-spacing:0;margin-top:2px}
+.count{font-size:26px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.count b{color:var(--ink);font-weight:500}
+.code{grid-column:1/-1;font-weight:600;font-size:136px;line-height:1;letter-spacing:-.03em;margin:28px 0 0;white-space:nowrap}
+.meta{grid-column:1/-1;display:flex;gap:14px;align-items:center;height:42px;margin:12px 0 26px;font-size:28px;color:var(--mute)}
+.pill{border:1.5px solid var(--brass);color:var(--brass);border-radius:999px;padding:2px 18px;font-size:22px;font-weight:500;white-space:nowrap}
+.pill:empty{display:none}
+.vid{grid-column:1;align-self:start}
+.frame{position:relative;width:270px;height:480px;background:#0d140f;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.frame video,.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cap{font-size:20px;color:var(--mute);margin-top:12px}
+.side{grid-column:2;display:flex;flex-direction:column;gap:30px}
+.sw{width:100%;aspect-ratio:1;border-radius:6px;background:#333 center/cover;box-shadow:0 0 0 1px var(--line)}
+.spec{display:grid;gap:22px}
+.spec div{font-size:20px;color:var(--mute)}
+.spec b{display:block;font-weight:500;font-size:33px;color:var(--ink);line-height:1.15;white-space:nowrap}
+.rack{grid-column:1/-1;grid-row:5;align-self:end;display:flex;gap:4px;height:58px;align-items:flex-end}
+.rack button{flex:1;height:40px;border:0;padding:0;border-radius:2px;background:#555 center/cover;opacity:.55;cursor:pointer;transition:height .3s,opacity .3s}
+.rack button.on{height:58px;opacity:1;box-shadow:0 0 0 2px var(--brass)}
+.rack button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar{grid-column:1/-1;grid-row:6;height:3px;background:var(--line);margin-top:14px;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--brass)}
+.note{grid-column:1/-1;grid-row:7;font-size:17px;color:var(--mute);margin-top:10px;display:flex;justify-content:space-between;gap:12px}
+.fs{position:absolute;top:22px;right:22px;width:44px;height:44px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:8px;cursor:pointer;font:600 20px Jost,sans-serif;transition:opacity .4s}
+body.idle .fs{opacity:0}
+.fs:focus-visible{outline:2px solid var(--brass)}
+.render .fs,.render .bar,.render .note span:last-child{visibility:hidden}
+.render .frame video,.render .frame img{visibility:hidden}
+/* phone and narrow side panes */
+html.narrow body{overflow:auto}
+html.narrow .stage{position:static;width:auto;height:auto;transform:none!important;display:block}
+html.narrow .scene{aspect-ratio:4/3;width:100%}
+html.narrow .panel{padding:20px 16px 28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px}
+html.narrow .brand{font-size:22px}
+html.narrow .brand small,html.narrow .count{font-size:15px}
+html.narrow .code{font-size:clamp(56px,17vw,110px);margin-top:18px}
+html.narrow .meta{font-size:18px;margin:10px 0 20px}
+html.narrow .pill{font-size:15px;padding:1px 12px}
+html.narrow .frame{width:100%;height:auto;aspect-ratio:9/16}
+html.narrow .cap{font-size:14px}
+html.narrow .side{gap:18px}
+html.narrow .spec div{font-size:14px}
+html.narrow .spec b{font-size:clamp(17px,5vw,24px)}
+html.narrow .rack{height:40px;margin-top:22px;gap:2px}
+html.narrow .rack button{height:26px}
+html.narrow .rack button.on{height:40px}
+html.narrow .note{font-size:13px}
+html.narrow .fs{display:none}
+@media (prefers-reduced-motion:reduce){.go .kb{animation:none}.fade{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="scene"><div class="kb fade" id="kb"></div></div>
+  <div class="panel">
+    <div class="head">
+      <div class="brand">TAYHU<small>Bambuk paneller kollekciyası</small></div>
+      <div class="count"><b id="n">1</b> / <span id="tot">29</span></div>
+    </div>
+    <div class="code fade" id="code">B-4</div>
+    <div class="meta fade"><span id="grp">Aǵash</span><span class="pill" id="tag"></span></div>
+    <div class="vid fade">
+      <div class="frame" id="frame"></div>
+      <div class="cap">Haqıyqıy kórinisi</div>
+    </div>
+    <div class="side fade">
+      <div class="sw" id="sw" role="img" aria-label="Panel betiniń jaqınnan kórinisi"></div>
+      <div class="spec">
+        <div>Ólshemi<b>1,22 × 3,00 m</b></div>
+        <div>Qalıńlıǵı<b>5 mm hám 8 mm</b></div>
+      </div>
+    </div>
+    <div class="rack" id="rack" aria-label="Barlıq paneller"></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="note"><span>Interyer súwreti — illyustraciya</span><span>← → keyingi panel</span></div>
+    <button class="fs" id="fs" title="Tolıq ekran" aria-label="Tolıq ekran">⤢</button>
+  </div>
+</div>
+<script>
+{
+const D=[["B-4","","Aǵash"],["B-18","","Tegis reń"],["B-29","","Aǵash"],["B-112","","Tas"],["B-209","","Tegis reń"],["B-210","","Tas"],["B-224","","Tegis reń"],["B-229","","Tas"],["B-237","","Aǵash"],["B-242","","Aǵash"],["B-243","","Aǵash"],["B-244","","Aǵash"],["B-255","","Naǵıslı"],["B-258","","Naǵıslı"],["B-259","","Aǵash"],["B-260","","Naǵıslı"],["B-265","","Metallik"],["B-266","","Metallik"],["B-267","","Metallik"],["B-268","","Metallik"],["B-277","SOFT-TOUCH","Tegis reń"],["B-278","","Tegis reń"],["B-281","ZARLI","Tegis reń"],["B-285","","Aǵash"],["B-288","","Naǵıslı"],["B-289","","Aǵash"],["B-297","","Naǵıslı"],["B-584","","Tegis reń"],["B-606","","Tegis reń"]];
+const NOVID=new Set(["B-285"]);
+const $=id=>document.getElementById(id);
+const stage=$("stage"),kb=$("kb"),frame=$("frame"),bar=$("bar");
+const slug=c=>c.toLowerCase();
+const tex=c=>"tex/"+slug(c)+".jpg";
+const W=1230,H=1080,FY=800,SW=246;
+const hm=location.hash.match(/^#render-(\d+)$/);
+const RENDER=!!hm;
+if(RENDER)document.documentElement.classList.add("render");
+$("tot").textContent=D.length;
+
+/* ---------- room scene ---------- */
+function wall(t){
+  const T=400,ox=(SW-T)/2,im=`<image href="${t}" x="${ox}" width="${T}" height="${T}"/><image href="${t}" x="${ox}" width="${T}" height="${T}" transform="translate(0,${T*2}) scale(1,-1)"/>`;
+  let s=`<defs>
+  <pattern id="pa" patternUnits="userSpaceOnUse" width="${SW}" height="${T*2}">${im}</pattern>
+  <pattern id="pb" patternUnits="userSpaceOnUse" width="${SW}" height="${T*2}"><g transform="translate(${SW},0) scale(-1,1)">${im}</g></pattern>
+  <linearGradient id="lx" x1="0" x2="1"><stop offset="0" stop-color="#fff6e6" stop-opacity=".16"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient>
+  <linearGradient id="ly" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".30"/><stop offset=".2" stop-color="#000" stop-opacity="0"/><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+  <linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdbfa9" stop-opacity=".82"/><stop offset="1" stop-color="#a89880"/></linearGradient>
+  <linearGradient id="wd" x1="0" x2="1"><stop offset="0" stop-color="#7a5539"/><stop offset="1" stop-color="#4c321f"/></linearGradient>
+  <linearGradient id="lin" x1="0" x2="1"><stop offset="0" stop-color="#f6f1e8"/><stop offset="1" stop-color="#dcd2c2"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ffe2b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bulb"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f2d39c"/></radialGradient>
+  </defs><g id="wall">`;
+  for(let k=0;k<5;k++)s+=`<rect x="${k*SW}" y="0" width="${SW}" height="${FY}" fill="url(#${k%2?"pb":"pa"})"/><rect x="${k*SW}" y="0" width="${SW}" height="${FY}" fill="${k%2?"#000":"#fff"}" opacity=".03"/>`;
+  s+=`</g>`;
+  for(let k=1;k<5;k++)s+=`<rect x="${k*SW-1.5}" y="0" width="1.5" height="${FY}" fill="#000" opacity=".35"/><rect x="${k*SW}" y="0" width="1" height="${FY}" fill="#fff" opacity=".18"/>`;
+  s+=`<rect width="${W}" height="${FY}" fill="url(#lx)"/><rect width="${W}" height="${FY}" fill="url(#ly)"/>
+  <polygon points="40,90 300,40 300,560 40,640" fill="#fff4de" opacity=".10"/>
+  <rect y="${FY}" width="${W}" height="${H-FY}" fill="#b9aa92"/>
+  <use href="#wall" transform="translate(0,${FY*2}) scale(1,-1)" opacity=".13"/>
+  <rect y="${FY}" width="${W}" height="${H-FY}" fill="url(#fl)"/>
+  <rect y="${FY-4}" width="${W}" height="6" fill="#000" opacity=".28"/>`;
+  return s;
+}
+const shadow=(x,y,w,h,r)=>`<rect x="${x+22}" y="${y+12}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".06"/><rect x="${x+11}" y="${y+6}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".09"/>`;
+const plant=(x,y,sc)=>{let s=`<g transform="translate(${x},${y}) scale(${sc})"><ellipse cx="0" cy="150" rx="70" ry="12" fill="#000" opacity=".22"/>`;
+  const L=[[-30,-260,-28],[20,-300,12],[-70,-200,-48],[60,-230,34],[0,-340,-4],[-50,-300,-22],[45,-170,52],[-90,-140,-62]];
+  L.forEach(([dx,dy,a],i)=>{s+=`<ellipse cx="${dx}" cy="${dy*.55}" rx="22" ry="${70+i%3*12}" transform="rotate(${a} ${dx} ${dy*.55})" fill="${i%2?"#58744c":"#45603d"}"/><line x1="0" y1="20" x2="${dx}" y2="${dy*.55+40}" stroke="#3b5234" stroke-width="3"/>`});
+  return s+`<path d="M-55 10 L55 10 L45 150 L-45 150Z" fill="#d9d1c3"/><path d="M15 10 L55 10 L45 150 L10 150Z" fill="#bdb3a3"/><rect x="-58" y="4" width="116" height="12" rx="4" fill="#e9e2d6"/></g>`};
+function living(){
+  let s=`<polygon points="150,900 1080,900 1170,1040 60,1040" fill="#d7ccba"/><polygon points="150,900 1080,900 1090,915 140,915" fill="#e6ddcf"/>`;
+  s+=shadow(250,610,680,230,30);
+  s+=`<rect x="262" y="610" width="656" height="160" rx="38" fill="url(#lin)"/>`;
+  for(let i=0;i<3;i++)s+=`<rect x="${282+i*208}" y="632" width="200" height="134" rx="30" fill="#f3eee5"/><rect x="${282+i*208}" y="632" width="200" height="10" rx="5" fill="#fff" opacity=".6"/>`;
+  s+=`<rect x="250" y="752" width="680" height="62" rx="18" fill="#e7dfd1"/><rect x="250" y="752" width="680" height="8" rx="4" fill="#fff" opacity=".5"/>
+  <rect x="226" y="690" width="80" height="140" rx="32" fill="#ece5d9"/><rect x="874" y="690" width="80" height="140" rx="32" fill="#d8cebe"/>
+  <rect x="236" y="812" width="708" height="34" rx="10" fill="#d3c9b8"/>
+  <rect x="270" y="846" width="16" height="22" fill="#2c241d"/><rect x="896" y="846" width="16" height="22" fill="#2c241d"/>
+  <rect x="330" y="690" width="96" height="76" rx="18" fill="#9c7b5c" transform="rotate(-8 378 728)"/>
+  <ellipse cx="600" cy="996" rx="190" ry="20" fill="#000" opacity=".22"/>
+  <rect x="566" y="928" width="68" height="62" fill="#3d281a"/>
+  <ellipse cx="600" cy="928" rx="190" ry="36" fill="#4a3121"/><ellipse cx="600" cy="918" rx="190" ry="36" fill="url(#wd)"/>
+  <rect x="520" y="892" width="92" height="12" rx="2" fill="#e9e2d6"/><rect x="528" y="882" width="80" height="11" rx="2" fill="#2f3a33"/>
+  <path d="M660 905 q-6 -46 18 -60 q24 14 18 60z" fill="#e8e1d5"/>
+  <circle cx="290" cy="560" r="230" fill="url(#glow)"/>
+  <ellipse cx="96" cy="1004" rx="62" ry="12" fill="#1d1a17"/><rect x="92" y="420" width="8" height="584" fill="#1d1a17"/>
+  <path d="M96 424 Q120 330 290 470" fill="none" stroke="#1d1a17" stroke-width="8"/>
+  <path d="M240 470 Q290 420 340 470 Z" fill="#1d1a17"/><ellipse cx="290" cy="472" rx="44" ry="8" fill="url(#bulb)"/>`;
+  return s+plant(1095,850,1);
+}
+function bedroom(){
+  let s=`<polygon points="200,930 1030,930 1150,1050 80,1050" fill="#cdbfa8"/>`;
+  s+=shadow(280,620,670,280,26);
+  s+=`<rect x="300" y="640" width="236" height="96" rx="30" fill="#f6f2ea"/><rect x="694" y="640" width="236" height="96" rx="30" fill="#ebe5da"/>
+  <rect x="420" y="676" width="140" height="74" rx="20" fill="#a8896b"/><rect x="670" y="676" width="140" height="74" rx="20" fill="#8f7259"/>
+  <rect x="270" y="720" width="690" height="150" rx="22" fill="url(#lin)"/>
+  <rect x="270" y="790" width="690" height="90" rx="14" fill="#c9b79c"/><rect x="270" y="790" width="690" height="8" fill="#fff" opacity=".35"/>
+  <rect x="250" y="866" width="730" height="54" rx="8" fill="url(#wd)"/><rect x="250" y="866" width="730" height="6" fill="#fff" opacity=".12"/>
+  <ellipse cx="615" cy="944" rx="380" ry="16" fill="#000" opacity=".2"/>`;
+  for(const x of [80,1010]){
+    s+=shadow(x,760,140,140,6)+`<rect x="${x}" y="760" width="140" height="140" rx="6" fill="url(#wd)"/><rect x="${x+10}" y="826" width="120" height="2" fill="#000" opacity=".3"/><rect x="${x}" y="760" width="140" height="6" fill="#fff" opacity=".15"/><ellipse cx="${x+70}" cy="910" rx="80" ry="10" fill="#000" opacity=".2"/>
+    <rect x="${x+30}" y="728" width="40" height="32" rx="6" fill="#e9e2d6"/>
+    <circle cx="${x+70}" cy="560" r="190" fill="url(#glow)"/><rect x="${x+69}" y="0" width="2" height="520" fill="#1d1a17"/><circle cx="${x+70}" cy="552" r="36" fill="url(#bulb)"/><rect x="${x+58}" y="512" width="24" height="10" rx="3" fill="#c9a56a"/>`;
+  }
+  return s;
+}
+function hall(){
+  let s=`<polygon points="180,930 1050,930 1130,1040 100,1040" fill="#d4c8b5"/>`;
+  s+=`<circle cx="633" cy="372" r="176" fill="#000" opacity=".16"/><circle cx="615" cy="360" r="176" fill="#c9a56a"/><circle cx="615" cy="360" r="168" fill="#dfe3df"/>
+  <path d="M520 220 L740 440 A168 168 0 0 1 700 500 L470 270 A168 168 0 0 1 520 220Z" fill="#fff" opacity=".35"/>
+  <circle cx="615" cy="360" r="168" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="8"/>`;
+  s+=shadow(200,690,830,190,4);
+  s+=`<rect x="200" y="690" width="830" height="20" fill="#8a6446"/><rect x="200" y="690" width="830" height="4" fill="#fff" opacity=".2"/>
+  <rect x="210" y="710" width="810" height="170" fill="url(#wd)"/>`;
+  for(let x=222;x<1010;x+=18)s+=`<rect x="${x}" y="716" width="2" height="158" fill="#000" opacity=".22"/><rect x="${x+2}" y="716" width="1.5" height="158" fill="#fff" opacity=".08"/>`;
+  s+=`<rect x="613" y="716" width="3" height="158" fill="#000" opacity=".4"/>
+  <rect x="240" y="880" width="12" height="40" fill="#1d1a17"/><rect x="978" y="880" width="12" height="40" fill="#1d1a17"/>
+  <ellipse cx="615" cy="935" rx="430" ry="14" fill="#000" opacity=".2"/>
+  <path d="M300 690 C270 640 280 590 320 560 C360 590 370 640 340 690Z" fill="#ece6db"/><path d="M320 560 C330 590 345 640 340 690 L322 690Z" fill="#cfc6b6"/>
+  <path d="M318 566 C300 470 260 410 230 360 M322 566 C330 460 370 400 400 340 M320 566 C318 480 320 420 330 350" stroke="#5b4636" stroke-width="3" fill="none"/>
+  <ellipse cx="830" cy="682" rx="70" ry="12" fill="#2f3a33"/><path d="M760 680 Q830 640 900 680Z" fill="#2f3a33"/>
+  <rect x="900" y="650" width="70" height="40" rx="3" fill="#e9e2d6"/><rect x="908" y="636" width="56" height="14" rx="2" fill="#9c7b5c"/>`;
+  return s+plant(1125,860,1.05);
+}
+const ROOMS=[living,bedroom,hall];
+function scene(i){
+  const c=D[i][0];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-label="${c} paneli menen bezelgen bólme">${wall(tex(c))}${ROOMS[i%3]()}</svg>`;
+}
+
+/* ---------- rack ---------- */
+$("rack").innerHTML=D.map((d,i)=>`<button data-i="${i}" title="${d[0]}" aria-label="${d[0]}" style="background-image:url(${tex(d[0])})"></button>`).join("");
+const btns=[...$("rack").children];
+$("rack").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)});
+
+/* ---------- slides ---------- */
+let cur=-1,timer=0,raf=0,t0=0,len=10000,paused=false;
+function fill(i){
+  const [c,tag,grp]=D[i];
+  $("code").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;
+  $("n").textContent=i+1;$("sw").style.backgroundImage=`url(${tex(c)})`;
+  kb.innerHTML=scene(i);
+  btns.forEach((b,k)=>b.classList.toggle("on",k===i));
+  frame.textContent="";
+  if(NOVID.has(c)){const im=new Image();im.src="media/"+slug(c)+".jpg";im.alt=c;frame.append(im);start(10000)}
+  else{
+    const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src="vid/"+slug(c)+".mp4";
+    frame.append(v);
+    if(!RENDER){
+      v.addEventListener("loadedmetadata",()=>start(Math.max(6,v.duration)*1000),{once:true});
+      v.addEventListener("ended",next,{once:true});
+      v.addEventListener("error",()=>start(9000),{once:true});
+      v.play().catch(()=>start(10000));
+    }
+  }
+  if(!RENDER)try{history.replaceState(null,"","#"+slug(c))}catch(e){}
+}
+function start(ms){
+  clearTimeout(timer);len=ms;t0=performance.now();
+  if(RENDER)return;
+  timer=setTimeout(next,ms+600);
+  cancelAnimationFrame(raf);
+  const tick=()=>{bar.style.width=Math.min(100,(performance.now()-t0)/len*100)+"%";raf=requestAnimationFrame(tick)};tick();
+}
+function show(i){
+  i=(i+D.length)%D.length;if(i===cur)return;
+  clearTimeout(timer);bar.style.width="0";
+  const first=cur<0;cur=i;
+  if(first||RENDER){fill(i);stage.classList.add("go");return}
+  stage.classList.add("out");
+  setTimeout(()=>{fill(i);stage.classList.remove("go");void stage.offsetWidth;stage.classList.add("go");stage.classList.remove("out")},550);
+  const nx=new Image();nx.src=tex(D[(i+1)%D.length][0]);
+}
+function next(){if(!paused)show(cur+1)}
+
+/* ---------- fit to screen ---------- */
+function fit(){
+  const narrow=innerWidth<760||innerWidth<innerHeight;
+  document.documentElement.classList.toggle("narrow",narrow);
+  if(!narrow){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+}
+const ro=new ResizeObserver(fit);ro.observe(document.documentElement);fit();
+
+/* ---------- controls ---------- */
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="PageDown"){show(cur+1);e.preventDefault()}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){show(cur-1);e.preventDefault()}
+  else if(e.key===" "){paused=!paused;const v=frame.querySelector("video");if(v)paused?v.pause():v.play().catch(()=>{});if(!paused&&!v)next();e.preventDefault()}
+});
+$("kb").parentElement.addEventListener("click",e=>{const r=e.currentTarget.getBoundingClientRect();show(cur+(e.clientX<r.left+r.width/3?-1:1))});
+$("fs").addEventListener("click",()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
+let idle=0;addEventListener("mousemove",()=>{document.body.classList.remove("idle");clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add("idle"),2500)});
+
+/* ---------- start ---------- */
+let s0=0;
+if(RENDER)s0=+hm[1];
+else{const h=location.hash.slice(1);const k=D.findIndex(d=>slug(d[0])===h);if(k>=0)s0=k}
+show(s0);
+if(RENDER){document.fonts.ready.then(()=>{const r=frame.getBoundingClientRect();document.body.dataset.rect=[r.left,r.top,r.width,r.height].map(Math.round).join(",")})}
+}
+</script>
+</body>
+</html>
