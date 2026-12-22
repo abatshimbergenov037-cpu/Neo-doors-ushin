@@ -130,9 +130,47 @@ export class Showroom extends Room3D {
   }
 
   async photo(on) {
-    // kishi LED bette kóp shańǵıt beredi: jarıqtı lampalar beredi, lenta tek kórinedi
-    const k = this.M.led.emissiveIntensity;
-    this.M.led.emissiveIntensity = 2.5;
-    try { return await super.photo(on); } finally { this.M.led.emissiveIntensity = k; this.draw(); }
+    // kishi LED hám diywalǵa jabısıp turǵan lampa aq noqatlar beredi: foto waqtında lampalar bólme
+    // ishine 35 sm shıǵarıladı (jaqtılıǵı sonsha azayadı), lentanıń ózi tek kórinedi
+    const k = this.M.led.emissiveIntensity, old = [];
+    this.M.led.emissiveIntensity = 1.2;
+    this.ledG.children.forEach((p, i) => {
+      const l = this.leds[i], q = l.p.clone();
+      old.push(p.position.clone());
+      q.z += .35; q.y = Math.min(q.y, this.dims.H - .3);
+      p.position.copy(l.wg.localToWorld(q));
+    });
+    this.ledG.updateMatrixWorld(true);
+    try {
+      const url = await super.photo(on);
+      return url && await despeckle(url);
+    } finally {
+      this.M.led.emissiveIntensity = k;
+      this.ledG.children.forEach((p, i) => p.position.copy(old[i]));
+      this.draw();
+    }
   }
+}
+
+// jeke jaqtı noqatlar: qońsılarınan anıq jaqtı bolsa, qońsılardıń ortasha (mediana) reńi qoyıladı
+async function despeckle(url) {
+  const im = new Image(); im.src = url; await im.decode();
+  const w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  for (let pass = 0; pass < 2; pass++) {
+    const D = g.getImageData(0, 0, w, h), a = D.data, s = new Uint8ClampedArray(a), n = new Array(24), Y = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) Y[i] = .3 * s[i * 4] + .59 * s[i * 4 + 1] + .11 * s[i * 4 + 2];
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x; let c = 0, up = 0;
+      // tez tekseriw: kóp qońsıdan jaqtı emes bolsa — ótemiz
+      for (const d of [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]) if (Y[i] > Y[i + d] + 14) up++;
+      if (up < 5) continue;
+      for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (u || v) n[c++] = i + v * w + u;
+      n.sort((p, q) => Y[p] - Y[q]);
+      const m = n[12];
+      if (Y[i] > Y[m] + 14 && Y[i] > Y[n[19]]) for (let k = 0; k < 3; k++) a[i * 4 + k] = s[m * 4 + k];
+    }
+    g.putImageData(D, 0, 0);
+  }
+  return cv.toDataURL('image/jpeg', .93);
 }
