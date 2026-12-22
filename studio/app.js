@@ -489,22 +489,26 @@
       const base = slug(st.P.name) + '-' + M.VARIANTS[st.vi].toLowerCase();
       const m = modal('✨ AI render', `<p class="msub ai-sub"></p><div class="aibox"></div><div class="aiact"></div>`, 'wide render ai');
       const sub = $('.ai-sub', m), box = $('.aibox', m), actEl = $('.aiact', m);
-      let ai = null, busy = false, tm = null;
-      const subText = () => { sub.textContent = aiKey() ? `Sızıqtı jılıstırıń — aldın hám keyin. Búgin qaldı: ${aiLeft()} súwret.` : '3D súwretti AI haqıyqıy fotoǵa uqsatıp sızadı.'; };
-      const draw = (state, msg) => {
-        subText();
+      let ai = null, busy = false, tm = null, alt = false;
+      const subText = (state) => { sub.textContent = state === 'ok' ? `Sızıqtı jılıstırıń — aldın hám keyin. Búgin qaldı: ${aiLeft()} súwret.` : '3D súwretti AI haqıyqıy fotoǵa uqsatıp sızadı — bólme, panel hám mebel ornında qaladı.'; };
+      const draw = (state, msg, er) => {
+        subText(state);
         clearInterval(tm);
         const pic = (b) => `<div class="cmp${b ? '' : ' one'}" style="--p:50%" tabindex="0" role="slider" aria-label="Aldın hám keyin" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
           <img class="a" src="${shot3d}" alt="3D" draggable="false">${b ? `<img class="b" src="${b}" alt="AI render" draggable="false"><span class="tg l">3D</span><span class="tg r">AI render</span><i class="hd">${IC.swap}</i>` : '<span class="tg l">3D</span>'}
-          ${state === 'wait' ? `<div class="aiwait"><span>${IC.magic} AI render tayarlanıp atır… <b class="sec">0</b> s</span><small>Ádette 15–40 sekund</small></div>` : ''}</div>`;
+          ${state === 'wait' ? `<div class="aiwait"><span>${IC.magic} ${esc(msg || 'AI render tayarlanıp atır…')} <b class="sec">0</b> s</span><small>Ádette 15–60 sekund</small></div>` : ''}
+          ${state === 'start' ? `<div class="aistart"><button class="btn btn-primary ai-go">${IC.magic} AI render jasaw</button><small>Birinshi ret kishi oyna ashıladı — bepul AI xızmeti (Puter) sizge akkauntı ózi ashadı. Kalit kerek emes.</small></div>` : ''}</div>`;
         box.innerHTML = pic(state === 'ok' ? ai : null) + (state === 'key' ? keyForm() : '') + (state === 'err' ? `<p class="aierr">${esc(msg)}</p>` : '');
         const cmp = $('.cmp', box);
         if (state === 'ok') cmpBind(cmp);
         if (state === 'wait') { const t0 = Date.now(); tm = setInterval(() => { const e = $('.aiwait .sec', box); if (!e) return clearInterval(tm); e.textContent = Math.round((Date.now() - t0) / 1000); }, 1000); }
+        const isData = ai && /^data:/.test(ai);
         const fname = base + '-ai-render.' + (ai && /png/.test(ai.slice(0, 30)) ? 'png' : 'jpg');
-        actEl.innerHTML = state === 'ok' ? `<a class="btn btn-primary" href="${ai}" download="${esc(fname)}">${IC.pdf} Júklep alıw</a><button class="btn btn-ghost ai-again">${IC.magic} Taǵı bir variant</button><button class="btn btn-ghost ai-pdf">${IC.save} PDF-tiń birinshi betine</button><button class="btn btn-ghost btn-sm ai-hd">3D HD súwret</button><p class="note">Vizualizaciya AI járdeminde sızılǵan. Paneldiń anıq reńi hám fakturası — ${esc(C.brand || 'NEO')} shourumında.</p>`
+        const own = aiKey() ? '<button class="btn btn-ghost btn-sm ai-key">Google kalitin ózgertiw</button>' : '<button class="btn btn-ghost btn-sm ai-key">Óz Google kalitim bar</button>';
+        actEl.innerHTML = state === 'ok' ? `<a class="btn btn-primary" href="${ai}" ${isData ? `download="${esc(fname)}"` : 'target="_blank" rel="noopener"'}>${IC.pdf} Júklep alıw</a><button class="btn btn-ghost ai-again">${IC.magic} Taǵı bir variant</button><button class="btn btn-ghost ai-pdf">${IC.save} PDF-tiń birinshi betine</button><button class="btn btn-ghost btn-sm ai-hd">3D HD súwret</button><p class="note">Vizualizaciya AI járdeminde sızılǵan. Paneldiń anıq reńi hám fakturası — ${esc(C.brand || 'NEO')} shourumında.</p>`
           : state === 'wait' ? '<p class="note">Oynanı jappań — súwret tayar bolǵanda usı jerde shıǵadı.</p>'
-            : `${state === 'err' ? `<button class="btn btn-primary ai-again">${IC.magic} Qayta urınıw</button>` : ''}${state === 'err' && aiKey() ? '<button class="btn btn-ghost btn-sm ai-key">Kalitti ózgertiw</button>' : ''}<button class="btn btn-ghost ai-hd">${IC.pdf} 3D HD súwret (AI-siz)</button>`;
+            : state === 'key' ? `<button class="btn btn-ghost ai-back">← Kalitsiz islew</button><button class="btn btn-ghost ai-hd">${IC.pdf} 3D HD súwret (AI-siz)</button>`
+              : `${state === 'err' ? `<button class="btn btn-primary ai-again">${IC.magic} Qayta urınıw</button>` : ''}${state === 'err' && er && er.funds && !aiKey() ? '<button class="btn btn-ghost ai-key">Óz Google kalitim</button>' : own}<button class="btn btn-ghost ai-hd">${IC.pdf} 3D HD súwret (AI-siz)</button>`;
         const ks = $('.ak-s', box);
         if (ks) {
           const inp = $('.ak', box);
@@ -512,22 +516,42 @@
           ks.addEventListener('click', save);
           inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
         }
-        const ag = $('.ai-again', actEl); if (ag) ag.addEventListener('click', () => go3(state === 'ok'));
+        const gb = $('.ai-go', box); if (gb) gb.addEventListener('click', () => go3(alt, true));
+        const ag = $('.ai-again', actEl); if (ag) ag.addEventListener('click', () => go3(state === 'ok', true));
         const ak = $('.ai-key', actEl); if (ak) ak.addEventListener('click', () => draw('key'));
+        const ab = $('.ai-back', actEl); if (ab) ab.addEventListener('click', () => { if (aiKey()) { aiSetKey(''); aiModel = ''; toast('Google kaliti óshirildi — kalitsiz isleydi'); } go3(); });
         const hd = $('.ai-hd', actEl); if (hd) hd.addEventListener('click', () => { closeModal(m); hdModal(); });
         const ap = $('.ai-pdf', actEl);
         if (ap) ap.addEventListener('click', async () => { try { st.P.render = await urlToJpeg(ai, 1600, 1000, 0.85); putProject(st.P); toast('AI render PDF smetanıń birinshi betine qoyıldı'); if (st.tab === 'smeta') renderPane(); } catch (e) { toast('Saqlanbadı', 'err'); } });
       };
-      async function go3(alt) {
+      const live = () => document.body.contains(m);
+      // click = paydalanıwshı túymeni bastı (kishi oyna ashıwǵa ruqsat bar)
+      async function go3(a, click) {
         if (busy) return;
-        if (!aiKey()) return draw('key');
+        alt = !!a;
         busy = true;
-        draw('wait');
+        const o = { ratio: 16 / 9, evening: st.P.light === 'evening', alt, house };
         try {
-          ai = await aiGenerate(shot3d, { ratio: 16 / 9, evening: st.P.light === 'evening', alt: !!alt, house });
-          if (document.body.contains(m)) draw('ok');
+          if (aiKey()) {
+            draw('wait');
+            ai = await aiGenerate(shot3d, o);
+          } else {
+            if (!(window.puter && window.puter.ai)) { draw('wait', 'AI xızmeti júklenip atır…'); await puterLoad(); }
+            if (!puterIn()) {
+              if (!click) { busy = false; if (live()) draw('start'); return; }
+              try { await window.puter.auth.signIn({ attempt_temp_user_creation: true }); } catch (e) { throw puterError(e); }
+            }
+            if (!live()) { busy = false; return; }
+            draw('wait');
+            ai = await puterGenerate(shot3d, o);
+          }
+          if (live()) draw('ok');
         } catch (e) {
-          if (document.body.contains(m)) { if (e.key && !aiKey()) draw('key'); else draw('err', e.message || String(e)); }
+          if (live()) {
+            if (e.key && !aiKey()) draw('key');
+            else if (e.auth && !aiKey()) { draw('start'); toast(e.message); }
+            else draw('err', e.message || String(e), e);
+          }
         }
         busy = false;
       }
@@ -911,10 +935,11 @@
     obs.observe(document.body, { childList: true });
   }
 
-  /* ================= ✨ AI render (Google Gemini) =================
+  /* ================= ✨ AI render =================
      3D súwretti AI haqıyqıy fotoǵa uqsatıp qayta sızadı: bólme, kamera, panel hám mebel orınları saqlanadı.
-     Kalit (API key) hár qurılmada bir ret kirgiziledi hám tek usı brauzerde saqlanadı — kodta hám serverde joq. */
-  const AI = Object.assign({ model: '', dailyLimit: 30 }, C.ai || {});
+     Ádette kalitsiz isleydi — Puter.js (bepul AI xızmeti; hár paydalanıwshı óz Puter akkauntı menen, ayına bepul limit).
+     Qálese óz Google AI kalitin qoyadı: ol tek usı brauzerde saqlanadı — kodta hám serverde joq. */
+  const AI = Object.assign({ model: '', dailyLimit: 30, puterModel: 'gemini-3.1-flash-image', puterQuality: '1K' }, C.ai || {});
   const AI_API = 'https://generativelanguage.googleapis.com/v1beta/';
   const aiSt = () => load(K.ai, {});
   const aiKey = () => String(aiSt().key || '').trim();
@@ -959,6 +984,64 @@
       'No people, no text, no watermark, no logo.'
     ].filter(Boolean).join(' ');
   }
+  // Puter.js: kalitsiz AI (birinshi ret kishi oynada akkaunt ózi ashıladı)
+  const PUTER_JS = 'https://js.puter.com/v2/';
+  let puterP = null;
+  function puterLoad() {
+    if (window.puter && window.puter.ai) return Promise.resolve(window.puter);
+    if (!puterP) {
+      puterP = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = PUTER_JS; s.async = true;
+        s.onload = () => (window.puter && window.puter.ai ? res(window.puter) : rej(new Error('AI xızmeti júklenbedi')));
+        s.onerror = () => rej(new Error('AI xızmeti júklenbedi — internetti tekserip, qayta urınıń.'));
+        document.head.appendChild(s);
+      }).catch((e) => { puterP = null; throw e; });
+    }
+    return puterP;
+  }
+  const puterIn = () => { try { return !!(window.puter && window.puter.auth.isSignedIn()); } catch (e) { return false; } };
+  function puterError(e) {
+    // Puter qátesi hár túrli kórinisde keledi: {error:'kod', msg}, {message, code}, {error:{...}} yamasa Error
+    const o = e && typeof e.error === 'object' && e.error ? e.error : (e || {});
+    const msg = String((typeof e === 'string' ? e : o.message || o.msg || (e && (e.message || e.msg))) || '');
+    let raw = ''; try { raw = JSON.stringify(e) || ''; } catch (x) { /* */ }
+    const all = (raw + ' ' + msg + ' ' + (e && e.status ? e.status : '')).toLowerCase();
+    const err = new Error(
+      /insufficient_funds|402|funds|balance|allowance|upgrade/.test(all) ? 'Bul ayǵa bepul AI limiti tawsıldı. Puter akkauntın tolıqtırıń yamasa «Óz Google kalitim» arqalı islep kóriń.'
+        : /popup_blocked/.test(all) ? 'Kishi oyna ashılmadı — brauzerde pop-up oynalarǵa ruqsat beriń hám túymeni qayta basıń.'
+          : /auth_window_closed/.test(all) ? 'Kiriw oynası jabılıp qaldı — túymeni qayta basıń.'
+            : /verification_required/.test(all) ? 'AI xızmeti tastıyıqlaw soradı — ashılǵan oynada tastıyıqlap, qayta basıń.'
+              : /moderation|flagged/.test(all) ? 'AI bul súwretti sızbadı — «Qayta urınıw» basıń.'
+                : /upstream|timeout|unavailable|5\d\d/.test(all) ? 'AI serveri juwap bermedi — bir azdan soń qayta urınıń.'
+                  : 'AI render shıqpadı' + (msg ? ': ' + msg.slice(0, 160) : ' — qayta urınıń.'));
+    err.auth = /auth_window_closed|popup_blocked|not_signed|unauthorized|401/.test(all);
+    err.funds = /insufficient_funds|402|funds|allowance/.test(all);
+    return err;
+  }
+  async function toDataUrl(src) {
+    if (/^data:/.test(src)) return src;
+    const b = await (await fetch(src)).blob();
+    return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+  }
+  async function puterGenerate(jpeg, o) {
+    if (aiLeft() <= 0) throw new Error(`Búgingi limit tawsıldı (${AI.dailyLimit} súwret). Erteń qayta urınıń.`);
+    const pt = await puterLoad();
+    const req = (m) => pt.ai.txt2img(Object.assign({ prompt: aiPrompt(o), input_image: jpeg, input_image_mime_type: 'image/jpeg', ratio: { w: 16, h: 9 } }, m));
+    let img;
+    try {
+      img = await req({ model: AI.puterModel, quality: AI.puterQuality });
+    } catch (e) {
+      // model atı ózgergen bolsa — standart Gemini modeli menen qayta
+      if (/model|quality|bad_request/i.test(JSON.stringify((e && (e.error || e)) || '')) && !/funds|moderation|flagged/i.test(JSON.stringify(e || ''))) {
+        try { img = await req({ provider: 'gemini' }); } catch (e2) { throw puterError(e2); }
+      } else throw puterError(e);
+    }
+    const src = img && (img.src || (typeof img === 'string' ? img : ''));
+    if (!src) throw new Error('AI súwret qaytarmadı — qayta urınıń.');
+    aiUse();
+    try { return await toDataUrl(src); } catch (e) { return src; }
+  }
   async function aiGenerate(jpeg, o) {
     const key = aiKey();
     if (!key) { const e = new Error('AI render ushın kalit kerek'); e.key = true; throw e; }
@@ -992,9 +1075,9 @@
     box.addEventListener('keydown', (e) => { const p = parseFloat(box.style.getPropertyValue('--p')) || 50; if (e.key === 'ArrowLeft') set(p - 5); if (e.key === 'ArrowRight') set(p + 5); });
   }
   const KEY_LINK = 'https://aistudio.google.com/apikey';
-  const keyForm = (cls) => `<div class="aikey ${cls || ''}"><p><b>AI render ushın Google AI kaliti kerek.</b> Bir ret kirgiziledi hám tek usı qurılmada saqlanadı.</p>
+  const keyForm = (cls) => `<div class="aikey ${cls || ''}"><p><b>Óz Google AI kalitińiz (májbúriy emes).</b> Kalitsiz de isleydi. Kalit qoysańız, súwretler tuwrıdan-tuwrı Google arqalı sızıladı. Kalit tek usı qurılmada saqlanadı.</p>
     <ol><li><a href="${KEY_LINK}" target="_blank" rel="noopener">aistudio.google.com/apikey</a> saytına Google akkauntı menen kiriń hám <b>«Create API key»</b> basıń.</li><li>Kalitti kóshirip, tómenge qoyıń.</li></ol>
-    <div class="row"><input class="f ak" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" aria-label="Google AI kaliti"><button class="btn btn-primary ak-s">${IC.check} Saqlaw</button></div>
+    <div class="row"><input class="f ak mask" type="text" name="neo-ai-k" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="AIza…" aria-label="Google AI kaliti"><button class="btn btn-primary ak-s">${IC.check} Saqlaw</button></div>
     <p class="note">Google hár súwret ushın tólem alıwı múmkin — bahası hám limitleri Google AI Studio-da kórsetiledi.</p></div>`;
 
   // 3D ústindegi variant tabları qanshelli orın aladı (pútkil úy kórinisi sonıń astına sıyǵızıladı)
@@ -1380,7 +1463,7 @@
           <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary sv">${IC.check} Saqlaw</button>${user ? '<button class="btn btn-ghost out">Shıǵıw</button>' : ''}</div>
           <p class="note">Bos qaldırılsa, ${esc(C.brand || '')} dúkanınıń telefonı (${esc(C.phone || '')}) hám Telegramı kórsetiledi.</p>
         </div></section>
-      <section class="card pad ai-card"><h3>✨ AI render</h3>${aiKey() ? `<p class="muted small">Kalit usı qurılmada saqlanǵan (…${esc(aiKey().slice(-4))}). Búgin qaldı: ${aiLeft()} súwret.</p><div class="row" style="flex-wrap:wrap"><button class="btn btn-ghost btn-sm ai-ch">Kalitti ózgertiw</button><button class="btn btn-danger btn-sm ai-rm">${IC.trash} Kalitti óshiriw</button></div>` : keyForm('in-prof')}</section>
+      <section class="card pad ai-card"><h3>✨ AI render</h3>${aiKey() ? `<p class="muted small">Óz Google kalitińiz usı qurılmada saqlanǵan (…${esc(aiKey().slice(-4))}) — súwretler Google arqalı sızıladı. Búgin qaldı: ${aiLeft()} súwret.</p><div class="row" style="flex-wrap:wrap"><button class="btn btn-ghost btn-sm ai-ch">Kalitti ózgertiw</button><button class="btn btn-danger btn-sm ai-rm">${IC.trash} Kalitti óshiriw (kalitsiz islew)</button></div>` : `<p class="muted small">Kalitsiz isleydi: 3D-de «AI render» túymesin basıń. Birinshi ret kishi oyna ashıladı — bepul AI xızmeti (Puter) akkauntı ózi ashıladı, hár akkauntqa ayına bepul limit beriledi. Búgin usı qurılmadan qaldı: ${aiLeft()} súwret.</p><button class="btn btn-ghost btn-sm ai-ch">Óz Google kalitim bar</button>`}</section>
       <section class="card pad"><h3>Kórinis</h3><p class="muted small">Programmanıń reń teması.</p>
         <div class="themes"><button class="th${th !== 'dark' ? ' on' : ''}" data-th="light"><i style="background:linear-gradient(135deg,#F6F1E9 50%,#1C1714 50%)"></i><b>Jaqtı</b><small>krem</small></button><button class="th${th === 'dark' ? ' on' : ''}" data-th="dark"><i style="background:linear-gradient(135deg,#2A211C 50%,#D3BA92 50%)"></i><b>Qaraltım</b><small>espresso</small></button></div>
       </section></div></div>`);
@@ -1394,8 +1477,6 @@
     if (out) out.addEventListener('click', () => { store(K.ent, 'guest'); toast('Qonaq rejimine óttińiz'); viewProfile(); });
     $$('.th', main).forEach((b) => b.addEventListener('click', () => { store(K.theme, b.dataset.th); setTheme(b.dataset.th); $$('.th', main).forEach((x) => x.classList.toggle('on', x === b)); }));
     const ac = $('.ai-card', main);
-    const aks = $('.ak-s', ac);
-    if (aks) aks.addEventListener('click', () => { const k = $('.ak', ac).value.trim(); if (!/^[\w-]{20,}$/.test(k)) { toast('Kalit tolıq emes — «AIza…» dep baslanatuǵın qatardı tolıq kóshiriń'); return; } aiSetKey(k); aiModel = ''; toast('AI kaliti saqlandı'); viewProfile(); });
     const ach = $('.ai-ch', ac); if (ach) ach.addEventListener('click', () => { ac.innerHTML = '<h3>✨ AI render</h3>' + keyForm('in-prof'); $('.ak-s', ac).addEventListener('click', () => { const k = $('.ak', ac).value.trim(); if (!/^[\w-]{20,}$/.test(k)) { toast('Kalit tolıq emes'); return; } aiSetKey(k); aiModel = ''; toast('AI kaliti saqlandı'); viewProfile(); }); });
     const arm = $('.ai-rm', ac); if (arm) arm.addEventListener('click', () => { aiSetKey(''); aiModel = ''; toast('Kalit óshirildi'); viewProfile(); });
   }

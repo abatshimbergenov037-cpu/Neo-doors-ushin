@@ -616,3 +616,7 @@ html[data-theme=dark] .tbtn.on { color: #1C1714; }
 .aikey .ak { flex: 1 1 220px; min-width: 0; }
 .aikey.in-prof { border: 0; padding: 0; background: none; }
 @media (max-width: 600px) { .aiact .btn { flex: 1 1 auto; } }
+.aikey .mask { -webkit-text-security: disc; text-security: disc; }
+.aistart { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; background: rgba(28,23,20,.42); color: #fff; z-index: 3; }
+.aistart .btn { min-height: 50px; padding: 0 22px; font-size: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.3); background: #fff; color: #1c1714; border-color: #fff; }
+.aistart small { max-width: 420px; font-size: 13px; line-height: 1.4; opacity: .95; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
