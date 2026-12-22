@@ -1473,12 +1473,13 @@ Finish everything else: a smooth white ceiling (stretch or plasterboard) with re
 ${wish ? `The client wants: «${wish}».\n` : ''}Make it look like a real high-end interior photograph: natural daylight from the windows, soft shadows, true perspective, sharp detail. No text, no watermark, no people.`;
 }
 // the same words for ChatGPT itself: it is asked for a picture back
-const gptChatPrompt = () => 'Edit the attached photo and give me the new picture (an image, not text), the same framing and aspect ratio.\n' + gptPrompt();
+const gptChatPrompt = () => chatAsk(gptPrompt());
 const dataFile = (url, name) => {
-  const b = atob(url.split(',')[1]), a = new Uint8Array(b.length);
+  const b = atob(url.split(',')[1]), a = new Uint8Array(b.length), type = (url.match(/^data:([^;,]+)/) || [, 'image/jpeg'])[1];
   for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
-  return new File([a], name, { type: 'image/jpeg' });
+  return new File([a], type === 'image/png' ? name.replace(/\.jpe?g$/, '.png') : name, { type });
 };
+const chatAsk = p => 'Edit the attached picture and give me the new picture (an image, not text), the same framing and aspect ratio.\n' + p;
 // the photo with the panels goes out (the share sheet on a phone: ChatGPT is picked there; a file on a computer)
 function gptSend() {
   if (!gpt.chat) return;
@@ -1509,6 +1510,38 @@ async function gptModel(signal) {
   gptSave();
   return gpt.model;
 }
+// OpenAI picture editing: a picture (w x h) and the words in, a new picture out as a data URL
+async function openaiEdit(blob, prompt, w, h, signal) {
+  const model = await gptModel(signal);
+  const size = w >= h * 1.15 ? '1536x1024' : h >= w * 1.15 ? '1024x1536' : '1024x1024';
+  const body = { model, prompt, size, quality: gpt.q, n: '1', output_format: 'jpeg', ...(/^gpt-image-1(\.5)?$/.test(model) ? { input_fidelity: 'high' } : {}) };
+  const drop = new Set();
+  let field = 'image[]';
+  // a model that does not take one of the settings says so: sent again without it
+  for (let i = 0; i < 4; i++) {
+    const fd = new FormData();
+    fd.append(field, blob, 'room.jpg');
+    for (const [k, v] of Object.entries(body)) if (!drop.has(k)) fd.append(k, v);
+    let r;
+    try { r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + gpt.key }, body: fd, signal }); }
+    catch (e) { if (e.name === 'AbortError') throw e; throw { code: 'net' }; }
+    const j = await r.json().catch(() => ({})), err = j.error || {}, msg = String(err.message || ''), p = String(err.param || '');
+    if (r.ok) {
+      const b64 = j.data && j.data[0] && j.data[0].b64_json;
+      if (!b64) throw { code: 'api', message: 'empty' };
+      return `data:image/${drop.has('output_format') ? 'png' : 'jpeg'};base64,${b64}`;
+    }
+    if (r.status === 400) {
+      const named = [p, ...Object.keys(body)].find(k => k && k !== 'model' && k !== 'prompt' && body[k] !== undefined && !drop.has(k) && (k === p || msg.includes(`'${k}'`) || msg.includes(`"${k}"`) || msg.includes(` ${k} `)));
+      if (named) { drop.add(named); continue; }
+      if (/image/i.test(p + msg) && /(missing|required)/i.test(msg) && field !== 'image') { field = 'image'; continue; }
+    }
+    if (/model/i.test(p) || (r.status === 404 && /model/i.test(msg))) { gpt.model = ''; gptSave(); }
+    throw { code: r.status === 401 ? 'key' : r.status === 429 || /quota|billing|credit/i.test(msg) ? 'pay' : r.status === 403 && /verif/i.test(msg) ? 'org' : 'api', message: msg };
+  }
+  throw { code: 'api', message: 'rejected' };
+}
+const gptErrText = e => { const c = e && e.code; return c === 'key' ? t('gptErrKey') : c === 'pay' ? t('gptErrPay') : c === 'org' ? t('gptErrOrg') : c === 'net' ? t('gptErrNet') : t('gptErr', { m: String((e && e.message) || '').slice(0, 200) }); };
 async function gptGo() {
   if (!gpt.key || gpt.busy || !phd.walls.length) return;
   const ctl = new AbortController();
@@ -1517,42 +1550,15 @@ async function gptGo() {
   gpt.tick = setInterval(() => { const el = byId('gpttime'); if (el) el.textContent = t('gptWork', { s: Math.round((Date.now() - gpt.t0) / 1000) }); }, 1000);
   renderPhTools();
   try {
-    const model = await gptModel(ctl.signal), cv = phFull();
+    const cv = phFull();
     const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('jpeg')), 'image/jpeg', 0.92));
-    const size = phd.W >= phd.H * 1.15 ? '1536x1024' : phd.H >= phd.W * 1.15 ? '1024x1536' : '1024x1024';
-    const body = { model, prompt: gptPrompt(), size, quality: gpt.q, n: '1', output_format: 'jpeg', ...(/^gpt-image-1(\.5)?$/.test(model) ? { input_fidelity: 'high' } : {}) };
-    const drop = new Set();
-    let field = 'image[]', url = '';
-    // a model that does not take one of the settings says so: sent again without it
-    for (let i = 0; i < 4 && !url; i++) {
-      const fd = new FormData();
-      fd.append(field, blob, 'room.jpg');
-      for (const [k, v] of Object.entries(body)) if (!drop.has(k)) fd.append(k, v);
-      let r;
-      try { r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + gpt.key }, body: fd, signal: ctl.signal }); }
-      catch (e) { if (e.name === 'AbortError') throw e; throw { code: 'net' }; }
-      const j = await r.json().catch(() => ({})), err = j.error || {}, msg = String(err.message || ''), p = String(err.param || '');
-      if (r.ok) {
-        const b64 = j.data && j.data[0] && j.data[0].b64_json;
-        if (!b64) throw { code: 'api', message: 'empty' };
-        url = `data:image/${drop.has('output_format') ? 'png' : 'jpeg'};base64,${b64}`;
-        break;
-      }
-      if (r.status === 400) {
-        const named = [p, ...Object.keys(body)].find(k => k && k !== 'model' && k !== 'prompt' && body[k] !== undefined && !drop.has(k) && (k === p || msg.includes(`'${k}'`) || msg.includes(`"${k}"`) || msg.includes(` ${k} `)));
-        if (named) { drop.add(named); continue; }
-        if (/image/i.test(p + msg) && /(missing|required)/i.test(msg) && field !== 'image') { field = 'image'; continue; }
-      }
-      if (/model/i.test(p) || (r.status === 404 && /model/i.test(msg))) { gpt.model = ''; gptSave(); }
-      throw { code: r.status === 401 ? 'key' : r.status === 429 || /quota|billing|credit/i.test(msg) ? 'pay' : r.status === 403 && /verif/i.test(msg) ? 'org' : 'api', message: msg };
-    }
+    const url = await openaiEdit(blob, gptPrompt(), phd.W, phd.H, ctl.signal);
     gpt.url = url;
     phShots.set(R().id, url);
     showShot(url, 'gptTitle');
     toast(t('gptDone'));
   } catch (e) {
-    const c = e && e.code;
-    if (!(e && e.name === 'AbortError')) gpt.err = c === 'key' ? t('gptErrKey') : c === 'pay' ? t('gptErrPay') : c === 'org' ? t('gptErrOrg') : c === 'net' ? t('gptErrNet') : t('gptErr', { m: String((e && e.message) || '').slice(0, 200) });
+    if (!(e && e.name === 'AbortError')) gpt.err = gptErrText(e);
   } finally {
     clearInterval(gpt.tick);
     gpt.busy = false;
@@ -1785,10 +1791,10 @@ function update3D() {
 // pictures of the rooms for the estimate: taken when leaving a room, a "real photo" is kept while the room stays the same
 const roomShots = new Map();
 const roomSig = r => JSON.stringify([r, prj.prof]);
-function shot3D() {
+function shot3D(min) {
   if (!r3d || r3dState !== 'ok' || r3d.photoing || !calc) return null;
   if (pend3D) { clearTimeout(t3); update3D(); }
-  try { return r3d.shot(); } catch (e) { return null; }
+  try { return r3d.shot(min); } catch (e) { return null; }
 }
 function keepShot() {
   const r = R(), k = roomShots.get(r.id), sig = roomSig(r);
@@ -1802,6 +1808,159 @@ function shotOf(r) {
   if (r === R()) return shot3D() || (ok ? k.url : null);
   return ok ? k.url : null;
 }
+
+/* ---------------- AI render: the 3D view made into a real photograph ----------------
+   The view is cut to the picture model's shape (3:2, 1:1 or 2:3), so the render lies exactly over it; a line
+   dragged across shows the 3D on its left and the render on its right. Each render is a variant to go back to. */
+const air = { room: '', sig: '', before: '', list: [], cur: -1, busy: false, run: null, t0: 0, tick: 0, err: '', pos: 0.5, set: false, est: -1 };
+function arCut(url) {
+  return loadImage(url).then(im => {
+    const a = im.naturalWidth / im.naturalHeight, k = [1.5, 1, 2 / 3].reduce((b, x) => Math.abs(Math.log(a / x)) < Math.abs(Math.log(a / b)) ? x : b);
+    const w = a > k ? Math.round(im.naturalHeight * k) : im.naturalWidth, h = a > k ? im.naturalHeight : Math.round(im.naturalWidth / k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(im, (im.naturalWidth - w) / 2, (im.naturalHeight - h) / 2, w, h, 0, 0, w, h);
+    return { url: cv.toDataURL('image/jpeg', 0.92), w, h };
+  });
+}
+async function arOpen() {
+  if (!r3d || r3d.photoing) return;
+  // a render still on its way (the window was closed meanwhile): back to it
+  if (air.busy) { renderAr(); byId('dlgAi').showModal(); return; }
+  const url = shot3D(1500);
+  if (!url) { toast(t('arNo3D')); return; }
+  const r = R(), sig = roomSig(r), same = air.room === r.id && air.sig === sig;
+  const cut = await arCut(url);
+  // the same room as last time: its variants stay, a new one is asked for
+  Object.assign(air, { room: r.id, sig, before: cut.url, w: cut.w, h: cut.h, err: '', pos: 0.5 });
+  if (!same) Object.assign(air, { list: [], cur: -1, est: -1, set: false });
+  renderAr();
+  byId('dlgAi').showModal();
+  if (gpt.key && !air.list.length) arGo();
+}
+function arPrompt(n) {
+  const type = GPT_ROOM[R().type] || 'living room', wish = gpt.hint.trim();
+  return `This is a 3D visualisation of a ${type} made in our wall-panel shop's room planner. Turn it into a real photograph of the same room, as a professional interior photographer would take it.
+Keep exactly: the camera position, lens and framing; the room's shape and size; the windows and doors in the same places; every piece of furniture in the same place, size, kind and colour; the wall panels as shown — their colours, patterns, the joints and the thin metal profile lines between them; the floor material and colour.
+Make it real: true-to-life materials and textures (fabric weave, wood grain, stone veining, brushed metal), natural daylight from the windows with soft realistic shadows and bounced light, a finished ceiling with recessed spotlights, neat skirting, curtains hanging naturally, a few small decor items and a plant that suit the room.${n ? ' This is another variant: change the light and the small decor a little, keep everything listed above.' : ''}
+${wish ? `The client wants: «${wish}».\n` : ''}A high-end interior photograph: sharp, true perspective. No text, no watermark, no people.`;
+}
+async function arGo() {
+  if (!gpt.key || air.busy || !air.before) return;
+  const ctl = new AbortController(), before = air.before, room = air.room;
+  Object.assign(air, { busy: true, run: ctl, t0: Date.now(), err: '' });
+  clearInterval(air.tick);
+  air.tick = setInterval(() => { const el = byId('arTime'); if (el) el.textContent = t('gptWork', { s: Math.round((Date.now() - air.t0) / 1000) }); }, 1000);
+  renderAr();
+  try {
+    const blob = await (await fetch(before)).blob();
+    const url = await openaiEdit(blob, arPrompt(air.list.length), air.w, air.h, ctl.signal);
+    if (air.room === room) { air.list.push({ before, url }); air.cur = air.list.length - 1; air.pos = 0.5; }
+    toast(t('arDone'));
+  } catch (e) {
+    if (!(e && e.name === 'AbortError')) { air.err = gptErrText(e); air.set = true; }
+  } finally {
+    clearInterval(air.tick);
+    air.busy = false;
+    if (air.run === ctl) air.run = null;
+    renderAr();
+  }
+}
+// a picture made in ChatGPT, brought back: it becomes a variant over the view it was made from
+function arAdd(url) {
+  if (!air.before || !/^data:image\//.test(url)) return;
+  air.list.push({ before: air.before, url, chat: true }); air.cur = air.list.length - 1; air.pos = 0.5; air.err = '';
+  renderAr();
+}
+function renderAr() {
+  const it = air.list[air.cur], before = it ? it.before : air.before, ok = !!it;
+  const sub = byId('arSub');
+  if (sub) sub.textContent = t(ok ? 'arSub' : 'arSub0');
+  let h = `<div class="aicmp${ok ? '' : ' one'}" id="arCmp" style="--p:${(air.pos * 100).toFixed(1)}%;aspect-ratio:${air.w || 3} / ${air.h || 2}">`
+    + `<img class="a0" src="${before}" alt="3D">`
+    + (ok ? `<img class="a1" src="${it.url}" alt="${esc(t('arAfter'))}"><span class="tag l">3D</span><span class="tag r">${esc(t('arAfter'))}</span><div class="aibar"><button type="button" class="aihand" id="arHand" aria-label="${esc(t('arSub'))}">⇆</button></div>` : '<span class="tag l">3D</span>');
+  if (air.busy) h += `<div class="aiwait"><i class="spin"></i><span id="arTime">${esc(t('gptWork', { s: Math.round((Date.now() - air.t0) / 1000) }))}</span><button type="button" class="btn" data-act="arstop">${esc(t('aiStop'))}</button></div>`;
+  h += '</div>';
+  if (air.list.length > 1) h += `<div class="aivars">${air.list.map((v, i) => `<button type="button" class="${i === air.cur ? 'on' : ''}" data-act="arvar" data-i2="${i}"><img src="${v.url}" alt="${i + 1}"><b>${i + 1}</b></button>`).join('')}</div>`;
+  if (air.err) h += `<p class="fwarn">${esc(air.err)}</p>`;
+  // the actions: as on the picture; with no key yet, the ways to make one
+  h += '<div class="aiacts">';
+  if (ok) h += `<button type="button" class="btn pri" data-act="ardl">${IC.down}<span>${esc(t('download'))}</span></button>`;
+  if (gpt.key && !air.busy) h += `<button type="button" class="btn" data-act="argo">${IC.spark}<span>${esc(t(ok ? 'arMore' : 'arGo'))}</span></button>`;
+  if (ok && navigator.canShare) h += `<button type="button" class="btn" data-act="arshare">${esc(t('share'))}</button>`;
+  if (ok) h += `<button type="button" class="btn" data-act="arest">${esc(t(air.est === air.cur ? 'arEstOk' : 'arEst'))}</button>`;
+  h += `<p class="hint">${esc(t('arNote', { shop: S.shop.name || t('app') }))}</p></div>`;
+  // settings: the wish, the quality, the key; the ChatGPT way
+  const open = air.set || !gpt.key || gpt.edit;
+  h += `<details class="aiset"${open ? ' open' : ''}><summary>${esc(t('arSet'))}</summary>`
+    + `<label class="aihint"><span>${esc(t('gptWish'))}</span><input id="arHint" value="${esc(gpt.hint)}" placeholder="${esc(t('gptWishPh'))}" maxlength="300" autocomplete="off"></label>`;
+  if (!gpt.key || gpt.edit) h += `<p class="hint">${esc(t('arNeedKey'))}</p><div class="phrow"><input id="arKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="${esc(t('gptKey'))}"><button type="button" class="btn" data-act="arkeysave">${esc(t('gptSave'))}</button></div>`;
+  else h += `<div class="phrow"><select id="arQ" aria-label="${esc(t('gptQ'))}">${['low', 'medium', 'high'].map(v => `<option value="${v}"${gpt.q === v ? ' selected' : ''}>${esc(t('gptQ_' + v))}</option>`).join('')}</select><button type="button" class="btn" data-act="gptkey">${esc(t('gptChange'))}</button></div>`;
+  h += `<div class="aichat"><b>${esc(t('arChatT'))}</b><p class="hint">${esc(t('arChatHint'))}</p><div class="phrow">`
+    + `<button type="button" class="btn" data-act="archat">${IC.spark}<span>${esc(t('gptChat'))}</span></button>`
+    + `<label class="btn">${esc(t('arChatAdd'))}<input type="file" accept="image/*" id="arFile" class="sr"></label>`
+    + `<a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a></div></div></details>`;
+  byId('arBody').innerHTML = h;
+}
+// the line: dragged, or put where tapped; arrows move it from the keyboard
+(() => {
+  let drag = false;
+  const at = e => {
+    const c = byId('arCmp'), b = c && c.getBoundingClientRect();
+    if (!b || !b.width) return;
+    air.pos = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width));
+    c.style.setProperty('--p', (air.pos * 100).toFixed(1) + '%');
+  };
+  const body = byId('arBody');
+  body.addEventListener('pointerdown', e => { if (!e.target.closest('#arCmp') || !air.list[air.cur] || e.target.closest('.aiwait')) return; drag = true; at(e); try { e.target.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } e.preventDefault(); });
+  body.addEventListener('pointermove', e => { if (drag) at(e); });
+  ['pointerup', 'pointercancel'].forEach(n => body.addEventListener(n, () => { drag = false; }));
+  body.addEventListener('keydown', e => {
+    if (e.target.id !== 'arHand' || !/Arrow(Left|Right)/.test(e.key)) return;
+    e.preventDefault();
+    air.pos = Math.min(1, Math.max(0, air.pos + (e.key === 'ArrowLeft' ? -0.05 : 0.05)));
+    byId('arCmp').style.setProperty('--p', (air.pos * 100).toFixed(1) + '%');
+  });
+  body.addEventListener('change', e => {
+    if (e.target.id === 'arQ') { gpt.q = e.target.value; gptSave(); return; }
+    if (e.target.id !== 'arFile' || !e.target.files[0]) return;
+    const f = e.target.files[0], rd = new FileReader();
+    rd.onload = () => arAdd(String(rd.result));
+    rd.readAsDataURL(f);
+  });
+  body.addEventListener('input', e => { if (e.target.id === 'arHint') gpt.hint = e.target.value.slice(0, 300); });
+  // a picture pasted while the window is open (copied from ChatGPT on a computer)
+  addEventListener('paste', e => {
+    if (!byId('dlgAi').open || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\//.test(x.type));
+    if (!f) return;
+    e.preventDefault();
+    const rd = new FileReader();
+    rd.onload = () => arAdd(String(rd.result));
+    rd.readAsDataURL(f);
+  });
+})();
+const arName = () => `bambuk-ai-render-${String(prj.date).replace(/[^\d]+/g, '-')}-${air.cur + 1}.jpg`;
+function arAct(a, b) {
+  const it = air.list[air.cur];
+  switch (a) {
+    case 'argo': arGo(); break;
+    case 'arstop': if (air.run) air.run.abort(); break;
+    case 'arvar': air.cur = +b.dataset.i2; air.pos = 0.5; renderAr(); break;
+    case 'ardl': if (it) download(dataFile(it.url, arName())); break;
+    case 'arshare': if (it) { const f = dataFile(it.url, arName()); if (canShare([f])) navigator.share({ files: [f], text: S.shop.name || '' }).catch(() => {}); else download(f); } break;
+    case 'arest': if (it) { roomShots.set(air.room, { url: it.url, sig: air.sig, real: true }); air.est = air.cur; toast(t('arEstOk')); renderAr(); } break;
+    case 'arkeysave': { const v = (byId('arKey').value || '').trim(); if (v.length > 20) { gpt.key = v; gpt.model = ''; gpt.edit = false; gptSave(); air.err = ''; renderAr(); if (!air.list.length) arGo(); } else toast(t('gptErrKey')); break; }
+    case 'archat': {
+      copyText(chatAsk(arPrompt(air.list.length)));
+      const f = dataFile(air.before, `bambuk-3d-${String(prj.date).replace(/[^\d]+/g, '-')}.jpg`);
+      if (canShare([f])) navigator.share({ files: [f] }).catch(() => {}); else download(f);
+      break;
+    }
+    default: return false;
+  }
+  return true;
+}
+byId('arBtn').addEventListener('click', arOpen);
 
 /* ---------------- Smeta ---------------- */
 const unitOf = l => l.kind === 'labor' ? t('m2') : t('pcs');
@@ -2955,6 +3114,7 @@ document.addEventListener('click', e => {
     return;
   }
   const a = b.dataset.act, r = R(), wi = +b.dataset.wi;
+  if (/^ar/.test(a) && arAct(a, b)) return;
   switch (a) {
     case 'room': keepShot(); prj.cur = +b.dataset.i; sel = { wi: 0, zi: -1 }; saveSoon(); renderAll(); break;
     case 'addroom': keepShot(); remember(); prj.rooms.push(newRoom('yatoq')); prj.cur = prj.rooms.length - 1; sel = { wi: 0, zi: -1 }; renderAll(); saveSoon(); break;
@@ -3010,7 +3170,7 @@ document.addEventListener('click', e => {
     case 'phest': if (phToRoom()) renderPhTools(); else toast(t('phEstBad')); break;
     case 'phestopen': byId('dlgPh').close(); setView('smeta', true); scrollTo(0, 0); break;
     case 'gptsave': { const v = (byId('gptKey').value || '').trim(); if (v.length > 20) { gpt.key = v; gpt.model = ''; gpt.edit = false; gpt.err = ''; gptSave(); renderPhTools(); } else toast(t('gptErrKey')); break; }
-    case 'gptkey': gpt.edit = true; renderPhTools(); break;
+    case 'gptkey': gpt.edit = true; renderPhTools(); if (byId('dlgAi').open) renderAr(); break;
     case 'gptgo': gptGo(); break;
     case 'gptstop': if (gpt.run) gpt.run.abort(); break;
     case 'gptview': if (gpt.url) showShot(gpt.url, 'gptTitle'); break;
