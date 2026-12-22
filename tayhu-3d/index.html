@@ -11,6 +11,7 @@
 <main id="stage" class="stage">
   <div id="view" class="view" aria-label="3D бөлме"></div>
   <header class="brand"><strong>TAYHU <span>3D</span></strong></header>
+  <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
   <div class="name"><b id="code"></b><span id="kind"></span></div>
   <div id="tools" class="tools">
     <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top">Жоқарыдан</button>
@@ -34,6 +35,10 @@
     <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Есик, айна ҳәм кесим қалдығы есапланбаған.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>
+<dialog id="gal" class="gal" aria-label="Фото дизайнлер">
+  <img id="gpic" alt="">
+  <div class="gbar"><span><b id="gname"></b><small id="gnum"></small></span><button type="button" id="gprev" aria-label="Алдыңғы">‹</button><button type="button" id="gnext" aria-label="Кейинги">›</button><button type="button" id="g3d">3D де ашыў</button><button type="button" id="gsave" class="go">Жүклеп алыў</button><button type="button" id="gclose">Жабыў</button></div>
+</dialog>
 <p id="toast" class="toast" role="status" hidden></p>
 <script type="module" src="js/app.js"></script>
 </body>
