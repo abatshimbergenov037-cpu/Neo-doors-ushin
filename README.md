@@ -106,6 +106,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 
 - `index.html` — kóriwshi (toolbar, panel, súwret aynası); joqarıdaǵı «Onlayn buyırtpa» túymesi dúkanǵa aparadı
 - `css/catalog.css` — dizayn
+- `ekran/index.html` — ekran jazıw programması (`/ekran/`): ekrandı dawısı menen videoǵa jazadı, kompyuterde Chrome / Edge arqalı isleydi. Klientlerge arnalmaǵan, sonlıqtan katalogta siltemesi joq
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
 - `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası

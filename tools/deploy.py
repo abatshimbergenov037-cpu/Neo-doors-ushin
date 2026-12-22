@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'https://api.netlify.com/api/v1'
-INCLUDE = ['index.html', 'css', 'js', 'img', 'videolar', 'neo-doors-katalog.pdf']
+INCLUDE = ['index.html', 'css', 'js', 'img', 'ekran', 'videolar', 'neo-doors-katalog.pdf']
 LIVE = 'https://neodoors-uz.github.io'
 TOKEN = os.environ.get('NETLIFY_AUTH_TOKEN') or 'x'  # 'x': the cloud proxy swaps in the real token
 

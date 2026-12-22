@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="kaa-Cyrl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экран жазыў</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#232120;color:#f4efe9;font:17px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:620px}
+h1{font-size:30px;margin:0 0 4px}p{margin:0}.mut{color:#b9afa6}
+.opts{margin:24px 0;border-top:1px solid #423d39}
+.opts label{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #423d39;cursor:pointer}
+.opts small{display:block;color:#b9afa6;font-size:14px}
+input[type=checkbox]{width:22px;height:22px;accent-color:#d93a2b;flex:none}
+button,a.b{font:inherit;font-weight:700;min-height:52px;padding:0 24px;border:0;border-radius:10px;background:#d1362a;color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,a.b:hover{background:#b92c20}.alt{background:#423d39!important}.alt:hover{background:#544d48!important}
+:focus-visible{outline:3px solid #f2c230;outline-offset:3px}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}#go{width:100%;font-size:19px;min-height:60px}
+#time{font-size:76px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:8px 0}
+#cnt{font-size:140px;font-weight:700;text-align:center;line-height:1.2}
+#st::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#ff5546;margin-right:10px}
+.paused #st::before{background:#f2c230}
+video{width:100%;max-height:60vh;background:#000;border-radius:10px;margin-top:16px}
+#err{margin-top:18px;padding:14px 16px;background:#4a2420;border-radius:10px}
+</style></head><body><main>
+<section id="s0"><h1>Экран жазыў</h1><p class="mut">Экранды даўысы менен видеоға жазады. Видео тек усы компьютерде қалады.</p>
+<div class="opts">
+<label><input type="checkbox" id="mic" checked><span>Микрофон<small>Сөйлегениңиз де жазылады</small></span></label>
+<label><input type="checkbox" id="sys" checked><span>Компьютер даўысы<small>Экранды таңлаў айнасында да даўысты қосыў белгисин қойың</small></span></label>
+<label><input type="checkbox" id="cd" checked><span>3 секунд күтиў<small>Жазыўдан алдын таярланып алыў ушын</small></span></label>
+</div><button id="go">Жазыўды баслаў</button></section>
+<section id="s1" hidden><p id="cnt" aria-live="assertive"></p></section>
+<section id="s2" hidden><p id="st" role="status">Жазылып атыр</p><p id="time">00:00</p><p class="mut" id="src"></p>
+<div class="row"><button id="stop">Тоқтатыў</button><button id="pause" class="alt">Паўза</button></div></section>
+<section id="s3" hidden><h1>Видео таяр</h1><p class="mut" id="info"></p><video id="v" controls playsinline></video>
+<div class="row"><a class="b" id="dl">Жүклеп алыў</a><button id="again" class="alt">Жаңадан жазыў</button></div></section>
+<p id="err" role="alert" hidden></p>
+</main><script>
+const $=i=>document.getElementById(i),show=n=>[0,1,2,3].forEach(k=>$('s'+k).hidden=k!==n);
+const err=t=>{$('err').textContent=t||'';$('err').hidden=!t};
+let streams=[],ac,rec,chunks,url,saved=true,acc=0,since=0,tick;
+const elapsed=()=>acc+(since?Date.now()-since:0);
+const fmt=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),p=x=>String(x).padStart(2,'0');return(h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60)};
+const cleanup=()=>{streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));streams=[];if(ac)ac.close();ac=null;clearInterval(tick);document.title='Экран жазыў'};
+const paint=()=>{const t=fmt(elapsed());$('time').textContent=t;document.title=(rec.state==='paused'?'❚❚ ':'● ')+t};
+if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!window.MediaRecorder){$('go').disabled=true;$('go').style.opacity=.5;
+ err('Бул браузер экранды жаза алмайды. Компьютерде Chrome яки Edge арқалы ашың. Телефонда телефонның өзиндеги «Экран жазыў» түймесин қолланың.')}
+$('go').onclick=async()=>{err();$('go').disabled=true;let warn='';
+ try{
+  const scr=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30}},audio:$('sys').checked,systemAudio:$('sys').checked?'include':'exclude'});
+  streams.push(scr);const vt=scr.getVideoTracks()[0];
+  const srcs=scr.getAudioTracks().length?[scr]:[];const got=[];
+  if(srcs.length)got.push('компьютер даўысы');else if($('sys').checked)warn='Компьютер даўысы қосылмады: экранды таңлағанда даўыс белгиси қойылмаған.';
+  if($('mic').checked)try{const m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});streams.push(m);srcs.push(m);got.push('микрофон')}
+   catch(e){warn+=(warn?' ':'')+'Микрофон қосылмады: рухсат берилмеген яки микрофон жоқ.'}
+  const out=new MediaStream([vt]);
+  if(srcs.length){ac=new AudioContext();await ac.resume();const d=ac.createMediaStreamDestination();srcs.forEach(s=>ac.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(d));out.addTrack(d.stream.getAudioTracks()[0])}
+  if($('cd').checked){show(1);for(let i=3;i;i--){$('cnt').textContent=i;await new Promise(r=>setTimeout(r,1000))}}
+  if(vt.readyState==='ended')throw new DOMException('','AbortError');
+  const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const make=t=>new MediaRecorder(out,{mimeType:t,videoBitsPerSecond:8e6,audioBitsPerSecond:16e4});
+  rec=make(type);chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onerror=()=>err('Жазыўда қәте шықты. Жазылған бөлеги сақланды.');
+  rec.onstop=done;vt.addEventListener('ended',finish);
+  rec.start(1000);acc=0;since=Date.now();saved=false;
+  $('src').textContent='Даўыс: '+(got.join(' + ')||'жоқ');document.body.className='';$('st').textContent='Жазылып атыр';$('pause').textContent='Паўза';
+  show(2);paint();tick=setInterval(paint,250);err(warn)
+ }catch(e){cleanup();show(0);err(e.name==='NotAllowedError'||e.name==='AbortError'?'Экран таңланбады. Қайта басып, экранды яки айнаны таңлаң.':'Жазыў басланбады: '+(e.message||e.name))}
+ $('go').disabled=false};
+function finish(){if(rec&&rec.state!=='inactive'){acc=elapsed();since=0;rec.stop()}}
+function done(){const len=acc||elapsed();since=0;cleanup();const t=rec.mimeType.split(';')[0],b=new Blob(chunks,{type:t});chunks=[];
+ if(!b.size){saved=true;show(0);return err('Видео бос шықты. Қайта жазып көриң.')}
+ url=URL.createObjectURL(b);$('v').src=url;const d=new Date(),p=x=>String(x).padStart(2,'0'),ext=t.includes('mp4')?'mp4':'webm';
+ $('dl').href=url;$('dl').download=`ekran-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+ $('info').textContent=`${fmt(len)} · ${(b.size/1048576).toFixed(1)} МБ · ${ext.toUpperCase()}`;show(3)}
+$('stop').onclick=finish;
+$('pause').onclick=()=>{if(rec.state==='recording'){rec.pause();acc=elapsed();since=0}else{rec.resume();since=Date.now()}
+ const z=rec.state==='paused';document.body.className=z?'paused':'';$('st').textContent=z?'Паўза':'Жазылып атыр';$('pause').textContent=z?'Даўам етиў':'Паўза';paint()};
+$('dl').onclick=()=>{saved=true};
+$('again').onclick=()=>{if(!saved&&!confirm('Видео жүклеп алынбады. Өширип, жаңадан жазасыз ба?'))return;$('v').removeAttribute('src');$('v').load();URL.revokeObjectURL(url);saved=true;err();show(0)};
+addEventListener('beforeunload',e=>{if(!saved)e.preventDefault()});
+</script></body></html>
