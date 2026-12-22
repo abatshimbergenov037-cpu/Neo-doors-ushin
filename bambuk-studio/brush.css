@@ -1,0 +1,43 @@
+#wallBrush{color:var(--ink);font-size:.88rem}
+#wallBrush .wbModes{display:flex;margin:0;gap:4px}
+#wallBrush .wbModes button{flex:1;min-height:37px;gap:6px}
+#wallBrush .wbModes .ic,#wallBrush .wbActions .ic{width:16px;height:16px}
+#wallBrush .wbHelp{display:flex;align-items:center;gap:7px;color:var(--muted);margin:10px 0}
+#wallBrush .wbHelp span{width:13px;height:13px;border-radius:4px;background:#1788668c;border:1px solid #178866}
+#wallBrush .wbFrame{display:grid;place-items:center;padding:12px;background:#eff1ed;border-radius:13px}
+#wallBrush .wbStage{position:relative;width:min(100%,calc(max(140px,50vh) * var(--wb-ratio)));aspect-ratio:var(--wb-ratio);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair;background:#d7dcd7}
+#wallBrush .wbStage>img,#wallBrush .wbStage>svg,#wallBrush .wbStage>canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#wallBrush .wbStage>canvas{opacity:.49}
+#wallBrush .wbStage>svg{overflow:visible;fill:none}
+#wallBrush polygon{stroke:#0c2c25b8;stroke-width:3;vector-effect:non-scaling-stroke}
+#wallBrush polygon+polygon{stroke:white;stroke-width:1.6;stroke-dasharray:6 3}
+#wallBrush .wbStage[data-tool=corners]{cursor:default}
+#wallBrush .wbStage[data-tool=corners] polygon+polygon{stroke-dasharray:none}
+#wallBrush .wbHandle{position:absolute;width:24px;height:24px;border-radius:50%;border:4px solid var(--green);background:white;box-shadow:0 1px 5px #0006;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+#wallBrush .wbHandle:after{content:"";position:absolute;inset:-12px}
+#wallBrush .wbHandle:active{cursor:grabbing}
+#wallBrush .wbCursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid white;background:#fff3;box-shadow:0 0 0 1px #0009}
+#wallBrush .wbStage[data-tool=add] .wbCursor{background:#17886680}
+#wallBrush .wbSize,#wallBrush .wbHint{display:flex;align-items:center;gap:12px;min-height:43px;font-size:.87rem;color:var(--muted);margin:5px 0}
+#wallBrush .wbSize input{flex:1;min-width:45px;min-height:36px;accent-color:var(--green)}
+#wallBrush .wbSize output{min-width:28px;text-align:right;font-variant-numeric:tabular-nums;color:var(--green)}
+#wallBrush .wbActions{display:flex;align-items:center;gap:7px}
+#wallBrush .wbActions .chip{min-height:37px;gap:6px;border:1px solid var(--line);background:white}
+#wallBrush .wbActions .wbFill{margin-left:auto;background:var(--mint);border-color:#bed8c9;color:var(--deep);font-weight:600}
+#wallBrush .wbActions button:hover{border-color:var(--green)}
+#wallBrush .wbAlert{margin-top:8px}
+#wallBrush+.dialogActions{margin-top:14px}
+@media(max-width:550px){
+ #wallBrush .wbModes button,#wallBrush .wbActions .chip{font-size:.81rem;padding-inline:5px;gap:4px;letter-spacing:-.2px}
+ #wallBrush .wbActions{gap:5px}
+ #wallBrush .wbActions .chip{flex:1}
+ #wallBrush .wbHelp,#wallBrush .wbHint{font-size:.82rem}
+ #wallBrush .wbFrame{padding:11px}
+ #wallBrush .wbStage{width:min(100%,calc(max(157px,43dvh) * var(--wb-ratio)))}
+}
+@media(max-width:415px){
+ #wallBrush .wbModes button .ic{display:none}
+ #wallBrush .wbModes button,#wallBrush .wbActions .chip{font-size:.76rem;padding-inline:2px}
+ #wallBrush .wbActions .wbUndo{flex-grow:.75}
+ #wallBrush .wbActions .wbFill{flex-grow:1.2}
+}

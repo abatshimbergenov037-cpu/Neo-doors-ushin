@@ -1,0 +1,107 @@
+/* Both presentation and editing stay reachable without a second toolbar. */
+.stViewActions{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:8px}
+#stStage .stViewActions .stFullscreen{position:static}
+.stShowClient{background:#154835;color:#fff;border:1px solid #ffffff85;gap:8px;height:44px;padding:0 15px;border-radius:12px;box-shadow:0 2px 12px #261c142b;font-size:.94rem;font-weight:700}
+.stShowClient:hover{background:#206849}
+.stShowClient span:last-child{display:none}
+#atelier.stExpanded .stViewActions{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+@container(max-width:660px){
+ .stViewActions{top:8px;right:8px;gap:5px}
+ #stStage .stViewActions .stFullscreen{max-width:none;width:40px;height:40px;padding:0}
+ #stStage .stViewActions .stFullscreen .ic{display:block}
+ .stViewActions .stFullscreen span,.stShowClient span:first-of-type{display:none}
+ .stShowClient span:last-child{display:inline}
+ .stShowClient{font-size:.875rem;height:40px;padding:0 10px;gap:5px}
+}
+@container(max-width:380px){
+ .stShowClient .ic{display:none}
+ .stShowClient{padding:0 8px}
+ #stStage .stEmptyRoom{max-width:calc(100% - 164px)}
+}
+#studioPhoto .pr-picks:has(img){overflow-x:auto;align-items:stretch}
+#studioPhoto .pr-picks:has(img) button{flex-direction:column;min-width:86px;gap:5px;padding:5px;font-size:.875rem}
+#studioPhoto .pr-picks img{width:100%;height:clamp(48px,7.5dvh,86px);border-radius:7px;object-fit:cover}
+#studioPhoto .pr-picks:has(img) button:not(:has(img))::before{content:'+';display:grid;place-items:center;color:inherit;width:100%;height:clamp(48px,7.5dvh,86px);border-radius:7px;border:1px dashed #97b5a6;font-size:1.35rem}
+#stClientView{width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;inset:0;background:#0b100e;color:#fff;border:0;border-radius:0;padding:0;overflow:hidden;overscroll-behavior:contain;--cvTop:max(12px,env(safe-area-inset-top));--cvGap:clamp(12px,2vw,26px)}
+#stClientView[open]{display:flex;flex-direction:column}
+#stClientView::backdrop{background:#0b100e}
+#stClientView button:focus-visible{outline:2px solid #ffda8d;outline-offset:-3px}
+#stClientView .cvImage{display:block;width:100%;min-height:0;flex:1;overflow:hidden;touch-action:pan-y pinch-zoom;user-select:none;cursor:pointer}
+#stClientView .cvImage[data-kind="room"]{touch-action:none;cursor:grab;-webkit-touch-callout:none}
+#stClientView .cvImage[data-kind="room"]:active{cursor:grabbing}
+.cvImage canvas{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
+.cvClose,.cvCompare,.cvInfo,.cvMessage{position:absolute;top:var(--cvTop);color:white;border:1px solid #ffffff45;background:#0b1814d9;box-shadow:0 2px 16px #0002;border-radius:14px;backdrop-filter:blur(12px)}
+.cvClose{right:max(var(--cvGap),env(safe-area-inset-right));width:44px;height:44px}
+.cvClose .ic{width:23px;height:23px}
+.cvClose:hover{background:#28493a}
+.cvInfo{left:max(var(--cvGap),env(safe-area-inset-left));line-height:1.25;display:flex;align-items:center;gap:.25em;min-height:44px;font-size:.94rem;font-weight:600;padding:6px 15px;max-width:calc(100% - 100px)}
+.cvMessage{top:50%;left:50%;transform:translate(-50%,-50%);padding:10px 16px;font-size:1rem;max-width:85%;pointer-events:none}
+.cvCompare{left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px}
+.cvCompare button{border-radius:10px;height:34px;min-width:90px;font-size:.92rem;font-weight:600;padding:4px 14px}
+.cvCompare button[aria-pressed=true]{background:white;color:#183c31}
+.cvTray{background:#0d1612;position:relative;display:flex;align-items:center;justify-content:safe center;flex:none;gap:9px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:10px max(var(--cvGap),env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(var(--cvGap),env(safe-area-inset-left));border-top:1px solid #ffffff1c}
+.cvTray button{position:relative;display:block;flex:0 0 clamp(105px,10.5vw,144px);border:2px solid transparent;border-radius:11px;padding:2px;height:clamp(70px,10dvh,94px);overflow:hidden}
+.cvTray button:hover{border-color:#ffffff75}
+.cvTray button[aria-pressed=true]{border-color:#ffcf7d}
+.cvTray img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px}
+.cvTray span{position:absolute;inset:auto 4px 4px;background:linear-gradient(transparent,#000d 80%);border-radius:0 0 6px 6px;padding:12px 2px 4px;line-height:1.25;color:#fff;font-size:.875rem;font-weight:600;text-shadow:0 1px 3px #000}
+#stClientView.cvQuiet :is(.cvInfo,.cvCompare,.cvTray){display:none}
+@media(max-width:720px){
+ .cvCompare{top:calc(var(--cvTop) + 54px)}
+ .cvTray{gap:5px}
+ .cvTray button{flex-basis:101px;height:70px}
+ .cvInfo{font-size:.875rem}
+}
+@media(max-height:490px){
+ .cvTray{padding-block:4px}
+ .cvTray button{height:55px;flex-basis:100px}
+ .cvInfo{display:none}
+ .cvCompare{top:var(--cvTop)}
+}
+
+/* The design picker floats over the image without shifting the room or the tray. */
+#stClientView{--cvRight:max(var(--cvGap),env(safe-area-inset-right))}
+.cvToggle{position:absolute;top:var(--cvTop);right:calc(var(--cvRight) + 52px);min-height:44px;padding:0 16px;border-radius:14px;font-size:.95rem;font-weight:700;background:#f3d591;color:#18382c;box-shadow:0 2px 16px #0003;border:1px solid #ffebbd}
+.cvToggle:hover{background:#ffe6af}
+.cvToggle[aria-expanded=true]{background:#1f4536;color:#fff;border-color:#f3d591}
+.cvToggle span:last-child,#stClientView.cvQuiet .cvToggle{display:none}
+#cvDesigns{position:absolute;z-index:2;top:calc(var(--cvTop) + 53px);right:var(--cvRight);width:min(568px,calc(100% - var(--cvRight) - max(var(--cvGap),env(safe-area-inset-left))));max-height:calc(100% - var(--cvTop) - 69px - env(safe-area-inset-bottom));display:flex;flex-direction:column;background:#10201bf7;color:white;border:1px solid #ffffff38;box-shadow:0 8px 40px #0005;border-radius:18px;overflow:hidden;backdrop-filter:blur(18px)}
+.cvHeading{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:0 16px;font-size:.94rem}
+.cvHeading button{height:44px;color:#ffda90;font-weight:600;font-size:.9rem}
+.cvHeading button:hover{text-decoration:underline}
+.cvGrid{position:relative;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#93a59c transparent;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;padding:0 10px 10px;max-height:min(60dvh,486px)}
+.cvGrid button{display:flex;flex-direction:column;gap:0;align-items:stretch;justify-content:flex-start;min-width:0;position:relative;background:#ffffff0c;border:2px solid transparent;border-radius:12px;padding:3px;white-space:normal}
+.cvGrid img{width:100%;aspect-ratio:1.75;object-fit:cover;border-radius:7px}
+.cvGrid span{display:grid;align-items:center;padding:6px 2px 4px;font-size:.89rem;line-height:1.15;font-weight:600;flex-grow:1}
+.cvGrid button:hover{background:#ffffff1f;border-color:#ffffff65}
+.cvGrid button[aria-pressed=true]{color:#ffe1a5;border-color:#f4cf80;background:#f4cf8012}
+.cvGrid button[aria-pressed=true]::after{content:'✓';position:absolute;top:8px;right:8px;font-size:.95rem;font-weight:bold;background:#f4cf80;color:#163a2d;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;box-shadow:0 1px 8px #0003}
+@media(max-width:920px){
+ .cvToggle span:first-of-type{display:none}
+ .cvToggle span:last-child{display:inline}
+ .cvToggle{padding:0 12px;font-size:.9rem}
+ .cvCompare{top:calc(var(--cvTop) + 54px)}
+ .cvInfo{max-width:calc(100% - 230px);overflow:hidden;white-space:nowrap}
+ #stClientView:has(.cvToggle[aria-expanded=true]) .cvCompare{visibility:hidden}
+}
+@media(max-width:540px){
+ .cvGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 8px 8px;max-height:65dvh}
+ .cvGrid span,.cvHeading,.cvHeading button{font-size:.875rem}
+ .cvHeading{padding:0 12px}
+ .cvInfo span{display:none}
+ .cvInfo{max-width:calc(100% - 218px);padding:0 10px;display:block;text-overflow:ellipsis;line-height:42px}
+ .cvToggle{padding:0 10px;gap:6px}
+}
+@media(max-width:380px){
+ .cvToggle .ic{display:none}
+ .cvInfo{max-width:calc(100% - 194px)}
+}
+@media(max-height:490px){
+ .cvCompare{top:var(--cvTop);left:max(var(--cvGap),env(safe-area-inset-left));transform:none}
+ .cvInfo{display:none}
+ .cvGrid img{aspect-ratio:2.65}
+ .cvGrid{max-height:none}
+}
+@media(max-height:490px) and (max-width:430px){
+ .cvCompare{top:calc(var(--cvTop) + 50px)}
+}

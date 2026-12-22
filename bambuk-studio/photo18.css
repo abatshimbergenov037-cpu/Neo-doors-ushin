@@ -1,0 +1,51 @@
+dialog.pf18{box-sizing:border-box;max-width:98vw;width:min(98vw,1140px);padding:14px;max-height:97dvh;border:0;background:#fff;color:#193b31;border-radius:18px;overflow:auto;overscroll-behavior:contain}
+.pf18::backdrop{background:#071c15ab}
+.pf18 :is(.pfTop,.pfBar,.pfEnd,.pfPick,label){display:flex;align-items:center;gap:7px}
+.pf18 .pfTop{justify-content:space-between;padding-bottom:8px;font-size:1.16rem}
+.pf18 button,.pf18 select{border-radius:9px;border:1px solid #d5e1db;min-height:38px;font:600 .86rem/1.14 Inter,Arial,sans-serif;cursor:pointer;color:#193b31;background:#fff;padding:6px 12px}
+.pf18 button:enabled:hover{background:#edf5ef}
+.pf18 button:disabled{opacity:.4}
+.pf18 .pfView{background:#20342e;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:112px;overflow:hidden;border-radius:10px}
+.pf18 .pfView canvas{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(180px,calc(97dvh - 315px),690px);touch-action:none;cursor:grab}
+.pf18 .pfView canvas:active{cursor:grabbing}
+.pf18 .pfPick{overflow-x:auto;scrollbar-width:thin;padding:10px 0}
+.pf18 .pfPick button{flex:1 0 91px;display:grid;justify-items:center;gap:4px;padding:7px 3px;background:#f6f8f5;font-size:.78rem}
+.pf18 .pfPick canvas{width:67px;height:38px}
+.pf18 .pfBar{flex-wrap:wrap}
+.pf18 .pfBar label{flex:1 1 180px;font-size:.85rem;font-weight:600}
+.pf18 .pfBar input{min-width:60px;flex:1;width:78px;min-height:31px;accent-color:#165c45}
+.pf18 .pfBar select{max-width:175px}
+.pf18 [data-f=del]{color:#983e2a}
+.pf18 .pfHelp{font-size:.85rem;color:#52675c;line-height:1.4;padding:9px 0}
+.pf18 .pfEnd{border-top:1px solid #dfe7e3;padding-top:10px}
+.pf18 [data-f=jpg]{margin-left:auto}
+.pf18 [data-f=apply]{background:#164838;color:white;border-color:#164838}
+.pf18 [data-f=apply]:enabled:hover{background:#0c3528}
+@media(max-width:760px){
+ dialog.pf18{padding:9px}
+ .pf18 .pfTop{font-size:1rem}
+ .pf18 button,.pf18 select{padding:6px;font-size:.8rem}
+ .pf18 .pfView canvas{max-height:clamp(152px,calc(97dvh - 330px),580px)}
+ .pf18 .pfBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .pf18 .pfBar :is(select,label){grid-column:span 2;max-width:100%;min-width:0}
+ .pf18 .pfBar button{white-space:normal;word-break:break-word}
+ .pf18 .pfEnd{gap:4px;flex-wrap:wrap}
+ .pf18 .pfPick{gap:6px;padding:7px 0}
+ .pf18 .pfPick button{flex-basis:83px}
+ .pf18 .pfPick canvas{height:31px;width:54px}
+ .pf18 .pfHelp{padding:6px 0}
+}
+.pf18 .pfAuto{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:9px}
+.pf18 .pfAuto strong{font-size:.82rem;margin-right:4px}
+.pf18 [data-f=gpt],.pf18 .pfEnd a{background:#153e32;color:white;text-decoration:none;border-radius:9px;padding:9px 12px;font-weight:600;font-size:.88rem}
+.pf18 [data-f=gpt]{margin-left:auto}
+.pf18 [data-f=gpt]:enabled:hover{background:#30624f;color:white}
+dialog.pfChat18{width:min(96vw,620px);padding:19px}
+.pfChat18 p{font-size:.96rem;line-height:1.45;margin:4px 0 12px}
+.pfChat18 img{width:100%;max-height:31dvh;object-fit:contain;background:#eef2ed;border-radius:10px}
+.pfChat18 textarea{box-sizing:border-box;font:inherit;font-size:.93rem;line-height:1.4;resize:vertical;width:100%;min-height:123px;padding:10px;border-radius:9px;border:1px solid #c5d5cd;margin-top:9px}
+.pfChat18 [role=status]{margin-top:8px;font-size:.87rem}
+@media(max-width:630px){.pf18 .pfAuto{gap:4px}.pf18 .pfAuto strong{display:none}.pf18 .pfAuto button{flex:auto;font-size:.8rem;padding:6px 5px}.pfChat18 .pfEnd{display:flex;flex-wrap:wrap}}
+.pfChat18 button.makeRoom18{background:#184631;color:#fff;width:100%}
+.pfChat18 textarea+p{margin:10px 0;font-size:.87rem}
+.pfChat18 [hidden]{display:none!important}

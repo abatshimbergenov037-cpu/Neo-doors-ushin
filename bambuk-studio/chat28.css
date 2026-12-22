@@ -1,0 +1,26 @@
+.bundle28{font-size:14px;line-height:1.42;margin:9px 0;color:#163b30;text-align:left}
+.bundle28 .ways28{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+.bundle28 .ways28 button,.bundle28 .ways28 a,.bundle28 .head28 .go28,.bundle28 .link28{
+ box-sizing:border-box;text-decoration:none;display:flex;flex:auto;align-items:center;justify-content:center;min-height:39px;
+ font:600 14px/1.25 Inter,Arial,sans-serif;cursor:pointer;border:1px solid #cadcd1;border-radius:10px;padding:9px 10px;color:#174636;background:#fff
+}
+.bundle28 .head28 .go28{width:100%;background:#154b3a;color:white;min-height:44px;border-color:#154b3a}
+.bundle28 [hidden]{display:none!important}
+.bundle28 .head28 .go28:enabled:hover{background:#256049}
+.bundle28 .ways28 a:hover,.bundle28 .ways28 button:hover{background:#f3f6f3}
+.bundle28 [aria-disabled=true],.bundle28 button:disabled{opacity:.54;cursor:wait}
+.bundle28 .link28{margin-top:6px;color:#144532;border-color:#b1cbbf;background:#f4faf5}
+.bundle28 .notice28[role=status]{font-size:13px;line-height:1.42;margin-top:7px;overflow-wrap:anywhere}
+.bundle28 .notice28[data-state=ok],.bundle28 .notice28[data-state=warn]{padding:9px 10px;border-radius:8px;background:#e2f3e8}
+.bundle28 .notice28[data-state=warn]{background:#fff0cf;color:#6f3d15}
+.bundle28 .save28:focus{outline:2px solid #a8792e}
+.pfChat18 .separate28{border-top:1px solid #dbdfdb;padding:9px 0 0;font-size:.86rem;color:#426455}
+.pfChat18 .separate28 summary{cursor:pointer}
+.pfChat18 .separate28 .pfEnd{border:0;justify-content:flex-start}
+.pfChat18 textarea[rows]{min-height:82px}
+.pfChat18 .transfer28{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:7px;align-items:center}
+.pfChat18 .transfer28 .ways28{margin:0}
+.pfChat18 .transfer28 .notice28,.pfChat18 .transfer28 .link28{grid-column:1/-1;order:3;margin:0}
+.pfChat18 .transfer28 .ways28>*{min-height:44px}
+#ai26 .bundle28 .go28{width:100%;min-height:43px}
+@media(max-width:610px){.pfChat18 .transfer28{grid-template-columns:100%}.pfChat18 img{max-height:24dvh}.pfChat18 p{font-size:.88rem}.pfChat18 textarea[rows]{font-size:.88rem;min-height:76px}}

@@ -1,0 +1,48 @@
+#home24:empty,#home24:has(+ #projectTitle + #roomModes[hidden]){display:none}
+#home24{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:18px}
+#home24 h2{font-size:1.02rem}
+.roomList24{display:flex;flex-wrap:wrap;gap:10px;flex:auto}
+.roomList24>button{display:flex;justify-content:flex-start;gap:12px;flex:auto;text-align:left;border:1px solid #cddcd2;background:white;color:#153d32;border-radius:13px;padding:7px 12px 7px 7px;min-width:170px}
+.roomList24>button:hover{background:#f2f7f1;border-color:#246345}
+.roomList24 img,.recent24{height:55px;object-fit:cover;width:90px;flex:none;display:grid;place-items:center;border-radius:8px;background:#ede2c9}
+.roomList24 small{display:block;font-size:.87rem;margin-top:3px;white-space:normal;color:#506858}
+.roomList24 b{font-size:1.02rem}
+#modal .roomList24,#projectsPage .roomList24{margin:12px 0 20px}
+#modal .roomList24>button{flex-basis:100%}
+.switch24{display:flex;align-items:stretch;gap:4px;background:#eff3f0;border-radius:11px;padding:4px}
+.switch24 button,.deskActions24 button{display:flex;min-height:38px;background:transparent;padding:7px 16px;color:#244336;font-weight:600;border-radius:8px;font-size:.91rem;flex:auto}
+.switch24 button:hover{background:#d9e7df}
+.switch24 button[aria-pressed=true]{background:#174a38;color:#fff}
+#atelier>.switch24{flex:none;border-radius:0;justify-content:center;border-bottom:1px solid #dce6e0}
+#atelier>.switch24 button{max-width:200px}
+body.editing24 #atelier>:not(#projectDesk24){display:none!important}
+#projectDesk24{display:flex;flex-direction:column;min-height:0;flex:1;color:#12372b;background:#f2f4f1}
+.deskHead24,.deskLogo24,.deskActions24{display:flex;align-items:center;gap:12px}
+.deskHead24{justify-content:space-between;padding:9px clamp(14px,2vw,40px);background:#10392f;color:white;flex:none}
+.deskLogo24{letter-spacing:-.4px;font-size:1.12rem;font-weight:700}
+.deskLogo24 img{width:36px;height:36px;border-radius:9px;background:#f9dfad;padding:3px}
+.deskHead24 .switch24{background:#082e25}
+.deskHead24 .switch24 button{color:white}
+.deskHead24 .switch24 button:hover{background:#285444}
+.deskHead24 .switch24 [aria-pressed=true]{background:#f6d69e;color:#143b2d}
+.deskActions24{gap:6px}
+.deskActions24 button{background:#245043;color:white;border:1px solid #426658;padding-inline:11px}
+#projectPane24{flex:1;min-height:0;position:relative}
+#projectPane24 iframe{border:none;display:block;height:100%;width:100%;position:absolute;inset:0}
+.load24{display:flex;gap:11px;align-items:center;justify-content:center;min-height:36vh;flex-wrap:wrap}
+.load24 button,.load24 a{color:#154d39;font-weight:600;text-decoration:underline}
+@media(max-width:875px){
+ .deskHead24{display:grid;grid-template-columns:auto 1fr;gap:6px;padding:7px 10px}
+ .deskHead24 .switch24{grid-row:2;grid-column:1/-1}
+ .deskActions24{justify-self:end}
+ .deskLogo24{gap:5px;font-size:1rem}.deskLogo24 img{width:27px;height:27px}
+ .switch24 button,.deskActions24 button{padding:6px 9px;font-size:.875rem;min-height:35px}
+ #home24{gap:9px}
+ .roomList24{gap:6px}
+ .roomList24 img,.recent24{width:64px;height:48px}
+ .roomList24>button{padding:6px;gap:8px;min-width:135px}
+ #home24 .roomList24>button{flex:1}
+ #home24 .roomList24 small{display:none}
+}
+@media(max-width:540px){.deskActions24 [data-desk24=home]{display:none}#home24 .roomList24 b{font-size:.9rem}#home24 .roomList24 img{width:46px;height:38px}}
+@media(max-height:500px) and (orientation:landscape){.deskHead24{display:flex;gap:5px;padding-block:2px}.deskLogo24,.deskActions24 [data-desk24=home]{display:none}.deskHead24 .switch24{flex:1}}

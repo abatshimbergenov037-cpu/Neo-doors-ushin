@@ -1,0 +1,63 @@
+#modal:has(> #roomErase){width:min(1060px,96vw);max-width:98vw;max-height:96dvh;overflow:auto;background:#fff;overscroll-behavior:contain;padding:18px 20px;color:#153d2e;border-radius:19px}
+#modal:has(> #roomErase)>.row{margin-bottom:8px;padding-inline:1px}
+#modal:has(> #roomErase) h2{font-size:1.27rem;color:#183b2f}
+#roomErase{display:grid;gap:9px;min-width:0;color:#19392d}
+#roomErase>*{min-width:0}
+#roomErase .erView{background:#eef2eb;overflow:hidden;border-radius:14px}
+#roomErase canvas{display:block;width:100%;height:clamp(210px,min(55vw,100dvh - 344px),650px);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#roomErase[aria-busy=true] canvas{cursor:progress}
+#roomErase button{border-radius:10px;min-height:42px;padding:7px 12px;color:#194636;font-weight:600;font-size:.925rem;border:1px solid #d5e0da;background:#f5f8f6;gap:6px;line-height:1.25}
+#roomErase button:disabled{opacity:.42}
+#roomErase button:hover:enabled{border-color:#7da18c}
+#roomErase button:focus-visible{outline:3px solid #e5b565;outline-offset:1px}
+#roomErase button .ic{width:18px;height:18px;flex:none}
+#roomErase .erTools,#roomErase .erBottom{display:flex;align-items:center;gap:8px}
+#roomErase [data-er=undo]{background:white}
+#roomErase [data-er=all]{background:#fff2ea;color:#983e1c;border-color:#f4d3c1}
+#roomErase [data-er=restore]{margin-left:auto}
+#roomErase .erNote{font-size:.92rem;color:#385a4b;line-height:1.35}
+#roomErase .erShelf{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 5px;scrollbar-width:thin;scrollbar-color:#a7c1b0 transparent}
+#roomErase .erShelf:empty{display:none}
+#roomErase .erShelf button{background:white;padding:8px;gap:9px;flex:none;min-height:60px;min-width:131px;text-align:left;justify-content:flex-start}
+#roomErase .erShelf button:hover{background:#fff8f3;border-color:#e7ac8f}
+#roomErase .erShelf img,#roomErase .erShelf i{width:64px;height:46px;background:#f4f2ed;border-radius:7px;padding:3px;object-fit:contain;display:grid;place-items:center}
+#roomErase .erShelf i .ic{width:30px;height:30px;color:#9d7140}
+#roomErase .erShelf button>.ic{margin-left:auto;color:#a64620}
+#roomErase small{display:block;font-size:.81rem;font-weight:400;color:#607467;margin-top:3px}
+#roomErase .erBottom{position:sticky;bottom:-18px;background:white;padding:10px 0 2px;border-top:1px solid #e1e9e3}
+#roomErase [data-er=cancel]{margin-left:auto;background:white;border-color:transparent}
+#roomErase [data-er=apply]{background:#164732;color:white;border-color:#164732;padding-inline:20px}
+#roomErase [data-er=photo]{background:#e8f4ec;border-color:#c0deca}
+@media(max-width:650px){
+ #modal:has(> #roomErase){padding:12px;width:97vw;max-height:97dvh;border-radius:14px}
+ #modal:has(> #roomErase) h2{font-size:1.04rem}
+ #roomErase{gap:8px}
+ #roomErase canvas{height:clamp(200px,min(95vw,100dvh - 350px),480px)}
+ #roomErase button{font-size:.875rem;min-height:42px;padding:5px 8px;gap:4px;white-space:normal}
+ #roomErase .erTools,#roomErase .erBottom{gap:6px}
+ #roomErase .erTools button{flex:auto}
+ #roomErase .erTools [data-er=all]{flex-shrink:0}
+ #roomErase .erNote{font-size:.875rem;min-height:2.6em}
+ #roomErase .erShelf button{padding:6px;gap:6px;white-space:nowrap;font-size:.86rem}
+ #roomErase .erShelf img,#roomErase .erShelf i{width:44px;height:41px}
+ #roomErase .erBottom{bottom:-12px;padding:8px 0}
+ #roomErase [data-er=apply]{padding-inline:9px}
+}
+@media(max-width:399px){
+ #roomErase .erBottom button .ic,#roomErase .erTools [data-er=undo] .ic{display:none}
+ #roomErase .erBottom button{flex:1}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #modal:has(> #roomErase){padding:9px 12px;max-height:99dvh}
+ #modal:has(> #roomErase)>.row{margin:0}
+ #roomErase{grid-template-columns:minmax(0,1fr) 210px;gap:5px 10px}
+ #roomErase .erView{grid-area:1/1/3/2}
+ #roomErase canvas{height:calc(100dvh - 120px)}
+ #roomErase .erTools{grid-area:1/2/2/3;align-self:start;gap:4px;flex-wrap:wrap}
+ #roomErase .erTools button{flex:auto;padding:5px;font-size:.85rem;min-height:32px}
+ #roomErase .erShelf{grid-area:2/2/3/3;display:grid;align-self:end;max-height:calc(100dvh - 195px);overflow:auto;gap:5px}
+ #roomErase .erShelf button{min-height:45px;padding:5px}
+ #roomErase .erShelf img,#roomErase .erShelf i{width:46px;height:35px}
+ #roomErase .erNote{display:none}
+ #roomErase .erBottom{grid-column:1/-1;bottom:-9px;padding:5px 0 0}
+}
