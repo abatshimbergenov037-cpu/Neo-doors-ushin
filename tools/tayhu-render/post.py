@@ -43,7 +43,7 @@ def save(a,p,q):Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1')).save(p,qua
 import json,os
 os.makedirs(dst,exist_ok=True);mp=f'{dst}/meta.json';meta=json.load(open(mp)) if os.path.exists(mp) else {}
 for a in sys.argv[3:]:
-  s,n=a.split('_');ev=1.35 if n=='n' else .95
+  s,n=a.split('_');ev=1.8 if n=='n' else .95
   for g,A,L,M in go(s,n):
     k=f'{s}-{g}-{n}';t=M.sum(2)>.5;lm=float(np.clip(np.percentile(L[t].max(1),99.7),1,8));meta[k]=dict(lmax=round(lm,3),ev=ev)
     save(tone(A,ev),f'{dst}/{k}.jpg',87)
