@@ -27,7 +27,7 @@ void main(){
  if(mix_==4){float e=fract((tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1))/1.22)*1.22;e=min(e,1.22-e);kS=mix(prof*.6,kS,smoothstep(.002,.004+fwidth(h.z)*.5,e));a+=m.b*(tone(l*kS)-tone(l*ap));}
  o=vec4(clamp(a,0.,1.),1);}`;
 const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03, .03, .033], none: [.12, .11, .1] };
-const SLAT = { 'sl-walnut': [.21, .085, .035], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
+const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
 const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4 };
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -52,10 +52,12 @@ export class Pano {
     return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
   }
   async show(o) {
-    const my = ++this.busy, want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
+    const my = ++this.busy, meta = this.meta ||= await (await fetch('pano/meta.json')).json();
+    o.day = false;
+    if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
+    const want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     const ch = Object.keys(want).filter(k => this.slot[k]?.src !== want[k]);
     const im = await Promise.all(ch.map(k => Pano.img(want[k])));
-    const meta = this.meta ||= await (await fetch('pano/meta.json')).json();
     if (my !== this.busy) return false;
     ch.forEach((k, i) => this.tex(k, want[k], im[i]));
     const gl = this.gl, u = this.u, m = meta[o.id];

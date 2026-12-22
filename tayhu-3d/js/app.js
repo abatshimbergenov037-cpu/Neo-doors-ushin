@@ -80,9 +80,11 @@ let job = 0;
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   $('busy').hidden = false;
-  try { await O.show({ id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s }); }
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s };
+  try { await O.show(q); }
   catch (e) { if (my === job) { $('busy').hidden = true; toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
+  if (q.day) { S.night = 0; ui(); toast('Бул бөлмениң түнги фотосы еле таяр емес, күндизгиси көрсетилди.'); }
   $('busy').hidden = true;
   history.replaceState(null, '', '#' + new URLSearchParams(S));
 }
