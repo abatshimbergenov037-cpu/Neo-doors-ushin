@@ -1,0 +1,182 @@
+import { Showroom, loadImg, PORTAL } from './showroom.js';
+import { layRoom } from './calc.js';
+import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
+
+const $ = id => document.getElementById(id);
+const cat = new Map([...PANELS, ...SLATS].map(p => [p.id, p]));
+
+const SCENES = [
+  { id: 'divan', n: 'Мийманхана', type: 'zal' }, { id: 'tv', n: 'ТВ зона', type: 'zal' }, { id: 'yatoq', n: 'Уйқы бөлмеси', type: 'yatoq' },
+  { id: 'as', n: 'Асхана', type: 'as' }, { id: 'ofis', n: 'Кабинет', type: 'ofis' }
+];
+const MIX = [
+  { id: 'full', n: 'Толық дийўал', d: 'Бир панель' }, { id: 'portal', n: '3D портал', d: 'Көтериңки, LED пенен' },
+  { id: 'slat', n: 'Панель + рейка', d: 'Еки жағы рейка' }, { id: 'duo', n: 'Еки панель', d: 'Ортасы акцент' }, { id: 'all', n: 'Барлық дийўал', d: '4 дийўал' }
+];
+const PROF = [['gold', 'Алтын', '#c9a45a'], ['silver', 'Күмис', '#d3d6da'], ['black', 'Қара', '#1c1c1e'], ['none', 'Жоқ', '']];
+const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ', '#7a5236'], ['lam-grey', 'Сур ламинат', '#a9a49c'], ['tile-white', 'Ақ мрамор', '#eeedea'], ['tile-grey', 'Бетон', '#8f8d89']];
+
+const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 4.4, h: 3 };
+let fam = -1, target = 'p', R = null;
+
+// silteme: #p=b-342&mix=portal…
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v) };
+  for (const [k, v] of q) {
+    if (ok[k] && ok[k](v)) S[k] = v;
+    else if (k === 'led' || k === 'night') S[k] = v === '1' ? 1 : 0;
+    else if ('wdh'.includes(k) && k.length === 1) S[k] = lim(k, +v);
+  }
+}
+const LIM = { w: [2.4, 9], d: [2.8, 9], h: [2.4, 3.6] };
+const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 4.4, h: 3 }[k]));
+const second = () => cat.get(S.b) || cat.get(cat.get(S.p).pair) || PANELS[0];
+
+function room() {
+  const p = S.p, b = second().id, W = S.w, mid = Math.min(2.44, W - .64), side = (W - mid) / 2;
+  const main = S.mix === 'slat' ? [{ mat: S.s, w: side }, { mat: p, w: mid }, { mat: S.s }]
+    : S.mix === 'duo' ? [{ mat: b, w: side }, { mat: p, w: mid }, { mat: b }]
+    : S.mix === 'portal' ? [{ mat: b }] : [{ mat: p }];
+  const all = S.mix === 'all', wall = (o = []) => ({ zones: [{ mat: all ? p : '' }], open: o });
+  const sc = SCENES.find(x => x.id === S.scene), D = S.d, back = -D / 2 + (S.mix === 'portal' ? PORTAL + .02 : .02);
+  const ww = Math.min(2, D - 1.4);
+  const furn = [], put = (k, x, z, o = {}) => furn.push({ k, x, z, r: 0, ...o });
+  const wide = Math.min(2.4, W - 1.2);
+  if (sc.id === 'divan') {
+    put('rug', 0, back + 1.75, { w: Math.min(3, W - .6), d: 1.9 });
+    put('sofa', 0, back + .55, { w: wide, r: 180 });
+    put('ctable', 0, back + 1.75);
+    if (W > 3.6) { put('flamp', -wide / 2 - .45, back + .4); put('plant', wide / 2 + .5, back + .45, { s: 1.1, seed: 1 }); }
+    if (W > 4.2 && D > 3.8) put('arm', wide / 2 + .3, back + 2.15, { r: 70 });
+  } else if (sc.id === 'tv') {
+    put('tv', 0, back + .22, { w: Math.min(2.1, W * .55) });
+    put('rug', 0, back + 2, { w: Math.min(2.8, W - 1), d: 1.8 });
+    if (D > 3.6) { put('ctable', 0, back + 1.9); put('sofa', 0, D / 2 - .55, { w: wide }); }
+    if (W > 3.4) put('plant', W / 2 - .5, back + .5, { s: 1.1, seed: 1 });
+  } else if (sc.id === 'yatoq') {
+    const bw = Math.min(1.8, W - 1.4);
+    put('rug', 0, back + 1.9, { w: Math.min(bw + 1.3, W - .4), d: 1.7 });
+    put('bed', 0, back + 1.08, { w: bw, d: 2.02 });
+    if (W > 3) for (const s of [-1, 1]) put('night', s * (bw / 2 + .42), back + .24);
+    if (W > 4) put('plant', W / 2 - .45, back + .5, { s: 1, seed: 2 });
+  } else if (sc.id === 'as') {
+    put('dining', 0, back + 1.75, { w: Math.min(1.7, W - 1.2) });
+    if (W > 3) put('plant', W / 2 - .5, back + .5, { s: 1.1, seed: 3 });
+  } else {
+    put('desk', 0, back + 1.55, { w: Math.min(1.6, W - 1), r: 180 });
+    if (W > 3) { put('plant', W / 2 - .5, back + .5, { s: 1.1, seed: 4 }); put('flamp', -W / 2 + .5, back + .45); }
+  }
+  return {
+    id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: S.floor, paint: '#ece7de', shape: 'rect', furn: { t: sc.type, a: furn },
+    walls: [{ zones: main }, wall(), wall(), wall(ww > .8 ? [{ t: 'window', x: (D - ww) / 2 + .15, y: .55, w: ww, h: Math.min(1.9, S.h - .9) }] : [])]
+  };
+}
+
+let job = 0;
+async function build() {
+  const my = ++job, need = [cat.get(S.p)];
+  if (S.mix === 'duo' || S.mix === 'portal') need.push(second());
+  $('busy').hidden = false;
+  try { await Promise.all(need.map(p => loadImg(p.img))); }
+  catch (e) { if (my === job) { $('busy').hidden = true; toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); } return; }
+  if (my !== job) return;
+  const r = room(), lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false });
+  if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
+  R.night = !!S.night;
+  R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? cat.get(S.p) : null });
+  $('busy').hidden = true;
+  history.replaceState(null, '', '#' + new URLSearchParams(S));
+}
+
+/* ---------- basqarıw ---------- */
+function designs() {
+  $('ready').replaceChildren(...DESIGNS.map((x, i) => {
+    const on = Object.keys(x).every(k => S[k] === x[k]) && !!S.night === !!x.night && !!S.led;
+    const t = el('button', { type: 'button', onclick: () => { Object.assign(S, { b: '', night: 0, led: 1 }, x); target = 'p'; ui(); build(); } }, el('img', { src: `designs/${i + 1}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, cat.get(x.p).code + ' · ' + SCENES.find(s => s.id === x.scene).n));
+    t.setAttribute('aria-pressed', on); return t;
+  }));
+}
+const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+const seg = (box, list, key, view) => {
+  box.replaceChildren(...list.map(x => {
+    const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { S[key] = id; ui(); build(); } }, ...view(x));
+    b.setAttribute('aria-pressed', S[key] === id);
+    return b;
+  }));
+};
+const dot = c => { const s = el('i', { className: 'dot' + (c ? '' : ' no') }); if (c) s.style.background = c; return s; };
+
+function ui() {
+  const p = cat.get(S.p), b = second(), two = S.mix === 'duo' || S.mix === 'portal';
+  if (!two) target = 'p';
+  designs();
+  $('code').textContent = p.code; $('kind').textContent = FAM[p.f] + (p.note ? ' · ' + p.note : '');
+  seg($('scenes'), SCENES, 'scene', x => [x.n]);
+  seg($('mix'), MIX, 'mix', x => [el('b', {}, x.n), el('small', {}, x.d)]);
+  seg($('prof'), PROF, 'prof', x => [dot(x[2]), x[1]]);
+  seg($('floor'), FLOOR, 'floor', x => [dot(x[2]), x[1]]);
+  seg($('slat'), SLATS, 's', x => [dot(x.c), x.name]);
+  $('slatBox').hidden = S.mix !== 'slat';
+  $('target').hidden = !two;
+  $('target').replaceChildren(...[['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]].map(([k, n, q]) => {
+    const t = el('button', { type: 'button', onclick: () => { target = k; ui(); } }, el('img', { src: q.sw, alt: '' }), el('span', {}, el('small', {}, n), el('b', {}, q.code)));
+    t.setAttribute('aria-pressed', target === k); return t;
+  }));
+  $('fam').replaceChildren(...['Бәри', ...FAM].map((n, i) => { const t = el('button', { type: 'button', onclick: () => { fam = i - 1; ui(); } }, n); t.setAttribute('aria-pressed', fam === i - 1); return t; }));
+  const cur = target === 'p' ? S.p : b.id;
+  $('grid').replaceChildren(...PANELS.filter(x => fam < 0 || x.f === fam).map(x => {
+    const t = el('button', { type: 'button', onclick: () => { if (target === 'b') S.b = x.id; else { S.p = x.id; } ui(); build(); } }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code));
+    t.setAttribute('aria-pressed', x.id === cur); return t;
+  }));
+  $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
+  for (const k of ['w', 'd', 'h']) if (document.activeElement !== $(k)) $(k).value = String(S[k]).replace('.', ',');
+  count();
+}
+
+// neshe list kerek: tek aldıńǵı diywal (yamasa 4 diywal), kesim qaldıǵı menen
+function count() {
+  const n = w => Math.ceil(w / 1.22 - 1e-6) * Math.ceil(S.h / 3 - 1e-6), mid = Math.min(2.44, S.w - .64), side = (S.w - mid) / 2;
+  const a = new Map(), add = (id, k) => a.set(id, (a.get(id) || 0) + k), p = cat.get(S.p).code, b = second().code;
+  if (S.mix === 'full') add(p, n(S.w));
+  else if (S.mix === 'all') add(p, 2 * n(S.w) + 2 * n(S.d));
+  else if (S.mix === 'slat') { add(p, n(mid)); add('Рейка (16 см)', 2 * Math.ceil(side / .16 - 1e-6) * Math.ceil(S.h / 3 - 1e-6)); }
+  else if (S.mix === 'duo') { add(p, n(mid)); add(b, 2 * n(side)); }
+  else { add(p, n(Math.min(2.44, S.w - .3))); add(b, n(S.w)); }
+  $('count').replaceChildren(...[...a].map(([k, v]) => el('li', {}, el('span', {}, k), el('b', {}, v + ' дана'))));
+}
+
+let tt = 0;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 4500); }
+const save = url => { const a = el('a', { href: url, download: `TAYHU-${cat.get(S.p).code}-3D.jpg` }); document.body.append(a); a.click(); a.remove(); };
+
+readHash();
+try { R = new Showroom($('view')); } catch (e) { $('busy').hidden = true; $('nogl').hidden = false; }
+ui();
+if (R) build();
+window.show3d = { S, get R() { return R; }, build, ui };
+
+$('led').onclick = () => { S.led = +!S.led; ui(); build(); };
+$('night').onclick = () => { S.night = +!S.night; ui(); build(); };
+$('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && R) R.view(v, 0); };
+$('shot').onclick = () => { if (R && !R.photoing) save(R.shot(2400)); };
+$('share').onclick = async () => {
+  const url = location.href;
+  try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + cat.get(S.p).code, url }); else { await navigator.clipboard.writeText(url); toast('Силтеме көширилди.'); } }
+  catch (e) { if (e.name !== 'AbortError') toast('Силтемени браузер мәнзил қатарынан көшириң.'); }
+};
+$('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : $('stage').requestFullscreen?.())?.catch?.(() => {}); };
+for (const k of ['w', 'd', 'h']) $(k).onchange = e => { S[k] = lim(k, parseFloat(e.target.value.replace(',', '.'))); e.target.value = String(S[k]).replace('.', ','); ui(); build(); };
+$('real').onclick = async () => {
+  if (!R || R.photoing) return;
+  $('prog').hidden = false; $('bar').style.width = '0';
+  try {
+    const url = await R.photo((k, c) => { $('bar').style.width = k * 100 + '%'; $('pt').textContent = c ? 'Таярланып атыр…' : 'Реал фото: ' + Math.round(k * 100) + '%'; });
+    if (url) { $('pic').src = url; $('photo').showModal(); }
+  } catch (e) { toast('Бул қурылмада реал фото шықпады. «Сүўрет» түймесин басың.'); }
+  $('prog').hidden = true;
+};
+$('stop').onclick = () => R.stopPhoto && R.stopPhoto(true);
+$('psave').onclick = () => save($('pic').src);
+$('pclose').onclick = () => $('photo').close();
+addEventListener('hashchange', () => { readHash(); ui(); build(); });

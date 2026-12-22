@@ -1,0 +1,138 @@
+/* TAYHU 3D — Room3D dvigateliniń ústine: TAYHU materialları, LED jaqtılıq, kóterińki portal, kún/tún */
+import * as THREE from '../vendor/three.min.js';
+import { Room3D } from './room3d.js';
+
+const imgs = new Map();
+export function loadImg(src) {
+  if (!imgs.has(src)) imgs.set(src, new Promise((ok, no) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => { imgs.delete(src); no(new Error(src)); };
+    im.src = src;
+  }).then(im => (imgs.get(src).img = im)));
+  return imgs.get(src);
+}
+
+// dóńgelek qabırǵalardıń normal kartası: bir qabırǵa (u = 0…1)
+function ribTex() {
+  const W = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = 4;
+  const g = cv.getContext('2d'), d = g.createImageData(W, 4);
+  for (let x = 0; x < W; x++) {
+    const q = ((x + .5) / W - .5) * 2, nx = Math.sign(q) * Math.pow(Math.abs(q), 1.6) * .75, nz = Math.sqrt(1 - nx * nx);
+    for (let y = 0; y < 4; y++) d.data.set([(nx * .5 + .5) * 255, 128, (nz * .5 + .5) * 255, 255], (y * W + x) * 4);
+  }
+  g.putImageData(d, 0, 0);
+  return cv;
+}
+
+export const PORTAL = 0.1;          // portal diywaldan qansha shıǵıp turadı (m)
+const WARM = '#ffe4c2';
+
+export class Showroom extends Room3D {
+  constructor(host, hooks) {
+    super(host, hooks);
+    this.night = false;
+    this.M.led = new THREE.MeshStandardMaterial({ color: '#000000', emissive: WARM, emissiveIntensity: 6 });
+    this.leds = [];
+  }
+
+  mat(p) {
+    if (!p.code) return super.mat(p);
+    const k = 'ty' + p.id;
+    if (this.mats.has(k)) return this.mats.get(k);
+    const rep = (src, r, srgb) => {
+      const t = new THREE.CanvasTexture(src);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...r);
+      t.anisotropy = this.r.capabilities.getMaxAnisotropy();
+      return t;
+    };
+    const m = new THREE.MeshPhysicalMaterial({ roughness: p.r, metalness: p.m, clearcoat: p.cc, clearcoatRoughness: .08 });
+    m.map = rep(imgs.get(p.img).img, [1 / p.w, 1 / p.l], true);
+    if (p.rib) { m.normalMap = rep(ribTex(), [1 / p.rib, 1], false); m.normalScale.set(1, 1); }
+    else if (p.bump) { m.bumpMap = m.map; m.bumpScale = p.bump; }
+    this.mats.set(k, m);
+    return m;
+  }
+
+  update(room, lay, opt = {}) {
+    this.leds = [];
+    if (this.ledG) { this.scene.remove(this.ledG); this.ledG = null; }
+    super.update(room, lay, opt);
+    // lampalar bólmeniń koordinatasında: diywal toparı ornına qoyılǵan soń
+    const g = this.ledG = new THREE.Group();
+    for (const l of this.leds) {
+      const p = new THREE.PointLight(WARM, l.i * (this.night ? 1.1 : .6), l.d || 2.4, 2);
+      p.position.copy(l.wg.localToWorld(l.p));
+      g.add(p);
+    }
+    this.scene.add(g);
+  }
+
+  buildWall(wg, w, wi, room, opt, pw) {
+    super.buildWall(wg, w, wi, room, opt, pw);
+    if (wi !== 0) return;
+    const { width: W, H } = w, box = (sx, sy, sz, m, x, y, z, cast = true) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m);
+      o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true;
+      wg.add(o); return o;
+    };
+    const led = (x, y, z, i, d) => this.leds.push({ wg, p: new THREE.Vector3(x, y, z), i, d });
+    const few = this.lite;
+
+    if (opt.led) {
+      // potoloktaǵı jasırın LED: gips qutı artında, jarıq diywal boylap túsedi
+      box(W, .09, .1, this.M.ceil, W / 2, H - .045, .25);
+      box(W - .04, .012, .012, this.M.led, W / 2, H - .02, .19, false);
+      const n = few ? 3 : 5;
+      for (let i = 0; i < n; i++) led(W * (i + .5) / n, H - .06, .13, 1.1 * 5 / n * W / 4.88, 2.6);
+    }
+
+    if (opt.portal) {
+      const p = opt.portal, pw2 = Math.min(p.w * 2, W - .3), x0 = (W - pw2) / 2, y0 = .08, y1 = H - (opt.led ? .2 : .12), h = y1 - y0, D = PORTAL;
+      // korob
+      box(pw2 - .06, h - .06, D - .02, this.M.black, W / 2, (y0 + y1) / 2, D / 2);
+      // betindegi paneller: hár biri óz ornında, súwreti paneldiń ortasınan
+      const n = Math.max(1, Math.round(pw2 / p.w)), m = this.mat(p), cw = pw2 / n;
+      for (let i = 0; i < n; i++) {
+        const geo = new THREE.BoxGeometry(cw - .002, h, .012), uv = geo.attributes.uv, ps = geo.attributes.position;
+        for (let j = 0; j < uv.count; j++) uv.setXY(j, ps.getX(j) + cw / 2 + (p.w - cw) / 2, ps.getY(j) + h / 2 + y0);
+        const o = new THREE.Mesh(geo, m);
+        o.position.set(x0 + cw * (i + .5), (y0 + y1) / 2, D); o.castShadow = o.receiveShadow = true;
+        o.userData = { wi, zi: 0 };
+        wg.add(o); this.pick.push(o);
+      }
+      if (opt.prof !== 'none') {
+        const pm = this.profMat(opt.prof), t = .012;
+        for (let i = 0; i <= n; i++) box(i && i < n ? .006 : t, h + t, i && i < n ? .014 : .03, pm, x0 + cw * i, (y0 + y1) / 2, D + (i && i < n ? .001 : 0));
+        for (const y of [y0, y1]) box(pw2 + t, t, .03, pm, W / 2, y, D);
+      }
+      if (opt.led) {
+        for (const s of [-1, 1]) {
+          const x = W / 2 + s * (pw2 / 2 - .035);
+          box(.012, h - .1, .012, this.M.led, x, (y0 + y1) / 2, .02, false);
+          for (const k of few ? [.5] : [.2, .5, .8]) led(W / 2 + s * (pw2 / 2 + .07), y0 + h * k, .06, few ? .7 : .3, 1.7);
+        }
+      }
+    }
+  }
+
+  lights(L, W, H, spots) {
+    super.lights(L, W, H, spots);
+    this.M.sky.emissiveIntensity = this.night ? .02 : 2.2;
+    this.M.shade.emissiveIntensity = this.night ? 2.2 : .8;
+    this.M.led.emissiveIntensity = this.night ? 9 : 6;
+    if (!this.night) return;
+    this.sun.intensity = 0; this.sun.castShadow = false;
+    this.hemi.intensity *= .6; this.top.intensity *= .55;
+    this.wfill.clear();
+    this.spots.children.forEach(s => { if (s.isSpotLight) s.intensity *= .5; });
+  }
+
+  async photo(on) {
+    // kishi LED bette kóp shańǵıt beredi: jarıqtı lampalar beredi, lenta tek kórinedi
+    const k = this.M.led.emissiveIntensity;
+    this.M.led.emissiveIntensity = 2.5;
+    try { return await super.photo(on); } finally { this.M.led.emissiveIntensity = k; this.draw(); }
+  }
+}

@@ -45,6 +45,14 @@ TAYHU bambuk panelleriniń katalogı: 29 panel, 4 túrli kórinis (`katalog-1.ht
 - `tayhu/tex/` — panel teksturaları, `tayhu/interyer/` — interyer súwretleri, `tayhu/vid/` — videolar (B-285 te video joq, súwreti `tayhu/media/` ishinde)
 - Basqarıw: ← → keyingi/aldıńǵı panel, probel — toqtatıw
 
+## TAYHU 3D (`tayhu-3d/`)
+
+TAYHU bambuk panelleri 3D bólmede: 74 panel, 8 tayar dizayn, 5 dizayn túri (tolıq diywal, 3D portal, reyka, eki panel, barlıq diywal), 5 bólme, LED, kún/tún, kerekli panel sanı, súwret hám real foto.
+
+- `js/panels.js` — paneller hám tayar dizaynlar dizimi. Jańa panel qosıw: `panels/b-N.jpg` (610×1500, tolıq 1,22×3 m list) hám `panels/s/b-N.jpg` (168×224), sońınan dizimge bir qatar.
+- Súwretler `t.me/tayhugallery` videolarınan tuwrılanǵan. B-265…268, bir reńli paneller — tek reńi alınǵan; B-340 hám B-343 naǵısı B-342 niń, B-4 naǵısı B-263 tiń súwretinen, reńi óz videosınan.
+- `js/room3d.js`, `js/tex.js`, `js/calc.js`, `vendor/` — `bambuk/` baǵdarlamasınıń dvigateli; `js/showroom.js` — TAYHU materialları, LED hám portal.
+
 ## Onlayn dúkan (`dukan/`)
 
 Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı hám **«Telegram arqalı jiberiw»** túymesin basadı. Telegram dúkannıń akkauntı menen ashıladı, buyırtpa teksti (nomeri, esikler, siltemeleri, ólshemi, klient maǵlıwmatları) tayın jazılıp turadı — klient tek «Jiberiw» basadı.
