@@ -89,6 +89,24 @@ async function build() {
   history.replaceState(null, '', '#' + new URLSearchParams(S));
 }
 
+/* ---------- foto galereya: photos/<nomer>.jpg — DESIGNS qatarı menen bir qıylı ---------- */
+let shown = 0;
+function photoAt(i) {
+  shown = (i + DESIGNS.length) % DESIGNS.length;
+  const x = DESIGNS[shown], n = `${cat.get(x.p).code} · ${SCENES.find(s => s.id === x.scene).n}`;
+  $('gpic').src = `photos/${shown + 1}.jpg`; $('gpic').alt = 'TAYHU ' + n;
+  $('gname').textContent = n; $('gnum').textContent = `${shown + 1} / ${DESIGNS.length}`;
+  if (!$('gal').open) $('gal').showModal();
+}
+$('photos').onclick = () => photoAt(0);
+$('gprev').onclick = () => photoAt(shown - 1);
+$('gnext').onclick = () => photoAt(shown + 1);
+$('gclose').onclick = () => $('gal').close();
+$('gsave').onclick = () => { const a = el('a', { href: `photos/${shown + 1}.jpg`, download: `TAYHU-${cat.get(DESIGNS[shown].p).code}.jpg` }); document.body.append(a); a.click(); a.remove(); };
+$('g3d').onclick = () => { $('gal').close(); $('ready').children[shown].click(); };
+$('gal').onkeydown = e => { if (e.key === 'ArrowLeft') photoAt(shown - 1); if (e.key === 'ArrowRight') photoAt(shown + 1); };
+{ let x0 = null; const g = $('gpic'); g.ontouchstart = e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }; g.ontouchend = e => { if (x0 === null) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) > 45) photoAt(shown + (d < 0 ? 1 : -1)); }; }
+
 /* ---------- basqarıw ---------- */
 function designs() {
   $('ready').replaceChildren(...DESIGNS.map((x, i) => {

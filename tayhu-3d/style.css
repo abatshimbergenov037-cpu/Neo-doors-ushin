@@ -41,6 +41,9 @@ h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 4px}
 .count{list-style:none;margin:0;padding:0}.count li{display:flex;justify-content:space-between;padding:6px 0}.hint{margin:4px 0 0;color:var(--mute);font-size:13px}
 dialog{border:0;border-radius:13px;padding:12px;max-width:min(1300px,96vw);background:var(--dark)}dialog::backdrop{background:rgba(20,17,13,.75)}
 dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialog div{display:flex;justify-content:flex-end;gap:8px;margin-top:11px}
+.photos{position:absolute;left:20px;top:66px}
+.gal{padding:0;overflow:hidden;max-width:min(1500px,98vw)}.gal img{max-height:calc(96dvh - 66px);border-radius:0;margin:auto;background:#2a2621;aspect-ratio:8/5;width:auto;height:auto}
+.gal .gbar{margin:0;padding:11px 14px;align-items:center;flex-wrap:wrap}.gbar span{margin-right:auto;color:#fff;display:grid}.gbar small{color:#cfc5b8}#gprev,#gnext{font-size:22px;line-height:1;width:44px;padding:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:11px 18px;border-radius:9px;margin:0;z-index:9;max-width:90vw}
 @media(max-width:860px){
  body{display:block;height:auto;overflow:auto}
@@ -50,5 +53,6 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
  .mode{right:10px;top:10px}.tools{left:10px;top:54px;transform:none;flex-direction:column}.act{right:10px;bottom:10px}
  .stage button{min-height:36px;padding:0 10px;font-size:13.5px}
  .name{left:10px;bottom:10px;padding:5px 10px}.name b{font-size:18px}.name span{font-size:12px}
- #share{display:none}
+ .photos{left:auto;right:10px;top:54px}
+ .gal{width:100vw;max-width:100vw}.gal img{width:100%}.gbar span{flex-basis:100%}#share{display:none}
 }
