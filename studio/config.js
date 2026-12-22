@@ -21,10 +21,13 @@ window.NEO_STUDIO = {
   // Katalog betindegi qásiyetler (chip). Óz panellerińizge saylap ózgertiń; kerek bolmasa: features: []
   features: ['Tez ornatıladı', 'Kútiwi ańsat', '3D-de aldınnan kóriw', 'Anıq smeta hám raskroy', 'Nókis boyınsha jetkerip beriw'],
 
-  // ✨ AI render (Google Gemini). Kalit (API key) BUL JERGE JAZILMAYDI — bul fayl hámmege kórinedi.
-  // Kalit hár qurılmada «AI render» oynasında yamasa Profil betinde bir ret kirgiziledi (tek sol brauzerde saqlanadı).
+  // ✨ AI render. Ádette kalitsiz isleydi — Puter.js (bepul AI xızmeti, hár paydalanıwshınıń óz akkauntı, ayına bepul limit).
+  // Óz Google kalitińiz bolsa, ol «AI render» oynasında yamasa Profil betinde kirgiziledi (tek sol brauzerde saqlanadı).
+  // Kalit (API key) BUL JERGE JAZILMAYDI — bul fayl hámmege kórinedi.
   ai: {
-    model: '',                      // bos — eń jaqsı súwret modeli avtomat saylanadı (mısalı 'gemini-2.5-flash-image')
+    puterModel: 'gemini-3.1-flash-image', // kalitsiz rejimdegi AI modeli
+    puterQuality: '1K',             // súwret ólshemi: '1K' yamasa '2K'
+    model: '',                      // Google kaliti menen: bos — eń jaqsı súwret modeli avtomat saylanadı
     dailyLimit: 30                  // bir qurılmadan kúnine neshe AI súwret
   },
 
