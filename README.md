@@ -52,6 +52,8 @@ TAYHU bambuk panelleri 3D bólmede: 74 panel, 8 tayar dizayn, 5 dizayn túri (to
 - `js/panels.js` — paneller hám tayar dizaynlar dizimi. Jańa panel qosıw: `panels/b-N.jpg` (610×1500, tolıq 1,22×3 m list) hám `panels/s/b-N.jpg` (168×224), sońınan dizimge bir qatar.
 - Súwretler `t.me/tayhugallery` videolarınan tuwrılanǵan. B-265…268, bir reńli paneller — tek reńi alınǵan; B-340 hám B-343 naǵısı B-342 niń, B-4 naǵısı B-263 tiń súwretinen, reńi óz videosınan.
 - `js/room3d.js`, `js/tex.js`, `js/calc.js`, `vendor/` — `bambuk/` baǵdarlamasınıń dvigateli; `js/showroom.js` — TAYHU materialları, LED hám portal.
+- `js/pano.js`, `pano/` — 360° foto bólme (bas kórinis). `<saxna>-<flat|portal|slat>-<d|n>.jpg` — render etilgen bólme, `-l.jpg` — panel ústindegi jaqtı, `-m.png` — maska; panel, profil hám reyka reńi brauzerde qoyıladı, sonlıqtan jańa panel ushın qayta render kerek emes. Bólme ólshemi turaqlı (4,88×5,4×3 m); óz ólshemi — «Ólshem (3D)» rejiminde.
+- 360° render: `tools/tayhu-render/pano.py <saxna> <flat|portal|slat> <d|n> 4096 28 4 out.exr`, sońınan `lut.py` hám `post.py <exr papka> <pano papka> divan_d …`. `portal`/`slat` ushın `CUT=.36,.64,.33,.7`.
 - `photos/1..8.jpg` — 8 tayar dizaynnıń foto sapalı súwreti («Фото дизайнлер» túymesi), tártibi `DESIGNS` penen birdey; `designs/` — solardıń kishi kórinisi. Bular aldın ala render etilgen: dizayn ózgerse, súwretti qayta islew kerek.
 - `tools/tayhu-render/` — render skriptleri (Blender Cycles, `pip install bpy`). Bos papkada `python <jol>/dl.py $(cat <jol>/assets.txt)`, sońınan `python <jol>/scene.py <1-8> 1600 72 4 out.png`. Mebel, tekstura hám HDRI: Poly Haven (CC0).
 
