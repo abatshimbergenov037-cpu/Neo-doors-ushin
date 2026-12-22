@@ -81,6 +81,7 @@
     minus: sv('<path d="M5 12h14"/>'),
     save: sv('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
     rot: sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'),
+    swap: sv('<path d="M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18"/>'),
     magic: sv('<path d="M4 20L15 9M13.5 7.5l3 3"/><path d="M17.5 3v3M16 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2"/>'),
     move: sv('<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'),
     eye: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
@@ -117,7 +118,7 @@
   };
 
   /* ================= saqlaw ================= */
-  const K = { prj: 'neo-studio:projects', prof: 'neo-studio:profile', pan: 'neo-studio:panels', ent: 'neo-studio:entered', theme: 'neo-studio:theme', dz: 'neo-studio:designs' };
+  const K = { prj: 'neo-studio:projects', prof: 'neo-studio:profile', pan: 'neo-studio:panels', ent: 'neo-studio:entered', theme: 'neo-studio:theme', dz: 'neo-studio:designs', ai: 'neo-studio:ai' };
   const entered = () => load(K.ent, null);
   const isGuest = () => entered() !== 'user';
   const myDesigns = () => load(K.dz, []);
@@ -330,7 +331,7 @@
           <div class="tools">
             <button class="tbtn t-furn">${IC.sofa}<span class="lb">Mebel</span></button>
             <button class="tbtn t-360">${IC.view}<span>360° HD</span></button>
-            <button class="tbtn gold t-render">${IC.magic}<span>Render</span></button>
+            <button class="tbtn gold t-render">${IC.magic}<span>AI render</span></button>
             <button class="tbtn t-light">${IC.bulb}<span class="lb">Jarıq</span></button>
             <button class="tbtn t-stik">${IC.stik}<span class="lb">Stik</span></button>
           </div>
@@ -480,10 +481,64 @@
     /* ---- ✨ Render ---- */
     function renderModal() {
       if (!st.eng) return toast('3D ele tayar emes');
-      const m = modal('Render', `<div class="rbox"><div class="rwait">${IC.magic} HD súwret tayarlanıp atır…</div></div>`, 'wide render');
+      // AI-ǵa ishinen kóris jaqsı túsedi: ulıwma/joqarıdan kóriniste bolsa ishinen súwret alınadı
+      const house = inHouse();
+      const v = house || ['in', '360'].includes(st.eng.view) ? null : 'in';
+      let shot3d;
+      try { shot3d = st.eng.snapshot(1280, 720, v); } catch (e) { return toast('3D súwret alınbadı', 'err'); }
+      const base = slug(st.P.name) + '-' + M.VARIANTS[st.vi].toLowerCase();
+      const m = modal('✨ AI render', `<p class="msub ai-sub"></p><div class="aibox"></div><div class="aiact"></div>`, 'wide render ai');
+      const sub = $('.ai-sub', m), box = $('.aibox', m), actEl = $('.aiact', m);
+      let ai = null, busy = false, tm = null;
+      const subText = () => { sub.textContent = aiKey() ? `Sızıqtı jılıstırıń — aldın hám keyin. Búgin qaldı: ${aiLeft()} súwret.` : '3D súwretti AI haqıyqıy fotoǵa uqsatıp sızadı.'; };
+      const draw = (state, msg) => {
+        subText();
+        clearInterval(tm);
+        const pic = (b) => `<div class="cmp${b ? '' : ' one'}" style="--p:50%" tabindex="0" role="slider" aria-label="Aldın hám keyin" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+          <img class="a" src="${shot3d}" alt="3D" draggable="false">${b ? `<img class="b" src="${b}" alt="AI render" draggable="false"><span class="tg l">3D</span><span class="tg r">AI render</span><i class="hd">${IC.swap}</i>` : '<span class="tg l">3D</span>'}
+          ${state === 'wait' ? `<div class="aiwait"><span>${IC.magic} AI render tayarlanıp atır… <b class="sec">0</b> s</span><small>Ádette 15–40 sekund</small></div>` : ''}</div>`;
+        box.innerHTML = pic(state === 'ok' ? ai : null) + (state === 'key' ? keyForm() : '') + (state === 'err' ? `<p class="aierr">${esc(msg)}</p>` : '');
+        const cmp = $('.cmp', box);
+        if (state === 'ok') cmpBind(cmp);
+        if (state === 'wait') { const t0 = Date.now(); tm = setInterval(() => { const e = $('.aiwait .sec', box); if (!e) return clearInterval(tm); e.textContent = Math.round((Date.now() - t0) / 1000); }, 1000); }
+        const fname = base + '-ai-render.' + (ai && /png/.test(ai.slice(0, 30)) ? 'png' : 'jpg');
+        actEl.innerHTML = state === 'ok' ? `<a class="btn btn-primary" href="${ai}" download="${esc(fname)}">${IC.pdf} Júklep alıw</a><button class="btn btn-ghost ai-again">${IC.magic} Taǵı bir variant</button><button class="btn btn-ghost ai-pdf">${IC.save} PDF-tiń birinshi betine</button><button class="btn btn-ghost btn-sm ai-hd">3D HD súwret</button><p class="note">Vizualizaciya AI járdeminde sızılǵan. Paneldiń anıq reńi hám fakturası — ${esc(C.brand || 'NEO')} shourumında.</p>`
+          : state === 'wait' ? '<p class="note">Oynanı jappań — súwret tayar bolǵanda usı jerde shıǵadı.</p>'
+            : `${state === 'err' ? `<button class="btn btn-primary ai-again">${IC.magic} Qayta urınıw</button>` : ''}${state === 'err' && aiKey() ? '<button class="btn btn-ghost btn-sm ai-key">Kalitti ózgertiw</button>' : ''}<button class="btn btn-ghost ai-hd">${IC.pdf} 3D HD súwret (AI-siz)</button>`;
+        const ks = $('.ak-s', box);
+        if (ks) {
+          const inp = $('.ak', box);
+          const save = () => { const k = inp.value.trim(); if (!/^[\w-]{20,}$/.test(k)) { toast('Kalit tolıq emes — «AIza…» dep baslanatuǵın qatardı tolıq kóshiriń'); inp.focus(); return; } aiSetKey(k); aiModel = ''; go3(); };
+          ks.addEventListener('click', save);
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+        }
+        const ag = $('.ai-again', actEl); if (ag) ag.addEventListener('click', () => go3(state === 'ok'));
+        const ak = $('.ai-key', actEl); if (ak) ak.addEventListener('click', () => draw('key'));
+        const hd = $('.ai-hd', actEl); if (hd) hd.addEventListener('click', () => { closeModal(m); hdModal(); });
+        const ap = $('.ai-pdf', actEl);
+        if (ap) ap.addEventListener('click', async () => { try { st.P.render = await urlToJpeg(ai, 1600, 1000, 0.85); putProject(st.P); toast('AI render PDF smetanıń birinshi betine qoyıldı'); if (st.tab === 'smeta') renderPane(); } catch (e) { toast('Saqlanbadı', 'err'); } });
+      };
+      async function go3(alt) {
+        if (busy) return;
+        if (!aiKey()) return draw('key');
+        busy = true;
+        draw('wait');
+        try {
+          ai = await aiGenerate(shot3d, { ratio: 16 / 9, evening: st.P.light === 'evening', alt: !!alt, house });
+          if (document.body.contains(m)) draw('ok');
+        } catch (e) {
+          if (document.body.contains(m)) { if (e.key && !aiKey()) draw('key'); else draw('err', e.message || String(e)); }
+        }
+        busy = false;
+      }
+      go3();
+    }
+    // AI-siz: házirgi kameradan HD súwret (aldınǵı «Render»)
+    function hdModal() {
+      const m = modal('3D HD súwret', `<div class="rbox"><div class="rwait">${IC.magic} HD súwret tayarlanıp atır…</div></div>`, 'wide render');
       setTimeout(() => {
         let res;
-        try { res = st.eng.renderHD(window.innerWidth < 700 ? 1800 : 2400); } catch (e) { $('.rbox', m).innerHTML = '<p class="muted">Render shıqpadı — qurılma júdá álsiz bolıwı múmkin.</p>'; return; }
+        try { res = st.eng.renderHD(window.innerWidth < 700 ? 1800 : 2400); } catch (e) { $('.rbox', m).innerHTML = '<p class="muted">Súwret shıqpadı — qurılma júdá álsiz bolıwı múmkin.</p>'; return; }
         const name = slug(st.P.name) + '-' + M.VARIANTS[st.vi].toLowerCase() + '-render.jpg';
         $('.rbox', m).innerHTML = `<img src="${res.url}" alt="Render: ${esc(room().name)}, ${M.VARIANTS[st.vi]}">
           <div class="row" style="flex-wrap:wrap;margin-top:12px"><a class="btn btn-primary" href="${res.url}" download="${esc(name)}">${IC.pdf} Júklep alıw</a><button class="btn btn-ghost r-pdf">${IC.save} PDF-tiń birinshi betine qoyıw</button><span class="muted small">${res.w} × ${res.h} px · kamera házirgi kórinisten</span></div>`;
@@ -855,6 +910,92 @@
     const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); setTimeout(() => URL.revokeObjectURL(url), 60000); } });
     obs.observe(document.body, { childList: true });
   }
+
+  /* ================= ✨ AI render (Google Gemini) =================
+     3D súwretti AI haqıyqıy fotoǵa uqsatıp qayta sızadı: bólme, kamera, panel hám mebel orınları saqlanadı.
+     Kalit (API key) hár qurılmada bir ret kirgiziledi hám tek usı brauzerde saqlanadı — kodta hám serverde joq. */
+  const AI = Object.assign({ model: '', dailyLimit: 30 }, C.ai || {});
+  const AI_API = 'https://generativelanguage.googleapis.com/v1beta/';
+  const aiSt = () => load(K.ai, {});
+  const aiKey = () => String(aiSt().key || '').trim();
+  const aiSetKey = (k) => store(K.ai, Object.assign(aiSt(), { key: String(k || '').trim().slice(0, 200) }));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const aiLeft = () => { const n = aiSt().n || {}; return Math.max(0, (+AI.dailyLimit || 30) - (n.d === today() ? +n.c || 0 : 0)); };
+  const aiUse = () => { const a = aiSt(), n = a.n && a.n.d === today() ? a.n : { d: today(), c: 0 }; n.c++; a.n = n; store(K.ai, a); };
+  let aiModel = '';
+  function aiError(status, j) {
+    const msg = String((j && j.error && j.error.message) || '');
+    const e = new Error(
+      /api key not valid|api_key_invalid|invalid api key/i.test(msg) || status === 401 ? 'Kalit qáte — Google AI Studio-dan kalitti qaytadan kóshirip qoyıń.'
+        : status === 403 ? 'Bul kalitke ruqsat joq (Google AI Studio-da «Generative Language API» qosılmaǵan bolıwı múmkin).'
+          : status === 429 || /quota|billing|exceeded/i.test(msg) ? 'Google limiti tawsıldı yamasa tólem qosılmaǵan. Google AI Studio-da tólem (billing) sazlawın tekseriń yamasa keyinirek urınıń.'
+            : /location|region|not supported in your/i.test(msg) ? 'Google bul elde AI súwret xızmetin bermeydi (region sheklewi).'
+              : (status >= 500 ? 'Google serveri juwap bermedi — bir azdan soń qayta urınıń.' : 'AI render shıqpadı') + (msg ? ': ' + msg.slice(0, 160) : ''));
+    e.key = /api key|api_key|401/i.test(msg) || status === 401;
+    e.status = status;
+    return e;
+  }
+  async function aiPickModel(key) {
+    if (AI.model) return AI.model;
+    if (aiModel) return aiModel;
+    const r = await fetch(AI_API + 'models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw aiError(r.status, j);
+    const list = (j.models || []).filter((m) => /image/i.test(m.name) && !/imagen|embed/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => m.name.replace(/^models\//, ''));
+    const pref = ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview', 'gemini-2.5-flash-image-preview'];
+    aiModel = pref.find((x) => list.includes(x)) || list.find((x) => /flash/.test(x)) || list[0] || 'gemini-2.5-flash-image';
+    return aiModel;
+  }
+  const AR = [['16:9', 16 / 9], ['3:2', 1.5], ['4:3', 4 / 3], ['1:1', 1], ['3:4', 0.75], ['9:16', 9 / 16]];
+  function aiPrompt(o) {
+    const what = o.house ? 'a cutaway 3D overview (dollhouse view, no ceiling) of an apartment with several rooms' : 'an interior room';
+    return [
+      `This image is a simple 3D visualization of ${what}. Re-draw it as a photorealistic professional interior photograph.`,
+      'Keep EXACTLY the same camera angle, room shape, proportions, windows, door and furniture positions and shapes.',
+      'Most important: keep the decorative wall panels on the walls exactly as they are — the same colors, wood grain, marble veins, vertical slat (fluted) pattern, panel widths, joint lines and metal profiles. Do not repaint or redesign the walls.',
+      'Improve only realism: natural materials, fabric and wood textures, soft realistic shadows, global illumination, reflections, realistic floor, curtains, small decor details.',
+      o.evening ? 'Lighting: cosy evening, warm LED cove light along the ceiling, lamps switched on.' : 'Lighting: bright natural daylight from the window.',
+      o.alt ? 'Make a different variation of decor accessories and photo styling than a typical render, but keep walls, panels and furniture layout unchanged.' : '',
+      'No people, no text, no watermark, no logo.'
+    ].filter(Boolean).join(' ');
+  }
+  async function aiGenerate(jpeg, o) {
+    const key = aiKey();
+    if (!key) { const e = new Error('AI render ushın kalit kerek'); e.key = true; throw e; }
+    if (aiLeft() <= 0) throw new Error(`Búgingi limit tawsıldı (${AI.dailyLimit} súwret). Erteń qayta urınıń.`);
+    const model = await aiPickModel(key);
+    const ar = AR.reduce((b, x) => (Math.abs(Math.log(x[1] / o.ratio)) < Math.abs(Math.log(b[1] / o.ratio)) ? x : b))[0];
+    const body = (withAr) => JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: aiPrompt(o) }, { inline_data: { mime_type: 'image/jpeg', data: jpeg.split(',')[1] } }] }],
+      generationConfig: Object.assign({ responseModalities: ['IMAGE', 'TEXT'], temperature: o.alt ? 1 : 0.5 }, withAr ? { imageConfig: { aspectRatio: ar } } : {})
+    });
+    const call = (withAr) => fetch(`${AI_API}models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: body(withAr) });
+    let r = await call(true);
+    let j = await r.json().catch(() => ({}));
+    if (r.status === 400 && /imageConfig|aspect/i.test(JSON.stringify(j))) { r = await call(false); j = await r.json().catch(() => ({})); }
+    if (!r.ok) throw aiError(r.status, j);
+    const c = (j.candidates || [])[0] || {};
+    const im = ((c.content || {}).parts || []).map((x) => x.inlineData || x.inline_data).find((d) => d && d.data);
+    if (!im) throw new Error(c.finishReason && c.finishReason !== 'STOP' ? `AI súwret bermedi (${c.finishReason}). «Taǵı bir variant» basıń.` : 'AI súwret qaytarmadı — qayta urınıń.');
+    aiUse();
+    return `data:${im.mimeType || im.mime_type || 'image/png'};base64,${im.data}`;
+  }
+  // aldın / keyin: sızıqtı jılıstırıp salıstırıw
+  function cmpBind(box) {
+    const set = (p) => { p = clamp(p, 0, 100); box.style.setProperty('--p', p + '%'); box.setAttribute('aria-valuenow', Math.round(p)); };
+    let on = false;
+    const at = (e) => { const r = box.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
+    box.addEventListener('pointerdown', (e) => { on = true; try { box.setPointerCapture(e.pointerId); } catch (er) { /* */ } at(e); });
+    box.addEventListener('pointermove', (e) => { if (on) at(e); });
+    box.addEventListener('pointerup', () => (on = false));
+    box.addEventListener('pointercancel', () => (on = false));
+    box.addEventListener('keydown', (e) => { const p = parseFloat(box.style.getPropertyValue('--p')) || 50; if (e.key === 'ArrowLeft') set(p - 5); if (e.key === 'ArrowRight') set(p + 5); });
+  }
+  const KEY_LINK = 'https://aistudio.google.com/apikey';
+  const keyForm = (cls) => `<div class="aikey ${cls || ''}"><p><b>AI render ushın Google AI kaliti kerek.</b> Bir ret kirgiziledi hám tek usı qurılmada saqlanadı.</p>
+    <ol><li><a href="${KEY_LINK}" target="_blank" rel="noopener">aistudio.google.com/apikey</a> saytına Google akkauntı menen kiriń hám <b>«Create API key»</b> basıń.</li><li>Kalitti kóshirip, tómenge qoyıń.</li></ol>
+    <div class="row"><input class="f ak" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" aria-label="Google AI kaliti"><button class="btn btn-primary ak-s">${IC.check} Saqlaw</button></div>
+    <p class="note">Google hár súwret ushın tólem alıwı múmkin — bahası hám limitleri Google AI Studio-da kórsetiledi.</p></div>`;
 
   // 3D ústindegi variant tabları qanshelli orın aladı (pútkil úy kórinisi sonıń astına sıyǵızıladı)
   const safeTop = (stage) => () => {
@@ -1239,6 +1380,7 @@
           <div class="row" style="flex-wrap:wrap"><button class="btn btn-primary sv">${IC.check} Saqlaw</button>${user ? '<button class="btn btn-ghost out">Shıǵıw</button>' : ''}</div>
           <p class="note">Bos qaldırılsa, ${esc(C.brand || '')} dúkanınıń telefonı (${esc(C.phone || '')}) hám Telegramı kórsetiledi.</p>
         </div></section>
+      <section class="card pad ai-card"><h3>✨ AI render</h3>${aiKey() ? `<p class="muted small">Kalit usı qurılmada saqlanǵan (…${esc(aiKey().slice(-4))}). Búgin qaldı: ${aiLeft()} súwret.</p><div class="row" style="flex-wrap:wrap"><button class="btn btn-ghost btn-sm ai-ch">Kalitti ózgertiw</button><button class="btn btn-danger btn-sm ai-rm">${IC.trash} Kalitti óshiriw</button></div>` : keyForm('in-prof')}</section>
       <section class="card pad"><h3>Kórinis</h3><p class="muted small">Programmanıń reń teması.</p>
         <div class="themes"><button class="th${th !== 'dark' ? ' on' : ''}" data-th="light"><i style="background:linear-gradient(135deg,#F6F1E9 50%,#1C1714 50%)"></i><b>Jaqtı</b><small>krem</small></button><button class="th${th === 'dark' ? ' on' : ''}" data-th="dark"><i style="background:linear-gradient(135deg,#2A211C 50%,#D3BA92 50%)"></i><b>Qaraltım</b><small>espresso</small></button></div>
       </section></div></div>`);
@@ -1251,6 +1393,11 @@
     const out = $('.out', main);
     if (out) out.addEventListener('click', () => { store(K.ent, 'guest'); toast('Qonaq rejimine óttińiz'); viewProfile(); });
     $$('.th', main).forEach((b) => b.addEventListener('click', () => { store(K.theme, b.dataset.th); setTheme(b.dataset.th); $$('.th', main).forEach((x) => x.classList.toggle('on', x === b)); }));
+    const ac = $('.ai-card', main);
+    const aks = $('.ak-s', ac);
+    if (aks) aks.addEventListener('click', () => { const k = $('.ak', ac).value.trim(); if (!/^[\w-]{20,}$/.test(k)) { toast('Kalit tolıq emes — «AIza…» dep baslanatuǵın qatardı tolıq kóshiriń'); return; } aiSetKey(k); aiModel = ''; toast('AI kaliti saqlandı'); viewProfile(); });
+    const ach = $('.ai-ch', ac); if (ach) ach.addEventListener('click', () => { ac.innerHTML = '<h3>✨ AI render</h3>' + keyForm('in-prof'); $('.ak-s', ac).addEventListener('click', () => { const k = $('.ak', ac).value.trim(); if (!/^[\w-]{20,}$/.test(k)) { toast('Kalit tolıq emes'); return; } aiSetKey(k); aiModel = ''; toast('AI kaliti saqlandı'); viewProfile(); }); });
+    const arm = $('.ai-rm', ac); if (arm) arm.addEventListener('click', () => { aiSetKey(''); aiModel = ''; toast('Kalit óshirildi'); viewProfile(); });
   }
 
   /* ================= maǵlıwmattı tekseriw (silteme hám eski joybarlar) ================= */

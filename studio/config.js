@@ -21,6 +21,13 @@ window.NEO_STUDIO = {
   // Katalog betindegi qásiyetler (chip). Óz panellerińizge saylap ózgertiń; kerek bolmasa: features: []
   features: ['Tez ornatıladı', 'Kútiwi ańsat', '3D-de aldınnan kóriw', 'Anıq smeta hám raskroy', 'Nókis boyınsha jetkerip beriw'],
 
+  // ✨ AI render (Google Gemini). Kalit (API key) BUL JERGE JAZILMAYDI — bul fayl hámmege kórinedi.
+  // Kalit hár qurılmada «AI render» oynasında yamasa Profil betinde bir ret kirgiziledi (tek sol brauzerde saqlanadı).
+  ai: {
+    model: '',                      // bos — eń jaqsı súwret modeli avtomat saylanadı (mısalı 'gemini-2.5-flash-image')
+    dailyLimit: 30                  // bir qurılmadan kúnine neshe AI súwret
+  },
+
   // Joybarlar ushın Telegram (klient «Dizaynerge jazıw» basqanda). Profil betinde ózgertiwge boladı.
   telegram: (window.NEO_SHOP && window.NEO_SHOP.telegram) || '',
   phone: (window.NEO_SHOP && window.NEO_SHOP.phone && window.NEO_SHOP.phone[0]) || ''
