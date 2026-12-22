@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAYHU paneller — interyer jurnalı</title>
-<meta name="claude:search" content="A looping TV showroom catalogue of 29 TAYHU bamboo wall panels laid out like an interior design magazine page: a framed photorealistic AI-generated room on warm paper, a large serif panel code with size, thickness and a swatch beneath it, and a right column with the brand, a framed real video of the sheet and a progress counter. Arrow keys and taps step through the panels.">
+<meta name="claude:search" content="A looping TV showroom catalogue of 89 TAYHU bamboo wall panels laid out like an interior design magazine page: a framed photorealistic AI-generated room on warm paper, a large serif panel code with size, thickness and a swatch beneath it, and a right column with the brand, a framed real video of the sheet and a progress counter. Arrow keys and taps step through the panels.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -78,6 +78,9 @@ html.narrow .frame{width:100%;height:auto;aspect-ratio:9/16}
 html.narrow .count{padding:16px 16px 0;align-self:center}
 html.narrow .count b{font-size:40px}
 html.narrow .note,html.narrow .site{padding:6px 16px 0;text-align:center}
+/* B-1154, B-286-1 */
+.code.long{font-size:120px}
+html.narrow .code.long{font-size:clamp(38px,15vw,96px)}
 @media (prefers-reduced-motion:reduce){.photo img.on{animation:none}.fade,.photo img{transition:none}}
 </style>
 </head>
@@ -98,16 +101,17 @@ html.narrow .note,html.narrow .site{padding:6px 16px 0;text-align:center}
   <div class="rule"></div>
   <div class="note">Interyer súwreti — AI illyustraciya</div>
   <div class="card fade"><div class="frame" id="frame"></div><div class="cap"><span>Haqıyqıy kórinisi</span><b id="code2"></b></div></div>
-  <div class="count"><b id="n">1</b>/ <span id="tot">29</span></div>
+  <div class="count"><b id="n">1</b>/ <span id="tot">89</span></div>
   <div class="bar"><i id="bar"></i></div>
   <div class="site">Paneller kollekciyası</div>
   <button class="fs" id="fs" title="Tolıq ekran" aria-label="Tolıq ekran">⤢</button>
 </div>
+<script src="panels.js"></script>
 <script>
 {
-const D=[["B-4","","Aǵash",0],["B-18","","Tegis reń",1],["B-29","","Aǵash",2],["B-112","","Tas",0],["B-209","","Tegis reń",1],["B-210","","Tas",2],["B-224","","Tegis reń",0],["B-229","","Tas",1],["B-237","","Aǵash",2],["B-242","","Aǵash",0],["B-243","","Aǵash",0],["B-244","","Aǵash",2],["B-255","","Naǵıslı",0],["B-258","","Naǵıslı",1],["B-259","","Aǵash",2],["B-260","","Naǵıslı",0],["B-265","","Metallik",1],["B-266","","Metallik",2],["B-267","","Metallik",0],["B-268","","Metallik",1],["B-277","SOFT-TOUCH","Tegis reń",2],["B-278","","Tegis reń",0],["B-281","ZARLI","Tegis reń",1],["B-285","","Aǵash",2],["B-288","","Naǵıslı",0],["B-289","","Aǵash",1],["B-297","","Naǵıslı",2],["B-584","","Tegis reń",0],["B-606","","Tegis reń",1]];
-const ROOMS=["Qonaq bólme","Jatın bólme","Televizor diywalı"];
-const NOVID=new Set(["B-285"]);
+const D=TAYHU.panels;
+const ROOMS=TAYHU.rooms;
+const NOVID=new Set(D.filter(d=>!d[5]).map(d=>d[0]));
 const $=id=>document.getElementById(id);
 const stage=$("stage"),photo=$("photo"),frame=$("frame"),bar=$("bar");
 const slug=c=>c.toLowerCase(),tex=c=>"tex/"+slug(c)+".jpg",room=c=>"interyer/"+slug(c)+".jpg";
@@ -129,7 +133,7 @@ function setPhoto(c,r){
 }
 function fill(i){
   const [c,tag,grp,r]=D[i];
-  $("code").textContent=c;$("code2").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;$("room").textContent=ROOMS[r];
+  $("code").textContent=c;$("code").classList.toggle("long",c.length>5);$("code2").textContent=c;$("grp").textContent=grp;$("tag").textContent=tag;$("room").textContent=ROOMS[r];
   $("n").textContent=i+1;$("sw").style.backgroundImage=`url(${tex(c)})`;
   if(!RENDER)setPhoto(c,ROOMS[r]);
   frame.textContent="";
