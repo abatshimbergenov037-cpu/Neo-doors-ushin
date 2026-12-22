@@ -9,13 +9,15 @@
 </head>
 <body>
 <main id="stage" class="stage">
-  <div id="view" class="view" aria-label="3D бөлме"></div>
+  <div id="pano" class="view" aria-label="360° фото бөлме"></div>
+  <div id="view" class="view" aria-label="3D бөлме" hidden></div>
   <header class="brand"><strong>TAYHU <span>3D</span></strong></header>
   <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
   <div class="name"><b id="code"></b><span id="kind"></span></div>
   <div id="tools" class="tools">
-    <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top">Жоқарыдан</button>
+    <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top" id="vtop">Жоқарыдан</button><button type="button" data-v="back" id="vback">Артқы жағы</button>
   </div>
+  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">Өлшем (3D)</button></div>
   <div class="mode"><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
   <div class="act"><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
   <p id="busy" class="busy">Жүкленип атыр…</p>
@@ -29,9 +31,10 @@
   <section id="slatBox" hidden><h2>Рейка</h2><div id="slat" class="chips"></div></section>
   <section><h2>Бөлме</h2><div id="scenes" class="chips"></div></section>
   <section><h2>Профиль</h2><div id="prof" class="chips"></div></section>
-  <section><h2>Пол</h2><div id="floor" class="chips"></div></section>
+  <section id="floorBox"><h2>Пол</h2><div id="floor" class="chips"></div></section>
   <section><h2>Өлшем, метр</h2>
     <div class="dims"><label>Ени<input id="w" inputmode="decimal"></label><label>Узынлығы<input id="d" inputmode="decimal"></label><label>Бийиклиги<input id="h" inputmode="decimal"></label></div>
+    <p id="sizeNote" class="hint">360° фотодағы бөлме 4,88 × 5,4 × 3 м. Өз өлшемиңизди «Өлшем (3D)» көрсетеди.</p>
     <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Есик, айна ҳәм кесим қалдығы есапланбаған.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>

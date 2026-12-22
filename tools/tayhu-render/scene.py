@@ -14,7 +14,7 @@ def build(k):
   d=D[k];s=reset();rnd=random.Random(k);nt=d.get('night')
   # yumsaq zatlar (simulyaciya) — kolliziyasız bos saxnada
   room=d['room'];S={}
-  if room in('sofa','bed'):S['pil']=soft(.5,.5,0,seg=30,pr=5,flat=True);S['pil'].location.z=-50
+  if room in('sofa','bed','tv'):S['pil']=soft(.5,.5,0,seg=30,pr=5,flat=True);S['pil'].location.z=-50
   if room=='sofa':pass
   if room=='bed':S['bp']=soft(.72,.5,0,seg=34,pr=5,flat=True);S['bp'].location.z=-50;S['duv']=duvet()
   for o in S.values():o.hide_render=True
@@ -121,7 +121,7 @@ def pot(m,x,y,r,h):
 def tree(x,y,s=1.,pick='_d',rz=0):
   pot(mat('pot',srgb('#d9d4cb'),.55),x,y,.19,.36);place('pachira_aquatica_01',x,y,.3,rz,s,pick=pick)
 def furnish(room,d,S,off,rnd,M):
-  if room=='sofa':
+  if room in('sofa','sofa1'):
     f=fabric(d['sofa']);y=off-.62;w=2.5
     def cu(sx,sy,sz,x,yy,z,rx=0,rz=0,crown=.03,sd=1):
       o=cushion(sx,sy,sz,crown,sd,f);o.location=(x,yy,z);o.rotation_euler=(R(rx),0,R(rz))
@@ -132,6 +132,7 @@ def furnish(room,d,S,off,rnd,M):
     for i in(-1,1):cu(1.03,.74,.18,i*.52,y-.09,.4,-1,0,.028,3+i);cu(1.01,.48,.17,i*.52,off-.36,.71,74,i*.8,.045,12+i)
     a=fabric(d['acc'],'velour_velvet',.6);l=fabric('#efe8dc','rough_linen',.35)
     dup(S['pil'],a,-.86,off-.56,.71,66,8,14,(.95,.95,.8));dup(S['pil'],l,-.6,off-.68,.68,60,-6,-8,(.85,.85,.75));dup(S['pil'],a,.85,off-.57,.71,66,-6,-16,(.95,.95,.8))
+    if room=='sofa1':return
     rug(-.05,off-1.75,3.1,2.0);place('coffee_table_round_01',-.1,off-1.95,.016,20,.8);place('ceramic_vase_01',-.22,off-1.9,.41,0,.75);books(.1,off-2.02,.41)
     place('modern_arm_chair_01',1.65,off-2.0,.0,-118,.95);tree(1.98,off-.42,1.02,'_d',40);flamp(-1.68,off-.42,M)
   elif room=='bed':
