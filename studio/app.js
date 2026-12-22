@@ -497,8 +497,9 @@
         const pic = (b) => `<div class="cmp${b ? '' : ' one'}" style="--p:50%" tabindex="0" role="slider" aria-label="Aldın hám keyin" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
           <img class="a" src="${shot3d}" alt="3D" draggable="false">${b ? `<img class="b" src="${b}" alt="AI render" draggable="false"><span class="tg l">3D</span><span class="tg r">AI render</span><i class="hd">${IC.swap}</i>` : '<span class="tg l">3D</span>'}
           ${state === 'wait' ? `<div class="aiwait"><span>${IC.magic} ${esc(msg || 'AI render tayarlanıp atır…')} <b class="sec">0</b> s</span><small>Ádette 15–60 sekund</small></div>` : ''}
+          ${state === 'auth' ? `<div class="aistart"><span class="aiauth">${IC.magic} Puter kiriw oynası ashıldı</span><small>Sol oynada kiriwdi tastıyıqlań (Continue). Oyna kórinbese yamasa jabılıp qalsa — tómendegi túymeni basıń.</small><button class="btn btn-primary ai-go">Qayta ashıw</button></div>` : ''}
           ${state === 'start' ? `<div class="aistart"><button class="btn btn-primary ai-go">${IC.magic} AI render jasaw</button><small>Birinshi ret kishi oyna ashıladı — bepul AI xızmeti (Puter) sizge akkauntı ózi ashadı. Kalit kerek emes.</small></div>` : ''}</div>`;
-        box.innerHTML = pic(state === 'ok' ? ai : null) + (state === 'key' ? keyForm() : '') + (state === 'err' ? `<p class="aierr">${esc(msg)}</p>` : '');
+        box.innerHTML = pic(state === 'ok' ? ai : null) + (state === 'key' ? keyForm() : '') + (state === 'err' ? `<p class="aierr">${esc(msg)}${er && er.detail ? `<small>Texnikalıq maǵlıwmat: ${esc(er.detail)}</small>` : ''}</p>` : '');
         const cmp = $('.cmp', box);
         if (state === 'ok') cmpBind(cmp);
         if (state === 'wait') { const t0 = Date.now(); tm = setInterval(() => { const e = $('.aiwait .sec', box); if (!e) return clearInterval(tm); e.textContent = Math.round((Date.now() - t0) / 1000); }, 1000); }
@@ -525,35 +526,40 @@
         if (ap) ap.addEventListener('click', async () => { try { st.P.render = await urlToJpeg(ai, 1600, 1000, 0.85); putProject(st.P); toast('AI render PDF smetanıń birinshi betine qoyıldı'); if (st.tab === 'smeta') renderPane(); } catch (e) { toast('Saqlanbadı', 'err'); } });
       };
       const live = () => document.body.contains(m);
+      let run = 0;
       // click = paydalanıwshı túymeni bastı (kishi oyna ashıwǵa ruqsat bar)
       async function go3(a, click) {
-        if (busy) return;
+        if (busy) return; // súwret sızılıp atır
         alt = !!a;
-        busy = true;
+        const id = ++run;
+        const stale = () => id !== run || !live();
         const o = { ratio: 16 / 9, evening: st.P.light === 'evening', alt, house };
         try {
           if (aiKey()) {
-            draw('wait');
+            busy = true; draw('wait');
             ai = await aiGenerate(shot3d, o);
           } else {
-            if (!(window.puter && window.puter.ai)) { draw('wait', 'AI xızmeti júklenip atır…'); await puterLoad(); }
+            if (!(window.puter && window.puter.ai)) { draw('wait', 'AI xızmeti júklenip atır…'); await puterLoad(); if (stale()) return; }
             if (!puterIn()) {
-              if (!click) { busy = false; if (live()) draw('start'); return; }
-              try { await window.puter.auth.signIn({ attempt_temp_user_creation: true }); } catch (e) { throw puterError(e); }
+              if (!click) { draw('start'); return; }
+              const sp = window.puter.auth.signIn({ attempt_temp_user_creation: true });
+              draw('auth');
+              try { await sp; } catch (e) { throw puterError(e); }
+              if (stale()) return;
             }
-            if (!live()) { busy = false; return; }
-            draw('wait');
+            busy = true; draw('wait');
             ai = await puterGenerate(shot3d, o);
           }
-          if (live()) draw('ok');
+          busy = false;
+          if (!stale()) draw('ok');
         } catch (e) {
-          if (live()) {
-            if (e.key && !aiKey()) draw('key');
-            else if (e.auth && !aiKey()) { draw('start'); toast(e.message); }
-            else draw('err', e.message || String(e), e);
-          }
+          busy = false;
+          if (stale()) return;
+          if (window.console) console.warn('AI render', e && e.detail ? e.detail : e);
+          if (e.key && !aiKey()) draw('key');
+          else if (e.auth && !aiKey()) { draw('start'); toast(e.message); }
+          else draw('err', e.message || String(e), e);
         }
-        busy = false;
       }
       go3();
     }
@@ -1015,6 +1021,7 @@
               : /moderation|flagged/.test(all) ? 'AI bul súwretti sızbadı — «Qayta urınıw» basıń.'
                 : /upstream|timeout|unavailable|5\d\d/.test(all) ? 'AI serveri juwap bermedi — bir azdan soń qayta urınıń.'
                   : 'AI render shıqpadı' + (msg ? ': ' + msg.slice(0, 160) : ' — qayta urınıń.'));
+    err.detail = (raw && raw !== '{}' ? raw : msg).replace(/\s+/g, ' ').slice(0, 220);
     err.auth = /auth_window_closed|popup_blocked|not_signed|unauthorized|401/.test(all);
     err.funds = /insufficient_funds|402|funds|allowance/.test(all);
     return err;
