@@ -38,6 +38,12 @@ const Tayhu=(()=>{
    example:true,tayhu:true,pw:1.22,ph:3,unit:'piece',price:'',color,src:base+'.webp',
    roomPhoto:base+'-room.webp',realPhoto:code==='B-285'?base+'-real.webp':''}
  });
+ function interiorCards(wall){
+  const selected=!wall.graphic&&wall.bands.length===1?wall.bands[0].key:null;
+  return panels.map(m=>`<button type="button" data-st="tayhuPreset" data-key="${m.key}" translate="no" title="${m.name}" aria-pressed="${m.key===selected}">
+   <img loading="lazy" decoding="async" src="${m.roomPhoto}" width="1080" height="608" alt=""><span>TAYHU ${m.code}</span>
+  </button>`).join('')
+ }
  const locale=lang=>lang==='uz'?1:lang==='ru'?2:0;
  function gallery({lang,rows,open,input,units}){
   const l=locale(lang),t=(...s)=>s[l],items=rows.filter(m=>m.tayhu);
@@ -108,5 +114,5 @@ const Tayhu=(()=>{
    d.onclose=()=>d.remove();document.body.appendChild(d);update();d.showModal()
   }
  }
- return {panels,gallery,wire}
+ return {panels,gallery,wire,interiorCards}
 })();
