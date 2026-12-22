@@ -1,4 +1,5 @@
 import { Showroom, loadImg, PORTAL } from './showroom.js';
+import { Pano } from './pano.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
@@ -16,8 +17,9 @@ const MIX = [
 const PROF = [['gold', 'Алтын', '#c9a45a'], ['silver', 'Күмис', '#d3d6da'], ['black', 'Қара', '#1c1c1e'], ['none', 'Жоқ', '']];
 const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ', '#7a5236'], ['lam-grey', 'Сур ламинат', '#a9a49c'], ['tile-white', 'Ақ мрамор', '#eeedea'], ['tile-grey', 'Бетон', '#8f8d89']];
 
-const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 4.4, h: 3 };
-let fam = -1, target = 'p', R = null;
+const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 4.4, h: 3, view: 'foto' };
+let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
+const foto = () => S.view === 'foto' && !!O;
 
 // silteme: #p=b-342&mix=portal…
 function readHash() {
@@ -25,6 +27,7 @@ function readHash() {
   const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v) };
   for (const [k, v] of q) {
     if (ok[k] && ok[k](v)) S[k] = v;
+    else if (k === 'view') S.view = v === '3d' ? '3d' : 'foto';
     else if (k === 'led' || k === 'night') S[k] = v === '1' ? 1 : 0;
     else if ('wdh'.includes(k) && k.length === 1) S[k] = lim(k, +v);
   }
@@ -74,7 +77,25 @@ function room() {
 }
 
 let job = 0;
+async function buildFoto() {
+  const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
+  $('busy').hidden = false;
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s };
+  try { await O.show(q); }
+  catch (e) { if (my === job) { $('busy').hidden = true; toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
+  if (my !== job) return;
+  if (q.day) { S.night = 0; ui(); toast('Бул бөлмениң түнги фотосы еле таяр емес, күндизгиси көрсетилди.'); }
+  $('busy').hidden = true;
+  history.replaceState(null, '', '#' + new URLSearchParams(S));
+}
+function start3d() {
+  if (R) return true;
+  try { R = new Showroom($('view')); return true; } catch (e) { $('nogl').hidden = false; $('busy').hidden = true; return false; }
+}
 async function build() {
+  $('pano').hidden = !foto(); $('view').hidden = foto();
+  if (foto()) return buildFoto();
+  if (!start3d()) return;
   const my = ++job, need = [cat.get(S.p)];
   if (S.mix === 'duo' || S.mix === 'portal') need.push(second());
   $('busy').hidden = false;
@@ -147,6 +168,10 @@ function ui() {
     const t = el('button', { type: 'button', onclick: () => { if (target === 'b') S.b = x.id; else { S.p = x.id; } ui(); build(); } }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code));
     t.setAttribute('aria-pressed', x.id === cur); return t;
   }));
+  const f = foto();
+  $('led').hidden = $('real').hidden = $('floorBox').hidden = f; $('sizeNote').hidden = !f;
+  $('vtop').hidden = f; $('vback').hidden = !f;
+  $('m360').setAttribute('aria-pressed', f); $('m3d').setAttribute('aria-pressed', !f);
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
   for (const k of ['w', 'd', 'h']) if (document.activeElement !== $(k)) $(k).value = String(S[k]).replace('.', ',');
   count();
@@ -169,15 +194,16 @@ function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; c
 const save = url => { const a = el('a', { href: url, download: `TAYHU-${cat.get(S.p).code}-3D.jpg` }); document.body.append(a); a.click(); a.remove(); };
 
 readHash();
-try { R = new Showroom($('view')); } catch (e) { $('busy').hidden = true; $('nogl').hidden = false; }
+try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
-if (R) build();
-window.show3d = { S, get R() { return R; }, build, ui };
+build();
+window.show3d = { S, get R() { return R; }, get O() { return O; }, build, ui };
 
 $('led').onclick = () => { S.led = +!S.led; ui(); build(); };
 $('night').onclick = () => { S.night = +!S.night; ui(); build(); };
-$('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && R) R.view(v, 0); };
-$('shot').onclick = () => { if (R && !R.photoing) save(R.shot(2400)); };
+$('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (foto()) O.view(v); else if (R) R.view(v, 0); };
+for (const [id, v] of [['m360', 'foto'], ['m3d', '3d']]) $(id).onclick = () => { S.view = v; ui(); build(); };
+$('shot').onclick = () => { if (foto()) { if (O.ready) save(O.shot(2400)); return; } if (R && !R.photoing) save(R.shot(2400)); };
 $('share').onclick = async () => {
   const url = location.href;
   try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + cat.get(S.p).code, url }); else { await navigator.clipboard.writeText(url); toast('Силтеме көширилди.'); } }
