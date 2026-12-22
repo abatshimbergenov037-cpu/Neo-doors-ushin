@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAYHU bambuk katalog</title>
-<meta name="claude:search" content="A start page for the TAYHU bamboo wall panel catalogue, made for phones. It offers four versions of the same 29-panel showroom catalogue as large photo cards: an illustrated room, a perspective room, photorealistic interiors and an interior magazine layout. Tap a card to open that catalogue.">
+<meta name="claude:search" content="A start page for the TAYHU bamboo wall panel catalogue, made for phones. It offers four versions of the same 89-panel showroom catalogue as large photo cards, and below them a grid of every panel with its real photo, filters by type and search by code. Tap a panel to see its photos and video, or open it in the interior catalogue.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -24,15 +24,51 @@ img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#2a3a
 b{font-weight:600;font-size:21px}
 .t span{color:var(--brass);font-size:15px;white-space:nowrap}
 small{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+h2{margin:38px 0 14px;font-weight:600;font-size:clamp(26px,6vw,34px);line-height:1.1}
+.f{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.f button,.f input{font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:999px;min-height:42px;padding:6px 16px}
+.f button{cursor:pointer}
+.f button[aria-pressed=true]{background:var(--brass);border-color:var(--brass);color:#1b1a14;font-weight:500}
+.f input{flex:1 1 150px;max-width:260px}
+.f input::placeholder{color:var(--mute)}
+button:focus-visible,input:focus-visible,.go:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.m button{font:inherit;color:inherit;text-align:left;padding:0;border:0;cursor:pointer;background:var(--bg2);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.m button:hover{box-shadow:0 0 0 2px var(--brass)}
+.m img{height:auto;aspect-ratio:4/5}
+.m b{display:block;font-size:19px;padding:9px 12px 0}
+.m span{display:block;font-size:14px;color:var(--mute);padding:0 12px 10px}
+.none{color:var(--mute)}
+dialog{border:0;padding:0;width:min(560px,100vw - 20px);max-height:calc(100dvh - 20px);background:var(--bg2);color:var(--ink);border-radius:12px;overflow:auto}
+dialog::backdrop{background:rgba(8,12,9,.78)}
+.dh{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px}
+.dh div{flex:1}
+.dh b{font-size:28px;line-height:1.1}
+.dh small{margin:0}
+.x{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer}
+.ph{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#101812}
+.ph>*{flex:0 0 100%;width:100%;height:min(62dvh,620px);aspect-ratio:auto;object-fit:contain;scroll-snap-align:center;background:#101812}
+.df{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 18px;color:var(--mute);font-size:15px}
+.go{flex:none;background:var(--brass);color:#1b1a14;font-weight:500;border-radius:8px;padding:10px 18px;box-shadow:none}
 footer{margin-top:26px;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
 <main>
-<header><h1>TAYHU</h1><p>Bambuk paneller — 29 panel, 4 túrli katalog. Birewin tańlań.</p></header>
+<header><h1>TAYHU</h1><p>Bambuk paneller — 89 panel, 4 túrli katalog. Birewin tańlań yamasa tómende modeldi tabıń.</p></header>
 <div class="grid" id="g"></div>
+<h2>Barlıq modeller</h2>
+<div class="f" id="f"><input id="q" type="search" placeholder="Kodı: B-340" aria-label="Model kodı boyınsha izlew"></div>
+<div class="m" id="m"></div>
+<p class="none" id="none" hidden>Bunday model tabılmadı.</p>
 <footer>Katalogtan shıǵıw ushın telefondaǵı «artqa» túymesin basıń. Interyer súwretleri — illyustraciya.</footer>
 </main>
+<dialog id="d" aria-labelledby="dc">
+<div class="dh"><div><b id="dc"></b><small id="dg"></small></div><button class="x" id="dx" type="button" aria-label="Jabıw">×</button></div>
+<div class="ph" id="dp" tabindex="0" aria-label="Súwretler"></div>
+<div class="df"><span id="di"></span><a class="go" id="da">Interyerde kóriw</a></div>
+</dialog>
+<script src="panels.js"></script>
 <script>
 {
 const K=[
@@ -42,6 +78,36 @@ const K=[
  ["katalog-4.html","interyer/b-255.jpg","4","Interyer jurnalı","Jurnal betindey kórinis"]
 ];
 document.getElementById("g").innerHTML=K.map(([h,im,n,t,s])=>`<a href="${h}"><img src="${im}" alt="" loading="lazy"><div class="t"><div><b>${t}</b><small>${s}</small></div><span>${n}-variant</span></div></a>`).join("");
+
+/* every model: filter, search, photos */
+const $=id=>document.getElementById(id),P=TAYHU.panels,slug=c=>c.toLowerCase();
+const groups=["Barlıǵı",...new Set(P.map(p=>p[2]))];
+let grp=groups[0];
+$("f").insertAdjacentHTML("afterbegin",groups.map(g=>`<button type="button" aria-pressed="${g===grp}" data-g="${g}">${g}</button>`).join(""));
+$("m").innerHTML=P.map(p=>`<button type="button" data-c="${p[0]}"><img src="foto/s/${slug(p[0])}.jpg" alt="" loading="lazy" width="360" height="450"><b>${p[0]}</b><span>${p[2]}${p[1]?" · "+p[1]:""}</span></button>`).join("");
+const cards=[...$("m").children];
+const norm=t=>t.toLowerCase().replace(/[вб]/g,"b").replace(/[^a-z0-9]/g,"");
+const apply=()=>{
+  const q=norm($("q").value);let n=0;
+  cards.forEach((c,i)=>{const ok=(grp===groups[0]||P[i][2]===grp)&&norm(P[i][0]).includes(q);c.hidden=!ok;n+=ok});
+  $("none").hidden=n>0;
+};
+$("q").addEventListener("input",apply);
+$("f").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;grp=b.dataset.g;$("f").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));apply()});
+$("m").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const p=P.find(x=>x[0]===b.dataset.c),s=slug(p[0]);
+  $("dc").textContent=p[0];$("dg").textContent=p[2]+(p[1]?" · "+p[1]:"")+" · 1,22 × 3,00 m";
+  let h="";for(let i=1;i<=p[4];i++)h+=`<img src="foto/${s}_${i}.jpg" alt="${p[0]}, ${i}-súwret">`;
+  if(p[5])h+=`<video src="vid/${s}.mp4" controls muted playsinline preload="none" poster="foto/${s}_1.jpg"></video>`;
+  $("dp").innerHTML=h;
+  $("di").textContent=[p[4]+" súwret",p[5]?"video":""].filter(Boolean).join(" hám ")+(p[4]+p[5]>1?" — sıpırıń":"");
+  $("da").href="katalog-3.html#"+s;
+  $("d").showModal();$("dp").scrollLeft=0;
+});
+$("dx").addEventListener("click",()=>$("d").close());
+$("d").addEventListener("click",e=>{if(e.target===$("d"))$("d").close()});
+$("d").addEventListener("close",()=>{$("dp").textContent=""});
 }
 </script>
 </body>

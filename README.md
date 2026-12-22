@@ -40,9 +40,13 @@ Bambuk panel ushın interyer dizaynı hám smeta programması (ChatGPT Sites'ta�
 
 ## TAYHU katalogı (`tayhu/`)
 
-TAYHU bambuk panelleriniń katalogı: 29 panel, 4 túrli kórinis (`katalog-1.html` … `katalog-4.html`). claude.ai artefaktınıń kóshirmesi (tek 4-katalogtıń telefondaǵı kórinisi dúzetilgen), server kerek emes.
+TAYHU bambuk panelleriniń katalogı: 89 panel, 4 túrli kórinis (`katalog-1.html` … `katalog-4.html`). Bas betinde (`index.html`) barlıq modeller súwreti menen: túri boyınsha saylaw, kodı boyınsha izlew. Server kerek emes.
 
-- `tayhu/tex/` — panel teksturaları, `tayhu/interyer/` — interyer súwretleri, `tayhu/vid/` — videolar (B-285 te video joq, súwreti `tayhu/media/` ishinde)
+- `tayhu/panels.js` — paneller dizimi, barlıq betler usını oqıydı
+- `tayhu/foto/` — Telegram kanalındaǵı (`t.me/tayhugallery`) súwretler hám video kadrları, `foto/s/` — kishi núsqaları
+- `tayhu/tex/` — panel teksturaları, `tayhu/interyer/` — interyer súwretleri, `tayhu/vid/` — videolar (video joq panellerdiń súwreti `tayhu/media/` ishinde)
+- Jańa panel: `python3 tools/tayhu-interyer.py b-N divan` tekstura hám interyer jasaydı (`divan`, `jatin` yamasa `tv`), sońınan foto hám video fayların salıp, `panels.js` ke bir qatar qosıń
+- B-2, B-339, B-341, B-806 teksturası — uqsas paneldiń naǵısı (B-263, B-342, B-343, B-319), reńi óz súwretinen. B-8 joq: kanalda tek júklenbeytuǵın faylı bar.
 - Basqarıw: ← → keyingi/aldıńǵı panel, probel — toqtatıw
 
 ## TAYHU 3D (`tayhu-3d/`)
