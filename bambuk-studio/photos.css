@@ -1,0 +1,108 @@
+/* Four wall photos */
+#roomModes{justify-content:flex-start;gap:12px}
+#roomModes>.flex{margin-left:auto}
+#roomModes #designPhotos{height:45px;padding-inline:17px}
+#roomModes #designPhotos .ic{width:19px}
+#photoFlow .photoIntro{font-size:.94rem;margin:2px 0 17px;color:var(--muted);line-height:1.48}
+#photoFlow .row{flex-wrap:wrap;gap:7px}
+#photoFlow .row button{min-height:33px}
+#photoFlow .row b{font-size:.96rem}
+.uploadWalls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:9px}
+.uploadSlot{position:relative}
+.uploadThumb{display:flex;flex-direction:column;background:#f4f7f4;color:#28634b;gap:10px;border-radius:13px;border:1.5px dashed #a5bcae;width:100%;aspect-ratio:1.39;overflow:hidden}
+.uploadThumb .ic{width:27px;height:27px}
+.uploadThumb:hover{background:var(--mint);border-color:var(--green)}
+.uploadThumb:has(img){background:#ededed;border-style:solid}
+.uploadThumb img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:12px}
+.uploadThumb:has(img) span,.clearSlot{color:white;background:#0b241bcd;position:absolute}
+.uploadThumb:has(img) span{font-size:.8rem;left:7px;bottom:7px;padding:4px 8px;border-radius:5px}
+.clearSlot{top:7px;right:7px;min-width:29px;height:29px;border-radius:50%;border:1px solid #ffffff78}
+.clearSlot .ic{width:16px}
+.arrangePhotos{display:grid;grid-template-columns:repeat(3,1fr);margin:6px 10% 0}
+.arrangePhotos button{min-height:34px;font-size:.89rem}
+.photoHead{border-top:1px solid var(--line);margin-top:17px;padding-top:12px}
+.photoSub,#autoHint,.autoNote,.privacyNote,#photoBusy,#styleBusy{font-size:.875rem;color:#5b6a62;line-height:1.5}
+.photoSub{margin-top:4px}
+.batchFinishes{margin:6px -3px;padding:3px;display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.batchFinishes button{display:flex;flex-direction:column;align-items:stretch;text-align:center;flex:none;width:100px;gap:7px;font-size:.83rem;letter-spacing:-.2px;border:1px solid #dfe5e1;padding:6px;border-radius:10px}
+.batchFinishes button[aria-pressed=true],.batchFinishes button:hover{color:var(--green);background:var(--mint);border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.batchFinishes .swatch{height:60px;width:100%;display:grid;place-items:center;aspect-ratio:auto;background:#edf1eb;border-radius:7px}
+.batchFinishes .swatch .ic{width:28px;height:28px;color:var(--green)}
+.finishName{overflow:hidden;text-overflow:ellipsis}
+.privacyNote{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;background:#f4f7f4;padding:10px 12px;border-radius:10px}
+.privacyNote .ic{width:17px;color:var(--green)}
+#photoError:empty{display:none}
+#autoWait{display:grid;gap:13px;justify-items:center;text-align:center;padding:20px 0}
+#autoWait .ic{width:38px;height:38px;color:var(--green)}
+#autoWait progress{width:80%;height:11px;accent-color:var(--green)}
+#autoWait span,.sourceName{font-size:.875rem;color:var(--muted)}
+#photoProof .quadPreview{gap:12px}
+#photoProof .quadPreview img{display:block;aspect-ratio:1.6;max-height:27dvh;background:#ecefea;object-fit:contain}
+#photoProof .quadPreview span{font-size:.875rem;padding:8px 10px}
+#photoProof .row{margin:4px 0 12px}
+#photoProof .seg{margin:0;display:flex}
+#photoProof .seg button{padding:0 14px}
+#photoProof p{margin-bottom:0}
+#cameraTools{margin-bottom:-8px}
+.autoLine{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.autoLine button{min-height:36px;color:var(--green);background:var(--mint);padding:7px 12px;border-radius:9px}
+.realPhotos #stage{height:auto}
+.realPhotos .footBar{gap:5px}
+.realPhotos .footBar .glass{padding-inline:10px}
+.realPhotos+#wallStrip .miniFinish{width:52px;height:42px}
+@media(max-width:850px){
+ #roomModes>.flex:has(#turnHint[hidden]):has(#installApp[hidden]){display:none}
+ #roomModes #designPhotos{padding-inline:12px;font-size:.9rem}
+ #roomModes{gap:8px}
+ #roomModes>.flex{gap:6px}
+ .uploadWalls{gap:8px}
+}
+@media(max-width:660px){
+ #roomModes{gap:7px}
+ #roomModes #designPhotos{width:100%;height:42px;min-height:42px}
+ #roomModes:has(+ .workspace #arrangements:not([hidden])) .flex{margin-top:1px}
+ .realPhotos+#wallStrip .miniFinish{width:93%;height:36px}
+ #cameraTools{margin-bottom:-3px}
+ #photoFlow .photoIntro{font-size:.875rem;margin:0 0 9px}
+ #photoFlow .row b{font-size:.89rem}
+ #photoFlow .row .link{font-size:.84rem}
+ .uploadWalls{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px}
+ .uploadThumb{aspect-ratio:auto;height:clamp(78px,12vh,112px);gap:5px;font-size:.84rem}
+ .uploadThumb .ic{width:22px;height:22px}
+ .arrangePhotos{margin:4px 0}
+ .photoHead{margin-top:10px;padding-top:9px}
+ .batchFinishes button{width:82px}
+ .batchFinishes .swatch{height:46px}
+ .privacyNote{margin-top:9px;font-size:.82rem}
+ #modal:has(#photoFlow) .dialogActions,#modal:has(#photoProof) .dialogActions{position:sticky;bottom:-18px;background:white;padding:9px 0 14px;margin:6px 0 -5px;z-index:2}
+ #photoProof .quadPreview{grid-template-columns:1fr 1fr;gap:8px}
+ #photoProof .quadPreview span{font-size:.78rem;padding:7px}
+ #photoProof .seg button{padding-inline:9px}
+ #photoProof .quadPreview img{aspect-ratio:1.18}
+ .autoLine{gap:4px}
+ .autoLine button{padding:5px 6px;font-size:.83rem;gap:4px}
+ .autoNote{font-size:.81rem}
+ #modal:has(#photoProof) .btn{font-size:.835rem;padding:0 8px;gap:6px}
+}
+@media(max-width:440px){
+ #modal:has(#photoProof) .dialogActions{display:grid;grid-template-columns:1fr 1fr}
+ #modal:has(#photoProof) .btn{white-space:normal}
+ #modal:has(#photoFlow) .btn{font-size:.85rem;gap:4px}
+ .autoLine button{font-size:.8rem}
+ .autoLine .ic{display:none}
+ .realPhotos .footBar .glass{font-size:.77rem;padding-inline:8px}
+ .realPhotos .footBar .glass .ic{display:none}
+}
+@media(max-width:370px){
+ #photoFlow .row b{width:100%}
+ #photoFlow .row:not(.photoSub){gap:0}
+ #photoProof .row{flex-wrap:wrap}
+ #modal:has(#photoFlow) .dialogActions{gap:6px}
+ #modal:has(#photoFlow) .btn{padding:6px 8px;white-space:normal}
+ .autoLine button{font-size:.74rem;padding-inline:4px}
+}
+@media(min-width:661px){
+ .uploadWalls:has(:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .uploadWalls:has(:nth-child(6)) .uploadThumb{height:clamp(94px,16dvh,160px);aspect-ratio:auto}
+ .arrangePhotos:has(:nth-child(5)){grid-template-columns:repeat(5,1fr);margin-inline:0}
+}

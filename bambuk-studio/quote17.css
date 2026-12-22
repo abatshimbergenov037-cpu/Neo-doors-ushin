@@ -1,0 +1,40 @@
+.quoteBox17{display:grid;gap:9px;font-size:.9rem;line-height:1.32;min-width:0;color:#173f32}
+.quoteBox17 *{box-sizing:border-box;min-width:0}
+.quoteBox17 .qHead{background:#153e32;color:white;border-radius:13px;padding:14px 15px;display:grid;gap:4px;box-shadow:inset 0 1px 0 #ffffff14}
+.quoteBox17 .qHead strong{font-size:1.07rem;letter-spacing:-.2px}
+.quoteBox17 .qHead b{color:#f4d49c;font-size:1.22rem;line-height:1.12}
+.quoteBox17 .qHead span{color:#c0dbcb;font-size:.84rem}
+.quoteBox17 small,#trMeasure .quoteBox17 small{font-size:.81rem;color:#546e62;line-height:1.34;display:block;overflow-wrap:anywhere}
+.quoteBox17 .qHead small,#trMeasure .quoteBox17 .qHead small{color:#e8f4ee;margin-top:4px}
+.quoteBox17 .qHead .qAlert,#trMeasure .quoteBox17 .qHead .qAlert{color:#ffb994}
+.quoteBox17 input,.quoteBox17 select{font:inherit;font-size:1rem;width:100%;min-height:38px;border:1px solid #ccd9d1;background:white;color:#162f28;border-radius:8px;text-align:center;padding:6px 3px;font-variant-numeric:tabular-nums}
+.quoteBox17 input:focus,.quoteBox17 select:focus{outline:2px solid #b6873f;outline-offset:0}
+.quoteBox17 .bad17 input:placeholder-shown,.quoteBox17 input.bad17{border-color:#cb744f}
+.quoteBox17 .qLabels,.quoteBox17 .qDim{display:grid;grid-template-columns:1fr 1.25fr 1.25fr;gap:7px;align-items:center;text-align:center}
+.quoteBox17 .qDim b{border-radius:8px;color:#2b5347;background:#e3ede5;padding:8px 0}
+.quoteBox17 .qLabels{font-size:.78rem;font-weight:600;color:#425f55}
+.quoteBox17 [data-qact],#trEditor .quoteBox17 [data-qact]{display:flex;align-items:center;justify-content:center;background:white;color:#185239;border:1px solid #d2dfd7;min-height:35px;font-size:.84rem;font-weight:600;width:100%;white-space:normal;line-height:1.2;padding:6px 8px;border-radius:8px;cursor:pointer}
+.quoteBox17 [data-qact]:hover,#trEditor .quoteBox17 [data-qact]:hover{background:#e8f0e8}
+.quoteBox17 .qExtra,.quoteBox17 .qOpening>div:first-child{display:grid;grid-template-columns:1fr 32%;align-items:center;gap:8px;font-weight:600}
+.quoteBox17 details{border-block:1px solid #d5e3da;padding:8px 0}
+.quoteBox17 details>summary{cursor:pointer;font-weight:600;line-height:1.6}
+.quoteBox17 details>*+*{margin-top:8px}
+.quoteBox17 .qOpening{padding:9px;border-radius:10px;border:1px solid #dae7dd;margin:8px 0;background:#eef4ee}
+.quoteBox17 .qOpening>div:first-child{grid-template-columns:1fr 40px}
+.quoteBox17 .qOpening small{color:#88511d;margin-top:5px}
+.quoteBox17 .qCols{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:.8rem}
+.quoteBox17 .qLine{border-top:1px solid #d9e4dd;padding:8px 0 0}
+.quoteBox17 .qLine>div{display:grid;grid-template-columns:29px 1fr minmax(87px,34%);gap:7px;align-items:center}
+.quoteBox17 .qLine canvas{display:block;width:29px!important;height:39px!important;border-radius:6px;background:#e3ebe4}
+.quoteBox17 .qLine b{font-size:.87rem;overflow-wrap:anywhere}
+.quoteBox17 .qLine input{text-align:right;padding-right:6px}
+.quoteBox17 .qLine [data-sub],#trMeasure .quoteBox17 .qLine [data-sub]{font-weight:650;color:#13533c;text-align:right;margin-top:4px;font-variant-numeric:tabular-nums}
+.quoteBox17 [hidden]{display:none!important}
+#trEditor.trPlan .trBoard{grid-template-columns:minmax(0,1fr) clamp(320px,29vw,408px)}
+#trEditor.trPlan #trMeasure{padding:10px}
+#trEditor.trPlan [data-tr=sheet]{background:#153e32;color:white;white-space:normal}
+@media(max-width:870px){#trEditor.trPlan .trBoard{grid-template-columns:1fr}}
+@media(max-width:600px){#trEditor .trView button[data-tr=plan]{flex:1.45 1 24%;font-size:.77rem}}
+.quoteBox17 [data-qact=jump],#trEditor .quoteBox17 [data-qact=jump]{background:#fae8bf;border-color:#e4c385;color:#664419}
+.quoteBox17 [data-qact=jump]:hover,#trEditor .quoteBox17 [data-qact=jump]:hover{background:#f5d590}
+.quoteBox17 .qFoot{border-top:1px solid #bbd2c2;color:#153e32;font-size:1.04rem;font-weight:bold;padding-top:9px;overflow-wrap:anywhere}

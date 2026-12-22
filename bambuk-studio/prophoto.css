@@ -1,0 +1,39 @@
+#studioPhoto{display:grid;gap:13px;--pr-deep:#143e2e;--pr-muted:#586a61}
+#studioPhoto .pr-picks,#studioPhoto .pr-switch{display:flex;padding:4px;gap:4px;background:#f1f4f1;border-radius:12px}
+#studioPhoto .pr-picks button,#studioPhoto .pr-switch button{flex:1;padding:9px 6px;gap:5px;border-radius:9px;min-height:40px;color:var(--pr-deep);font-size:.9rem}
+#studioPhoto .pr-picks button[aria-pressed=true],#studioPhoto .pr-switch button[aria-pressed=true]{background:var(--pr-deep);color:white;font-weight:700}
+#studioPhoto .pr-picks .ic{width:16px;height:16px}
+#studioPhoto .pr-frame{display:grid;place-items:center;overflow:hidden;background:#e9ece7;border-radius:12px}
+#studioPhoto .pr-frame canvas{display:block;max-width:100%;max-height:46dvh;object-fit:contain}
+#studioPhoto .pr-create{min-height:clamp(160px,30dvh,300px);padding:17px;display:flex;flex-direction:column;text-align:center;white-space:normal;gap:12px;border:1.5px dashed #a3beaf;border-radius:16px;background:#f5f8f4;color:var(--pr-deep)}
+#studioPhoto .pr-create:hover{border-color:var(--pr-deep);background:#ebf4ed}
+#studioPhoto .pr-create .ic{width:42px;height:42px}
+#studioPhoto .pr-create b{font-size:1.05rem}
+#studioPhoto .pr-create span,#studioPhoto .pr-note,#studioPhoto .pr-status{color:var(--pr-muted);font-size:.88rem;line-height:1.48}
+#studioPhoto .pr-status:empty{display:none}
+#studioPhoto .pr-issue{color:#932d17}
+#studioPhoto .pr-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#studioPhoto .pr-switch button{padding:7px 20px;min-height:34px}
+#studioPhoto .pr-cta{justify-content:flex-start;border-top:1px solid #e3e9e4;padding-top:14px}
+#studioPhoto .pr-auto{justify-self:start}
+#studioPhoto .pr-cta .green{background:var(--pr-deep);color:white}
+@media(max-width:590px){
+ #studioPhoto{gap:10px}
+ #studioPhoto .pr-picks{gap:3px;padding:3px}
+ #studioPhoto .pr-picks button{font-size:.81rem;padding-inline:2px}
+ #studioPhoto .pr-picks .ic{display:none}
+ #studioPhoto .pr-switch button{padding-inline:10px}
+ #studioPhoto .btn{font-size:.875rem;gap:5px;padding:6px 10px;white-space:normal;flex:1}
+ #studioPhoto .pr-frame canvas{max-height:42dvh}
+ #studioPhoto .pr-row{gap:7px}
+ #studioPhoto .pr-cta .btn{flex:1 1 42%}
+}
+@media(max-width:385px){
+ #studioPhoto .pr-picks{display:grid;grid-template-columns:1fr 1fr}
+ #studioPhoto .pr-picks .ic{display:block}
+ #studioPhoto .pr-switch{flex:1}
+ #studioPhoto .pr-switch button{padding-inline:6px}
+}
+@media(max-width:800px) and (min-width:386px){
+ #studioPhoto .pr-picks:has(:nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}

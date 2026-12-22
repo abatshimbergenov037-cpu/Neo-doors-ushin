@@ -1,0 +1,17 @@
+{
+ "signedIn": false,
+ "owner": false,
+ "roomRender": false,
+ "panels": [
+  {
+   "uid": "mxyorqq3-1-oki9ug",
+   "name": "342",
+   "price": 240000,
+   "unit": "piece",
+   "rev": 1,
+   "pw": 1.22,
+   "ph": 3,
+   "src": "panels/342.jpg"
+  }
+ ]
+}

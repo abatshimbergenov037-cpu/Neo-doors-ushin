@@ -1,0 +1,97 @@
+/* Classic editor. Keep all six tools reachable without covering the panorama. */
+#scene #removeFour{color:var(--deep);font-weight:700}
+#scene #removeFour[aria-pressed=true]{background:var(--green);color:white}
+#roomModes>.flex{flex-wrap:wrap}
+#roomModes #installApp{flex:none;padding-inline:0}
+@media screen and (max-width:930px){
+ #roomModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:6px}
+ #roomModes>.seg,#roomModes>.flex{grid-column:1/-1}
+ #roomModes>.seg button{flex:1}
+ #roomModes>.btn,#roomModes #designPhotos{height:auto;min-height:42px;gap:6px;padding:5px 8px;white-space:normal;text-wrap:balance;line-height:1.2;font-size:.86rem}
+ #roomModes>.flex{width:100%;margin:0;justify-content:space-between}
+ #roomModes>.flex:has(#turnHint[hidden]):has(#installApp[hidden]){display:none}
+ #roomModes #turnHint{margin:0}
+ #roomModes #installApp{margin-left:auto}
+}
+@media screen and (max-width:620px){
+ #roomModes>.btn,#roomModes #designPhotos{font-size:.8rem;padding-inline:4px}
+ #roomModes>.btn .ic{display:none}
+ #roomModes:has(+ .workspace #arrangements:not([hidden])){margin-bottom:7px}
+ #roomModes:has(+ .workspace #arrangements:not([hidden]))>.flex{
+  height:auto;min-height:34px;align-items:center;flex-wrap:nowrap;gap:7px;margin:0;padding-right:99px
+ }
+ #roomModes:has(+ .workspace #arrangements:not([hidden])) #turnHint{
+  flex:1;white-space:normal;overflow:visible;line-height:1.2;overflow-wrap:anywhere
+ }
+ #roomModes #installApp,#arrangements .link{height:34px;line-height:1.2;font-size:.75rem;gap:4px}
+ #arrangements .link{top:-41px;right:0;width:93px}
+ #arrangements .seg button{white-space:normal;line-height:1.15}
+ #scene #removeFour{font-size:.8rem;padding-inline:9px}
+ #scene.panorama .roomBar .flex{flex:none}
+}
+@media screen and (max-width:385px){
+ #roomModes #installApp .ic,#scene #removeFour .ic{display:none}
+ #scene.panorama .roomBar{gap:4px}
+ #scene.panorama .roomBar .flex{gap:5px}
+}
+@media screen and (max-width:339px){
+ #roomModes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #scene #removeFour{padding-inline:6px;font-size:.75rem}
+}
+
+#scene #removeFour{background:#135640;color:white}
+#scene #removeFour:hover{background:#104432}
+#quickFour{display:flex;gap:9px;flex-wrap:wrap;margin:-6px 0}
+#quickFour button{flex:1 1 auto;font-size:.9rem;min-height:42px;border-radius:11px;border:1px solid #d1ddd7;color:#164533;background:white;gap:8px;font-weight:650;padding:6px 11px}
+#quickFour button:hover{border-color:#9db7a8}
+#quickFour button .ic{width:19px}
+#quickFour button .ic:last-child{color:#ae4924;width:16px}
+#quickFour .bringBack{background:#e6f2e9;border-color:#b7d5c2}
+#quickFour .bringBack .ic:last-child{color:#145941}
+.panorama #photo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#scene #undoFour{color:#154534;background:#fff4d6;padding-inline:10px}
+@media screen and (max-width:620px){
+ #quickFour{gap:6px;margin:-5px 0}
+ #quickFour button{font-size:.79rem;min-height:40px;gap:5px;padding:6px 7px}
+ #scene.panorama .roomBar{left:8px;right:8px;top:8px;gap:4px}
+ #scene.panorama .roomBar .flex{gap:5px}
+ #scene.panorama #toggleWalk{padding-inline:8px}
+ #scene.panorama #toggleWalk .ic,#scene.panorama #undoFour span{display:none}
+ #scene.panorama #undoFour{width:36px;padding:0}
+ #scene.panorama #turnHint{max-width:none}
+ #scene.panorama:not(.full){aspect-ratio:auto;flex-direction:column;background:#f1f4f1;border-radius:14px}
+ #scene.panorama:not(.full) #stage{height:auto;aspect-ratio:1.618}
+ #scene.panorama:not(.full) .footBar{position:static;width:100%;padding:6px 7px;background:white}
+ #scene.panorama:not(.full) .footBar .glass{background:#eef3ef;border:0;box-shadow:none;backdrop-filter:none;color:#204834}
+ #scene.panorama:not(.full) .footBar [aria-pressed=true]{color:white;background:#153d31}
+}
+@media screen and (max-width:359px){
+ #quickFour button{font-size:.74rem;gap:4px;padding-inline:5px}
+ #quickFour button .ic:first-child{display:none}
+ #scene.panorama .roomBar .glass{font-size:.72rem}
+ #scene.panorama .roomBar .flex{gap:3px}
+ #scene.panorama .roomBar .icon,#scene.panorama #undoFour{width:32px}
+ #scene.panorama #removeFour{padding:0 5px}
+}
+
+
+/* Avoid horizontal scrolling if locally saved photos have long names. */
+#home24 .roomList24 button>span:last-child{min-width:0;flex:1}
+#home24 .roomList24 b{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.22}
+@media screen and (max-width:875px){
+ #home24 .roomList24{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ #home24 .roomList24>button{min-width:0}
+ #home24 .roomList24 .recent24{width:46px;height:38px}
+}
+@media screen and (max-width:620px){
+ #quickFour{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #quickFour button{white-space:normal;line-height:1.17;padding:6px 4px}
+ #quickFour button:only-child{grid-column:1/-1}
+ #quickFour .bringBack .ic:first-child{display:none}
+ #roomModes .seg .ic{display:none}
+}
+@media screen and (max-width:359px){
+ #home24 .roomList24 b{font-size:.8rem}
+ #home24 .roomList24>button{gap:4px;padding:4px}
+ #home24 .roomList24 img,#home24 .roomList24 .recent24{width:32px;height:33px}
+}

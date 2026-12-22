@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="kaa-Cyrl">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#134f3c">
+ <meta name="apple-mobile-web-app-title" content="Bambuk Studio">
+ <title>Bambuk Studio · Интерьер ҳәм смета</title>
+ <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+ <link rel="icon" href="mark.svg">
+ <link rel="preload" as="image" href="living.webp">
+ <link rel="preload" as="image" href="tx1.webp">
+ <link rel="stylesheet" href="style.css?v=19"><link rel="stylesheet" href="brush.css?v=19"><link rel="stylesheet" href="photos.css?v=19">
+<link rel="stylesheet" href="studiobill.css?v=40"><link rel="stylesheet" href="prophoto.css?v=19"><link rel="stylesheet" href="studiocat.css?v=53"><link rel="stylesheet" href="studio.css?v=37">
+<link rel="stylesheet" href="panels.css?v=19"><link rel="stylesheet" href="composer.css?v=19"><link rel="stylesheet" href="openings.css?v=19"><link rel="stylesheet" href="shapes.css?v=30"><link rel="stylesheet" href="trace.css?v=19"><link rel="stylesheet" href="quote17.css?v=19"><link rel="stylesheet" href="move18.css?v=41"><link rel="stylesheet" href="photo18.css?v=28"><link rel="stylesheet" href="chat28.css?v=28">
+<link rel="stylesheet" href="ready24.css?v=24">
+<link rel="stylesheet" href="quantity29.css?v=29">
+<link rel="stylesheet" href="designbill.css?v=32"><link rel="stylesheet" href="photoclean.css?v=33">
+<link rel="stylesheet" href="erase.css?v=33">
+<link rel="stylesheet" href="walk.css?v=34">
+<link rel="stylesheet" href="studiomenu.css?v=37">
+<link rel="stylesheet" href="clientview.css?v=49">
+<link rel="stylesheet" href="book43.css?v=44"><link rel="stylesheet" href="stock43.css?v=43"><link rel="stylesheet" href="profit43.css?v=43">
+<link rel="stylesheet" href="static.css">
+</head>
+<body>
+<header><div class="frame bar">
+ <button class="brand" data-act="design"><img src="mark.svg" alt=""><span>Bambuk <b>Studio</b></span></button>
+ <nav>
+  <button data-act="design" class="active"><i data-i="sofa"></i>Дизайн</button>
+  <button data-act="quote"><i data-i="receipt"></i>Смета</button>
+  <button data-act="projects"><i data-i="folder"></i>Жойбарлар</button>
+ </nav>
+ <div class="actions">
+  <button class="btn soft" data-act="new" aria-label="Жаңа жойбар"><i data-i="plus"></i><span>Жаңа</span></button>
+  <button class="btn green" data-act="save"><i data-i="save"></i>Сақлаў</button>
+ </div>
+</div></header>
+<main class="frame">
+ <section id="home24"></section>
+ <div id="projectTitle" hidden></div>
+ <div id="roomModes" class="row">
+  <div class="seg"><button id="modeOne" data-act="singleMode"><i data-i="vertical"></i>Дийўал</button><button id="modeFour" data-act="fourMode"><i data-i="grid"></i>Бөлме · 4 дийўал</button></div>
+  <button type="button" data-count29 class="btn soft"><i data-i="ruler"></i>Панель ҳәм тарақ</button>
+  <button data-act="studio" class="btn soft"><i data-i="panel"></i>Интерьер · 4 дийўал</button>
+  <button data-act="trace" class="btn soft"><i data-i="edit"></i>Өзим сызаман</button>
+  <button data-act="shape" class="btn soft"><i data-i="ruler"></i>Дийўал формасы</button>
+  <button class="btn soft" data-act="compose"><i data-i="plus"></i>Панель ҳәм дизайн</button>
+  <button id="designPhotos" class="btn green" data-act="photos"><i data-i="camera"></i>4 фото · Автодизайн</button>
+  <div class="flex"><span id="turnHint" hidden></span><button id="installApp" class="link" hidden><i data-i="download"></i>Экранға қосыў</button></div>
+ </div>
+ <div class="workspace" id="designPage">
+  <section class="visuals">
+   <div id="arrangements" hidden></div>
+   <div id="cameraTools" hidden></div>
+   <div class="scene" id="scene">
+    <div id="stage">
+     <canvas id="photo" aria-label="Таңланған бамбук панели менен интерьер"></canvas>
+     <div id="compare" hidden>
+      <canvas id="original"></canvas><div id="split"><span><i data-i="split"></i></span></div>
+      <input id="slider" type="range" min="0" max="100" value="48" aria-label="Алдын ҳәм кейин">
+     </div>
+    </div>
+    <div class="roomBar">
+     <div class="flex"><button id="toggleWalk" class="glass" data-act="toggleWalk" hidden></button><button id="removeFour" class="glass" data-act="removeFour" aria-haspopup="dialog" hidden><i data-i="trash"></i>Затларды алыў</button><button id="undoFour" class="glass" data-act="undoFour" title="Кери" aria-label="Кери" hidden><i data-i="back"></i><span>Кери</span></button><button class="glass" data-act="room" aria-haspopup="true" aria-expanded="false"><i data-i="sofa" id="roomIcon"></i><span id="roomName">Мийманхана</span><i data-i="down"></i></button></div>
+     <div class="flex">
+      <button class="glass icon" data-act="download" title="Сүўретти сақлаў" aria-label="Сүўретти сақлаў"><i data-i="download"></i></button>
+      <button class="glass icon" data-act="expand" title="Толық экран" aria-label="Толық экран"><i data-i="expand"></i></button>
+     </div>
+    </div>
+    <div id="rooms" class="menu" hidden></div>
+    <div class="footBar">
+     <button data-act="compare" class="glass dark" aria-pressed="false"><i data-i="compare"></i><span>Салыстырыў</span></button>
+     <div class="flex">
+      <button class="glass dark icon" data-act="editPhoto" title="Дийўалды белгилеў" aria-label="Дийўалды белгилеў" hidden><i data-i="edit"></i></button>
+      <button data-act="upload" class="glass dark"><i data-i="image"></i><span>Өз бөлмем</span></button>
+     </div>
+    </div>
+   </div>
+   <div id="quickFour" hidden></div>
+   <div id="wallStrip" hidden></div>
+   <div id="interiorBar" hidden></div>
+   <div class="card materials">
+    <div id="scope" hidden></div>
+    <div class="row"><h2>Панель дизайны</h2>
+      <div class="seg" id="styles"></div>
+    </div>
+    <div class="row" id="shopTabs" hidden></div><div class="tiles" id="tiles"></div>
+    <div class="row" id="productActions" hidden></div><div id="shopTools" class="row"></div><button id="delTile" class="link" data-act="dropTile" hidden><i data-i="trash"></i><span></span></button>
+   </div>
+  </section>
+  <aside class="card" id="calculator"></aside>
+ </div>
+ <section id="quotePage" hidden></section>
+ <section id="projectsPage" hidden></section>
+</main>
+<input type="file" accept="image/*" id="roomFile" hidden>
+<input type="file" accept="image/*" id="tileFile" multiple hidden>
+<input type="file" id="fourFiles" accept="image/*" multiple hidden>
+<input type="file" id="singleFile" accept="image/*" hidden>
+<input type="file" id="batchProductFile" accept="image/*" multiple hidden>
+<div id="atelier" hidden></div><div id="stPrint"></div>
+<dialog id="modal"></dialog>
+<div id="toast" hidden role="status"></div>
+<script src="estimate.js"></script><script src="diagram.js"></script><script src="common.js"></script>
+<script src="grouped.js?v=19"></script><script src="render.js?v=19"></script>
+<script src="fixtures.js?v=19"></script><script src="rug.js?v=19"></script><script src="interior.js?v=52"></script><script src="erase.js?v=42"></script><script src="walk.js?v=34"></script><script src="panorama.js?v=34"></script><script src="room.js?v=34"></script>
+<script src="shop.js?v=19"></script><script src="wallmask.js?v=19"></script><script src="wallquad.js?v=19"></script><script src="brush.js?v=19"></script><script src="autodesign.js?v=19"></script>
+<script src="neo-parse.js?v=19"></script><script src="panels.js?v=19"></script><script src="openings.js?v=19"></script><script src="app.js?v=34"></script>
+<script src="panelart.js?v=32"></script><script src="topview.js?v=19"></script><script src="bandbill.js?v=40"></script><script src="cutmap.js?v=40"></script><script src="studiobill.js?v=43"></script><script src="prophoto.js?v=39"></script><script src="studiolang.js?v=43"></script><script src="composer.js?v=32"></script><script src="shapes.js?v=19"></script><script src="shapeplan.js?v=19"></script><script src="shapeeditor.js?v=19"></script><script src="tracegeom.js?v=19"></script><script src="tracepaint.js?v=19"></script><script src="wallauto.js?v=19"></script><script src="tracedrawing.js?v=19"></script><script src="detect16.js?v=19"></script><script src="floor16.js?v=19"></script><script src="cleanup.js?v=19"></script><script src="count17.js?v=19"></script><script src="sheet17.js?v=19"></script><script src="quote17.js?v=29"></script><script src="world18.js?v=51"></script><script src="drag42.js?v=50"></script><script src="move18.js?v=50"></script><script src="chat28.js?v=28"></script><script src="photo18.js?v=29"></script><script src="trace.js?v=53"></script><script src="ready24.js?v=29"></script><script src="designphotos.js?v=39"></script><script src="designmatch.js?v=32"></script><script src="designbill.js?v=32"></script><script src="photoclean.js?v=33"></script><script src="studiomenu.js?v=37"></script><script src="clientview.js?v=53"></script>
+<script src="ledger43.js?v=44"></script><script src="payments44.js?v=44"></script><script src="stock43.js?v=43"></script><script src="profit43.js?v=43"></script><script src="book43.js?v=44"></script>
+<script src="tayhu.js?v=53"></script><script src="studio.js?v=53"></script>
+<script src="count29.js?v=29"></script><script src="quantity29.js?v=35"></script>
+</body></html>
