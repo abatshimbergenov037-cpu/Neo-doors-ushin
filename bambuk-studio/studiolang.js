@@ -169,6 +169,7 @@ bambuk-katalog.json файлын тексериң. Каталог оқылмад
 Есик|Eshik|Дверь
 Терезе|Deraza|Окно
 Дайын дизайнлар|Tayyor dizaynlar|Готовые дизайны
+TAYHU панельлери тек таңланған дийўалға қойылады.|TAYHU panellari faqat tanlangan devorga qo‘yiladi.|Панели TAYHU применяются только к выбранной стене.
 4 көринис|4 ko‘rinish|4 вида
 Дайын дизайн таңланған дийўалға акцент, қалған үшеўине сәйкес панель қояды.|Tanlangan devorga urg‘u beriladi. Qolgan uch devorga mos panellar qo‘yiladi.|Выбранная стена станет акцентной. Для трёх остальных подбираются подходящие панели.
 Пүтин дийўал|Butun devor|Вся стена

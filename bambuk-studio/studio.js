@@ -185,12 +185,20 @@ const Studio=(()=>{
  function updatePhotoRow(){
   if(live&&Q('stUserPresets'))Q('stUserPresets').innerHTML=DesignPhotos.row(used().graphic?.originalId||used().graphic?.id)
  }
- function revealPhotos(){
+ function revealPhotos(tayhu=false){
   if(!live||expanded()||Q('stPalette').hidden)return;
   const panel=Q('stPalette'),row=Q('stPresets');
-  row.scrollLeft=0;
-  const rect=row.getBoundingClientRect(),box=panel.getBoundingClientRect();
-  if(rect.top<box.top||rect.bottom>box.bottom)panel.scrollTop+=rect.top-box.top-5
+  const target=tayhu&&(row.querySelector('[data-st="tayhuPreset"][aria-pressed="true"]')||row.querySelector('[data-st="tayhuPreset"]'));
+  row.scrollLeft=target?row.scrollLeft+target.getBoundingClientRect().left-row.getBoundingClientRect().left-4:0;
+  // Keep the shortcut and paging controls visible even when a title wraps.
+  panel.scrollTop=0
+ }
+ function pageDesigns(direction){
+  const row=Q('stPresets'),left=row.getBoundingClientRect().left;
+  const starts=Array.from(row.querySelectorAll(':scope > button,.stPhotoTile'),tile=>tile.getBoundingClientRect().left-left-4);
+  const limit=row.clientWidth-8;
+  const target=direction>0?starts.filter(x=>x>1&&x<=limit).at(-1):starts.find(x=>x>=-limit&&x< -1);
+  row.scrollBy({left:target??direction*limit,behavior:'smooth'})
  }
  // Compare with the original interior again without losing custom placement.
  const emptyRooms=new WeakMap();
@@ -355,17 +363,26 @@ const Studio=(()=>{
   Q('stViewsLabel').textContent=r.walls.length+' көринис';
   const calculator=Q('stQuickCalc');
   calculator.dataset.cmw=round(w.w*100);calculator.dataset.cmh=round(w.h*100);
-  box.innerHTML=`<div class="stDesignBar"><h3>Дайын дизайнлар</h3>${control('stageRoom','Автодизайн','auto','stage18')}${PanelShelf.chooseButton()}</div>
+  box.innerHTML=`<div class="stDesignBar"><h3>Дайын дизайнлар</h3>
+    <button class="stTayhuJump" data-st="tayhuStart" type="button" aria-controls="stPresets" translate="no">
+     <img loading="lazy" alt="" src="${Tayhu.panels[0].roomPhoto}">TAYHU <b>${Tayhu.panels.length}</b>
+    </button>
+    <div class="stPresetNav">
+     ${control('stepDesign','','down','','data-i="-1" aria-controls="stPresets" aria-label="Алдыңғы сүўрет"')}
+     ${control('stepDesign','','down','','data-i="1" aria-controls="stPresets" aria-label="Кейинги сүўрет"')}
+    </div>
+    ${control('stageRoom','Автодизайн','auto','stage18')}${PanelShelf.chooseButton()}</div>
    <div id="stPresets" class="stSamples">
     <button id="stAddPhoto" type="button" data-st="addPhoto" title="Дизайн фотосын қосыў" ${readingPhotos?'disabled':''}><span class="stPhotoIcon">${icon('image')}</span><span>Дизайн қосыў</span></button>
     <div id="stUserPresets">${DesignPhotos.row(w.graphic?.originalId||w.graphic?.id)}</div>
     ${presets.map(([n],i)=>`<button data-st="preset" data-i="${i}" aria-pressed="${r.preset===i}"><canvas id="stPre${i}" width="260" height="175"></canvas><span>${n}</span></button>`).join('')}
+    ${Tayhu.interiorCards(w)}
    </div>
    ${w.graphic?`${quoteControls(w)}<div class="stPhotoTools">
     ${control('photoCover','Пүтин дийўал','','',`aria-pressed="${w.graphic.mode==='cover'}"`)}
     ${control('photoCenter','Ортаға','','',`aria-pressed="${w.graphic.mode!=='cover'}"`)}
     ${control('clearPhoto','Алып таслаў','x','','title="Дизайн фотосын алып таслаў"')}
-   </div>`:'<small>Дайын дизайн таңланған дийўалға акцент, қалғанларына сәйкес панель қояды.</small>'}
+   </div>`:'<small>TAYHU панельлери тек таңланған дийўалға қойылады.</small>'}
    <div class="stParts"><b>${active+1}-дийўал</b>${[-1,...w.bands.map((b,i)=>i)].map(i=>control('band',i<0?'Пүтин дийўал':'Бөлек '+(i+1),'','',`data-i="${active}" data-j="${i}" aria-pressed="${part===i}"`)).join('')}</div>
    <div id="stChoices" class="stSamples">${materials.map(m=>`<button data-st="pick" data-key="${esc(m.key)}" aria-pressed="${m.key===ix}" title="${esc(m.name)}"><span class="stChip ${m.kind==='rail'?'rail':''} ${m.key==='dark'||m.key==='darkR'?'darkwood':''}" style="background:${m.color}"><img loading="lazy" alt="" src="${esc(m.src)}"></span><span>${esc(m.name)}</span></button>`).join('')}</div>
    <div class="stRow">${control('upload','Панель қосыў','plus','link')}${control('allWalls',r.walls.length+' дийўалға қолланыў','panel','link')}</div>
@@ -495,7 +512,10 @@ const Studio=(()=>{
   panel.hidden=!open;
   Q('stMiddle').classList.toggle('stRoomOnly',!open);
   Q('stPaletteSwitch').setAttribute('aria-expanded',String(open));
-  if(open)panel.scrollTop=0;
+  if(open){
+   panel.scrollTop=0;
+   if(panel.querySelector('[data-st="tayhuPreset"][aria-pressed="true"]'))revealPhotos(true)
+  }
   if(!observer&&model)requestAnimationFrame(()=>{if(live&&Q('stCanvas').clientWidth)showScene()})
  }
  // The side panels share the mobile selection. Changing the layout leaves
@@ -900,6 +920,11 @@ const Studio=(()=>{
     if(active!==i)focusWall(i);
     return openHoles(i,j);
    case 'addPhoto':return Q('stDesignFiles').click();
+   case 'tayhuStart':return revealPhotos(true);
+   case 'stepDesign':return pageDesigns(i);
+   case 'tayhuPreset':
+    if(!mat(key).tayhu)return;
+    ++photoRequest;part=-1;setMaterial(key);showDesign();break;
    case 'photoPreset':return selectPhoto(key);
    case 'removePreset':return checks('Дизайнды қатардан өширесиз бе?','Дийўалдағы сүўрет ҳәм сақланған жойбарлар өзгермейди.',async()=>{
     try{await DesignPhotos.remove(key);updatePhotoRow()}
@@ -1101,7 +1126,7 @@ const Studio=(()=>{
  }
  function enter(){
   if(live)return;
-  const params=new URLSearchParams(location.search),openLarge=params.get('fullscreen')==='1',openPhotos=params.get('designs')==='1';
+  const params=new URLSearchParams(location.search),openLarge=params.get('fullscreen')==='1',openTayhu=params.get('designs')==='tayhu',openPhotos=openTayhu||params.get('designs')==='1';
   if(!p){
    p=freshStudio(true);
    // Frame the front wall on a direct link without resetting a user's camera.
@@ -1110,8 +1135,8 @@ const Studio=(()=>{
   root=Q('atelier');live=true;root.hidden=false;
   document.body.classList.add('stOn');
   shell();refresh(true,true);localize();
-  DesignPhotos.load().then(updatePhotoRow);
-  if(openPhotos){switchTab(1);setPalette(true);requestAnimationFrame(revealPhotos)}
+  DesignPhotos.load().then(()=>{updatePhotoRow();if(openTayhu)revealPhotos(true)});
+  if(openPhotos){switchTab(1);setPalette(true);requestAnimationFrame(()=>revealPhotos(openTayhu))}
   if(!openedShelf&&params.get('remove')==='1'){openedShelf=true;switchTab(1);removeObjects()}
   else if(!openedShelf&&params.get('catalog')==='tayhu'){openedShelf=true;catalogBox(true)}
   else if(!openedShelf&&typeof location!=='undefined'&&new URLSearchParams(location.search).has('draw')){openedShelf=true;const act=new URLSearchParams(location.search).get('draw');tracePhoto(active,act==='clean',act==='bill',act==='furniture')}
