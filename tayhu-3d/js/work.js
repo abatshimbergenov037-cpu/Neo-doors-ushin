@@ -45,7 +45,7 @@ export function smeta(ctx) {
       el('p', { className: 'sum' }, 'Жәми: ' + money(t.sum) + ' сум'), ...(t.miss.length ? [el('p', {}, 'Баҳасы жазылмаған: ' + t.miss.join(', '))] : []));
     await im.decode().catch(() => {}); print();
   };
-  return { total: () => { info = ctx.info(); return calc().sum; } };
+  return { total: () => { info = ctx.info(); return calc().sum; }, bill: () => { info = ctx.info(); const t = calc(), c = ctx.client(), serv = Math.round(t.work) + c.ship + c.extra; return { items: info.items, title: `${info.title} · ${info.size}`, client: c.name, tel: c.tel, serv, off: Math.max(0, Math.round(t.mat) + serv - t.sum) }; } };
 }
 
 /* ---------- joybarlar: IndexedDB ---------- */

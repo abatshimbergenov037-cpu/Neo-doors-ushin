@@ -5,9 +5,10 @@
 <title>TAYHU 3D — бамбук панель дизайны</title>
 <meta name="description" content="TAYHU бамбук панельлери 3D бөлмеде: панельди таңлаң, айландырып көриң, реал фото алың.">
 <meta name="theme-color" content="#1d1a16">
-<link rel="stylesheet" href="style.css?v=a532c748">
+<link rel="stylesheet" href="style.css?v=c0c29cf9">
 </head>
 <body>
+<nav id="kbar" class="kn" aria-label="Дүкан иси"></nav>
 <main id="stage" class="stage">
   <div id="pano" class="view" aria-label="360° фото бөлме"></div>
   <div id="view" class="view" aria-label="3D бөлме" hidden></div>
@@ -60,7 +61,7 @@
   <div class="gbar"><span><b>Алдын ҳәм кейин</b><small>Сызықты сүйрең</small></span><button type="button" id="cmclose">Жабыў</button></div></dialog>
 <dialog id="sm" class="form" aria-labelledby="smt"><h2 id="smt">Смета</h2><p id="smhead" class="hint"></p>
   <div class="two"><div><h3>Баҳасы, 1 дана (сум)</h3><div id="smrows"></div><h3>Қалғаны (сум)</h3><div id="smrest"></div></div><div><h3>Клиент</h3><div id="smwho"></div><h3>Есап</h3><ul id="smsum" class="count"></ul><p id="smmiss" class="miss"></p></div></div>
-  <div class="foot"><button type="button" id="smclose">Жабыў</button><button type="button" id="smsend">Жибериў</button><button type="button" id="smprint" class="go">PDF / басып шығарыў</button></div></dialog>
+  <div class="foot"><button type="button" id="smclose">Жабыў</button><button type="button" id="smord">Буйыртпаға қосыў</button><button type="button" id="smsend">Жибериў</button><button type="button" id="smprint" class="go">PDF / басып шығарыў</button></div></dialog>
 <dialog id="km" class="form" aria-labelledby="kt"><h2 id="kt">Кесиў картасы</h2><p id="khead" class="hint"></p>
   <div class="cmi"><label><span>Ара изи, мм</span><input id="kkerf" inputmode="numeric"></label><label><span>Запас, %</span><input id="kspare" inputmode="decimal"></label><label><span>Панель узынлығы, мм</span><input id="kpan" inputmode="numeric"></label><label><span>Рейка узынлығы, мм</span><input id="krail" inputmode="numeric"></label></div>
   <div id="kbody"></div>
@@ -85,9 +86,10 @@
 <dialog id="pr" class="form" aria-labelledby="prt"><h2 id="prt">Жойбарлар</h2>
   <form id="prform" class="prform"><input id="prname" aria-label="Жойбар аты" maxlength="80" autocomplete="off"><button id="prsave" class="go">Сақлаў</button><button type="button" id="prnew" hidden>Жаңа қылып сақлаў</button></form>
   <ul id="prlist" class="prlist"></ul><p class="hint">Жойбарлар тек усы браузерде сақланады.</p><div class="foot"><button type="button" id="prclose">Жабыў</button></div></dialog>
+<dialog id="kassa" class="form"><header class="kh"><nav id="ktabs" class="kn"></nav><button type="button" id="ksx" aria-label="Жабыў">×</button></header><p id="kerr" role="alert" hidden></p><div id="kbox"></div></dialog>
 <section id="paper" class="paper"></section>
 <p id="toast" class="toast" role="status" hidden></p>
-<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=f16e6534","./js/items.js":"./js/items.js?v=8a5176bd","./js/lay.js":"./js/lay.js?v=bdd2c057","./js/map.js":"./js/map.js?v=2142e471","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/panno.js":"./js/panno.js?v=b4ed654f","./js/pano.js":"./js/pano.js?v=700a633a","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=e6d2b291","./js/showroom.js":"./js/showroom.js?v=b13ed7af","./js/tex.js":"./js/tex.js?v=e86160bc","./js/work.js":"./js/work.js?v=45cd9bb0","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
-<script type="module" src="js/app.js?v=29845a3c"></script>
+<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=f16e6534","./js/items.js":"./js/items.js?v=8a5176bd","./js/kassa.js":"./js/kassa.js?v=7486b278","./js/lay.js":"./js/lay.js?v=bdd2c057","./js/map.js":"./js/map.js?v=2142e471","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/panno.js":"./js/panno.js?v=b4ed654f","./js/pano.js":"./js/pano.js?v=700a633a","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=e6d2b291","./js/showroom.js":"./js/showroom.js?v=b13ed7af","./js/tex.js":"./js/tex.js?v=e86160bc","./js/work.js":"./js/work.js?v=4278e035","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
+<script type="module" src="js/app.js?v=75c28b6b"></script>
 </body>
 </html>

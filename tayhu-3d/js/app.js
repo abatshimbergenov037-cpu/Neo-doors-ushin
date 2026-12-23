@@ -5,6 +5,7 @@ import * as Cut from './cut.js';
 import { NAGIS, wasteM, compose, source, worn, wear, readM, fmtM, tidy } from './nagis.js';
 import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
+import { kassa } from './kassa.js';
 import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI, abc, seat, dims, gap } from './map.js';
 import * as Ost from './ost.js';
@@ -656,6 +657,11 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
+const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), link: own() ? '' : location.hash }),
+  mats: () => [...PANELS.map(p => ({ id: p.id, name: p.code, note: FAM[p.f], sw: p.sw || p.img })), ...SLATS.map(s => ({ id: s.id, name: nameOf(s.id), note: 'Рейка', c: s.c }))],
+  calc: a => plan(a.map((w, k) => ({ k, h: w.h, z: [{ m: w.id, x0: 0, x1: w.w }] })), stock, rates.cut).mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })),
+  go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
+$('smord').onclick = () => { $('sm').close(); KS.order(); };
 mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, show: p => { nums = true; hot = p.tag; numUI(); if (own()) return; const k = p.wall % 4, x = (p.x + p.w / 2) / 1000 + (p.wall === 4 ? (S.w - Math.min(2.44, S.w - .3)) / 2 : 0); if (foto()) O.face(k, x, (p.y + p.h / 2) / 1000); else look(k); }, osts: k => cutPlan().osts.filter(o => o.k === k && o.d.put.length).map(o => ({ ...o, url: ostThumb(o) })), toast });
 /* ---------- bólek nomerleri diywaldıń ústinde ---------- */
 let nums = false, hot = '', nlast = '';
