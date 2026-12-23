@@ -236,12 +236,15 @@ function leafGeo() {
   return (LEAF = g);
 }
 
+const once = (o, k, value) => { Object.defineProperty(o, k, { value }); return value; };
+
 export class Room3D {
   constructor(host, hooks = {}) {
     this.host = host; this.hooks = hooks;
     // phones and tablets get a lighter picture: no GTAO, fewer lights, smaller maps
     this.lite = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
     const R = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    R.debug.checkShaderErrors = false; // asking for the errors makes the page wait for every shader
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lite ? 1.75 : 2));
     R.outputColorSpace = THREE.SRGBColorSpace;
     R.toneMapping = THREE.NeutralToneMapping;
@@ -253,7 +256,8 @@ export class Room3D {
     const S = this.scene = new THREE.Scene();
     S.background = new THREE.Color('#e8e5df');
     this.pm = new THREE.PMREMGenerator(R);
-    this.envBase = this.pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    this.envBase = this.pm.fromScene(new THREE.RoomEnvironment(), 0.04, 0.1, 100, { size: this.lite ? 128 : 256 }).texture; // as large as the baked one: the same shaders do for both
+   ;
     S.environment = this.envBase;
     S.environmentIntensity = 0.5;
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
@@ -278,8 +282,9 @@ export class Room3D {
     const std = o => new THREE.MeshStandardMaterial(o);
     const weave = canvasTex(texCanvas({ k: 'fabric', c: ['#ffffff', '#cfcfcf'], seed: 3 }, 0.3, 0.3, 256), [3, 3]);
     const fabric = (color, sheen = 0.6) => new THREE.MeshPhysicalMaterial({ color, map: weave, roughness: 0.92, sheen, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') });
-    const wood = canvasTex(texCanvas({ k: 'wood', c: ['#7b5a3e', '#4a2f1e'], seed: 9 }, 0.7, 0.7, 512));
-    const marble = canvasTex(texCanvas({ k: 'marble', c: ['#efede9', '#9a9da2', '#c7c9cc'], seed: 17 }, 0.8, 0.8, 512));
+    // only for the simple furniture: painted when first asked for
+    const wood = () => canvasTex(texCanvas({ k: 'wood', c: ['#7b5a3e', '#4a2f1e'], seed: 9 }, 0.7, 0.7, 512));
+    const marble = () => canvasTex(texCanvas({ k: 'marble', c: ['#efede9', '#9a9da2', '#c7c9cc'], seed: 17 }, 0.8, 0.8, 512));
     this.M = {
       paint: std({ color: '#efebe4', roughness: 0.9 }),
       ceil: std({ color: '#f7f6f3', roughness: 0.95 }),
@@ -298,9 +303,9 @@ export class Room3D {
       linen: fabric('#f2efe9', 0.3),
       blanket: fabric('#5f7080', 0.7),
       curtain: new THREE.MeshPhysicalMaterial({ color: '#efe9df', map: weave, roughness: 1, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }),
-      rug: std({ color: '#ffffff', map: canvasTex(texCanvas({ k: 'fabric', c: ['#d8cfc1', '#b9ad9b'], seed: 21 }, 1, 1, 512), [2, 2]), roughness: 1 }),
-      wood: new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
-      stone: new THREE.MeshPhysicalMaterial({ map: marble, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }),
+      get rug() { return once(this, 'rug', std({ color: '#ffffff', map: canvasTex(texCanvas({ k: 'fabric', c: ['#d8cfc1', '#b9ad9b'], seed: 21 }, 1, 1, 512), [2, 2]), roughness: 1 })); },
+      get wood() { return once(this, 'wood', new THREE.MeshPhysicalMaterial({ map: wood(), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 })); },
+      get stone() { return once(this, 'stone', new THREE.MeshPhysicalMaterial({ map: marble(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 })); },
       gloss: new THREE.MeshPhysicalMaterial({ color: '#f3f2ef', roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.08 }),
       black: std({ color: '#141416', roughness: 0.35, metalness: 0.3 }),
       screen: new THREE.MeshPhysicalMaterial({ color: '#050607', roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02 }),
@@ -520,11 +525,11 @@ export class Room3D {
     return this.mats.get(k);
   }
 
-  floorMat(id) {
+  floorMat(id, im) {
     const k = 'floor' + id + (this.dims ? this.dims.L + 'x' + this.dims.W : '');
     if (this.mats.has(k)) return this.mats.get(k);
     const F = FLOORS[id] || FLOORS['lam-oak'];
-    const cv = floorCanvas(id), rep = [this.dims.L / F.size[0], this.dims.W / F.size[1]];
+    const cv = im || floorCanvas(id), rep = [this.dims.L / F.size[0], this.dims.W / F.size[1]];
     const tile = id.startsWith('tile'), carpet = id === 'carpet';
     // the picture is also the relief: dark seams between planks and tiles become grooves
     const tx = canvasTex(cv, rep);
@@ -643,7 +648,7 @@ export class Room3D {
     if (first || !same) this.view(this.lastView || 'in', null, true);
     this.r.shadowMap.needsUpdate = true;
     clearTimeout(this.bakeT);
-    if (first) this.bake(); else this.bakeT = setTimeout(() => this.bake(), 180);
+    this.bakeT = setTimeout(() => this.bake(), 180);
     this.draw();
   }
 

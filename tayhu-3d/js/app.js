@@ -1,9 +1,9 @@
-import { Showroom, loadImg, PORTAL } from './showroom.js';
+import { Showroom, loadImg, floor3d, PORTAL } from './showroom.js';
 import { Pano, FLOORS, PROF as PR } from './pano.js';
 import { Own } from './own.js';
 import * as Cut from './cut.js';
 import * as Lay from './lay.js';
-import { model } from './items.js';
+import { model, ready, files, fine } from './items.js';
 import { smeta, projects, blank, rates } from './work.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
@@ -107,25 +107,42 @@ function start3d() {
   if (R) return true;
   try { R = new Showroom($('view'), { onFurn: a => { const L = layout(); L.items = a.map(i => { const o = { ...L.items.find(q => q.k === i.k), ...i, y: i.z + S.d / 2 }; delete o.z; return Lay.clampItem(o, S.w, S.d, S.h, portal()); }); setLay(L); ui(); link(); }, onFurnSel: i => { if (S.view === '3d' && !(i < 0 && pick?.[0] !== 'i')) { pick = i < 0 ? null : ['i', i]; ui(); } } }); return true; } catch (e) { $('nogl').hidden = false; $('busy').hidden = true; return false; }
 }
-async function build() {
-  wait(false);
-  $('pano').hidden = !foto(); $('view').hidden = foto() || own(); $('own').hidden = !own();
-  if (own()) return buildOwn();
-  if (foto()) return buildFoto();
-  if (!start3d()) return;
-  const my = ++job, need = [cat.get(S.p)];
+// 3D bólmeni jıynaw; off — endi kerek emes pe. Bólme ózgermegen bolsa qayta jıynalmaydı
+async function make3d(off) {
+  const need = [cat.get(S.p)];
   if (S.mix === 'duo' || S.mix === 'portal') need.push(second());
   if (S.mix === 'cut') need.push(...walls().flatMap(w => w.z.map(q => cat.get(q.m))).filter(q => q?.code));
-  $('busy').hidden = false;
-  const mods = [...new Set(layout().items.map(i => i.k))].map(k => model(k).catch(e => console.warn(e)));
-  try { await Promise.all([...need.map(p => loadImg(p.img)), ...mods]); }
-  catch (e) { if (my === job) { $('busy').hidden = true; toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); } return; }
-  if (my !== job) return;
-  const r = room(), lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false });
-  if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
-  R.night = !!S.night; R.fsel = pick?.[0] === 'i' ? pick[1] : -1; R.roomId = 'r';
-  R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? cat.get(S.p) : null });
-  $('busy').hidden = true;
+  const kinds = [...new Set(layout().items.map(i => i.k))], mods = Promise.all(kinds.map(k => model(k).catch(e => console.warn(e))));
+  // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
+  await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(S.floor)).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
+  if (off()) return null;
+  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, fsel, late]);
+  R.resize();
+  if (key !== R.key || late.length || R.hold) {
+    const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false });
+    if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
+    R.late = new Set(late); R.key = null; R.night = !!S.night; R.fsel = fsel; R.roomId = 'r';
+    R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? cat.get(S.p) : null });
+    if (!await R.settleIn() || off()) return null;
+    R.key = key;
+  } else await new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 0)));
+  return off() ? null : { kinds, mods };
+}
+async function build() {
+  wait(false);
+  // 3D birinshi kadrı shıqqansha foto kórinip turadı
+  $('pano').hidden = !foto() && (own() || !!R?.shown); $('view').hidden = foto() || own(); $('view').style.visibility = R?.shown || !O ? '' : 'hidden'; $('own').hidden = !own();
+  if (own()) return buildOwn();
+  if (foto()) return buildFoto();
+  const my = ++job, off = () => my !== job; $('busy').hidden = false;
+  try {
+    if (!R) { await new Promise(ok => setTimeout(ok, 30)); if (off() || !start3d()) return; }
+    const d = await make3d(off); if (!d) return;
+    $('pano').hidden = true; $('view').style.visibility = ''; R.shown = true;
+    if (R.late.size) { await d.mods; if (off()) return; await R.arrive(); if (off()) return; }
+    $('busy').hidden = true; warm3d();
+    if (!R.lite) fine(d.kinds).then(x => { if (x && S.view === '3d') R.draw(); });
+  } catch (e) { console.warn(e); if (!off()) { $('busy').hidden = true; toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); } return; }
   history.replaceState(null, '', '#' + new URLSearchParams(S));
 }
 
@@ -252,8 +269,35 @@ const save = url => { const a = el('a', { href: url, download: `TAYHU-${main().c
 async function warm() {
   const c = navigator.connection; if (!foto() || c?.saveData || /2g/.test(c?.effectiveType || '')) return;
   await O.full(); await new Promise(ok => setTimeout(ok, 1200));
+  await O.warm([], [floor3d(S.floor), ...new Set(layout().items.flatMap(i => files(i.k)))]);   // 3D kórinis te tez ashılsın
+  pre3d();
   const g = d => `${d.scene}-${{ portal: 'portal', slat: 'slat' }[d.mix] || 'flat'}-${d.night ? 'n' : 'd'}`;
   await O.warm([...new Set([...DESIGNS.map(g), g({ ...S, night: 1 }), ...SCENES.map(x => g({ ...S, scene: x.id }))])], DESIGNS.map(d => cat.get(d.p).img));
+}
+
+// foto kórinip turǵanda 3D bólme artta tayarlanadı: basqanda birden ashıladı. Tek programmalardı ekrandı
+// toqtatpay jıynay alatuǵın brauzerde hám adam hesh nárse baspay turǵanda
+let touch = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'scroll']) addEventListener(e, () => { touch = performance.now(); }, { passive: true, capture: true });
+async function pre3d() {
+  if (!O?.gl.getExtension('KHR_parallel_shader_compile') || (navigator.deviceMemory || 4) < 3) return;
+  const calm = () => foto() && !working && !document.hidden && performance.now() - touch > 1800;
+  for (let i = 0; i < 90 && !R; i++) {
+    if (calm()) {
+      const my = job, off = () => my !== job; if (!start3d()) { $('nogl').hidden = true; return; }
+      try { const d = await make3d(off); if (d) { await d.mods; if (!off() && R.late.size) await R.arrive(); } } catch (e) { console.warn(e); }
+      return;
+    }
+    await new Promise(ok => setTimeout(ok, 700));
+  }
+}
+
+// 3D ashılǵan soń: basqa bólmelerdiń mebeli
+let w3 = false;
+async function warm3d() {
+  const c = navigator.connection; if (w3 || c?.saveData || /[23]g/.test(c?.effectiveType || '')) return;
+  w3 = true; await new Promise(ok => setTimeout(ok, 1500));
+  const u = new Set([...DESIGNS.map(d => cat.get(d.p).img), ...SCENES.flatMap(x => Lay.defaults(x.id, S.w, S.d, S.h).items.flatMap(i => files(i.k)))]);
+  for (const f of u) await fetch(f, { priority: 'low' }).then(r => r.blob()).catch(() => {});
 }
 
 readHash();
