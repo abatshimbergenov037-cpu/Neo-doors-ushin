@@ -78,6 +78,14 @@ Esikler zalınıń 3D núsqası: klient zal ishinde júredi, esikti basadı (kam
 - Esiklerdiń ólshemi shama menen alınǵan: súwrettegi proporciya boyınsha, biyikligi 2,12–2,5 m
 - `zal/vendor/` — [three.js](https://github.com/mrdoob/three.js) 0.180.0, MIT litsenziyası
 
+## Úlgi: 3D kafe (`kafe/`)
+
+Basqa bizneske kórsetiw ushın úlgi kafe: klient zalda júredi, stoldı tańlap bronlaydı, menyudan dostavkaǵa buyırtpa beredi, iyesi otchetti kóredi. Atı, menyusı hám bahaları oylap tabılǵan.
+
+- `kafe/config.js` — atı, jumıs waqtı, menyu, bahalar, dostavka. `telegram` bos bolsa úlgi rejimi: hesh qayda jiberilmeydi, buyırtpalar tek brauzerde (localStorage) saqlanadı, bánt stollar oylap tabılǵan. Nomer jazılsa, buyırtpa teksti Telegramda ashıladı
+- `kafe/kafe.js` — júriw, bron, menyu, otchet; `kafe/hall.js` — 3D zal hám jollar (three.js: `zal/vendor/`)
+- Zal, mebel hám taǵam súwretleri kod penen jasalǵan: `tools/kafe/geo.py` (stollardıń ornı `TABLES` ishinde), `tex.py`, `dishes.py`. Ózgertkennen keyin: `bash tools/kafe/build.sh`
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
