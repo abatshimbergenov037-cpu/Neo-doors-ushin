@@ -32,7 +32,10 @@ function ribTex() {
 export const PORTAL = 0.1;          // portal diywaldan qansha shıǵıp turadı (m)
 const WARM = '#ffe4c2';
 
-export const floor3d = id => `floors/3d-${id}.webp`;
+// the floors of the 360° photos (Poly Haven materials), one tile so many metres: [size, roughness, relief].
+// No lacquer layer of its own: the floor then shares its shader with the wall panels — one program less to wait for
+const FLOOR3 = { oak: [2, .42, .5], walnut: [2, .42, .5], wenge: [2, .38, .5], grey: [2, .48, .5], white: [2, .48, .5], parket: [1.5, .4, .6], marble: [1.6, .16, .25], graphite: [1.6, .18, .25], beton: [2.4, .7, .35] };
+export const floor3d = id => `floors/${id in FLOOR3 ? id : 'oak'}.jpg`;
 
 export class Showroom extends Room3D {
   constructor(host, hooks) {
@@ -63,9 +66,20 @@ export class Showroom extends Room3D {
   // keshirek kelgen modellerdi ornına qoyıw
   arrive() { this.late.clear(); if (!this.group) return; this.buildFurn(); this.r.shadowMap.needsUpdate = true; clearTimeout(this.bakeT); this.bakeT = setTimeout(() => this.bake(), 180); return this.settleIn(); }
 
-  // pol súwreti tayar fayldan (floors/3d-<id>.webp): brauzerde sızıw telefonda yarım sekund alatuǵın edi
+  // pol — 360° fotodaǵı materialdıń ózi (floors/<id>.jpg), hár pol ushın bir material
   floorMat(id) {
-    const im = imgs.get(floor3d(id))?.img; return super.floorMat(id, im);
+    if (!(id in FLOOR3)) id = 'oak';
+    const k = 'floor' + id, [size, roughness, relief] = FLOOR3[id], { L, W } = this.dims;
+    let m = this.mats.get(k);
+    if (!m) {
+      const im = imgs.get(floor3d(id))?.img;
+      if (!im) return this.M.floor0 ||= new THREE.MeshStandardMaterial({ color: '#b99b78', roughness: .6 });   // súwret kelmedi
+      const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.r.capabilities.getMaxAnisotropy(); t.needsUpdate = true;
+      m = new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: relief, roughness });
+      this.mats.set(k, m);
+    }
+    m.map.repeat.set(L / size, W / size);   // bólme ólshemi ózgerse de súwret sol: tek qaytalanıwı ózgeredi
+    return m;
   }
 
   mat(p) {
@@ -221,13 +235,17 @@ export class Showroom extends Room3D {
     super.lights(L, W, H, spots);
     this.sun.castShadow = true;
     this.M.sky.emissiveIntensity = this.night ? .02 : 2.2;
+    this.M.sheer.emissiveIntensity = this.night ? 0 : .75;
     this.M.shade.emissiveIntensity = this.night ? 2.2 : .8;
     this.M.led.emissiveIntensity = this.night ? 9 : 6;
+    // túnde bólmeni tek shıraqlar jaqtırtadı: jıllı reń, fotodaǵıday
+    this.hemi.color.set(this.night ? '#ffe4c8' : '#fbfcff'); this.hemi.groundColor.set(this.night ? '#dcc7b0' : '#e9e6e0');
     if (!this.night) return;
     this.sun.intensity = 0;
     this.hemi.intensity *= .6; this.top.intensity *= .55;
     this.wfill.clear();
-    this.spots.children.forEach(s => { if (s.isSpotLight) s.intensity *= .5; });
+    this.spots.children.forEach(s => { if (s.isSpotLight) { s.intensity *= .85; s.color.set('#ffd9b0'); } });
+    this.r.toneMappingExposure *= 1.2;
   }
 
   async photo(on) {

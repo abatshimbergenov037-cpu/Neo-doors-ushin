@@ -58,6 +58,8 @@ function readHash() {
     else if (k === 'led' || k === 'night') S[k] = v === '1' ? 1 : 0;
     else if ('wdh'.includes(k) && k.length === 1) S[k] = lim(k, +v);
   }
+  // eski silteme: tek 3D polı jazılǵan
+  if (!q.has('pol') && q.has('floor')) S.pol = { 'lam-walnut': 'walnut', 'lam-grey': 'grey', 'tile-white': 'marble', 'tile-grey': 'beton' }[S.floor] || 'foto';
 }
 // jazıp qoyılatuǵın ólshem; SLD — súyrelgishtiń aralıǵı
 const LIM = { w: [1, 30], d: [1, 30], h: [1.8, 10] }, SLD = { w: [1, 12], d: [1, 12], h: [1.8, 5] };
@@ -130,7 +132,7 @@ function room() {
   const L = layout(), holes = k => L.open.filter(o => o.k === k).map(o => ({ t: o.t, x: o.x, y: o.y, w: o.w, h: o.h, c: o.c }));
   const furn = L.items.map(i => ({ ...i, z: i.y - D / 2 }));
   return {
-    id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: S.floor, paint: '#ece7de', shape: 'rect', furn: { t: sc.type, a: furn },
+    id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: pol3(), paint: '#efede8', shape: 'rect', furn: { t: sc.type, a: furn },
     walls: [{ ...(cw ? cw[0] : { zones: front }), open: S.mix === 'panno' ? [] : holes(0) }, wall(1, holes(1)), wall(2, holes(2)), wall(3, holes(3))]
   };
 }
@@ -140,6 +142,8 @@ const link = () => { clearTimeout(ht); ht = setTimeout(() => history.replaceStat
 let working = false;
 const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() => { $('busy').hidden = false; }, 120); else $('busy').hidden = true; };
 const pol = () => laid() && S.pol === 'foto' ? POL[S.scene] : S.pol;
+// 3D kórinistegi pol: fotodaǵı materiallardıń ózi
+const pol3 = () => S.pol === 'foto' ? POL[S.scene] : S.pol;
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   wait(true);
@@ -181,7 +185,7 @@ async function make3d(off) {
   if (S.mix === 'cut') need.push(...walls().flatMap(w => w.z.map(q => PZ(q))).filter(q => q?.code));
   const kinds = [...new Set(layout().items.map(i => i.k))], mods = Promise.all(kinds.map(k => model(k).catch(e => console.warn(e))));
   // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
-  await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(S.floor)).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
+  await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(pol3())).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
   if (off()) return null;
   const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.mix === 'panno' && [S.pn, pnMat()], S.n, S.nb, S.m, S.mb, LEN, fsel, late]);
   R.resize();
@@ -429,7 +433,7 @@ function ui() {
   seg($('scenes'), SCENES, 'scene', x => [x.n]);
   seg($('mix'), MIX, 'mix', x => [el('b', {}, x.n), el('small', {}, x.d)]);
   seg($('prof'), PROF, 'prof', x => [dot(x[2]), x[1]]);
-  if (foto()) seg($('floor'), PFL, 'pol', x => x[2] ? [dot(x[2]), x[1]] : [x[1]]); else seg($('floor'), FLOOR, 'floor', x => [dot(x[2]), x[1]]);
+  seg($('floor'), PFL, 'pol', x => x[2] ? [dot(x[2]), x[1]] : [x[1]]);
   seg($('slat'), SLATS, 's', x => [dot(x.c), x.name]);
   $('slatBox').hidden = S.mix !== 'slat' && !(pn && S.pn[0] === 'm');
   $('nagisBox').hidden = cutting || pn; pnUI(); if (MVB.parentNode !== $('nagisBox')) $('nagisBox').append(MVB);
@@ -538,7 +542,7 @@ const save = url => { const a = el('a', { href: url, download: `TAYHU-${main().c
 async function warm() {
   const c = navigator.connection; if (!foto() || c?.saveData || /2g/.test(c?.effectiveType || '')) return;
   await O.full(); await new Promise(ok => setTimeout(ok, 1200));
-  await O.warm([], [floor3d(S.floor), ...new Set(layout().items.flatMap(i => files(i.k)))]);   // 3D kórinis te tez ashılsın
+  await O.warm([], [floor3d(pol3()), ...new Set(layout().items.flatMap(i => files(i.k)))]);   // 3D kórinis te tez ashılsın
   pre3d();
   const g = d => `${d.scene}-${{ portal: 'portal', slat: 'slat' }[d.mix] || 'flat'}-${d.night ? 'n' : 'd'}`;
   await O.warm([...new Set([...DESIGNS.map(g), g({ ...S, night: 1 }), ...SCENES.map(x => g({ ...S, scene: x.id }))])], DESIGNS.map(d => cat.get(d.p).img));
@@ -605,6 +609,18 @@ $('share').onclick = async () => {
   try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + main().code, url }); else { await navigator.clipboard.writeText(url); toast(url.includes('b-my') ? 'Силтеме көширилди. Өз панелиңиз басқа адамда көринбейди: оған «Сүўрет» ти жибериң.' : 'Силтеме көширилди.'); } }
   catch (e) { if (e.name !== 'AbortError') toast('Силтемени браузер мәнзил қатарынан көшириң.'); }
 };
+/* ---------- telefon: Артқа, Түн, Сүўрет tómende; qalǵan túymeler «Меню» betinde ---------- */
+const phone = matchMedia('(max-width:860px)');
+const menu = on => { $('sheet').classList.toggle('open', on); $('shade').hidden = !on; $('moreb').setAttribute('aria-expanded', on); if (on) $('sheet').querySelector('button:not([hidden])')?.focus({ preventScroll: true }); };
+function dock() {
+  if (phone.matches) $('quick').prepend($('back'), $('night'), $('shot'));
+  else { $('led').before($('back')); $('led').after($('night')); $('share').after($('shot')); menu(false); }
+}
+phone.addEventListener('change', dock); dock();
+$('moreb').onclick = () => menu(!$('sheet').classList.contains('open'));
+$('shade').onclick = () => menu(false);
+$('sheet').addEventListener('click', e => { if (phone.matches && e.target.closest('button')) menu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open')) { menu(false); $('moreb').focus(); } });
 $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : $('stage').requestFullscreen?.())?.catch?.(() => {}); };
 for (const k of ['w', 'd', 'h']) {
   const r = $(k + 'r'); [r.min, r.max] = SLD[k]; r.step = .02; r.value = S[k]; let f = 0;
