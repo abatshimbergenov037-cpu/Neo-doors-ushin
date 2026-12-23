@@ -17,6 +17,11 @@ export const format = a => a.map(w => (w.h && w.z.length ? w.h + '@' : '') + w.z
 export function fit(a, W, D, H) {
   return a.map((w, k) => { const L = k % 2 ? D : W; let x = 0; return { L, h: Math.min(H, w.h || H), z: w.z.map((q, i) => { const left = w.z.length - 1 - i, v = left ? Math.min(Math.max(MINZ, q.w), L - x - left * MINZ) : L - x, o = { m: q.m, t: q.t, x0: x, x1: x + v }; x += v; return o; }) }; });
 }
+// k-diywaldı qalǵan úshewine kóshiriw: enleri saqlanadı, artıǵı sońǵı bólekke (eki sheti birdey bolsa — ekewine teń) túsedi
+export function spread(a, k, W, D, H) {
+  const w = fit(a, W, D, H)[k], v = w.z.map(q => q.x1 - q.x0), n = v.length - 1, even = n > 1 && w.z[0].m === w.z[n].m && Math.abs(v[0] - v[n]) < .02;
+  return a.map((o, i) => { if (i === k) return o; const L = i % 2 ? D : W, d = L - w.L, e = d / (even ? 2 : 1), ok = v[n] + e >= Math.min(.3, v[n]) && (!even || v[0] + e >= Math.min(.3, v[0])); return { h: a[k].h, z: a[k].z.map((q, j) => ({ ...q, w: r2(!ok ? v[j] * L / w.L : even && !j ? v[j] + e : v[j]) })) }; });
+}
 // shader ushın sanlar
 export function pack(f, cat) {
   const n = new Float32Array(96), c = new Float32Array(72), h = new Float32Array(4), imgs = [];
@@ -55,6 +60,7 @@ export function cutUI(ctx) {
       return [el('div', { className: 'zrow' + (on && ctx.sel[1] === i ? ' on' : '') }, el('label', {}, el('span', {}, `Бөлек ${i + 1}`), sel), el('label', {}, el('span', {}, i < last ? 'Ени, м' : 'Қалғаны, м'), wide), del), ...mv];
     }));
     const add = el('button', { type: 'button', className: 'split', disabled: w.z.length >= MAXZ, onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); const i = on ? Math.min(ctx.sel[1], last) : last, q = s.z[i], half = r2(q.w / 2); if (half < MINZ * 2) return; s.z.splice(i, 1, { m: q.m, t: q.t, w: half }, { m: cat.get(q.m)?.type === 'slat' ? ctx.main : ctx.slat, w: r2(q.w - half) }); ctx.pick(k, i + 1); commit(); } }, 'Бөлекке бөлиў');
+    if (on && ctx.walls > 1) { const c = el('button', { type: 'button', className: 'zmv', onclick: ctx.same }, ctx.copied ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалды да усындай қылыў'); card.append(c); }
     card.append(el('label', { className: 'zh' }, el('span', {}, 'Панель бийиклиги, м'), el('input', { id: `zh${k}`, inputMode: 'decimal', placeholder: 'Төбеге шекем', value: s.h && s.h < H ? ru(s.h) : '', onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); s.h = v > 0 && v < H ? Math.max(.3, r2(v)) : 0; commit(); } })), add, ...oRow);
     return card;
   }));
