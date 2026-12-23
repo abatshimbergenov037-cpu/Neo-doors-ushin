@@ -442,12 +442,23 @@ export class Room3D {
     }), c.y < H - 0.02];
   }
 
+  // looking straight in from behind a wall: the furniture along that wall must not stand in the way
+  clear(c) {
+    const v = this.cam.getWorldDirection(new THREE.Vector3()); let near = 0.05;
+    for (const w of this.dims.plan.walls) {
+      const out = -((c.x - w.p0[0]) * w.n[0] + (c.z - w.p0[1]) * w.n[1]);
+      if (!w.R && out > -0.9 && v.x * w.n[0] + v.z * w.n[1] > 0.985) near = Math.max(near, out + Math.min(1.1, Math.min(this.dims.L, this.dims.W) * 0.3));
+    }
+    if (near !== this.cam.near) { this.cam.near = near; this.cam.updateProjectionMatrix(); }
+  }
+
   render() {
     if (!this.dims || this.photoing) return;
     const c = this.cam.position;
     if (c.y < 0.15) { c.y = 0.15; }
     const vis = this.visOf(c);
     this.cut(vis);
+    this.clear(c);
     if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
     if (this.hooks.onLabels) {
       const r = this.r.domElement, v = new THREE.Vector3();
@@ -655,10 +666,12 @@ export class Room3D {
   lights(L, W, H, spots) {
     // downlights: warm, soft-edged cones
     this.spots.clear();
-    const cd = LIGHT.spot;
+    // the lamps are limited in number: in a big or high room each is stronger, in a tiny one weaker
+    const A = L * W, q = Math.min(7, (A > 30 ? (A / 30) ** 0.8 : A < 14 ? (A / 14) ** 0.8 : 1) * (H > 3.2 ? H / 3.2 : 1));
+    const cd = LIGHT.spot * q;
     this.r.toneMappingExposure = LIGHT.exp;
-    this.hemi.intensity = LIGHT.hemi;
-    this.top.intensity = LIGHT.top;
+    this.hemi.intensity = LIGHT.hemi * q;
+    this.top.intensity = LIGHT.top * q;
     for (const [x, z] of spots) {
       const s = new THREE.SpotLight('#ffe7c8', cd, 0, 0.9, 0.9, 2);
       s.position.set(x, H - 0.03, z);

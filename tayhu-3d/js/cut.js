@@ -21,7 +21,7 @@ export const written = z => z.map(q => ru(q.x1 - q.x0)).join(' + ');
 // jazılǵan enler boyınsha bóliw: «1,22 + 2,44 + 1,22»; santimetr (122) hám millimetr (1220) de túsiniledi. Qátesi bolsa tekst qaytadı
 export function write(w, L, str) {
   let v = (String(str).match(/(?<![\d.,])[.,]\d+|\d+(?:[.,]\d+)?/g) || []).map(x => +x.replace(',', '.')); if (!v.length) return 'Бөлеклердиң енин жазың. Мысалы: 1,22 + 2,44 + 1,22';
-  const top = Math.max(...v), u = top > 900 ? 1000 : top >= 10 ? 100 : 1; v = v.map(x => r2(x / u)); const sum = r2(v.reduce((s, x) => s + x, 0));
+  const top = Math.max(...v), u = top > 900 ? 1000 : top >= 10 && top > L + .011 ? 100 : 1; v = v.map(x => r2(x / u)); const sum = r2(v.reduce((s, x) => s + x, 0));
   if (v.some(x => x < MINZ)) return `Бөлектиң ени ${ru(MINZ)} метрден кем болмаўы керек.`;
   if (sum > L + .011) return `Жыйындысы ${ru(sum)} м болды, дийўал ${ru(L)} м. ${ru(sum - L)} м артық.`;
   if (L - sum >= MINZ) v.push(r2(L - sum)); else v[v.length - 1] = r2(v[v.length - 1] + L - sum);

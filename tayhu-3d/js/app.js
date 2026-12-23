@@ -54,7 +54,10 @@ function readHash() {
     else if ('wdh'.includes(k) && k.length === 1) S[k] = lim(k, +v);
   }
 }
-const LIM = { w: [2.4, 9], d: [2.8, 9], h: [2.4, 3.6] };
+// jazıp qoyılatuǵın ólshem; SLD — súyrelgishtiń aralıǵı
+const LIM = { w: [1, 30], d: [1, 30], h: [1.8, 10] }, SLD = { w: [1, 12], d: [1, 12], h: [1.8, 5] };
+// kishkene bólmege fotodaǵı mebel sıymaydı: bos bólme alınıp, sıyatuǵın mebel ǵana qoyıladı
+const tiny = () => S.w < 2.4 || S.d < 2.8 || S.h < 2.4, laid = () => S.lay || tiny();
 const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 5.4, h: 3 }[k]));
 // mebel, esik hám aynalar: ózgertilgeni S.lay da, bolmasa fotodaǵı tayar jaylasıw
 const portal = () => S.mix === 'portal' ? Math.min(2.44, S.w - .64) : 0;
@@ -102,12 +105,12 @@ let job = 0, ht = 0, bt = 0;
 const link = () => { clearTimeout(ht); ht = setTimeout(() => history.replaceState(null, '', '#' + new URLSearchParams(S)), 250); };
 let working = false;
 const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() => { $('busy').hidden = false; }, 120); else $('busy').hidden = true; };
-const pol = () => S.lay && S.pol === 'foto' ? POL[S.scene] : S.pol;
+const pol = () => laid() && S.pol === 'foto' ? POL[S.scene] : S.pol;
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   wait(true);
   if (undressed()) { try { await dress(); } catch (e) { console.warn(e); } if (my !== job) return; }
-  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: S.mix, prof: S.prof, slat: S.s, floor: pol(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: S.lay ? layout() : null };
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: S.mix, prof: S.prof, slat: S.s, floor: pol(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null };
   try { await O.show(q); if (O.items) { O.items.sel = pick; O.items.mark(); O.draw(); } }
   catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
@@ -116,11 +119,13 @@ async function buildFoto() {
   link();
 }
 // fotonıń ústinde jazılǵan ólshem: metr, santimetr (420) yamasa millimetr (4200)
-function wallSize(k, i) {
-  let v = parseFloat(i.value.replace(',', '.')); if (v > 900) v /= 1000; else if (v >= 10) v /= 100;
-  const [a, b] = LIM[k], n = v > 0 ? +lim(k, v).toFixed(2) : S[k]; if (!(v > 0)) toast('Метр менен жазың. Мысалы: 4,2'); else if (v < a || v > b) toast(`${k === 'w' ? 'Ени' : 'Бийиклиги'} ${m1(a)} метрден ${m1(b)} метрге шекем болады.`);
-  S[k] = n; i.value = m1(n); ui(); build();
+// jazılǵan ólshem: metr, al sıymaytuǵın úlken san — santimetr (320) yamasa millimetr (3200)
+function typed(k, i) {
+  let v = parseFloat(i.value.replace(',', '.')); if (v > 900) v /= 1000; else if (v > LIM[k][1]) v /= 100;
+  const [a, b] = LIM[k], n = v > 0 ? +lim(k, v).toFixed(2) : S[k]; if (!(v > 0)) toast('Метр менен жазың. Мысалы: 4,2'); else if (v < a || v > b) toast(`${{ w: 'Ени', d: 'Узынлығы', h: 'Бийиклиги' }[k]} ${m1(a)} метрден ${m1(b)} метрге шекем болады.`);
+  S[k] = n; i.value = m1(n);
 }
+function wallSize(k, i) { typed(k, i); ui(); build(); }
 async function buildOwn() {
   const my = ++job; $('busy').hidden = true;
   try { if (!W) { W = new Own($('own'), null, wallSize); ui(); } } catch (e) { console.warn(e); toast('Бул браузерде фотоға панель қойыў ислемейди.'); S.view = 'foto'; ui(); return build(); }
@@ -426,7 +431,7 @@ function ui() {
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
   $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
   $('cmp').hidden = mine ? !ready : !f; $('shot').hidden = mine && !ready; $('ownbrush').setAttribute('aria-pressed', !!W?.brush);
-  $('led').hidden = $('real').hidden = f || mine; $('sizeNote').hidden = !f && !mine; $('sizeNote').textContent = mine ? 'Дийўалдың ҳақыйқый енин ҳәм бийиклигин жазың: панельлер соған қарап қойылады.' : 'Өлшемди өзгертсеңиз, 360° фото да өзгереди.';
+  $('led').hidden = $('real').hidden = f || mine;  $('sizeNote').textContent = mine ? 'Дийўалдың ҳақыйқый енин ҳәм бийиклигин жазың: панельлер соған қарап қойылады.' : 'Қәлеген өлшемди қутыға жазың: ени ҳәм узынлығы 1–30 м, бийиклиги 1,8–10 м.';
   $('vtop').hidden = f; $('vback').hidden = !f;
   $('m360').setAttribute('aria-pressed', f); $('m3d').setAttribute('aria-pressed', !f && !mine);
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
@@ -553,8 +558,8 @@ $('share').onclick = async () => {
 };
 $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : $('stage').requestFullscreen?.())?.catch?.(() => {}); };
 for (const k of ['w', 'd', 'h']) {
-  const r = $(k + 'r'); [r.min, r.max] = LIM[k]; r.step = .02; r.value = S[k]; let f = 0;
-  $(k).onchange = e => { S[k] = lim(k, parseFloat(e.target.value.replace(',', '.'))); e.target.value = String(S[k]).replace('.', ','); ui(); build(); };
+  const r = $(k + 'r'); [r.min, r.max] = SLD[k]; r.step = .02; r.value = S[k]; let f = 0;
+  $(k).onchange = e => { typed(k, e.target); ui(); build(); };
   r.oninput = () => { S[k] = +(+r.value).toFixed(2); $(k).value = String(S[k]).replace('.', ','); if (W && k !== 'd') $('own' + k).value = $(k).value; count(); if (S.mix === 'cut' && !own() && !foto()) ui(); if (foto() && !f) f = requestAnimationFrame(() => { f = 0; buildFoto(); }); else if (own()) buildOwn(); };
   r.onchange = () => { ui(); build(); };
 }
@@ -590,7 +595,7 @@ $('cmp').onclick = async () => {
   if (own()) { a = W.shot(); b = W.shot(0); }
   else {
     if (!O.ready || working) return; const my = ++job, k = 1800; wait(true); $('cmp').disabled = true; await O.full(); if (my !== job) return $('cmp').disabled = false; a = O.shot(k);
-    try { const P = { img: PLAIN }; if (await O.show({ id: `${S.scene}-flat-${S.night ? 'n' : 'd'}`, p: P, b: P, mix: 'full', prof: 'bare', slat: S.s, floor: pol(), size: { w: S.w, d: S.d, h: S.h }, lay: S.lay ? layout() : null }) && (await O.full(), my === job)) b = O.shot(k); } catch (e) { console.warn(e); }
+    try { const P = { img: PLAIN }; if (await O.show({ id: `${S.scene}-flat-${S.night ? 'n' : 'd'}`, p: P, b: P, mix: 'full', prof: 'bare', slat: S.s, floor: pol(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null }) && (await O.full(), my === job)) b = O.shot(k); } catch (e) { console.warn(e); }
     $('cmp').disabled = false; if (my !== job) return; await buildFoto(); if (!b) return toast('Салыстырыў ашылмады. Интернетти тексериң.');
   }
   $('cma').src = a; $('cmb').src = b; $('cmr').value = 50; $('cmr').oninput(); await Promise.all([$('cma').decode(), $('cmb').decode()]).catch(() => {}); $('cm').showModal();
