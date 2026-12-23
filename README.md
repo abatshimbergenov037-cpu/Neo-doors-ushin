@@ -79,6 +79,8 @@ KARDAR shourumı ushın bir betlik sayt: esikler, dárwazalar hám natyajnoy pot
 - `kardar/doors/NN.jpg`, `kardar/doors.js` — fonsız kesilgen esikler (zallar ushın). Katalog súwretleri ózgerse, qaytadan jasań: `python3 tools/kardar_doors.py`
 - Bir esiktiń siltemesi: `kardar/#esik-12`
 
+Mánzili: <https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/kardar/> (`gh-pages` tarmaǵındaǵı `kardar/` papkası; jańalaw ushın usı papkanı sol tarmaqqa kóshiriń).
+
 Sayt `img/` hám `js/items.js` penen bir jerde turıwı kerek (`../img/...`), sonlıqtan ol katalog penen birge shıǵarıladı.
 
 ## Islep shıǵarıw
