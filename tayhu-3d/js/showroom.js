@@ -2,6 +2,8 @@
 import * as THREE from '../vendor/three.min.js';
 import { Room3D } from './room3d.js';
 import { mesh3d } from './items.js';
+import { solid } from './panno.js';
+import { LEN } from './glsl.js';
 
 const imgs = new Map();
 export const dropImg = src => imgs.delete(src);
@@ -100,9 +102,15 @@ export class Showroom extends Room3D {
     this.key = null; this.draw();
   }
   // k diywaldaǵı noqat ekranda qay jerde: [0…1, 0…1]
-  spot(k, t, z, w, d) {
-    const [x, y] = [[t - w / 2, -d / 2], [w / 2, t - d / 2], [w / 2 - t, d / 2], [-w / 2, d / 2 - t]][k]; this.cam.updateMatrixWorld();
+  spot(k, t, z, w, d, e0 = 0) {
+    const [x, y] = [[t - w / 2, e0 - d / 2], [w / 2, t - d / 2], [w / 2 - t, d / 2], [-w / 2, d / 2 - t]][k]; this.cam.updateMatrixWorld();
     const v = new THREE.Vector3(x, z, y), e = -v.clone().applyMatrix4(this.cam.matrixWorldInverse).z; v.project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2, e];
+  }
+  // LED tuwra túsetuǵın jerde jaqtı, uzaqlasqan sayın sónedi
+  glowMat() {
+    if (!this.gm) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 1; for (let x = 0; x < 256; x++) { const v = Math.round(255 * Math.exp(-x / 70) * (1 - x / 256)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 1); }
+      const t = new THREE.CanvasTexture(c); this.gm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+    this.gm.color.set(WARM).multiplyScalar(this.night ? .55 : .8); return this.gm;
   }
   forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
   update(room, lay, opt = {}) {
@@ -153,6 +161,24 @@ export class Showroom extends Room3D {
       box(W - .04, .012, .012, this.M.led, W / 2, H - .02, .19, false);
       const n = few ? 3 : 5;
       for (let i = 0; i < n; i++) led(W * (i + .5) / n, H - .06, .13, 1.1 * 5 / n * W / 4.88, 2.6);
+    }
+
+    if (opt.panno) {
+      const { g, mat } = opt.panno;
+      for (const s of solid(g, H, LEN.panel)) {
+        const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); q.setIndex(s.idx);
+        const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? this.M.black : this.mat(mat[s.part])); o.castShadow = o.receiveShadow = true; wg.add(o);
+      }
+      const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
+      for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .008, false);
+      for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) box(.004, H, .001, this.M.black, x, H / 2, g.D, false);
+      g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') box(.004, H, .003, pm, r.x1, H / 2, r.d, false); });
+      if (opt.led) for (const s of [0, 1]) {
+        const at = x => s ? W - x : x; box(.01, H - .02, .01, this.M.led, at(g.bw + .008), H / 2, .008, false); if (g.cw) box(.005, H - .02, .005, this.M.led, at(g.a + .004), H / 2, .016, false);
+        // jarıq diywal boylap teń jayıladı: noqat lampalar daq beredi, sonlıqtan jumsaq gradient
+        const glow = (w, x, z, ry, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.glowMat()); o.position.set(x, H / 2, z); o.rotation.y = ry; if (s) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; wg.add(o); return o; };
+        glow(g.nw, at(g.bw + g.nw / 2), .003, 0); led(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
+      }
     }
 
     if (opt.portal) {
@@ -209,11 +235,13 @@ export class Showroom extends Room3D {
       q.z += .35; q.y = Math.min(q.y, this.dims.H - .3);
       p.position.copy(l.wg.localToWorld(q));
     });
+    const soft = []; this.group.traverse(o => { if (o.userData.glow) { o.visible = false; soft.push(o); } });   // fotoda jarıqtıń ózi esaplanadı
     this.ledG.updateMatrixWorld(true); this.pads.removeFromParent(); this.sun.castShadow = this.sun.intensity > 0;
     try {
       const url = await super.photo(on);
       return url && await despeckle(url);
     } finally {
+      soft.forEach(o => { o.visible = true; });
       this.scene.add(this.pads); this.sun.castShadow = true;
       this.M.led.emissiveIntensity = k;
       this.ledG.children.forEach((p, i) => p.position.copy(old[i]));

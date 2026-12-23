@@ -141,7 +141,7 @@ export class Pano {
       if (ch.includes('A') || ch.includes('H')) this.rs.low();
       this.rs.size(sc, sz);
     }
-    this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mix === 'portal' ? this.rs.F.mid : 0 });
+    this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mid || 0 });
     this.cut = o.cut; this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.rl, LEN.rail); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
