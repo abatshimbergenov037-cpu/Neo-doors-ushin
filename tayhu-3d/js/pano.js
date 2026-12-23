@@ -3,7 +3,7 @@
 import { decode } from './decode.js';
 import { TONE, TEX, layers, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
-import { Items } from './items.js';
+import { Items, fine } from './items.js';
 const V = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const F = `#version 300 es
@@ -101,7 +101,7 @@ export class Pano {
     } catch (e) { end(); throw e; }
   }
   // súwret túsiriwden aldın: ekrandaǵı tolıq nusqa ekenine isenim
-  async full() { for (let q; q !== this.sharp;) await (q = this.sharp); }
+  async full() { for (let q; q !== this.sharp;) await (q = this.sharp); await this.extra; }
   // keyin kerek bolatuǵın jeńil súwretlerdi aldın ala júklep qoyıw
   async warm(ids, more = []) { for (const u of [...ids.flatMap(i => ['s', 'ls', 'ms'].map(x => `pano/${i}-${x}.webp`)), ...more]) await fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); }
   async want(o) {
@@ -141,6 +141,7 @@ export class Pano {
       setCut(gl, u, o.cut);
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
+    if (lay) { this.extra = fine(this.items.kinds(lay)).then(x => { if (x) this.draw(); }); } else this.extra = null;
     this.ready = true; this.draw(); return true;
   }
   // aldıńǵı diywal keń ekranda tolıq, telefonda biyikligi menen sıyadı

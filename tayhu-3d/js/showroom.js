@@ -29,12 +29,40 @@ function ribTex() {
 export const PORTAL = 0.1;          // portal diywaldan qansha shıǵıp turadı (m)
 const WARM = '#ffe4c2';
 
+export const floor3d = id => `floors/3d-${id}.webp`;
+
 export class Showroom extends Room3D {
   constructor(host, hooks) {
     super(host, hooks);
     this.night = false;
     this.M.led = new THREE.MeshStandardMaterial({ color: '#000000', emissive: WARM, emissiveIntensity: 6 });
-    this.leds = [];
+    this.leds = []; this.late = new Set(); this.turn = 0; this.shown = false;
+  }
+
+  // Videokarta programmaları ekrandı toqtatpay jıynaladı; oǵan shekem aldıńǵı kórinis turadı
+  async prep(rt = null) {
+    const R = this.r, old = R.getRenderTarget(); R.setRenderTarget(rt); const p = R.compileAsync(this.scene, this.cam); R.setRenderTarget(old); await p;
+  }
+  // jańa kórinisti salıwǵa tayarlaw: birinshi kadr shıqqanda pitedi
+  async settleIn() {
+    const my = ++this.turn; this.hold = true;
+    await this.prep(this.fx ? this.fx.renderTarget1 : null).catch(e => console.warn(e));
+    if (my !== this.turn) return false;
+    this.hold = false; this.draw(); return true;
+  }
+  draw() { if (!this.hold) super.draw(); }
+  async bake() {
+    if (!this.group || this.photoing) return;
+    if (!this.cube) { this.cubeRT = new THREE.WebGLCubeRenderTarget(this.lite ? 128 : 256, { type: THREE.HalfFloatType }); this.cube = new THREE.CubeCamera(.03, 80, this.cubeRT); this.envRT = [null, null]; }
+    const my = this.turn; await this.prep(this.cubeRT).catch(e => console.warn(e));
+    if (my === this.turn && !this.photoing && !this.hold) super.bake(); else if (!this.photoing) { clearTimeout(this.bakeT); this.bakeT = setTimeout(() => this.bake(), 180); }
+  }
+  // keshirek kelgen modellerdi ornına qoyıw
+  arrive() { this.late.clear(); if (!this.group) return; this.buildFurn(); this.r.shadowMap.needsUpdate = true; clearTimeout(this.bakeT); this.bakeT = setTimeout(() => this.bake(), 180); return this.settleIn(); }
+
+  // pol súwreti tayar fayldan (floors/3d-<id>.webp): brauzerde sızıw telefonda yarım sekund alatuǵın edi
+  floorMat(id) {
+    const im = imgs.get(floor3d(id))?.img; return super.floorMat(id, im);
   }
 
   mat(p) {
@@ -59,6 +87,7 @@ export class Showroom extends Room3D {
   update(room, lay, opt = {}) {
     this.leds = [];
     if (this.ledG) { this.scene.remove(this.ledG); this.ledG = null; }
+    this.turn++; this.hold = true;   // salıw settleIn() da
     super.update(room, lay, opt);
     // lampalar bólmeniń koordinatasında: diywal toparı ornına qoyılǵan soń
     const g = this.ledG = new THREE.Group();
@@ -82,6 +111,7 @@ export class Showroom extends Room3D {
   // tayar model bolsa sonı qoyadı, bolmasa ápiwayı geometriya
   piece(it, H) {
     const m = it.h ? mesh3d(it, H) : null; if (m) return m;
+    if (it.h && this.late.has(it.k)) { const o = new THREE.Mesh(new THREE.BoxGeometry(it.w || .5, it.h, it.d || .5), this.M.black); o.position.y = it.h / 2; o.visible = false; const q = new THREE.Group(); q.add(o); return q; }
     const g = super.piece(it, H); if (!g.children.length) { const o = new THREE.Mesh(new THREE.BoxGeometry(it.w || .5, it.h || .5, it.d || .5), this.M.fabric); o.position.y = (it.h || .5) / 2; g.add(o); } return g;
   }
 
@@ -147,6 +177,7 @@ export class Showroom extends Room3D {
   }
 
   async photo(on) {
+    if (this.hold) await this.settleIn();
     // kishi LED hám diywalǵa jabısıp turǵan lampa aq noqatlar beredi: foto waqtında lampalar bólme
     // ishine 35 sm shıǵarıladı (jaqtılıǵı sonsha azayadı), lentanıń ózi tek kórinedi
     const k = this.M.led.emissiveIntensity, old = [];

@@ -14,17 +14,31 @@ export function model(k) {
   if (!cache.has(k)) { const p = load(k).then(m => (p.ok = m), e => { cache.delete(k); throw e; }); cache.set(k, p); }
   return cache.get(k);
 }
+// modeldiń fayllari; aldın jeńil súwretler (…s.webp), tolıǵı keyin (fine)
+export const files = k => [`mebel/${k}-g.bin`, ...(SIZE[k].t ? ['c', 'n', 'o'].map(q => `mebel/${k}-${q}s.webp`) : []), ...(SIZE[k].s ? [`mebel/${k}-s.png`] : [])];
+// geometriya ayırma (delta) menen, baytlarǵa bólinip jazılǵan: tools/tayhu-render/pack.py
+function unpack(b, n, m, tex) {
+  let at = 0;
+  const plane = (c, w) => {
+    const o = new (w === 2 ? Uint16Array : Uint8Array)(n * c), k = c * n, mask = w === 2 ? 65535 : 255;
+    for (let j = 0; j < c; j++) for (let i = 0, v = 0, p = at + j * n; i < n; i++, p++) { const z = w === 2 ? b[p] | b[p + k] << 8 : b[p]; v = v + ((z >> 1) ^ -(z & 1)) & mask; o[i * c + j] = v; }
+    at += k * w; return o;
+  };
+  const P = plane(3, 2), N = new Int8Array(plane(3, 1).buffer), E = tex ? plane(2, 2) : plane(4, 1), I = new (n < 65536 ? Uint16Array : Uint32Array)(m), w = I.BYTES_PER_ELEMENT;
+  for (let i = 0, hi = -1; i < m; i++) { let c = 0; for (let j = 0; j < w; j++) c += b[at + j * m + i] * 2 ** (8 * j); const v = hi + 1 - c; I[i] = v; if (v > hi) hi = v; }
+  return { P, N, E, I };
+}
 async function load(k) {
-  const s = SIZE[k], url = `mebel/${k}`;
-  const [buf, ...im] = await Promise.all([fetch(url + '.bin').then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }), ...(s.t ? ['c', 'n', 'o'].map(q => decode(`${url}-${q}.jpg`, true)) : []), ...(s.s ? [decode(url + '-s.png', true)] : [])]);
-  const n = s.v, P = new Uint16Array(buf, 0, n * 3), N = new Int8Array(buf, n * 6, n * 3), at = Math.ceil(n * 13 / 4) * 4, pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+  const s = SIZE[k], [g, ...f] = files(k);
+  const [buf, ...im] = await Promise.all([fetch(g).then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }), ...f.map(u => decode(u, true))]);
+  const n = s.v, { P, N, E, I } = unpack(new Uint8Array(buf), n, s.i, !!s.t), pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
   for (let i = 0; i < n * 3; i++) pos[i] = s.lo[i % 3] + P[i] / 65535 * (s.hi[i % 3] - s.lo[i % 3]);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(N, x => x / 127), 3));
-  geo.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(buf, at, s.i) : new Uint32Array(buf, at, s.i), 1));
-  const E = new Uint8Array(buf, n * 9, n * 4), mat = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1 });
+  geo.setIndex(new THREE.BufferAttribute(I, 1));
+  const mat = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1 });
   if (s.t) {
-    const U = new DataView(buf, n * 9), uv = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { uv[i * 2] = U.getUint16(i * 4, true) / 65535; uv[i * 2 + 1] = 1 - U.getUint16(i * 4 + 2, true) / 65535; }
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { uv[i * 2] = E[i * 2] / 65535; uv[i * 2 + 1] = 1 - E[i * 2 + 1] / 65535; }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     const o = tex(im[2]); mat.map = tex(im[0], true); mat.normalMap = tex(im[1]); mat.aoMap = o; mat.roughnessMap = o;
   } else {
@@ -34,6 +48,20 @@ async function load(k) {
   }
   geo.computeBoundingBox(); geo.computeBoundingSphere();
   return { geo, mat, size: s, shade: s.s ? tex(im[im.length - 1]) : null };
+}
+// tolıq anıqlıqtaǵı súwretler: model kóringennen keyin birewden almastırıladı; jańası bolsa true
+const best = new Map();
+export async function fine(ks) {
+  let any = false;
+  for (const k of ks) {
+    if (!SIZE[k]?.t || SIZE[k].t <= 512 || best.get(k) === 1) continue;
+    if (!best.has(k)) best.set(k, (async () => {
+      const m = await model(k), im = await Promise.all(['c', 'n', 'o'].map(q => decode(`mebel/${k}-${q}.webp`, true)));
+      [m.mat.map, m.mat.normalMap, m.mat.aoMap].forEach((t, i) => { t.dispose(); t.image = im[i]; t.needsUpdate = true; }); best.set(k, 1);
+    })().catch(e => { best.delete(k); throw e; }));
+    try { await best.get(k); any = true; } catch (e) { console.warn(e); }
+  }
+  return any;
 }
 // lampalar qalpaǵı ózi jaqtı beredi (o.jpg kók kanalı); foto ushın AgX kestesi
 const glow = (m, u, foto) => {
@@ -103,7 +131,8 @@ export class Items {
   }
   async lut() { if (!this.u.T.value) { const t = tex(await img('pano/lut.png')); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.flipY = false; this.u.T.value = t; } }
   // aldın hámmesi júklenedi, keyin bir waqıtta almasadı
-  async load(L, night) { const need = new Set(L.items.map(i => i.k)); if (L.open.some(o => o.t === 'door')) need.add('door'); if (L.open.some(o => o.c)) need.add('curt'); const [e] = await Promise.all([this.light(night ? 'n' : 'd'), this.lut(), ...[...need].map(model)]); return e; }
+  kinds(L) { const need = new Set(L.items.map(i => i.k)); if (L.open.some(o => o.t === 'door')) need.add('door'); if (L.open.some(o => o.c)) need.add('curt'); return [...need]; }
+  async load(L, night) { const need = this.kinds(L),  [e] = await Promise.all([this.light(night ? 'n' : 'd'), this.lut(), ...need.map(model)]); return e; }
   show(L, o) {
     this.L = L; this.o = o; const e = o.light; this.scene.environment = e.env; this.u.O.value = e.out; this.u.amb.value = e.amb; this.u.ev.value = 2 ** o.ev; this.u.glow.value = o.night ? 2.2 : 1.3; this.u.dim.value.set(L.w, L.d); this.build();
   }
