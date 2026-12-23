@@ -36,7 +36,7 @@ export function spread(a, k, W, D, H) {
 // shader ushın sanlar
 export function pack(f, cat) {
   const n = new Float32Array(96), c = new Float32Array(72), h = new Float32Array(4), imgs = [];
-  f.forEach((w, k) => { h[k] = w.z.length ? w.h : 0; w.z.forEach((q, i) => { const p = cat.get(q.m), j = k * 6 + i; let l = 0, t = 0; if (p?.type === 'slat') { t = 2; const v = [1, 3, 5].map(s => (parseInt(p.c.slice(s, s + 2), 16) / 255) ** 2.2), g = (v[0] + v[1] + v[2]) / 3; v.forEach((x, e) => { c[j * 3 + e] = (g + (x - g) * .72) * .95; }); } else if (p) { const s = p.span || 1, u = e => p.img + (s > 1 ? `#${e}/${s}` : ''); t = s > 1 ? 1.2 : 1; l = imgs.indexOf(u(0)); if (l < 0) { l = imgs.length; for (let e = 0; e < s; e++) imgs.push(u(e)); } } n.set([q.x0, i === w.z.length - 1 ? q.x1 + .004 : q.x1, l, t], j * 4); }); });
+  f.forEach((w, k) => { h[k] = w.z.length ? w.h : 0; w.z.forEach((q, i) => { const p = cat.get(q.m), j = k * 6 + i; let l = 0, t = 0; if (p?.type === 'slat') { t = 2; const v = [1, 3, 5].map(s => (parseInt(p.c.slice(s, s + 2), 16) / 255) ** 2.2), g = (v[0] + v[1] + v[2]) / 3; v.forEach((x, e) => { c[j * 3 + e] = (g + (x - g) * .72) * .95; }); } else if (p) { const s = p.span || 1, u = e => p.img + (s > 1 ? `#${e}/${s}` : ''); t = p.ost ? 1.25 : s > 1 ? 1.2 : 1; l = imgs.indexOf(u(0)); if (l < 0) { l = imgs.length; for (let e = 0; e < s; e++) imgs.push(u(e)); } } n.set([q.x0, i === w.z.length - 1 ? q.x1 + .004 : q.x1, l, t], j * 4); }); });
   return { n, c, h, imgs };
 }
 
@@ -54,7 +54,7 @@ export function cutUI(ctx) {
     if (!w.z.length) { card.append(el('button', { type: 'button', onclick: () => { s.z = [{ m: ctx.main, w: 1 }]; ctx.pick(k, 0); commit(); ctx.look(k); } }, 'Панель қойыў'), ...oRow); return card; }
     const draw = el('div', { className: 'wdraw' }); draw.style.aspectRatio = `${w.L} / ${H}`;
     w.z.forEach((q, i) => {
-      const p = cat.get(q.m), d = q.x1 - q.x0, b = el('button', { type: 'button', title: p ? p.code || 'Рейка ' + p.name : 'Панельсиз', onclick: () => { ctx.pick(k, i); ctx.look(k); } });
+      const p = cat.get(q.m), d = q.x1 - q.x0, b = el('button', { type: 'button', title: p ? p.code || (p.type === 'ost' ? '' : 'Рейка ') + p.name : 'Панельсиз', onclick: () => { ctx.pick(k, i); ctx.look(k); } });
       b.setAttribute('aria-label', `${i + 1}-бөлек`); b.setAttribute('aria-pressed', on && ctx.sel[1] === i);
       Object.assign(b.style, { left: q.x0 / w.L * 100 + '%', width: d / w.L * 100 + '%', height: (p ? w.h : H) / H * 100 + '%' });
       if (p?.type === 'slat') { b.style.background = `linear-gradient(90deg,${p.c} 62%,#2a1c12 62%)`; b.style.backgroundSize = `${100 / Math.max(1, Math.round(d / .085))}% 100%`; }
@@ -63,7 +63,7 @@ export function cutUI(ctx) {
     });
     for (const [o] of opens) { const h = el('i', { className: 'whole ' + o.t }); Object.assign(h.style, { left: o.x / w.L * 100 + '%', width: o.w / w.L * 100 + '%', bottom: o.y / H * 100 + '%', height: o.h / H * 100 + '%' }); draw.append(h); }
     card.append(draw, el('label', { className: 'zh' }, el('span', {}, 'Бөлеклердиң енин жазың, м'), el('input', { id: `zs${k}`, value: written(w.z), autocomplete: 'off', onfocus: e => e.target.select(), onchange: e => ctx.write(k, e.target.value) })), ...w.z.flatMap((q, i) => {
-      const id = `z${k}${i}`, sel = el('select', { id: id + 'm', onchange: e => { s.z[i].m = e.target.value; ctx.pick(k, i); commit(); } }, opt('', 'Панельсиз', q.m), el('optgroup', { label: 'Рейка' }, ...ctx.slats.map(p => opt(p.id, 'Рейка, ' + p.name.toLowerCase(), q.m))), ...ctx.fam.map((n, t) => el('optgroup', { label: n }, ...ctx.panels.filter(p => p.f === t).map(p => opt(p.id, p.code, q.m)))));
+      const id = `z${k}${i}`, sel = el('select', { id: id + 'm', onchange: e => { s.z[i].m = e.target.value; ctx.pick(k, i); commit(); } }, opt('', 'Панельсиз', q.m), ...(cat.get(q.m)?.type === 'ost' ? [opt(q.m, 'Қалдықтан дизайн', q.m)] : []), el('optgroup', { label: 'Рейка' }, ...ctx.slats.map(p => opt(p.id, 'Рейка, ' + p.name.toLowerCase(), q.m))), ...ctx.fam.map((n, t) => el('optgroup', { label: n }, ...ctx.panels.filter(p => p.f === t).map(p => opt(p.id, p.code, q.m)))));
       const wide = i < last ? el('input', { id: id + 'w', inputMode: 'decimal', value: ru(q.x1 - q.x0), onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); if (v > 0) { const free = w.z.slice(i + 1).reduce((t, o, j) => t + (i + 1 + j === last ? MINZ : o.x1 - o.x0), 0); s.z[i].w = Math.max(MINZ, Math.min(v, w.L - q.x0 - free)); } commit(); } }) : el('output', {}, ru(q.x1 - q.x0));
       const del = el('button', { type: 'button', className: 'x', onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); s.z.splice(i, 1); ctx.pick(k, Math.max(0, Math.min(ctx.sel[1], s.z.length - 1))); commit(); } }, '×'); del.setAttribute('aria-label', `${i + 1}-бөлекти алып таслаў`);
       const act = on && ctx.sel[1] === i && ctx.moving, mv = cat.get(q.m)?.code ? [el('button', { type: 'button', className: 'zmv', onclick: () => ctx.move(k, i) }, act ? 'Болды' : 'Нағысты жылжытыў ҳәм айландырыў')] : [];

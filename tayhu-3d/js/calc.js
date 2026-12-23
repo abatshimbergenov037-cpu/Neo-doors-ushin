@@ -301,7 +301,7 @@ export function packBars(lens, L) {
 
 /* ---------- one zone of a wall: columns of panels (or slats), pieces, profile lines ---------- */
 function layZone(z, hc, H, opens, p, tag, S, out) {
-  const cw = p.w, L = S.len ? p.type === 'slat' ? S.len.rail : S.len.panel : p.l, slat = p.type === 'slat';
+  const cw = p.w, L = p.ost ? p.l : S.len ? p.type === 'slat' ? S.len.rail : S.len.panel : p.l, slat = p.type === 'slat';
   const zo = opens.map(o => ({ ...o, x0: Math.max(o.x0, z.x0), x1: Math.min(o.x1, z.x1), y0: Math.max(o.y0, 0), y1: Math.min(o.y1, hc) }))
     .filter(o => o.x1 - o.x0 > EPS && o.y1 - o.y0 > EPS);
   const n = Math.max(1, Math.ceil((z.x1 - z.x0 - EPS) / cw));
@@ -322,7 +322,7 @@ function layZone(z, hc, H, opens, p, tag, S, out) {
         y += h;
       }
     }
-    if (!slat && k > 0) { // joint between two columns, except where an opening touches the line
+    if (!slat && !p.ost && k > 0) { // joint between two columns, except where an opening touches the line
       const cut = zo.filter(o => o.x0 <= a + EPS && o.x1 >= a - EPS).map(o => [o.y0, o.y1]);
       for (const [s, e] of subtract(0, hc, cut)) out.prof.push({ t: 'joint', x0: a, y0: s, x1: a, y1: e });
     }

@@ -43,6 +43,7 @@ function once(list, W, H, k, fit, split) {
     if (rw > k) free.push({ b: best.b, x: best.x + w, y: best.y, w: rw, h: up ? h : best.h });
     if (rh > k) free.push({ b: best.b, x: best.x, y: best.y + h, w: up ? best.w : w, h: rh });
   }
+  bins.forEach((b, i) => { b.free = free.filter(f => f.b === i); });
   return bins;
 }
 // bóleklerdi eń az listke salıw; k — ara izi
@@ -65,8 +66,8 @@ export function plan(walls, stock, set) {
 }
 // bir qıylı kesiletuǵın listlerdi biriktiriw
 export function groups(bins) {
-  const g = new Map(); bins.forEach((b, i) => { const s = [...b].sort((a, c) => !a.p.cut.length - !c.p.cut.length || a.y - c.y || a.x - c.x), key = s.map(q => [q.x, q.y, q.p.w, q.p.h, ...q.p.cut.map(o => [o.x0, o.x1, o.y0, o.y1].join('_'))].join()).join(';'); g.has(key) ? g.get(key).push([i + 1, s]) : g.set(key, [[i + 1, s]]); });
-  return [...g.values()].map(a => ({ nos: a.map(x => x[0]), at: a[0][1], codes: a[0][1].map((_, j) => a.map(x => x[1][j].p)) }));
+  const g = new Map(); bins.forEach((b, i) => { const s = [...b].sort((a, c) => !a.p.cut.length - !c.p.cut.length || a.y - c.y || a.x - c.x), key = s.map(q => [q.x, q.y, q.p.w, q.p.h, ...q.p.cut.map(o => [o.x0, o.x1, o.y0, o.y1].join('_'))].join()).join(';') + '|' + (b.tiles || []).map(t => [t.x, t.y, t.w].join()).join(';'); g.has(key) ? g.get(key).push([i + 1, s, b]) : g.set(key, [[i + 1, s, b]]); });
+  return [...g.values()].map(a => ({ tiles: a[0][2].tiles || [], nos: a.map(x => x[0]), at: a[0][1], codes: a[0][1].map((_, j) => a.map(x => x[1][j].p)) }));
 }
 export const runs = a => { const s = [...a].sort((x, y) => x - y), o = []; for (const v of s) { const l = o[o.length - 1]; if (l && l[1] === v - 1) l[1] = v; else o.push([v, v]); } return o.map(([x, y]) => x === y ? `${x}` : `${x}–${y}`).join(', '); };
 const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.no))}`).join('\n');
@@ -85,13 +86,15 @@ export function mapUI(ctx) {
       for (const o of q.p.cut) c.append(box('cmh', o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, q.p.w, q.p.h));
       if (g.at.length > 1) c.append(el('b', {}, String.fromCharCode(65 + j % 26) + (j > 25 ? j / 26 | 0 : ''))); b.append(c);
     });
+    for (const t of g.tiles) b.append(box('cmo', t.x, t.y, t.w, t.h, m.w, m.h));
     // bir ólshemli bólekler bir qatarda
     const cap = g.at.map((q, j) => el('span', {}, el('b', {}, (g.at.length > 1 ? String.fromCharCode(65 + j % 26) + (j > 25 ? j / 26 | 0 : '') + ' · ' : '') + names(g.codes[j])), el('small', {}, `${n0(q.p.w)} × ${n0(q.p.h)}${q.p.cut.length ? ' *' : ''}`)));
-    return el('figure', { className: 'cms' }, b, el('figcaption', {}, el('strong', {}, `№ ${runs(g.nos)}${g.nos.length > 1 ? ' · ×' + g.nos.length : ''}`), ...cap));
+    return el('figure', { className: 'cms' }, b, el('figcaption', {}, el('strong', {}, `№ ${runs(g.nos)}${g.nos.length > 1 ? ' · ×' + g.nos.length : ''}`), ...cap, ...(g.tiles.length ? [el('span', { className: 'cmoc' }, el('b', {}, `Қалдықтан: ${g.tiles.length}`), el('small', {}, `${n0(g.tiles[0].w)} × ${n0(g.tiles[0].h)}`))] : [])));
   }
   function wall(w, all) {
     const L = w.L * 1000, H = w.H * 1000, d = el('div', { className: 'cmw' }); d.style.aspectRatio = `${L} / ${H}`;
     for (const p of all.filter(p => p.wall === w.k)) { const c = ctx.cat.get(p.id), i = box('cmp1', p.x, p.y, p.w, p.h, L, H); if (c.type === 'slat') i.style.background = `linear-gradient(90deg,${c.c} 66%,#2a1c12 66%) 0 0/${pc(40 / p.w)} 100%`; else { i.style.backgroundImage = `url("${c.sw}")`; i.style.backgroundSize = `${pc(1220 / p.w)} ${pc(3000 / p.h)}`; } if (p.w / L > .05 && p.h / H > .06) i.append(el('b', {}, String(p.no))); d.append(i); }
+    for (const o of ctx.osts?.(w.k) || []) { const i = box('cmp1', o.x * 1000, 0, o.d.w * 1000, o.d.h * 1000, L, H); i.style.backgroundImage = `url("${o.url}")`; i.style.backgroundSize = '100% 100%'; d.append(i); }
     for (const o of w.open || []) d.append(box('cmh', o.x * 1000, o.y * 1000, o.w * 1000, o.h * 1000, L, H));
     return el('figure', { className: 'cmwf' }, d, el('figcaption', {}, el('strong', {}, w.name), el('small', {}, `${n0(L)} × ${n0(H)}`)));
   }
@@ -101,7 +104,7 @@ export function mapUI(ctx) {
     const row = (t, a) => a.length ? [el('tr', {}, el('td', {}, t), ...['base', 'spare', 'n', 'saved'].map(k => el('td', {}, n0(a.reduce((v, m) => v + m[k], 0)))))] : [];
     const miss = kind.filter(m => !m.sum), money = kind.reduce((v, m) => v + m.sum, 0), li = (a, b, c = '') => el('li', { className: c }, el('span', {}, a), el('b', {}, b));
     out.push(el('div', { className: 'cmt' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Материал', 'Кесиўге', 'Запас', 'Жәми', 'Үнем'].map(x => el('th', {}, x)))), el('tbody', {}, ...row('Рейкалар', kind.filter(m => m.rail)), ...row('Панельлер', kind.filter(m => !m.rail)))),
-      el('ul', { className: 'count' }, li('Сатып алыў майданы', m2(r.buy)), li('Таза майдан', m2(r.net)), li('Улыўма қалдық', m2(r.buy - r.net)), ...(money ? [li('Панель ҳәм рейка', ctx.money(money) + ' сум', 'all')] : [])),
+      el('ul', { className: 'count' }, li('Сатып алыў майданы', m2(r.buy)), li('Таза майдан', m2(r.net)), li('Улыўма қалдық', m2(r.buy - r.net)), ...(r.ost ? [li('Қалдықтан дизайнға кетти', m2(r.ost)), li('Дизайннан соң қалғаны', m2(r.buy - r.net - r.ost))] : []), ...(money ? [li('Панель ҳәм рейка', ctx.money(money) + ' сум', 'all')] : [])),
       ...(miss.length ? [el('p', { className: 'miss' }, 'Баҳасы «Смета» да жазылмаған: ' + miss.map(m => m.name || ctx.name(m.id)).join(', '))] : [])),
     el('p', { className: 'hint' }, '«Үнем» — ҳәр дийўалды бөлек кескенге қарағанда неше дана аз кетеди. Қалдық барлық дийўалға улыўма есапланған.'),
     el('h3', {}, 'Қайсы бөлек қай жерге'), el('div', { className: 'cmws' }, ...walls.map(w => wall(w, r.all))),
