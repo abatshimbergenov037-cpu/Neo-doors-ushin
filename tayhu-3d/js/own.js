@@ -1,0 +1,119 @@
+/* TAYHU 3D — «Óz bólmem»: klienttiń óz fotosındaǵı diywalǵa panel qoyıw. Foto tek usı qurılmada qaladı.
+   4 múyesh → gomografiya; diywaldıń óz jaqtısı fotodan alınıp panelge ótedi; mebeldiń ústi sıpırıp ashıladı. */
+import { TEX } from './glsl.js';
+const V = `#version 300 es
+out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
+const F = `#version 300 es
+precision highp float;precision highp int;
+uniform sampler2D Ph,Sh,Mk,P,B;uniform mat3 hm;uniform vec2 dim;uniform int mix_;uniform vec3 prof,slat;uniform float line,on;in vec2 uv;out vec4 o;
+vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));}
+${TEX}
+// zona ishindegi panel: listler teń bólinedi, s — eń jaqın tigis
+vec3 list(sampler2D t,float x,float w,float z,out float s){float n=ceil(w/1.22-1e-4),c=w/n;s=min(mod(x,c),c-mod(x,c));if(x<c*.5||x>w-c*.5)s=min(s,min(x,w-x));if(z>.3)s=min(s,abs(z-3.));return tex(t,x*1.22/c,z>3.?z-3.:z);}
+void main(){
+ vec3 ph=texture(Ph,uv).rgb,q=hm*vec3(uv,1);vec2 w=q.xy/q.z;vec2 p=vec2(w.x*dim.x,(1.-w.y)*dim.y),fw=fwidth(p)+1e-5;
+ vec2 e=min(p,dim-p)/fw;float a=clamp(min(e.x,e.y)+.5,0.,1.)*step(0.,q.z)*(1.-texture(Mk,uv).r)*on;
+ float W=dim.x,m=min(2.44,W-.64)*.5,x=p.x-W*.5,s=9.,s2,g=1.,gl=0.;vec3 k,kB;
+ if(mix_==1){m=min(2.44,W-.3)*.5;float t=dim.y-.28,b=.1;k=list(P,x+m,2.*m,p.y,s);kB=list(B,p.x,W,p.y,s2);
+  vec2 d2=vec2(abs(x)-m,abs(p.y-(t+b)*.5)-(t-b)*.5);float d=length(max(d2,0.))+min(max(d2.x,d2.y),0.);
+  float c=smoothstep(-fw.x,fw.x,d);k=mix(k,kB,c);s=mix(min(s,-d),s2,step(0.,d));g=mix(1.,.55+.45*smoothstep(0.,.05,d),c);gl=c*exp(-max(d,0.)*9.);}
+ else if(mix_==2||mix_==3){bool c=abs(x)<m;vec3 kP=list(P,x+m,2.*m,p.y,s);
+  if(mix_==3)kB=list(B,x<0.?p.x:x-m,W*.5-m,p.y,s2);else{float u=fract((abs(x)-m)/.0425),f=clamp(fw.x/.0425,0.,1.);kB=slat;s2=9.;g=c?1.:mix(mix(.16,1.,smoothstep(.0,.08,u)*(1.-smoothstep(.62,.72,u)))*(.9+.2*u),.68,smoothstep(.3,.9,f));}
+  k=c?kP:kB;s=c?s:s2;s=min(s,abs(abs(x)-m));}
+ else k=list(P,p.x,W,p.y,s);
+ vec3 l=texture(Sh,uv).rgb*2.;k=mix(k,prof,(1.-smoothstep(.0035-fw.x*.5,.0035+fw.x*.5,s))*min(1.,.007/fw.x+.25)*line);
+ vec3 z=k*l*g+k*gl*vec3(1.1,.78,.45)*.7;z=z/(1.+max(z-.85,0.));
+ o=vec4(mix(ph,enc(clamp(z,0.,1.)),a),1);}`;
+const N = ['Ph', 'Sh', 'Mk', 'P', 'B'], MIX = { full: 0, all: 0, portal: 1, slat: 2, duo: 3 };
+const l1 = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = src; });
+// birlik kvadrat → tórt múyesh (l-joq, o-joq, o-tóm, l-tóm); shader ushın kerisi kerek
+function homo(q) {
+  const [[a, b], [c, d], [e, f], [g, h]] = q, x1 = c - e, x2 = g - e, sx = a - c + e - g, y1 = d - f, y2 = h - f, sy = b - d + f - h, D = x1 * y2 - x2 * y1 || 1e-9;
+  const u = (sx * y2 - x2 * sy) / D, v = (x1 * sy - sx * y1) / D, m = [c - a + u * c, g - a + v * g, a, d - b + u * d, h - b + v * h, b, u, v, 1];
+  const [A, B, C, E, G, H, I, J, K] = m;
+  const r = [G * K - H * J, C * J - B * K, B * H - C * G, H * I - E * K, A * K - C * I, C * E - A * H, E * J - G * I, B * I - A * J, A * G - B * E], det = A * r[0] + B * r[3] + C * r[6];
+  return r.map(z => z / det);
+}
+const inside = (q, x, y) => q.every(([a, b], i) => { const [c, d] = q[(i + 1) % 4]; return (c - a) * (y - b) - (d - b) * (x - a) > 0; });
+
+export class Own {
+  constructor(host, moved) {
+    this.host = host; this.moved = moved; this.q = null; this.strokes = []; this.brush = false; this.slot = {};
+    const cv = this.cv = document.createElement('canvas'), gl = this.gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) throw new Error('webgl2');
+    this.box = document.createElement('div'); this.box.className = 'ownbox'; this.box.append(cv); host.prepend(this.box);
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, V)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, F)); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
+    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on'].map(k => [k, gl.getUniformLocation(p, k)]));
+    N.forEach((k, i) => gl.uniform1i(gl.getUniformLocation(p, k), i));
+    this.mask = document.createElement('canvas');
+    this.pins = [0, 1, 2, 3].map(i => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pin'; b.setAttribute('aria-label', ['Сол жоқары', 'Оң жоқары', 'Оң төмен', 'Сол төмен'][i] + ' мүйеш');
+      b.onpointerdown = e => { b.setPointerCapture(e.pointerId); const r = this.box.getBoundingClientRect(), o = [e.clientX - r.left - this.q[i][0] * r.width, e.clientY - r.top - this.q[i][1] * r.height]; b.onpointermove = v => this.pin(i, (v.clientX - r.left - o[0]) / r.width, (v.clientY - r.top - o[1]) / r.height); };
+      b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; };
+      b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); this.pin(i, this.q[i][0] + d[0] * .003, this.q[i][1] + d[1] * .003); } };
+      this.box.append(b); return b;
+    });
+    cv.onpointerdown = e => { if (!this.brush || !this.photo) return; cv.setPointerCapture(e.pointerId); const s = { r: this.size || .03, p: [] }; this.strokes.push(s); const add = v => { const r = cv.getBoundingClientRect(); s.p.push([+((v.clientX - r.left) / r.width).toFixed(4), +((v.clientY - r.top) / r.height).toFixed(4)]); this.paintMask(); }; add(e); cv.onpointermove = add; };
+    cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = null; };
+    new ResizeObserver(() => this.fit()).observe(host);
+  }
+  pin(i, x, y) {
+    const q = this.q.map(v => [...v]); q[i] = [Math.min(1.3, Math.max(-.3, x)), Math.min(1.3, Math.max(-.3, y))];
+    // tórtmúyesh dóńes bolıp qalsın
+    if (!q.every((a, k) => { const b = q[(k + 1) % 4], c = q[(k + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > .0015; })) return;
+    this.q = q; this.place(); this.dirty = true; this.draw(); this.moved?.();
+  }
+  async load(src, q, strokes = []) {
+    const im = await pic(src), k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    this.photo = c; this.cv.width = c.width; this.cv.height = c.height; this.mask.width = c.width >> 1; this.mask.height = c.height >> 1;
+    this.q = q || [[.15, .15], [.85, .15], [.85, .75], [.15, .75]]; this.strokes = strokes; this.dirty = true;
+    this.tex('Ph', c); this.paintMask(); this.fit(); this.host.classList.add('has');
+  }
+  data() { return this.photo && { photo: this.photo.toDataURL('image/jpeg', .88), q: this.q, strokes: this.strokes }; }
+  fit() { if (!this.photo) return; const c = getComputedStyle(this.host), w = this.host.clientWidth, h = this.host.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); if (w < 9 || h < 9) return; const k = Math.min(w / this.photo.width, h / this.photo.height); this.box.style.width = this.photo.width * k + 'px'; this.box.style.height = this.photo.height * k + 'px'; this.place(); }
+  place() { this.q.forEach(([x, y], i) => { const r = 22, W = this.box.clientWidth, H = this.box.clientHeight; Object.assign(this.pins[i].style, { left: x * W - r + 'px', top: y * H - r + 'px' }); }); }
+  paintMask() {
+    const m = this.mask, g = m.getContext('2d'), W = m.width; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, m.height); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 2;
+    for (const s of this.strokes) { g.lineWidth = s.r * W; g.beginPath(); s.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * m.height)); if (s.p.length === 1) g.lineTo(s.p[0][0] * W + .1, s.p[0][1] * m.height); g.stroke(); }
+    this.tex('Mk', m); this.draw();
+  }
+  undo() { this.strokes.pop(); this.paintMask(); }
+  // diywaldıń jaqtısı: kishireytilgen fotodan, mebel hám sırtqı jaq esapqa alınbay juwıladı
+  light() {
+    const w = 120, h = Math.max(8, Math.round(w * this.photo.height / this.photo.width)), c = this.sm ||= document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(this.photo, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, col = new Float32Array(n * 4), ls = [];
+    const Y = i => .2126 * col[i * 4] + .7152 * col[i * 4 + 1] + .0722 * col[i * 4 + 2], inq = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) col[i * 4 + k] = l1(d[i * 4 + k]); inq[i] = inside(this.q, (i % w + .5) / w, ((i / w | 0) + .5) / h); if (inq[i]) ls.push(Y(i)); }
+    if (!ls.length) ls.push(.5); ls.sort((a, b) => a - b); const ref = Math.max(.02, ls[Math.floor(ls.length * .75)]);
+    for (let i = 0; i < n; i++) { const y = Y(i) / ref, t = !inq[i] ? .0004 : y < .4 || y > 1.7 ? .01 : 1; for (let k = 0; k < 3; k++) col[i * 4 + k] *= t; col[i * 4 + 3] = t; }
+    const pass = (s, sx, sy) => { const o = new Float32Array(n * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let j = -8; j <= 8; j++) { const X = Math.min(w - 1, Math.max(0, x + j * sx)), Z = Math.min(h - 1, Math.max(0, y + j * sy)), e = Math.exp(-j * j / 18); for (let k = 0; k < 4; k++) o[(y * w + x) * 4 + k] += s[(Z * w + X) * 4 + k] * e; } return o; };
+    const b = pass(pass(col, 1, 0), 0, 1), out = new Uint8ClampedArray(n * 4), av = [0, 0, 0]; let c0 = 0;
+    for (let i = 0; i < n; i++) if (inq[i]) { for (let k = 0; k < 3; k++) av[k] += b[i * 4 + k] / b[i * 4 + 3]; c0++; }
+    const m = c0 ? (av[0] + av[1] + av[2]) / 3 / c0 : 1, tint = av.map(v => c0 ? Math.min(1.25, Math.max(.8, 1 + (v / c0 / m - 1) * .5)) : 1), ex = Math.min(1.25, Math.max(.55, ref / .62));
+    for (let i = 0; i < n; i++) { const y = (.2126 * b[i * 4] + .7152 * b[i * 4 + 1] + .0722 * b[i * 4 + 2]) / b[i * 4 + 3] / ref, s = Math.min(1.45, Math.max(.35, y)) * ex; for (let k = 0; k < 3; k++) out[i * 4 + k] = s * tint[k] * 127.5; out[i * 4 + 3] = 255; }
+    this.tex('Sh', new ImageData(out, w, h)); this.dirty = false;
+  }
+  tex(k, im) {
+    const gl = this.gl, i = N.indexOf(k), pan = k === 'P' || k === 'B'; if (this.slot[k]) gl.deleteTexture(this.slot[k]);
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.slot[k] = gl.createTexture()); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, a, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pan ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (pan) { gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+  }
+  // o: {p,b,mix,prof,slat,w,h}
+  async show(o) {
+    const my = this.job = (this.job || 0) + 1, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
+    if (my !== this.job) return false;
+    need.forEach((k, i) => { this.tex(k, im[i]); this['src' + k] = o[k === 'P' ? 'p' : 'b']; }); this.o = o; this.draw(); return true;
+  }
+  draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(1); }); }
+  paint(on) {
+    const { gl, u, o } = this; if (!this.photo || !o) return; if (this.dirty) this.light();
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  shot(on = 1) { this.paint(on); const r = this.cv.toDataURL('image/jpeg', .93); if (!on) this.paint(1); return r; }
+}

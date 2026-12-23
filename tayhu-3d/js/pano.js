@@ -26,7 +26,7 @@ void main(){
  a+=m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_==4){float e=fract((tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1))/1.22)*1.22;e=min(e,1.22-e);kS=mix(prof*.6,kS,smoothstep(.002,.004+fwidth(h.z)*.5,e));a+=m.b*(tone(l*kS)-tone(l*ap));}
  o=vec4(clamp(a,0.,1.),1);}`;
-const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03, .03, .033], none: [.12, .11, .1] };
+export const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03, .03, .033], none: [.12, .11, .1], bare: [.74, .71, .66] };
 // foto rejimindegi pollar: floors/<id>.jpg hám bir súwrettiń eni, metr
 export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 1.5, marble: 1.6, graphite: 1.6, beton: 2.4 };
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
@@ -81,6 +81,7 @@ export class Pano {
     }
     this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
+      if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
     this.ready = true; this.draw(); return true;

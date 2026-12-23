@@ -1,0 +1,70 @@
+/* TAYHU 3D — smeta hám joybarlar. Baha hám joybarlar tek usı brauzerde saqlanadı. */
+const $ = id => document.getElementById(id);
+const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+export const num = s => { const v = parseFloat(String(s ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
+export const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ' ');
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* jeke rejim */ } };
+
+export const rates = { price: {}, work: 0, ...get('tayhu3d-rates', {}) };
+export const blank = () => ({ name: '', tel: '', ship: 0, extra: 0, off: 0 });
+// items: [{id,name,n}], area m²
+export function total(items, area, c) {
+  const rows = items.map(x => ({ ...x, price: rates.price[x.id] || 0, sum: x.n * (rates.price[x.id] || 0) })), mat = rows.reduce((a, r) => a + r.sum, 0), work = area * rates.work;
+  const all = mat + work + c.ship + c.extra, off = all * Math.min(100, c.off) / 100; return { rows, mat, work, all, off, sum: Math.round(all - off), miss: rows.filter(r => !r.price).map(r => r.name) };
+}
+
+// ctx: {info()→{items,area,title,size,link}, image()→url, client()→object, toast}
+export function smeta(ctx) {
+  const field = (label, val, set, o = {}) => { const i = el('input', { value: val, autocomplete: 'off', ...(o.text ? { maxLength: 80, type: o.tel ? 'tel' : 'text' } : { inputMode: 'decimal', placeholder: '0' }) }); i.oninput = () => { set(o.text ? i.value : num(i.value)); sums(); }; if (!o.text) i.onblur = () => { const n = num(i.value); i.value = n ? (o.pct ? String(n).replace('.', ',') : money(n)) : ''; }; return el('label', { className: 'fld' }, el('span', {}, label), i); };
+  const m = n => n ? money(n) : '';
+  let info;
+  const calc = () => total(info.items, info.area, ctx.client());
+  function sums() {
+    put('tayhu3d-rates', rates); const t = calc();
+    $('smsum').replaceChildren(...[['Материал', t.mat], ['Жумыс', t.work], ['Жеткизиў', ctx.client().ship], ['Қосымша', ctx.client().extra], ['Жеңиллик', -t.off]].filter(r => Math.abs(r[1]) >= .5).map(([k, v]) => el('li', {}, el('span', {}, k), el('b', {}, (v < 0 ? '−' : '') + money(Math.abs(v))))), el('li', { className: 'all' }, el('span', {}, 'Жәми'), el('b', {}, money(t.sum) + ' сум')));
+    $('smmiss').hidden = !t.miss.length; $('smmiss').textContent = 'Баҳасы жазылмаған: ' + t.miss.join(', ');
+  }
+  function open() {
+    info = ctx.info(); const c = ctx.client();
+    $('smhead').textContent = `${info.title} · ${info.size}`;
+    $('smrows').replaceChildren(...info.items.map(x => field(`${x.name} · ${x.n} дана`, m(rates.price[x.id]), v => { rates.price[x.id] = v; })));
+    $('smrest').replaceChildren(field(`Жумыс, 1 м² (${String(info.area.toFixed(1)).replace('.', ',')} м²)`, m(rates.work), v => { rates.work = v; }), field('Жеткизиў', m(c.ship), v => { c.ship = v; }), field('Профиль, LED, қосымша', m(c.extra), v => { c.extra = v; }), field('Жеңиллик, %', c.off || '', v => { c.off = Math.min(100, v); }, { pct: 1 }));
+    $('smwho').replaceChildren(field('Клиент', c.name, v => { c.name = v; }, { text: 1 }), field('Телефон', c.tel, v => { c.tel = v; }, { text: 1, tel: 1 }));
+    sums(); if (!$('sm').open) $('sm').showModal();
+  }
+  const text = () => { const t = calc(), c = ctx.client(); return ['TAYHU · смета', c.name && 'Клиент: ' + c.name, info.title, info.size, '', ...t.rows.map(r => `${r.name}: ${r.n} дана` + (r.price ? ` × ${money(r.price)} = ${money(r.sum)}` : '')), t.work >= .5 && 'Жумыс: ' + money(t.work), c.ship && 'Жеткизиў: ' + money(c.ship), c.extra && 'Қосымша: ' + money(c.extra), t.off >= .5 && `Жеңиллик ${String(c.off).replace('.', ',')}%: −${money(t.off)}`, `Жәми: ${money(t.sum)} сум`, t.miss.length && 'Баҳасы жазылмаған: ' + t.miss.join(', '), info.link && '\n' + info.link].filter(x => x || x === '').join('\n'); };
+  $('smeta').onclick = open; $('smclose').onclick = () => $('sm').close();
+  $('smsend').onclick = async () => { try { if (navigator.share) await navigator.share({ text: text() }); else { await navigator.clipboard.writeText(text()); ctx.toast('Смета тексти көширилди. Telegram ға қойып жибериң.'); } } catch (e) { if (e.name !== 'AbortError') ctx.toast('Жиберилмеди. «PDF / басып шығарыў» түймесин басың.'); } };
+  $('smprint').onclick = async () => {
+    const t = calc(), c = ctx.client(), im = el('img', { src: ctx.image(), alt: '' }), row = (...a) => el('tr', {}, ...a.map(x => el('td', {}, x)));
+    const sum = (k, v) => row(k, '', '', v);
+    $('paper').replaceChildren(el('h1', {}, 'TAYHU · смета'), el('p', {}, new Date().toLocaleDateString('ru-RU') + (c.name ? ' · Клиент: ' + c.name : '') + (c.tel ? ' · ' + c.tel : '')), im, el('p', {}, `${info.title} · ${info.size}`),
+      el('table', {}, el('thead', {}, el('tr', {}, ...['Аты', 'Саны', 'Баҳасы', 'Сумма'].map(x => el('th', {}, x)))), el('tbody', {}, ...t.rows.map(r => row(r.name, String(r.n), r.price ? money(r.price) : '—', r.price ? money(r.sum) : '—')), ...(t.work >= .5 ? [row('Жумыс, м²', info.area.toFixed(1).replace('.', ','), money(rates.work), money(t.work))] : []), ...(c.ship ? [sum('Жеткизиў', money(c.ship))] : []), ...(c.extra ? [sum('Профиль, LED, қосымша', money(c.extra))] : []), ...(t.off >= .5 ? [sum(`Жеңиллик ${String(c.off).replace('.', ',')}%`, '−' + money(t.off))] : []))),
+      el('p', { className: 'sum' }, 'Жәми: ' + money(t.sum) + ' сум'), ...(t.miss.length ? [el('p', {}, 'Баҳасы жазылмаған: ' + t.miss.join(', '))] : []));
+    await im.decode().catch(() => {}); print();
+  };
+  return { total: () => { info = ctx.info(); return calc().sum; } };
+}
+
+/* ---------- joybarlar: IndexedDB ---------- */
+let db;
+const base = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('tayhu3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; });
+const run = async (mode, f) => { const d = await base(); return new Promise((ok, no) => { const t = d.transaction('p', mode), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+// ctx: {pack()→{S,own,client,thumb,sum}, open(p), name(), toast}
+export function projects(ctx) {
+  let cur = null;
+  async function list() {
+    const a = (await run('readonly', s => s.getAll())).sort((x, y) => y.t - x.t);
+    $('prlist').replaceChildren(...(a.length ? a.map(p => {
+      const del = el('button', { type: 'button', onclick: async () => { if (!del.sure) { del.sure = 1; del.textContent = 'Анық өширейин бе?'; setTimeout(() => { del.sure = 0; del.textContent = 'Өшириў'; }, 4000); return; } try { await run('readwrite', s => s.delete(p.id)); if (cur === p.id) cur = null; await list(); } catch { ctx.toast('Өшпеди. Қайта басып көриң.'); } } }, 'Өшириў');
+      return el('li', {}, el('img', { src: p.thumb, alt: '' }), el('div', {}, el('b', {}, p.name), el('small', {}, new Date(p.t).toLocaleDateString('ru-RU') + (p.sum ? ' · ' + money(p.sum) + ' сум' : ''))), el('button', { type: 'button', className: 'go', onclick: async () => { try { await ctx.open(p); cur = p.id; $('pr').close(); } catch { ctx.toast('Жойбар ашылмады.'); } } }, 'Ашыў'), del);
+    }) : [el('li', { className: 'none' }, 'Еле жойбар жоқ. Дизайнды таңлап, аты менен сақлаң.')]));
+    const c = a.find(p => p.id === cur); $('prsave').textContent = c ? 'Жаңалап сақлаў' : 'Сақлаў'; $('prnew').hidden = !c; return c;
+  }
+  async function save(id) {
+    try { const p = { id: id || crypto.randomUUID?.() || String(Date.now()), name: $('prname').value.trim() || ctx.name(), t: Date.now(), ...await ctx.pack() }; await run('readwrite', s => s.put(p)); cur = p.id; await list(); ctx.toast('Жойбар сақланды: ' + p.name); }
+    catch (e) { console.warn(e); ctx.toast('Сақланбады: браузерде орын жоқ ямаса жеке режим.'); }
+  }
+  $('proj').onclick = async () => { try { const c = await list(); $('prname').value = c ? c.name : ctx.name(); $('pr').showModal(); } catch { ctx.toast('Бул браузерде жойбар сақлаў ислемейди (жеке режим болыўы мүмкин).'); } };
+  $('prform').onsubmit = e => { e.preventDefault(); save(cur); }; $('prnew').onclick = () => save(null); $('prclose').onclick = () => $('pr').close();
+}
