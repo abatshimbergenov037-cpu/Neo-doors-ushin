@@ -17,7 +17,7 @@
   <div id="tools" class="tools">
     <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top" id="vtop">Жоқарыдан</button><button type="button" data-v="back" id="vback">Артқы жағы</button>
   </div>
-  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">Өлшем (3D)</button></div>
+  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">3D көринис</button></div>
   <div class="mode"><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
   <div class="act"><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
   <p id="busy" class="busy">Жүкленип атыр…</p>
@@ -33,8 +33,8 @@
   <section><h2>Профиль</h2><div id="prof" class="chips"></div></section>
   <section id="floorBox"><h2>Пол</h2><div id="floor" class="chips"></div></section>
   <section><h2>Өлшем, метр</h2>
-    <div class="dims"><label>Ени<input id="w" inputmode="decimal"></label><label>Узынлығы<input id="d" inputmode="decimal"></label><label>Бийиклиги<input id="h" inputmode="decimal"></label></div>
-    <p id="sizeNote" class="hint">360° фотодағы бөлме 4,88 × 5,4 × 3 м. Өз өлшемиңизди «Өлшем (3D)» көрсетеди.</p>
+    <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
+    <p id="sizeNote" class="hint">Өлшемди өзгертсеңиз, 360° фото да өзгереди.</p>
     <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Есик, айна ҳәм кесим қалдығы есапланбаған.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>
