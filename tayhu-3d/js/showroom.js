@@ -2,7 +2,6 @@
 import * as THREE from '../vendor/three.min.js';
 import { Room3D } from './room3d.js';
 import { mesh3d } from './items.js';
-import { sheets, minus } from './cut.js';
 
 const imgs = new Map();
 export function loadImg(src) {
@@ -116,33 +115,8 @@ export class Showroom extends Room3D {
     const g = super.piece(it, H); if (!g.children.length) { const o = new THREE.Mesh(new THREE.BoxGeometry(it.w || .5, it.h || .5, it.d || .5), this.M.fabric); o.position.y = (it.h || .5) / 2; g.add(o); } return g;
   }
 
-  // kesilgen paneller: hár bólektiń hár listi óz naǵısı menen, sızıqlarda profil
-  pieces(wg, w, wi, opt) {
-    const H = w.H, C = w.cut, holes = C.holes, lines = [], mesh = (P, N, U, m, zi) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-      const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.userData = { wi, zi }; wg.add(o); this.pick.push(o);
-    };
-    for (const z of C.z) {
-      const p = C.cat.get(z.m); if (!p) continue; const slat = p.type === 'slat', T = slat ? .018 : .008, P = [], N = [], U = [], cells = sheets(z, slat);
-      const tri = (a, n, uv) => { for (let i = 2; i < a.length; i++) for (const j of [0, i - 1, i]) { P.push(...a[j]); N.push(...n); U.push(...uv[j]); } };
-      for (const s of cells) { for (const q of minus(s.P, holes)) tri(q.map(v => [v[0], v[1], T]), [0, 0, 1], q.map(v => { const x = v[0] - s.o[0], y = v[1] - s.o[1]; return [x * s.u[0] + y * s.u[1], x * s.v[0] + y * s.v[1]]; })); if (!slat) for (const e of s.seam) { const a = trim(e, z.P); if (a) lines.push([...a, T]); } }
-      z.P.forEach((a, i) => {
-        const b = z.P[(i + 1) % z.P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]), out = q => q[0] < 1e-3 || q[0] > w.width - 1e-3 || q[1] < 1e-3 || q[1] > H - 1e-3; if (d < 1e-4) return;
-        // shettiń qalıńlıǵı hám profil (diywaldıń óz shetinde kerek emes)
-        const rim = [0, 1].some(e => { const lim = e ? H : w.width; return (a[e] < 1e-3 && b[e] < 1e-3) || (a[e] > lim - 1e-3 && b[e] > lim - 1e-3); }); if (rim) return;
-        for (const [c, e] of open([a, b], holes)) { const n = [(e[1] - c[1]) / d, (c[0] - e[0]) / d, 0]; tri([[...c, 0], [...e, 0], [...e, T], [...c, T]], n, [[0, 0], [.01, 0], [.01, .01], [0, .01]]); }
-        lines.push([a, b, T]);
-      });
-      mesh(P, N, U, this.mat(p), z.i);
-    }
-    if (C.corner) lines.push([[w.width - .006, 0], [w.width - .006, C.corner], .012]);
-    if (opt.prof === 'none' || !lines.length) return;
-    const geos = lines.flatMap(([a, b, T]) => open([a, b], holes).map(([c, e]) => { const x = e[0] - c[0], y = e[1] - c[1]; return new THREE.BoxGeometry(Math.hypot(x, y) + .004, .011, .01).rotateZ(Math.atan2(y, x)).translate((c[0] + e[0]) / 2, (c[1] + e[1]) / 2, T + .004); }));
-    if (!geos.length) return; const pm = new THREE.Mesh(THREE.mergeGeometries(geos), this.profMat(opt.prof || 'gold')); geos.forEach(g => g.dispose()); pm.castShadow = pm.receiveShadow = true; wg.add(pm);
-  }
-
   buildWall(wg, w, wi, room, opt, pw) {
-    super.buildWall(wg, w, wi, room, opt, pw); if (w.cut) this.pieces(wg, w, wi, opt);
+    super.buildWall(wg, w, wi, room, opt, pw);
     if (wi !== 0) return;
     const { width: W, H } = w, box = (sx, sy, sz, m, x, y, z, cast = true) => {
       const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m);
@@ -225,25 +199,6 @@ export class Showroom extends Room3D {
       this.draw();
     }
   }
-}
-
-// kesindi [a, b] dóńes kópmúyesh ishinde
-function trim([a, b], P) {
-  let s = 0, e = 1, S = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; S += p[0] * q[1] - q[0] * p[1]; });
-  for (let i = 0; i < P.length; i++) {
-    const p = P[i], q = P[(i + 1) % P.length], f = v => ((q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0])) * Math.sign(S), x = f(a), y = f(b);
-    if (x < -1e-9 && y < -1e-9) return null; if (x * y < 0) { const t = x / (x - y); if (x < 0) s = Math.max(s, t); else e = Math.min(e, t); }
-  }
-  const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return e - s > 1e-3 ? [at(s), at(e)] : null;
-}
-// kesindiniń esik-aynaǵa túspegen jerleri
-function open([a, b], holes) {
-  let r = [[0, 1]]; const d = [b[0] - a[0], b[1] - a[1]];
-  for (const o of holes) {
-    let s = 0, e = 1; for (const [i, lo, hi] of [[0, o.x, o.x + o.w], [1, o.y, o.y + o.h]]) { if (Math.abs(d[i]) < 1e-9) { if (a[i] <= lo || a[i] >= hi) { s = 1; e = 0; } continue; } const x = (lo - a[i]) / d[i], y = (hi - a[i]) / d[i]; s = Math.max(s, Math.min(x, y)); e = Math.min(e, Math.max(x, y)); }
-    if (e > s) r = r.flatMap(([p, q]) => [[p, Math.min(q, s)], [Math.max(p, e), q]].filter(v => v[1] - v[0] > 1e-3));
-  }
-  const at = t => [a[0] + d[0] * t, a[1] + d[1] * t]; return r.map(([p, q]) => [at(p), at(q)]);
 }
 
 // jeke jaqtı noqatlar: qońsılarınan anıq jaqtı bolsa, qońsılardıń ortasha (mediana) reńi qoyıladı
