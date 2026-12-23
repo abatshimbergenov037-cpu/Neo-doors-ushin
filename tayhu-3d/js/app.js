@@ -17,7 +17,7 @@ const MIX = [
 const PROF = [['gold', 'Алтын', '#c9a45a'], ['silver', 'Күмис', '#d3d6da'], ['black', 'Қара', '#1c1c1e'], ['none', 'Жоқ', '']];
 const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ', '#7a5236'], ['lam-grey', 'Сур ламинат', '#a9a49c'], ['tile-white', 'Ақ мрамор', '#eeedea'], ['tile-grey', 'Бетон', '#8f8d89']];
 
-const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 4.4, h: 3, view: 'foto' };
+const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
 let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
 const foto = () => S.view === 'foto' && !!O;
 
@@ -33,7 +33,7 @@ function readHash() {
   }
 }
 const LIM = { w: [2.4, 9], d: [2.8, 9], h: [2.4, 3.6] };
-const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 4.4, h: 3 }[k]));
+const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 5.4, h: 3 }[k]));
 const second = () => cat.get(S.b) || cat.get(cat.get(S.p).pair) || PANELS[0];
 
 function room() {
@@ -76,23 +76,27 @@ function room() {
   };
 }
 
-let job = 0;
+let job = 0, ht = 0, bt = 0;
+const link = () => { clearTimeout(ht); ht = setTimeout(() => history.replaceState(null, '', '#' + new URLSearchParams(S)), 250); };
+let working = false;
+const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() => { $('busy').hidden = false; }, 120); else $('busy').hidden = true; };
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
-  $('busy').hidden = false;
-  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s };
+  wait(true);
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s, size: { w: S.w, d: S.d, h: S.h } };
   try { await O.show(q); }
-  catch (e) { if (my === job) { $('busy').hidden = true; toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
+  catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
   if (q.day) { S.night = 0; ui(); toast('Бул бөлмениң түнги фотосы еле таяр емес, күндизгиси көрсетилди.'); }
-  $('busy').hidden = true;
-  history.replaceState(null, '', '#' + new URLSearchParams(S));
+  wait(false);
+  link();
 }
 function start3d() {
   if (R) return true;
   try { R = new Showroom($('view')); return true; } catch (e) { $('nogl').hidden = false; $('busy').hidden = true; return false; }
 }
 async function build() {
+  wait(false);
   $('pano').hidden = !foto(); $('view').hidden = foto();
   if (foto()) return buildFoto();
   if (!start3d()) return;
@@ -174,6 +178,7 @@ function ui() {
   $('m360').setAttribute('aria-pressed', f); $('m3d').setAttribute('aria-pressed', !f);
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
   for (const k of ['w', 'd', 'h']) if (document.activeElement !== $(k)) $(k).value = String(S[k]).replace('.', ',');
+  for (const k of ['w', 'd', 'h']) $(k + 'r').value = S[k];
   count();
 }
 
@@ -197,7 +202,7 @@ readHash();
 try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
 build();
-window.show3d = { S, get R() { return R; }, get O() { return O; }, build, ui };
+window.show3d = { S, get R() { return R; }, get O() { return O; }, get busy() { return working || !$('busy').hidden; }, build, ui };
 
 $('led').onclick = () => { S.led = +!S.led; ui(); build(); };
 $('night').onclick = () => { S.night = +!S.night; ui(); build(); };
@@ -210,7 +215,12 @@ $('share').onclick = async () => {
   catch (e) { if (e.name !== 'AbortError') toast('Силтемени браузер мәнзил қатарынан көшириң.'); }
 };
 $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : $('stage').requestFullscreen?.())?.catch?.(() => {}); };
-for (const k of ['w', 'd', 'h']) $(k).onchange = e => { S[k] = lim(k, parseFloat(e.target.value.replace(',', '.'))); e.target.value = String(S[k]).replace('.', ','); ui(); build(); };
+for (const k of ['w', 'd', 'h']) {
+  const r = $(k + 'r'); [r.min, r.max] = LIM[k]; r.step = .02; r.value = S[k]; let f = 0;
+  $(k).onchange = e => { S[k] = lim(k, parseFloat(e.target.value.replace(',', '.'))); e.target.value = String(S[k]).replace('.', ','); ui(); build(); };
+  r.oninput = () => { S[k] = +(+r.value).toFixed(2); $(k).value = String(S[k]).replace('.', ','); count(); if (foto() && !f) f = requestAnimationFrame(() => { f = 0; buildFoto(); }); };
+  r.onchange = () => { ui(); build(); };
+}
 $('real').onclick = async () => {
   if (!R || R.photoing) return;
   $('prog').hidden = false; $('bar').style.width = '0';
