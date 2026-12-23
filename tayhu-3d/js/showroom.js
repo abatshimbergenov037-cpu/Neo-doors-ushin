@@ -102,7 +102,7 @@ export class Showroom extends Room3D {
   // k diywaldaǵı noqat ekranda qay jerde: [0…1, 0…1]
   spot(k, t, z, w, d) {
     const [x, y] = [[t - w / 2, -d / 2], [w / 2, t - d / 2], [w / 2 - t, d / 2], [-w / 2, d / 2 - t]][k]; this.cam.updateMatrixWorld();
-    const v = new THREE.Vector3(x, z, y).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2];
+    const v = new THREE.Vector3(x, z, y), e = -v.clone().applyMatrix4(this.cam.matrixWorldInverse).z; v.project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2, e];
   }
   forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
   update(room, lay, opt = {}) {
