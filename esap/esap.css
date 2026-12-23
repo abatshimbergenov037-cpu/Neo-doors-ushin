@@ -77,12 +77,12 @@ claude-share{--claude-color:#fff;--claude-background:rgba(255,255,255,.16);--cla
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;container-type:inline-size}
 .kpi span{display:block;font-size:13px;color:var(--soft);font-weight:600}
-.kpi b{display:block;font-size:clamp(17px,16cqi,26px);font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi b{display:block;font-size:clamp(15px,calc(100cqi/var(--w,6.2)),26px);font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.2}
 .kpi b .cur{font-style:normal;font-size:.6em;font-weight:700;opacity:.7}
 .kpi small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
 .kpi.main{background:var(--red);border-color:var(--red);color:#fff}
 .kpi.main span,.kpi.main small{color:rgba(255,255,255,.85)}
-.kpi.main b{font-size:clamp(18px,16cqi,34px)}
+.kpi.main b{font-size:clamp(16px,calc(100cqi/var(--w,6.2)),34px)}
 .kpi.bad b{color:var(--redink)}
 .kpi.good b{color:var(--ok)}
 
@@ -249,6 +249,56 @@ dialog .dh .x:hover{color:var(--ink)}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- print (receipt only) ---------- */
+/* ---------- kassa ---------- */
+.kpis.k5{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tcard{padding:18px 8px 6px}
+.tcard h2{padding:0 10px}
+.tnote{font-size:13px;margin:8px 10px 10px}
+.card h2 button.more{color:var(--soft)}
+.card.good .hbar .track i{background:var(--ok)}
+.cv{display:block}
+td.in{color:var(--ok)}
+td.fin{font-weight:700}
+tr.sel td{background:var(--tint)}
+tr.sel td:first-child{box-shadow:inset 3px 0 var(--red)}
+.kbx tfoot td,.kdy tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.ops{list-style:none;margin:0;padding:0}
+.op{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,230px) minmax(130px,auto);gap:2px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ops.nt .op{grid-template-columns:minmax(0,1fr) minmax(0,230px) minmax(130px,auto)}
+.ops>:first-child,.opday+.op{border-top:0}
+.op .tm{color:var(--mute);font-size:14px}
+.op .tt{min-width:0}
+.op .tt b,.op .tt small,.op .bx{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op .tt b{font-weight:700}
+.op .tt small{color:var(--mute);font-size:13px}
+.op .bx{color:var(--soft);font-size:14px}
+.op .am{text-align:right}
+.am.in,.opday .in{color:var(--ok)}
+.am.out{color:var(--redink)}
+.am.tr{color:var(--soft)}
+.opday{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin-top:6px;padding:12px 0 4px;border-top:1px solid var(--line);font-size:14px}
+.opday b{font-weight:800;font-size:15px}
+.opday span{color:var(--soft)}
+.opday i{font-style:normal;margin-left:12px}
+@media (max-width:600px){
+  .kpis.k5 .kpi.main{grid-column:1/-1}
+  .days.kbx td:nth-child(2),.days.kdy td:nth-child(2){grid-column:auto;text-align:start;font-weight:400;font-size:13px}
+  .days.kbx td:nth-child(2)::before,.days.kdy td:nth-child(2)::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}
+  .days.kbx td.fin,.days.kdy td.fin{grid-column:3;grid-row:1;text-align:end;font-weight:700;font-size:14px}
+  .days.kbx td.fin::before,.days.kdy td.fin::before{font-weight:400}
+  .days.kbx tfoot td,.days.kdy tfoot td{border-top:0}
+  .days.kbx tfoot tr,.days.kdy tfoot tr{border-top:2px solid var(--line);border-bottom:0}
+  .tcard{padding:16px 12px 6px}
+  .tcard h2{padding:0}
+  .tnote{margin:8px 0 10px}
+  .op,.ops.nt .op{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"tt tt am" "tm bx bx";gap:2px 8px}
+  .ops.nt .op{grid-template-areas:"tt tt am" "bx bx bx"}
+  .op .tt{grid-area:tt}
+  .op .am{grid-area:am;align-self:start}
+  .op .tm{grid-area:tm;font-size:13px}
+  .op .bx{grid-area:bx;font-size:13px;color:var(--mute)}
+  .op .tt small{white-space:normal}
+}
 @media print{
   body{background:#fff;color:#000}
   .top,.nav,#app,.note,.toast,dialog .dh,dialog .df{display:none !important}
