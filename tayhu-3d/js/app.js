@@ -61,8 +61,9 @@ function readHash() {
   // eski silteme: tek 3D polı jazılǵan
   if (!q.has('pol') && q.has('floor')) S.pol = { 'lam-walnut': 'walnut', 'lam-grey': 'grey', 'tile-white': 'marble', 'tile-grey': 'beton' }[S.floor] || 'foto';
 }
-// jazıp qoyılatuǵın ólshem; SLD — súyrelgishtiń aralıǵı
-const LIM = { w: [1, 30], d: [1, 30], h: [1.8, 10] }, SLD = { w: [1, 12], d: [1, 12], h: [1.8, 5] };
+// jazıp qoyılatuǵın ólshem: is júzinde shegarasız (10 sm … 100 m; onnan úlkeni telefonda qatıp qaladı); SLD — súyrelgishtiń aralıǵı.
+// ROOMY — ádettegi bólmeden úlken san: santimetr menen jazılǵan bolıwı múmkin, sonı eskertemiz
+const LIM = { w: [0.1, 100], d: [0.1, 100], h: [0.1, 100] }, ROOMY = { w: 30, d: 30, h: 10 }, SLD = { w: [1, 12], d: [1, 12], h: [1.8, 5] };
 // kishkene bólmege fotodaǵı mebel sıymaydı: bos bólme alınıp, sıyatuǵın mebel ǵana qoyıladı
 const tiny = () => S.w < 2.4 || S.d < 2.8 || S.h < 2.4, laid = () => S.lay || tiny();
 const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 5.4, h: 3 }[k]));
@@ -161,7 +162,7 @@ async function buildFoto() {
 // jazılǵan ólshem: metr, al sıymaytuǵın úlken san — santimetr (320) yamasa millimetr (3200)
 function typed(k, i) {
   let v = parseFloat(i.value.replace(',', '.')); if (v > 900) v /= 1000; else if (v > LIM[k][1]) v /= 100;
-  const [a, b] = LIM[k], n = v > 0 ? +lim(k, v).toFixed(2) : S[k]; if (!(v > 0)) toast('Метр менен жазың. Мысалы: 4,2'); else if (v < a || v > b) toast(`${{ w: 'Ени', d: 'Узынлығы', h: 'Бийиклиги' }[k]} ${m1(a)} метрден ${m1(b)} метрге шекем болады.`);
+  const [a, b] = LIM[k], n = v > 0 ? +lim(k, v).toFixed(2) : S[k]; if (!(v > 0)) toast('Метр менен жазың. Мысалы: 4,2'); else if (v < a || v > b) toast(`${{ w: 'Ени', d: 'Узынлығы', h: 'Бийиклиги' }[k]} ${m1(a)} метрден ${m1(b)} метрге шекем болады.`); else if (v > ROOMY[k]) toast(`${m1(n)} метр қойылды. ${m1(n)} см болса, ${m1(+(n / 100).toFixed(2))} деп жазың.`);
   S[k] = n; i.value = m1(n);
 }
 function wallSize(k, i) { typed(k, i); ui(); build(); }
@@ -480,7 +481,7 @@ function ui() {
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
   $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
   $('cmp').hidden = mine ? !ready : !f; $('shot').hidden = mine && !ready; $('ownbrush').setAttribute('aria-pressed', !!W?.brush);
-  $('led').hidden = $('real').hidden = f || mine;  $('sizeNote').textContent = mine ? 'Дийўалдың ҳақыйқый енин ҳәм бийиклигин жазың: панельлер соған қарап қойылады.' : 'Қәлеген өлшемди қутыға жазың: ени ҳәм узынлығы 1–30 м, бийиклиги 1,8–10 м.';
+  $('led').hidden = $('real').hidden = f || mine;  $('sizeNote').textContent = mine ? 'Дийўалдың ҳақыйқый енин ҳәм бийиклигин жазың: панельлер соған қарап қойылады.' : 'Қәлеген өлшемди метр менен жазың: 0,1 ден 100 ге шекем.';
   $('vtop').hidden = f; $('vback').hidden = !f;
   $('m360').setAttribute('aria-pressed', f); $('m3d').setAttribute('aria-pressed', !f && !mine);
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
