@@ -1,7 +1,7 @@
 /* TAYHU 3D — 360° foto bólmeniń ólshemin ózgertiw.
    Foto eki qabatqa bólingen: bos bólme (A + mebelsiz H) hám mebel (tereńlik toru V, nomeri I). Diywal, pol hám potolok
    jańa ólshemge sozıladı, panel hám profil qaytadan qoyıladı, mebel óz kóleminde jańa ornına kóshedi. */
-import { TONE, TEX } from './glsl.js';
+import { TONE, TEX, CUT } from './glsl.js';
 
 export const BASE = { w: 4.88, d: 5.4, h: 3 };
 const C0 = 3.55, EYE = 1.4;
@@ -23,6 +23,7 @@ uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
 ${TEX}
+${CUT}
 vec3 ray(){vec2 s=(gl_FragCoord.xy*2.-res)/res.y*tan(fov*.5);vec3 d=normalize(vec3(s.x,1,s.y));
  float c=cos(rot.y),n=sin(rot.y);d=vec3(d.x,d.y*c-d.z*n,d.y*n+d.z*c);c=cos(rot.x);n=sin(rot.x);return vec3(d.x*c+d.y*n,-d.x*n+d.y*c,d.z);}
 vec2 dir(vec3 p){vec3 d=normalize(p-C);return vec2(atan(d.x,d.y)/(2.*PI)+.5,acos(clamp(d.z,-1.,1.))/PI);}
@@ -57,10 +58,11 @@ Hit hit(vec3 d){
 vec3 skin(inout Hit h,out float line){
  vec3 p=h.p,k=vec3(.5);float seam=9.,x=p.x,W=dim.x,m=mid*.5,px=fwidth(abs(p.x)+abs(p.z))*.5+1e-4,w=.0035;line=0.;
  vec3 kP=vec3(.5),kB=kP;float s1,s2;
- if(mix_==1){kP=list(P,x+m,mid,p.z,s1);kB=list(B,x+W*.5,W,p.z,s2);if(h.f==6)k=kP;else{k=kB;seam=s2;}}
+ if(mix_==5){float kd=0.;if(h.f>1)k=cut(h.f==5?0:h.f==2?1:h.f==4?2:3,h.f==5?x+W*.5:h.f==2?-p.y:h.f==4?W*.5-x:p.y+dim.y,p.z,dim.z-.18,kd,seam);if(kd<.5){k=ap;seam=9.;}}
+ else if(mix_==1){kP=list(P,x+m,mid,p.z,s1);kB=list(B,x+W*.5,W,p.z,s2);if(h.f==6)k=kP;else{k=kB;seam=s2;}}
  else if(mix_==0||mix_==4){k=list(P,h.f==5?x+W*.5:h.f==4?W*.5-x:h.f==2?-p.y:p.y+dim.y,h.f>=4?W:dim.y,p.z,seam);}
  else{kP=list(P,x+m,mid,p.z,s1);kB=list(B,x<0.?x+W*.5:x-m,W*.5-m,p.z,s2);bool c=abs(x)<m;k=c?kP:mix_==2?slat:kB;seam=c?s1:mix_==2?9.:s2;float e=abs(abs(x)-m)-.003;if(e<seam){seam=max(e,0.);w=.004;}}
- if(h.f==5||(mix_==4&&h.f>1&&h.f<5))line=1.-smoothstep(w-px,w+px,seam);
+ if(h.f==5||(mix_>3&&h.f>1&&h.f<5))line=1.-smoothstep(w-px,w+px,seam);
  if(h.f==5){float a=h.s.x;
   if(mix_==2&&abs(x)>m+.006){float N=max(1.,floor((W*.5-m-.02)/.0425+.5)),c=(W*.5-m-.02)/N,u=clamp((abs(x)-m-.01)/c,0.,N-.001),j=clamp(floor((abs(a)-1.23)/.0428571+.5),0.,27.);a=sign(x)*(1.23+(j+fract(u))*.0428571);}
   else for(int i=-1;i<2;i++){float q=float(i)*1.22,e=a-q;if(abs(e)<.024)a=q+(e<0.?-.024:.024);}
@@ -82,8 +84,8 @@ void main(){
  // tańlanǵan pol: FL — poldaǵı jaqtı, FT — material, I.b — pol maskası
  if(h.f==0&&fk.x>0.){vec2 t=h.p.xy/fk.x;vec3 e=pow(textureLod(FL,uv,0.).rgb,vec3(2.2))*fk.y,c=lin(textureGrad(FT,t,clamp(dFdx(t),-.1,.1),clamp(dFdy(t),-.1,.1)).rgb);a=mix(a,tone(e*(c+.012)),textureLod(I,uv,0.).b);}
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
- if(mix_==4)z+=m.b*(tone(l*k)-tone(l*ap));
- float on=h.f==5?max(m.r,m.g):mix_==4?m.b:0.;
+ if(mix_>3)z+=m.b*(tone(l*k)-tone(l*ap));
+ float on=h.f==5?max(m.r,m.g):mix_>3?m.b:0.;
  z=mix(z,tone(l*prof*.9),ln*on*seam);
  o=vec4(clamp(z,0.,1.),1);}`;
 // Q — bos bólmeniń juwırılǵan nusqası (poldıń jaqtısı ushın)
@@ -102,7 +104,7 @@ void main(){
  float g=max(fwidth(w),.12);Hit h=hit(ray());float ln;vec3 k=skin(h,ln);w=smoothstep(.5-g,.5+g,w);
  if(w<.04)discard;
  vec3 a=textureLod(A,uv,0.).rgb,m=textureLod(M,uv,0.).rgb,l=pow(textureLod(L,uv,0.).rgb,vec3(2.2))*lmax;
- a+=m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));if(mix_==4)a+=m.b*(tone(l*k)-tone(l*ap));
+ a+=m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));if(mix_>3)a+=m.b*(tone(l*k)-tone(l*ap));
  o=vec4(clamp(a,0.,1.),w);}`;
 
 const mixv = (a, b, t) => a + (b - a) * t;
