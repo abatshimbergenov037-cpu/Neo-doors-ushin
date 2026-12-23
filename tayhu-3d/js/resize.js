@@ -18,7 +18,7 @@ const PIV = {
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT;uniform vec2 fk;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
+uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT;uniform vec2 fk;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
 uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
@@ -84,7 +84,7 @@ void main(){
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_==4)z+=m.b*(tone(l*k)-tone(l*ap));
  float on=h.f==5?max(m.r,m.g):mix_==4?m.b:0.;
- z=mix(z,tone(l*prof*.9),ln*on);
+ z=mix(z,tone(l*prof*.9),ln*on*seam);
  o=vec4(clamp(z,0.,1.),1);}`;
 // Q — bos bólmeniń juwırılǵan nusqası (poldıń jaqtısı ushın)
 const LW = `#version 300 es

@@ -11,29 +11,35 @@
 <main id="stage" class="stage">
   <div id="pano" class="view" aria-label="360° фото бөлме"></div>
   <div id="view" class="view" aria-label="3D бөлме" hidden></div>
+  <div id="own" class="view own" aria-label="Өз бөлмем" hidden>
+    <div class="empty"><b>Дийўалыңыздың фотосын таңлаң</b><span>Панель тап сол дийўалда көринеди. Фото ҳеш жерге жиберилмейди.</span><button type="button" id="ownfirst" class="go">Фото таңлаў</button></div>
+  </div>
+  <input type="file" id="ownfile" accept="image/*" hidden>
   <header class="brand"><strong>TAYHU <span>3D</span></strong></header>
   <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
   <div class="name"><b id="code"></b><span id="kind"></span></div>
   <div id="tools" class="tools">
     <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top" id="vtop">Жоқарыдан</button><button type="button" data-v="back" id="vback">Артқы жағы</button>
   </div>
-  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">3D көринис</button></div>
+  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">3D көринис</button><button type="button" id="mown">Өз бөлмем</button></div>
+  <div id="owntools" class="tools" hidden><button type="button" id="ownpick">Басқа фото</button><button type="button" id="ownbrush">Мебельди ашыў</button><button type="button" id="ownundo">Кери</button></div>
   <div class="mode"><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
-  <div class="act"><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
+  <div class="act"><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
   <p id="busy" class="busy">Жүкленип атыр…</p>
   <p id="nogl" class="busy" hidden>Браузериңиз 3D көрсете алмайды. Chrome яки Safari'диң жаңасын ашың.</p>
   <div id="prog" class="prog" hidden><span id="pt"></span><div><i id="bar"></i></div><button type="button" id="stop">Тоқтатып алыў</button></div>
 </main>
 <aside class="side">
+  <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button></div>
   <section><h2>Таяр дизайнлер</h2><div id="ready" class="ready"></div></section>
   <section><h2>Дизайн түри</h2><div id="mix" class="mix"></div></section>
   <section><h2>Панель</h2><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="grid" class="grid"></div></section>
   <section id="slatBox" hidden><h2>Рейка</h2><div id="slat" class="chips"></div></section>
-  <section><h2>Бөлме</h2><div id="scenes" class="chips"></div></section>
+  <section id="sceneBox"><h2>Бөлме</h2><div id="scenes" class="chips"></div></section>
   <section><h2>Профиль</h2><div id="prof" class="chips"></div></section>
   <section id="floorBox"><h2>Пол</h2><div id="floor" class="chips"></div></section>
   <section><h2>Өлшем, метр</h2>
-    <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
+    <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
     <p id="sizeNote" class="hint">Өлшемди өзгертсеңиз, 360° фото да өзгереди.</p>
     <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Есик, айна ҳәм кесим қалдығы есапланбаған.</p></section>
 </aside>
@@ -42,6 +48,15 @@
   <img id="gpic" alt="">
   <div class="gbar"><span><b id="gname"></b><small id="gnum"></small></span><button type="button" id="gprev" aria-label="Алдыңғы">‹</button><button type="button" id="gnext" aria-label="Кейинги">›</button><button type="button" id="g3d">3D де ашыў</button><button type="button" id="gsave" class="go">Жүклеп алыў</button><button type="button" id="gclose">Жабыў</button></div>
 </dialog>
+<dialog id="cm" class="gal" aria-label="Салыстырыў"><div class="cmp"><img id="cma" alt="Панель менен"><img id="cmb" alt="Панельсиз"><i></i><input type="range" id="cmr" min="0" max="100" value="50" aria-label="Салыстырыў сызығы"></div>
+  <div class="gbar"><span><b>Алдын ҳәм кейин</b><small>Сызықты сүйрең</small></span><button type="button" id="cmclose">Жабыў</button></div></dialog>
+<dialog id="sm" class="form" aria-labelledby="smt"><h2 id="smt">Смета</h2><p id="smhead" class="hint"></p>
+  <div class="two"><div><h3>Баҳасы, 1 дана (сум)</h3><div id="smrows"></div><h3>Қалғаны (сум)</h3><div id="smrest"></div></div><div><h3>Клиент</h3><div id="smwho"></div><h3>Есап</h3><ul id="smsum" class="count"></ul><p id="smmiss" class="miss"></p></div></div>
+  <div class="foot"><button type="button" id="smclose">Жабыў</button><button type="button" id="smsend">Жибериў</button><button type="button" id="smprint" class="go">PDF / басып шығарыў</button></div></dialog>
+<dialog id="pr" class="form" aria-labelledby="prt"><h2 id="prt">Жойбарлар</h2>
+  <form id="prform" class="prform"><input id="prname" aria-label="Жойбар аты" maxlength="80" autocomplete="off"><button id="prsave" class="go">Сақлаў</button><button type="button" id="prnew" hidden>Жаңа қылып сақлаў</button></form>
+  <ul id="prlist" class="prlist"></ul><p class="hint">Жойбарлар тек усы браузерде сақланады.</p><div class="foot"><button type="button" id="prclose">Жабыў</button></div></dialog>
+<section id="paper" class="paper"></section>
 <p id="toast" class="toast" role="status" hidden></p>
 <script type="module" src="js/app.js"></script>
 </body>
