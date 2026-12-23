@@ -167,9 +167,13 @@ export class Showroom extends Room3D {
       const { g, mat } = opt.panno;
       for (const s of solid(g, H, LEN.panel)) {
         const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); q.setIndex(s.idx);
-        const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? this.M.black : this.mat(mat[s.part])); o.castShadow = o.receiveShadow = true; wg.add(o);
+        const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? g.kind ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : this.M.black : s.part === 'glow' ? this.glowMat() : this.mat(mat[s.part]));
+        if (s.part === 'glow') { if (!opt.led) continue; o.userData.glow = true; o.renderOrder = 2; } else o.castShadow = o.receiveShadow = true; wg.add(o);
       }
       const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
+      if (g.kind) {
+        const E = g.runs.filter(r => r.wave === 2); if (opt.led) E.forEach((r, i) => { for (const x of [r.x0 + .008, r.x1 - .008]) box(.01, H - .02, .01, this.M.led, x, H / 2, .02, false); if (i % Math.ceil(E.length / 3) === 0) led((r.x0 + r.x1) / 2, H * .5, .5, .35, 2.4); });
+      } else {
       for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
       for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) box(.004, H, .001, this.M.black, x, H / 2, g.D, false);
       g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') box(.004, H, .003, pm, r.x1, H / 2, r.d, false); });
@@ -178,6 +182,7 @@ export class Showroom extends Room3D {
         // jarıq diywal boylap teń jayıladı: noqat lampalar daq beredi, sonlıqtan jumsaq gradient
         const glow = (w, x, z, ry, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.glowMat()); o.position.set(x, H / 2, z); o.rotation.y = ry; if (s) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; wg.add(o); return o; };
         glow(g.nw, at(g.bw + g.nw / 2), .013, 0); led(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
+      }
       }
     }
 

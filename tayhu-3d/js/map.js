@@ -74,7 +74,7 @@ export function groups(bins, each) {   // each — kesiletuǵın hár list óz a
   return [...g.values()].map(a => ({ tiles: a[0][2].tiles || [], nos: a.map(x => x[0]), at: a[0][1], codes: a[0][1].map((_, j) => a.map(x => x[1][j].p)) }));
 }
 export const runs = a => { const s = [...a].sort((x, y) => x - y), o = []; for (const v of s) { const l = o[o.length - 1]; if (l && l[1] === v - 1) l[1] = v; else o.push([v, v]); } return o.map(([x, y]) => x === y ? `${x}` : `${x}–${y}`).join(', '); };
-const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w === 8 ? 'қуты, бағана' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
+const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w === 8 ? 'жайылған' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
 
 const mt = v => (v / 1000).toFixed(2).replace('.', ',') + ' м';
 // nomer jazılatuǵın orın (bólektiń ishinde, mm): esik-ayna tesiginiń ústine túspeydi
