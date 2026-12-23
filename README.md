@@ -76,7 +76,7 @@ KARDAR shourumı ushın bir betlik sayt: esikler, dárwazalar hám natyajnoy pot
 - Katalog: hár seriya — bir zal, esikler diywal boylap qatar turadı; esikti basqanda úlken súwreti ashıladı: «Qońıraw etiw» hám «Direct'ke jazıw» (model atı kóshiriledi, klient onı xabarǵa qoyadı)
 - `kardar/config.js` — telefon, Instagram, karta siltemesi; Telegram, WhatsApp, mánzil hám jumıs waqtı bos tur — toltırsańız, saytta ózi shıǵadı
 - `kardar/index.html`, `kardar/kardar.css`, `kardar/kardar.js` — bet, dizayn, esiktiń ashılıwı, zallar hám til
-- `kardar/doors/NN.jpg`, `kardar/doors.js` — fonsız kesilgen esikler (zallar ushın). Katalog súwretleri ózgerse, qaytadan jasań: `python3 tools/kardar_doors.py`
+- `kardar/doors/NN.jpg`, `kardar/doors.js` — fonsız kesilgen esikler (zallar ushın). Hár esiktiń shetleri `tools/kardar_boxes.json` faylında piksel menen jazılǵan; súwret ózgerse yamasa jańa model qosılsa, sol fayldı dúzetip qaytadan jasań: `python3 tools/kardar_doors.py`
 - Bir esiktiń siltemesi: `kardar/#esik-12`
 
 Mánzili: <https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/kardar/> (`gh-pages` tarmaǵındaǵı `kardar/` papkası; jańalaw ushın usı papkanı sol tarmaqqa kóshiriń).
