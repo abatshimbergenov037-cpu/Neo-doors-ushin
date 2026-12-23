@@ -15,13 +15,13 @@ vec3 list(sampler2D t,float x,float w,float z,out float s){float n=max(1.,ceil(w
 void main(){
  vec3 ph=texture(Ph,uv).rgb,q=hm*vec3(uv,1);vec2 w=q.xy/q.z;vec2 p=vec2(w.x*dim.x,(1.-w.y)*dim.y),fw=fwidth(p)+1e-5;
  vec2 e=min(p,dim-p)/fw;float a=clamp(min(e.x,e.y)+.5,0.,1.)*step(0.,q.z)*(1.-texture(Mk,uv).r)*on;
- float W=dim.x,m=min(2.44,W-.64)*.5,x=p.x-W*.5,s=9.,s2,g=1.,gl=0.;vec3 k,kB;
+ float W=dim.x,m=min(2.44,W-.64)*.5,x=p.x-W*.5,s=9.,s2,g=1.,gl=0.;vec3 k,kB;float jr=rj(p.y,dim.y,fw.y*.5);
  if(mix_==5){float kd;k=cut(0,p.x,p.y,dim.y,kd,s);a*=step(.5,kd);}
  else if(mix_==1){m=min(2.44,W-.3)*.5;float t=dim.y-.28,b=.1;k=list(P,x+m,2.*m,p.y,s);kB=list(B,p.x,W,p.y,s2);
   vec2 d2=vec2(abs(x)-m,abs(p.y-(t+b)*.5)-(t-b)*.5);float d=length(max(d2,0.))+min(max(d2.x,d2.y),0.);
   float c=smoothstep(-fw.x,fw.x,d);k=mix(k,kB,c);s=mix(min(s,-d),s2,step(0.,d));g=mix(1.,.55+.45*smoothstep(0.,.05,d),c);gl=c*exp(-max(d,0.)*9.);}
  else if(mix_==2||mix_==3){bool c=abs(x)<m;vec3 kP=list(P,x+m,2.*m,p.y,s);
-  if(mix_==3)kB=list(B,x<0.?p.x:x-m,W*.5-m,p.y,s2);else{float u=fract((abs(x)-m)/.0425),f=clamp(fw.x/.0425,0.,1.);kB=slat;s2=9.;g=c?1.:mix(mix(.16,1.,smoothstep(.0,.08,u)*(1.-smoothstep(.62,.72,u)))*(.9+.2*u),.68,smoothstep(.3,.9,f));}
+  if(mix_==3)kB=list(B,x<0.?p.x:x-m,W*.5-m,p.y,s2);else{float u=fract((abs(x)-m)/.0425),f=clamp(fw.x/.0425,0.,1.);kB=slat*jr;s2=9.;g=c?1.:mix(mix(.16,1.,smoothstep(.0,.08,u)*(1.-smoothstep(.62,.72,u)))*(.9+.2*u),.68,smoothstep(.3,.9,f));}
   k=c?kP:kB;s=c?s:s2;s=min(s,abs(abs(x)-m));}
  else k=list(P,p.x,W,p.y,s);
  vec3 l=texture(Sh,uv).rgb*2.;k=mix(k,prof,(1.-smoothstep(.0035-fw.x*.5,.0035+fw.x*.5,s))*min(1.,.007/fw.x+.25)*line);
@@ -53,7 +53,7 @@ export class Own {
     this.box = document.createElement('div'); this.box.className = 'ownbox'; this.box.append(cv); host.prepend(this.box);
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, V)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, F)); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on', 'zn', 'zc', 'zh', 'sl'].map(k => [k, gl.getUniformLocation(p, k)]));
+    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on', 'zn', 'zc', 'zh', 'sl', 'rl'].map(k => [k, gl.getUniformLocation(p, k)]));
     N.forEach((k, i) => gl.uniform1i(gl.getUniformLocation(p, k), i));
     this.mask = document.createElement('canvas');
     this.pins = [0, 1, 2, 3].map(i => {
@@ -142,7 +142,7 @@ export class Own {
   draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(1); }); }
   paint(on) {
     const { gl, u, o } = this; if (!this.photo || !o) return; if (this.dirty) this.light();
-    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); setCut(gl, u, o.cut); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.uniform1f(u.sl, LEN.panel); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); setCut(gl, u, o.cut); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.rl, LEN.rail); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   shot(on = 1) { this.paint(on); const r = this.cv.toDataURL('image/jpeg', .93); if (!on) this.paint(1); return r; }
 }

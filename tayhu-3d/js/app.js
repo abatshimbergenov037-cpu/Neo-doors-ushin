@@ -138,10 +138,10 @@ async function make3d(off) {
   // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
   await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(S.floor)).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
   if (off()) return null;
-  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.n, S.nb, S.m, S.mb, LEN.panel, fsel, late]);
+  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.n, S.nb, S.m, S.mb, LEN, fsel, late]);
   R.resize();
   if (key !== R.key || late.length || R.hold) {
-    const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false, len: LEN.panel });
+    const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false, len: { ...LEN } });
     if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
     R.late = new Set(late); R.key = null; R.night = !!S.night; R.fsel = fsel; R.roomId = 'r';
     R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? P1() : null });
@@ -450,7 +450,7 @@ function cutWalls() {
   if (mix === 'duo') return [wall(0, [B(0, a), P(a, a + mid), B(a + mid, S.w)])];
   const w = Math.min(2.44, S.w - .3), h = +(S.h - .38).toFixed(2); return [wall(0, [B(0, S.w)]), { ...wall(0, [P(0, w)], h), k: 4, L: w, H: h, name: '5 — портал', open: [] }];
 }
-LEN.panel = rates.cut.panel / 1000;
+const lens = () => { LEN.panel = rates.cut.panel / 1000; LEN.rail = rates.cut.rail / 1000; }; lens();
 let ck = '', cp = null;
 function cutPlan() { const w = cutWalls(), k = JSON.stringify([w, rates.cut]); if (k !== ck) { ck = k; cp = { walls: w, plan: plan(w, stock, rates.cut) }; } return cp; }
 const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
@@ -576,7 +576,7 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
-mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = LEN.panel; LEN.panel = rates.cut.panel / 1000; keep(); ui(); if (old !== LEN.panel) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
+mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
 const small = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 240; c.height = 160; const k = Math.max(240 / i.width, 160 / i.height); c.getContext('2d').drawImage(i, 120 - i.width * k / 2, 80 - i.height * k / 2, i.width * k, i.height * k); return c.toDataURL('image/jpeg', .8); };
 projects({
   toast, name: () => client.name || title(),
