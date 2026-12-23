@@ -58,7 +58,7 @@ export function cutUI(ctx) {
       b.setAttribute('aria-label', `${i + 1}-бөлек`); b.setAttribute('aria-pressed', on && ctx.sel[1] === i);
       Object.assign(b.style, { left: q.x0 / w.L * 100 + '%', width: d / w.L * 100 + '%', height: (p ? w.h : H) / H * 100 + '%' });
       if (p?.type === 'slat') { b.style.background = `linear-gradient(90deg,${p.c} 62%,#2a1c12 62%)`; b.style.backgroundSize = `${100 / Math.max(1, Math.round(d / .085))}% 100%`; }
-      else if (p) { b.style.backgroundImage = `url("${p.sw}")`; b.style.backgroundSize = `${100 / Math.ceil(d / 1.22 - .02)}% ${Math.max(100, 300 / w.h)}%`; ctx.skin(b, k, i); }
+      else if (p) { b.style.backgroundImage = `url("${p.sw}")`; b.style.backgroundSize = `${122 / d}% ${Math.max(100, 300 / w.h)}%`; ctx.skin(b, k, i); }
       draw.append(b);
     });
     for (const [o] of opens) { const h = el('i', { className: 'whole ' + o.t }); Object.assign(h.style, { left: o.x / w.L * 100 + '%', width: o.w / w.L * 100 + '%', bottom: o.y / H * 100 + '%', height: o.h / H * 100 + '%' }); draw.append(h); }

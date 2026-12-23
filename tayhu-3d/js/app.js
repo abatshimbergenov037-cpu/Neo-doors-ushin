@@ -7,6 +7,7 @@ import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
 import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI } from './map.js';
+import { LEN } from './glsl.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
@@ -65,9 +66,9 @@ function seed(mix) {
 }
 const walls = () => { const f = Cut.fit(Cut.parse(S.cut, cat), S.w, S.d, S.h); return own() ? [f[0], ...f.slice(1).map(w => ({ ...w, z: [] }))] : f; };
 // naǵısı salınǵan panel: n — tiykarǵısı, nb — ekinshisi; m, mb — jılısıwı hám burılıwı; bóleklepte barlıq panelge n
-const two2 = () => S.mix === 'duo' || S.mix === 'portal', sheets = w => Math.min(8, Math.max(2, Math.ceil(w / 1.22 - .02)));
+const two2 = () => S.mix === 'duo' || S.mix === 'portal', sheets = w => Math.min(8, Math.max(2, Math.ceil(w / 1.22 - .0041)));
 // jılıstırılǵan naǵıs pútin zonaǵa salınadı: neshe list eninde
-const spanZ = q => q.t ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .02)) : 1, spanP = () => S.mix === 'full' ? sheets(S.w) : S.mix === 'all' ? sheets(Math.max(S.w, S.d)) : 2, spanB = () => sheets(S.mix === 'portal' ? S.w : (S.w - 2.44) / 2);
+const spanZ = q => q.t ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .0041)) : 1, spanP = () => S.mix === 'full' ? sheets(S.w) : S.mix === 'all' ? sheets(Math.max(S.w, S.d)) : 2, spanB = () => sheets(S.mix === 'portal' ? S.w : (S.w - 2.44) / 2);
 const suit = k => k === 'b' ? [second(), S.nb, S.prof, S.mb, spanB()] : [cat.get(S.p), S.n, S.prof, S.m, spanP()];
 const P1 = () => worn(...suit('p')), P2 = () => worn(...suit('b')), zs = q => [cat.get(q.m), S.n, S.prof, q.t, spanZ(q)], PZ = q => worn(...zs(q));
 const suits = () => S.mix === 'cut' ? walls().flatMap(w => w.z.map(zs)) : [suit('p'), ...(two2() ? [suit('b')] : [])];
@@ -137,10 +138,10 @@ async function make3d(off) {
   // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
   await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(S.floor)).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
   if (off()) return null;
-  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.n, S.nb, S.m, S.mb, fsel, late]);
+  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.n, S.nb, S.m, S.mb, LEN.panel, fsel, late]);
   R.resize();
   if (key !== R.key || late.length || R.hold) {
-    const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false });
+    const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false, len: LEN.panel });
     if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
     R.late = new Set(late); R.key = null; R.night = !!S.night; R.fsel = fsel; R.roomId = 'r';
     R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? P1() : null });
@@ -218,7 +219,7 @@ const setM = v => { if (S.mix !== 'cut') { S[mk()] = v; return; } const q = zone
 function paintSkins() {
   const f = walls();
   for (const [b, k, i] of skins) { const w = f[k], q = w?.z[i]; if (!q || !q.t && !b.skin) continue; const n = spanZ(q), p = cat.get(q.m), key = [q.m, S.n, S.prof, q.t, n].join(); if (b.skin === key) continue; b.skin = key;
-    source(p, S.n).then(im => { if (b.skin !== key) return; b.style.backgroundImage = `url(${compose(im, S.n, S.prof, 60, q.t || '0,0,0', n).toDataURL('image/jpeg', .85)})`; b.style.backgroundSize = `${n > 1 ? n * 122 / (q.x1 - q.x0) : 100}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; }).catch(() => { b.skin = ''; }); }
+    source(p, S.n).then(im => { if (b.skin !== key) return; b.style.backgroundImage = `url(${compose(im, S.n, S.prof, 60, q.t || '0,0,0', n).toDataURL('image/jpeg', .85)})`; b.style.backgroundSize = `${n * 122 / (q.x1 - q.x0)}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; }).catch(() => { b.skin = ''; }); }
 }
 let mving = false, mf = 0, mt = 0;
 function moveUI() {
@@ -244,7 +245,7 @@ function moved(v) {
     const cz = S.mix === 'cut', [wi, zi] = sel, at = () => cz ? walls()[wi]?.z[zi] : 1; if (!at() || cz && !zoneNow()) { mf = 0; return; }
     const [p, n] = cz ? zs(at()) : suit(target); let im; try { im = await source(p, n); } catch (e) { mf = 0; return; }
     mf = 0; if (S.view === '3d' ? !R?.shown || R.hold : own() ? !W?.o : !O.ready) return;
-    const q = at(); if (!q || cz && q.m !== p.id) return; const [, , f, m, sp] = cz ? zs(q) : suit(target), k = cz ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .02)) : sp, c = compose(im, n, f, 170, m || '0,0,0', k), s = target === 'b' ? 'B' : 'P';
+    const q = at(); if (!q || cz && q.m !== p.id) return; const [, , f, m, sp] = cz ? zs(q) : suit(target), k = cz ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .0041)) : sp, c = compose(im, n, f, 170, m || '0,0,0', k), s = target === 'b' ? 'B' : 'P';
     if (cz) { const u = own() ? W.o.cut : foto() ? O.cut : null; if (u) { u.n[(wi * 6 + zi) * 4 + 3] = 1.4; (own() ? W : O).patch('P', c); } else if (S.view === '3d') R.patchZone(wi, zi, p, c, k); return; }
     if (foto()) O.patch(s, c); else if (own()) W.patch(s, c); else R.patch(R.worn[target === 'b' ? 1 : 0], p, c, k);
   });
@@ -449,6 +450,7 @@ function cutWalls() {
   if (mix === 'duo') return [wall(0, [B(0, a), P(a, a + mid), B(a + mid, S.w)])];
   const w = Math.min(2.44, S.w - .3), h = +(S.h - .38).toFixed(2); return [wall(0, [B(0, S.w)]), { ...wall(0, [P(0, w)], h), k: 4, L: w, H: h, name: '5 — портал', open: [] }];
 }
+LEN.panel = rates.cut.panel / 1000;
 let ck = '', cp = null;
 function cutPlan() { const w = cutWalls(), k = JSON.stringify([w, rates.cut]); if (k !== ck) { ck = k; cp = { walls: w, plan: plan(w, stock, rates.cut) }; } return cp; }
 const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
@@ -499,7 +501,7 @@ readHash();
 try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
 build().then(warm);
-window.show3d = { S, get R() { return R; }, get O() { return O; }, get W() { return W; }, get busy() { return working || !$('busy').hidden; }, build, ui };
+window.show3d = { S, get R() { return R; }, get O() { return O; }, get W() { return W; }, get busy() { return working || !$('busy').hidden; }, build, ui, spot };
 
 if (O) {
   O.onpick = p => { pick = p; choose(); };
@@ -574,7 +576,7 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
-mapUI({ plan: cutPlan, set: rates.cut, save: () => { keep(); ui(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
+mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = LEN.panel; LEN.panel = rates.cut.panel / 1000; keep(); ui(); if (old !== LEN.panel) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
 const small = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 240; c.height = 160; const k = Math.max(240 / i.width, 160 / i.height); c.getContext('2d').drawImage(i, 120 - i.width * k / 2, 80 - i.height * k / 2, i.width * k, i.height * k); return c.toDataURL('image/jpeg', .8); };
 projects({
   toast, name: () => client.name || title(),
