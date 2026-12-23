@@ -280,6 +280,22 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--red)}
 .opday b{font-weight:800;font-size:15px}
 .opday span{color:var(--soft)}
 .opday i{font-style:normal;margin-left:12px}
+.hint{color:var(--mute);font-size:14px;margin:-6px 0 12px}
+.tcard .hint{padding:0 10px}
+.found{margin:8px 0 4px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:15px}
+.found b{font-weight:800}
+.found b.in{color:var(--ok)}
+.found .tag{border:0;cursor:pointer;font-size:13px;padding:4px 10px;margin-right:6px}
+td.bad{color:var(--redink)}
+.op .bx .tag{overflow:hidden;text-overflow:ellipsis;max-width:100%;vertical-align:middle}
+button.hbar{width:100%;background:none;border:0;padding:6px 8px;margin:4px -8px;width:calc(100% + 16px);border-radius:10px;text-align:left;cursor:pointer;color:inherit;font:inherit}
+button.hbar:hover{background:var(--bg)}
+button.hbar.on{background:var(--tint)}
+button.hbar .t small{display:inline;margin-left:8px;color:var(--mute);font-weight:400;font-size:13px}
+.card{scroll-margin-top:84px}
+.fold{margin-top:16px}
+.fold>summary{cursor:pointer;font-weight:700;color:var(--soft);padding:10px 4px}
+.fold .hint{margin:4px 4px 12px}
 @media (max-width:600px){
   .kpis.k5 .kpi.main{grid-column:1/-1}
   .days.kbx td:nth-child(2),.days.kdy td:nth-child(2){grid-column:auto;text-align:start;font-weight:400;font-size:13px}
@@ -289,7 +305,8 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--red)}
   .days.kbx tfoot td,.days.kdy tfoot td{border-top:0}
   .days.kbx tfoot tr,.days.kdy tfoot tr{border-top:2px solid var(--line);border-bottom:0}
   .tcard{padding:16px 12px 6px}
-  .tcard h2{padding:0}
+  .tcard h2,.tcard .hint{padding:0}
+  .tabs a,.tabs button{padding:10px 11px}
   .tnote{margin:8px 0 10px}
   .op,.ops.nt .op{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"tt tt am" "tm bx bx";gap:2px 8px}
   .ops.nt .op{grid-template-areas:"tt tt am" "bx bx bx"}
