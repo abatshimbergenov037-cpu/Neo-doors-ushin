@@ -5,7 +5,7 @@
 <title>TAYHU 3D — бамбук панель дизайны</title>
 <meta name="description" content="TAYHU бамбук панельлери 3D бөлмеде: панельди таңлаң, айландырып көриң, реал фото алың.">
 <meta name="theme-color" content="#1d1a16">
-<link rel="stylesheet" href="style.css?v=4a9b4c72">
+<link rel="stylesheet" href="style.css?v=208a10cd">
 </head>
 <body>
 <nav id="kbar" class="kn" aria-label="Дүкан иси"></nav>
@@ -42,6 +42,9 @@
 </main>
 <aside class="side">
   <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button><button type="button" id="kesiw">Кесиў картасы</button><button type="button" id="ost">Қалдықтан дизайн</button></div>
+  <section id="sizeBox"><h2>Өлшем, метр</h2>
+    <div class="dims dtop"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
+    <p id="sizeNote" class="hint">Қәлеген өлшемди қутыға жазың: ени ҳәм узынлығы 1–30 м, бийиклиги 1,8–10 м.</p></section>
   <section><h2>Таяр дизайнлер</h2><div id="ready" class="ready"></div></section>
   <section id="nagisBox"><h2>Панель нағысы</h2><div id="nwho" class="chips nwho" hidden></div><button type="button" id="mvgo" class="mvgo"></button>
     <div id="mvbox" class="mvbox" hidden><label for="mvr">Айландырыў <b id="mva"></b></label><input type="range" id="mvr" min="-180" max="180" step="1">
@@ -55,10 +58,7 @@
   <section id="layBox"><h2>Есик, терезе, мебель</h2><div id="lay" class="lay"></div></section>
   <section><h2>Профиль</h2><div id="prof" class="chips"></div></section>
   <section id="floorBox"><h2>Пол</h2><div id="floor" class="chips"></div></section>
-  <section><h2>Өлшем, метр</h2>
-    <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
-    <p id="sizeNote" class="hint">Қәлеген өлшемди қутыға жазың: ени ҳәм узынлығы 1–30 м, бийиклиги 1,8–10 м.</p>
-    <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Саны кесиў картасынан алынады: қалдық барлық дийўалға улыўма есапланған, есик ҳәм терезе орны шегерилген.</p></section>
+  <section><h2>Керекли панель</h2><ul id="count" class="count"></ul><p class="hint">Саны кесиў картасынан алынады: қалдық барлық дийўалға улыўма есапланған, есик ҳәм терезе орны шегерилген.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>
 <dialog id="gal" class="gal" aria-label="Фото дизайнлер">
