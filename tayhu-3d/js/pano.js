@@ -186,11 +186,16 @@ export class Pano {
   scale(k = 0) { const a = this.host.clientWidth / this.host.clientHeight; return 2 * Math.tan(this.fov(a) / 2) * (this.big ? k % 2 ? this.rs.s.w / 2 : k ? this.rs.s.d - this.rs.F.cam : this.rs.F.cam : 3.55) / this.host.clientHeight; }
   // k diywaldaǵı noqat (t — diywal boylap, z — biyiklik) ekranda qay jerde: [0…1, 0…1]
   spot(k, t, z) {
-    const a = this.host.clientWidth / this.host.clientHeight, f = Math.tan(this.fov(a) / 2), { w, d } = this.rs.s, m = this.rs.F.cam, [ca, sa, cp, sp] = [Math.cos(this.yaw), Math.sin(this.yaw), Math.cos(this.pitch), Math.sin(this.pitch)];
-    const [x, y] = [[t - w / 2, -m], [w / 2, t - m], [w / 2 - t, d - m], [-w / 2, d - t - m]][k], h = z - 1.4, q = Math.max(.05, x * sa * cp + h * sp - y * ca * cp);
-    return [((x * ca + y * sa) / q / f / a + 1) / 2, (1 - (-x * sa * sp + h * cp + y * ca * sp) / q / f) / 2];
+    const a = this.host.clientWidth / this.host.clientHeight, f = Math.tan(this.fov(a) / 2), { w, d } = this.big ? this.rs.s : BASE, m = this.big ? this.rs.F.cam : 3.55, [ca, sa, cp, sp] = [Math.cos(this.yaw), Math.sin(this.yaw), Math.cos(this.pitch), Math.sin(this.pitch)];
+    const [x, y] = [[t - w / 2, -m], [w / 2, t - m], [w / 2 - t, d - m], [-w / 2, d - t - m]][k], h = z - 1.4, e = x * sa * cp + h * sp - y * ca * cp, q = Math.max(.05, e);
+    return [((x * ca + y * sa) / q / f / a + 1) / 2, (1 - (-x * sa * sp + h * cp + y * ca * sp) / q / f) / 2, e];
   }
   turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -80 * rad, 80 * rad); }
+  // k diywaldaǵı noqatqa qaraw
+  face(k, t, z) {
+    const { w, d } = this.big ? this.rs.s : BASE, m = this.big ? this.rs.F.cam : 3.55, [x, y] = [[t - w / 2, -m], [w / 2, t - m], [w / 2 - t, d - m], [-w / 2, d - t - m]][k], n = Math.PI * 2, a = Math.atan2(x, -y);
+    this.vy = this.vp = 0; this.to = [a + Math.round((this.yaw - a) / n) * n, clamp(Math.atan2(z - 1.4, Math.hypot(x, y)) * .6, -.5, .5), 1]; this.draw();
+  }
   look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
   view(v) {
     const n = Math.PI * 2, y = Math.round(this.yaw / n) * n;
