@@ -89,7 +89,7 @@ export function mapUI(ctx) {
     for (const t of g.tiles) b.append(box('cmo', t.x, t.y, t.w, t.h, m.w, m.h));
     // bir ólshemli bólekler bir qatarda
     const cap = g.at.map((q, j) => el('span', {}, el('b', {}, (g.at.length > 1 ? String.fromCharCode(65 + j % 26) + (j > 25 ? j / 26 | 0 : '') + ' · ' : '') + names(g.codes[j])), el('small', {}, `${n0(q.p.w)} × ${n0(q.p.h)}${q.p.cut.length ? ' *' : ''}`)));
-    return el('figure', { className: 'cms' }, b, el('figcaption', {}, el('strong', {}, `№ ${runs(g.nos)}${g.nos.length > 1 ? ' · ×' + g.nos.length : ''}`), ...cap, ...(g.tiles.length ? [el('span', { className: 'cmoc' }, el('b', {}, `Қалдықтан: ${g.tiles.length}`), el('small', {}, `${n0(g.tiles[0].w)} × ${n0(g.tiles[0].h)}`))] : [])));
+    return el('figure', { className: 'cms' }, b, el('figcaption', {}, el('strong', {}, `№ ${runs(g.nos)}${g.nos.length > 1 ? ' · ×' + g.nos.length : ''}`), ...cap, ...(g.tiles.length ? [el('span', { className: 'cmoc' }, el('b', {}, `Дизайнға: ${g.tiles.length}`), el('small', {}, `${n0(g.tiles[0].w)} × ${n0(g.tiles[0].h)}`))] : [])));
   }
   function wall(w, all) {
     const L = w.L * 1000, H = w.H * 1000, d = el('div', { className: 'cmw' }); d.style.aspectRatio = `${L} / ${H}`;
