@@ -112,8 +112,11 @@ export async function buildHall(P, K, gl, onLoad) {
   }
 
   // street behind the glass
-  const street = { value: 0 }, sky = new T.ShaderMaterial({ uniforms: { a: { value: tex['street-d'] }, b: { value: tex['street-e'] }, k: U.k }, side: T.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D a; uniform sampler2D b; uniform float k; varying vec2 u; void main(){ gl_FragColor=vec4(mix(texture2D(a,u).rgb*2.6,texture2D(b,u).rgb*.75,k),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
-  const wall = (w, x, z, turn) => { const m = new T.Mesh(new T.PlaneGeometry(w, 10), sky); m.position.set(x, 2.5, z); m.rotation.y = turn; world.add(m); }; wall(44, -15, 0, Math.PI / 2); wall(40, 0, 15, Math.PI);
+  const sky = new T.ShaderMaterial({ uniforms: { a: { value: tex['street-d'] }, b: { value: tex['street-e'] }, k: U.k }, side: T.DoubleSide, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D a; uniform sampler2D b; uniform float k; varying vec2 u; void main(){ gl_FragColor=vec4(mix(texture2D(a,u).rgb*2.6,texture2D(b,u).rgb*.75,k),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const wall = (w, x, z, turn) => { const g = new T.PlaneGeometry(w, 7.5), v = g.attributes.uv; for (let i = 0; i < 4; i++) v.setY(i, 0.25 + v.getY(i) * 0.75); const m = new T.Mesh(g, sky); m.position.set(x, 3.75, z); m.rotation.y = turn; world.add(m); }; wall(44, -15, 0, Math.PI / 2); wall(40, 0, 15, Math.PI);
+  // ground outside (not mirrored, so it never covers the reflection): pavement, road, pavement
+  const ground = (x0, x1, z0, z1, along) => { const p = [], v = [], ix = []; [[0, 0.27], [0.2, 0.27], [0.26, 0.1], [0.76, 0.1], [0.82, 0.27], [1, 0.27]].forEach(([t, c], i) => { for (const e of [0, 1]) { p.push(along ? x0 + (x1 - x0) * e : x0 + (x1 - x0) * t, -0.01, along ? z0 + (z1 - z0) * t : z0 + (z1 - z0) * e); v.push(0.1 + 0.8 * e, c); } if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(v, 2)); g.setIndex(ix); scene.add(new T.Mesh(g, sky)); };
+  const [bx, , , bz] = P.bounds; ground(bx, -15, -22, 15, false); ground(bx, 20, bz, 15, true);
 
   // bulbs
   const bulb = new T.MeshBasicMaterial({ color: '#ffe9c4' }), bulbs = new T.InstancedMesh(new T.SphereGeometry(1, 14, 10), bulb, P.lamps.length), M = new T.Matrix4(); bulb.toneMapped = false;
