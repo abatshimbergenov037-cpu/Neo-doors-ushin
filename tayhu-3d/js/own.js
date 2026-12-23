@@ -107,6 +107,7 @@ export class Own {
     for (const s of this.strokes) { g.lineWidth = s.r * W; g.beginPath(); s.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * m.height)); if (s.p.length === 1) g.lineTo(s.p[0][0] * W + .1, s.p[0][1] * m.height); g.stroke(); }
     this.tex('Mk', m); this.draw();
   }
+  back(q, k) { this.q = q; this.strokes = k.slice(); this.dirty = true; this.place(); this.paintMask(); }
   undo() { this.strokes.pop(); this.paintMask(); }
   // diywaldıń jaqtısı: kishireytilgen fotodan, mebel hám sırtqı jaq esapqa alınbay juwıladı
   light() {
