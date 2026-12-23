@@ -518,7 +518,7 @@ addEventListener('hashchange', () => { readHash(); ui(); build(); });
 $('ownfirst').onclick = $('ownpick').onclick = () => $('ownfile').click();
 $('ownfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const url = URL.createObjectURL(f);
-  try { await W.load(url); W.brush = false; W.box.classList.remove('brush'); ui(); await buildOwn(); toast('4 ноқатты дийўалдың мүйешлерине сүйреп қойың.'); }
+  try { await W.load(url); W.brush = false; W.box.classList.remove('brush'); ui(); await buildOwn(); toast('4 ноқатты дийўалдың мүйешлерине қойың, соң дийўалдың ҳақыйқый енин жазың.'); }
   catch (x) { toast('Бул фото ашылмады. JPG ямаса PNG таңлаң.'); }
   URL.revokeObjectURL(url);
 };

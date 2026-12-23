@@ -58,11 +58,12 @@ export class Own {
     this.mask = document.createElement('canvas');
     this.pins = [0, 1, 2, 3].map(i => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pin'; b.setAttribute('aria-label', ['Сол жоқары', 'Оң жоқары', 'Оң төмен', 'Сол төмен'][i] + ' мүйеш');
-      b.onpointerdown = e => { b.setPointerCapture(e.pointerId); const r = this.box.getBoundingClientRect(), o = [e.clientX - r.left - this.q[i][0] * r.width, e.clientY - r.top - this.q[i][1] * r.height]; b.onpointermove = v => this.pin(i, (v.clientX - r.left - o[0]) / r.width, (v.clientY - r.top - o[1]) / r.height); };
-      b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; };
-      b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); this.pin(i, this.q[i][0] + d[0] * .003, this.q[i][1] + d[1] * .003); } };
+      b.onpointerdown = e => { b.setPointerCapture(e.pointerId); const r = this.box.getBoundingClientRect(), o = [e.clientX - r.left - this.q[i][0] * r.width, e.clientY - r.top - this.q[i][1] * r.height]; b.onpointermove = v => { this.pin(i, (v.clientX - r.left - o[0]) / r.width, (v.clientY - r.top - o[1]) / r.height); this.loupe(i); }; };
+      b.onpointerup = b.onpointercancel = () => { b.onpointermove = null; this.lens.hidden = true; };
+      b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); this.pin(i, this.q[i][0] + d[0] * .001, this.q[i][1] + d[1] * .001); this.loupe(i); } }; b.onblur = () => { this.lens.hidden = true; };
       this.box.append(b); return b;
     });
+    this.lens = document.createElement('canvas'); this.lens.className = 'lens'; this.lens.width = this.lens.height = 280; this.lens.hidden = true; this.box.append(this.lens);
     cv.onpointerdown = e => { if (!this.brush || !this.photo) return; cv.setPointerCapture(e.pointerId); const s = { r: this.size || .03, p: [] }; this.strokes.push(s); const add = v => { const r = cv.getBoundingClientRect(); s.p.push([+((v.clientX - r.left) / r.width).toFixed(4), +((v.clientY - r.top) / r.height).toFixed(4)]); this.paintMask(); }; add(e); cv.onpointermove = add; };
     cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = null; };
     new ResizeObserver(() => this.fit()).observe(host);
@@ -73,10 +74,20 @@ export class Own {
     if (!q.every((a, k) => { const b = q[(k + 1) % 4], c = q[(k + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > .0015; })) return;
     this.q = q; this.place(); this.dirty = true; this.draw(); this.moved?.();
   }
+  // lupa: múyesh astındaǵı taza foto 4 ese úlken, panelsiz
+  loupe(i) {
+    const l = this.lens, g = l.getContext('2d'), W = this.box.clientWidth, H = this.box.clientHeight, N = 280, k = 8, P = this.photo, [x, y] = this.q[i], r = N / k / 2, at = ([a, b]) => [N / 2 + (a - x) * W * k, N / 2 + (b - y) * H * k];
+    g.fillStyle = '#26221d'; g.fillRect(0, 0, N, N); g.drawImage(P, (x - r / W) * P.width, (y - r / H) * P.height, 2 * r / W * P.width, 2 * r / H * P.height, 0, 0, N, N);
+    for (const [c, w] of [['#fff', 5], ['#d2691e', 2.5]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(...at(this.q[(i + 3) % 4])); g.lineTo(N / 2, N / 2); g.lineTo(...at(this.q[(i + 1) % 4])); g.stroke(); }
+    const b = this.box.getBoundingClientRect(), h = this.host.getBoundingClientRect(), X = b.left - h.left + x * W, Y = b.top - h.top + y * H, up = Y > 190;
+    const L = up ? X - 70 : X > h.width / 2 ? X - 190 : X + 50, T = up ? Y - 180 : Y - 70;
+    l.style.left = Math.min(h.width - 146, Math.max(6, L)) - b.left + h.left + 'px'; l.style.top = Math.min(h.height - 146, Math.max(6, T)) - b.top + h.top + 'px'; l.hidden = false;
+  }
   async load(src, q, strokes = []) {
     const im = await pic(src), k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    this.photo = c; this.cv.width = c.width; this.cv.height = c.height; this.mask.width = c.width >> 1; this.mask.height = c.height >> 1;
+    this.photo = c; const z = Math.max(1, Math.min(4, 2400 / Math.max(c.width, c.height))); this.cv.width = Math.round(c.width * z); this.cv.height = Math.round(c.height * z); // mayda fotoda da shegara dál shıqsın
+    this.mask.width = c.width >> 1; this.mask.height = c.height >> 1;
     this.q = q || [[.15, .15], [.85, .15], [.85, .75], [.15, .75]]; this.strokes = strokes; this.dirty = true;
     this.tex('Ph', c); this.paintMask(); this.fit(); this.host.classList.add('has');
   }
