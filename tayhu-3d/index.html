@@ -32,7 +32,7 @@
   <div id="prog" class="prog" hidden><span id="pt"></span><div><i id="bar"></i></div><button type="button" id="stop">Тоқтатып алыў</button></div>
 </main>
 <aside class="side">
-  <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button></div>
+  <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button><button type="button" id="kesiw">Кесиў картасы</button></div>
   <section><h2>Таяр дизайнлер</h2><div id="ready" class="ready"></div></section>
   <section id="nagisBox"><h2>Панель нағысы</h2><div id="nwho" class="chips nwho" hidden></div><button type="button" id="mvgo" class="mvgo"></button>
     <div id="mvbox" class="mvbox" hidden><label for="mvr">Айландырыў <b id="mva"></b></label><input type="range" id="mvr" min="-180" max="180" step="1">
@@ -48,7 +48,7 @@
   <section><h2>Өлшем, метр</h2>
     <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
     <p id="sizeNote" class="hint">Өлшемди өзгертсеңиз, 360° фото да өзгереди.</p>
-    <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Панель саны есик ҳәм терезени шегермейди, кесим қалдығы да есапланбаған. Сметадағы майдан есик ҳәм терезесиз.</p></section>
+    <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Саны кесиў картасынан алынады: қалдық барлық дийўалға улыўма есапланған, есик ҳәм терезе орны шегерилген.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>
 <dialog id="gal" class="gal" aria-label="Фото дизайнлер">
@@ -60,6 +60,10 @@
 <dialog id="sm" class="form" aria-labelledby="smt"><h2 id="smt">Смета</h2><p id="smhead" class="hint"></p>
   <div class="two"><div><h3>Баҳасы, 1 дана (сум)</h3><div id="smrows"></div><h3>Қалғаны (сум)</h3><div id="smrest"></div></div><div><h3>Клиент</h3><div id="smwho"></div><h3>Есап</h3><ul id="smsum" class="count"></ul><p id="smmiss" class="miss"></p></div></div>
   <div class="foot"><button type="button" id="smclose">Жабыў</button><button type="button" id="smsend">Жибериў</button><button type="button" id="smprint" class="go">PDF / басып шығарыў</button></div></dialog>
+<dialog id="km" class="form" aria-labelledby="kt"><h2 id="kt">Кесиў картасы</h2><p id="khead" class="hint"></p>
+  <div class="cmi"><label><span>Ара изи, мм</span><input id="kkerf" inputmode="numeric"></label><label><span>Запас, %</span><input id="kspare" inputmode="decimal"></label><label><span>Панель узынлығы, мм</span><input id="kpan" inputmode="numeric"></label><label><span>Рейка узынлығы, мм</span><input id="krail" inputmode="numeric"></label></div>
+  <div id="kbody"></div>
+  <div class="foot"><button type="button" id="kclose">Жабыў</button><button type="button" id="kprint" class="go">PDF / басып шығарыў</button></div></dialog>
 <dialog id="pr" class="form" aria-labelledby="prt"><h2 id="prt">Жойбарлар</h2>
   <form id="prform" class="prform"><input id="prname" aria-label="Жойбар аты" maxlength="80" autocomplete="off"><button id="prsave" class="go">Сақлаў</button><button type="button" id="prnew" hidden>Жаңа қылып сақлаў</button></form>
   <ul id="prlist" class="prlist"></ul><p class="hint">Жойбарлар тек усы браузерде сақланады.</p><div class="foot"><button type="button" id="prclose">Жабыў</button></div></dialog>

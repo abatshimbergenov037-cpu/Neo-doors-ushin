@@ -6,6 +6,8 @@ export const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* jeke rejim */ } };
 
 export const rates = { price: {}, work: 0, ...get('tayhu3d-rates', {}) };
+rates.cut = { kerf: 0, spare: 0, panel: 3000, rail: 2900, ...rates.cut };   // kesiw kartası: ara izi, zapas %, list hám reyka uzınlıǵı (mm)
+export const keep = () => put('tayhu3d-rates', rates);
 export const blank = () => ({ name: '', tel: '', ship: 0, extra: 0, off: 0 });
 // items: [{id,name,n}], area m²
 export function total(items, area, c) {

@@ -5,7 +5,8 @@ import * as Cut from './cut.js';
 import { NAGIS, wasteM, compose, source, worn, wear, readM, fmtM, tidy } from './nagis.js';
 import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
-import { smeta, projects, blank, rates } from './work.js';
+import { smeta, projects, blank, rates, money, keep } from './work.js';
+import { plan, mapUI } from './map.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
@@ -434,21 +435,25 @@ function ui() {
 function choose() { ui(); if (foto() && O.items) { O.items.sel = pick; if (S.lay) { O.items.mark(); O.draw(); } } else if (R && S.view === '3d') R.furnSel(pick?.[0] === 'i' ? pick[1] : -1); }
 let lf = 0;
 const live = () => { if (foto() && !lf) lf = requestAnimationFrame(() => { lf = 0; buildFoto(); }); };
-// neshe list kerek: tek aldıńǵı diywal (yamasa 4 diywal), kesim qaldıǵı menen
-function items() {
-  const n = w => Math.ceil(w / 1.22 - 1e-6) * Math.ceil(S.h / 3 - 1e-6), mid = Math.min(2.44, S.w - .64), side = (S.w - mid) / 2, mix = own() && S.mix === 'all' ? 'full' : S.mix;
-  const a = new Map(), nn = x => (mix === 'duo' || mix === 'portal') && x === b, add = (x, k, sec = nn(x), t) => { const w = !x.code ? '' : sec ? S.nb : S.n, m = !x.code ? '' : t ?? (sec ? S.mb : S.m), dg = readM(m)[2], id = x.id + '~' + w + '~' + m, o = a.get(id) || { id: x.id, name: (x.code || 'Рейка ' + x.name + ' (16 см)') + (w ? ' · ' + NAGIS.find(q => q.id === w).n : '') + (dg ? ` · ${dg}°` : ''), k: 0, w }; o.k += k; o.n = Math.ceil(o.k * wasteM(w, m) - 1e-6); a.set(id, o); }, p = cat.get(S.p), b = second(), hl = own() ? null : layout(), cut = k => Lay.holes(hl, k, 0, 99, S.h);
-  if (mix === 'cut') {
-    let area = 0; walls().forEach((w, k) => { w.k = k; for (const q of w.z) { const x = cat.get(q.m), d = q.x1 - q.x0; if (!x) continue; area += d * w.h - Lay.holes(hl, w.k, q.x0, q.x1, w.h); add(x, Math.ceil(d / (x.code ? 1.22 : .16) - .02) * Math.ceil(w.h / 3 - 1e-6), false, q.t); } });
-    return { list: [...a.values()], area };
-  }
-  if (mix === 'full') add(p, n(S.w));
-  else if (mix === 'all') add(p, 2 * n(S.w) + 2 * n(S.d));
-  else if (mix === 'slat') { add(p, n(mid)); add(cat.get(S.s), 2 * Math.ceil(side / .16 - 1e-6) * Math.ceil(S.h / 3 - 1e-6)); }
-  else if (mix === 'duo') { add(p, n(mid), false); add(b, 2 * n(side), true); }
-  else { add(p, n(Math.min(2.44, S.w - .3)), false); add(b, n(S.w), true); }
-  return { list: [...a.values()], area: mix === 'all' ? 2 * (S.w + S.d) * S.h - cut(0) - cut(1) - cut(2) - cut(3) : S.w * S.h - cut(0) + (mix === 'portal' ? Math.min(2.44, S.w - .3) * (S.h - .38) : 0) };
+// kesiw: panel qoyılǵan diywallar, bólekleri hám esik-aynası (metr)
+const SIDE = ['алды', 'оң жақ', 'артқы', 'сол жақ'];
+const stock = id => { const p = cat.get(id); return p && { w: p.type === 'slat' ? 160 : 1220, h: rates.cut[p.type === 'slat' ? 'rail' : 'panel'] }; };
+function cutWalls() {
+  const mix = own() && S.mix === 'all' ? 'full' : S.mix, mid = Math.min(2.44, S.w - .64), a = (S.w - mid) / 2, b = second().id, hl = own() ? null : layout();
+  const wall = (k, z, h = S.h) => { const L = k % 2 ? S.d : S.w; return { k, L, H: S.h, h, name: own() ? '1-дийўал' : `${k + 1}-дийўал, ${SIDE[k]}`, z: z.map(q => ({ ...q, more: cat.get(q.m)?.code ? wasteM(q.n || '', q.t || '') - 1 : 0 })), open: (hl?.open || []).filter(o => o.k === k) }; };
+  const P = (x0, x1) => ({ m: S.p, n: S.n, t: S.m, x0, x1 }), B = (x0, x1) => ({ m: b, n: S.nb, t: S.mb, x0, x1 }), R = (x0, x1) => ({ m: S.s, x0, x1 });
+  if (mix === 'cut') return walls().map((w, k) => wall(k, w.z, w.h)).filter(w => w.z.some(q => q.m));
+  if (mix === 'full') return [wall(0, [P(0, S.w)])];
+  if (mix === 'all') return [0, 1, 2, 3].map(k => wall(k, [P(0, k % 2 ? S.d : S.w)]));
+  if (mix === 'slat') return [wall(0, [R(0, a), P(a, a + mid), R(a + mid, S.w)])];
+  if (mix === 'duo') return [wall(0, [B(0, a), P(a, a + mid), B(a + mid, S.w)])];
+  const w = Math.min(2.44, S.w - .3), h = +(S.h - .38).toFixed(2); return [wall(0, [B(0, S.w)]), { ...wall(0, [P(0, w)], h), k: 4, L: w, H: h, name: '5 — портал', open: [] }];
 }
+let ck = '', cp = null;
+function cutPlan() { const w = cutWalls(), k = JSON.stringify([w, rates.cut]); if (k !== ck) { ck = k; cp = { walls: w, plan: plan(w, stock, rates.cut) }; } return cp; }
+const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
+// neshe list kerek: kesiw kartasınan alınadı, sonlıqtan smeta hám karta birdey
+function items() { const p = cutPlan().plan; return { list: p.mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })), area: p.net }; }
 function count() { $('count').replaceChildren(...items().list.map(x => el('li', {}, el('span', {}, x.name), el('b', {}, x.n + ' дана')))); }
 
 let tt = 0;
@@ -569,6 +574,7 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
+mapUI({ plan: cutPlan, set: rates.cut, save: () => { keep(); ui(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
 const small = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 240; c.height = 160; const k = Math.max(240 / i.width, 160 / i.height); c.getContext('2d').drawImage(i, 120 - i.width * k / 2, 80 - i.height * k / 2, i.width * k, i.height * k); return c.toDataURL('image/jpeg', .8); };
 projects({
   toast, name: () => client.name || title(),
