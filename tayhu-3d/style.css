@@ -131,3 +131,4 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 @media(max-width:560px){.form .myw{grid-template-columns:minmax(0,1fr) 88px;gap:22px}.myw figcaption{font-size:12px}}
 .grid button{scroll-margin-bottom:90px}
 .cmp1 b small{font:600 10.5px/14px system-ui,sans-serif;opacity:.85;white-space:nowrap}.cmp1 b.mm2{padding:2px 5px 3px;line-height:15px;text-align:center}.cmp1 b.mm2 small{display:block}.cmp1 b.mm1{white-space:nowrap}.cmp1 b.mm1 small{margin-left:5px}.cmp1 b.thin small{margin-top:4px}.nums .mm{font-size:12px;font-weight:600}
+.pnr{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}

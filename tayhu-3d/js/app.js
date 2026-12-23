@@ -9,6 +9,7 @@ import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI, abc, seat, dims, gap } from './map.js';
 import * as Ost from './ost.js';
 import { ostUI } from './ostui.js';
+import * as Panno from './panno.js';
 import { mineUI, saved } from './mine.js';
 import { LEN } from './glsl.js';
 import { layRoom } from './calc.js';
@@ -27,7 +28,7 @@ const SCENES = [
 const MIX = [
   { id: 'full', n: 'Толық дийўал', d: 'Бир панель' }, { id: 'portal', n: '3D портал', d: 'Көтериңки, LED пенен' },
   { id: 'slat', n: 'Панель + рейка', d: 'Еки жағы рейка' }, { id: 'duo', n: 'Еки панель', d: 'Ортасы акцент' }, { id: 'all', n: 'Барлық дийўал', d: '4 дийўал' },
-  { id: 'cut', n: 'Бөлеклеп', d: 'Ҳәр бөлекке өз панели' }
+  { id: 'panno', n: 'Көлемли панно', d: 'Қуты, ойық, LED, белбеў' }, { id: 'cut', n: 'Бөлеклеп', d: 'Ҳәр бөлекке өз панели' }
 ];
 const PROF = [['gold', 'Алтын', '#c9a45a'], ['silver', 'Күмис', '#d3d6da'], ['black', 'Қара', '#1c1c1e'], ['none', 'Жоқ', '']];
 const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ', '#7a5236'], ['lam-grey', 'Сур ламинат', '#a9a49c'], ['tile-white', 'Ақ мрамор', '#eeedea'], ['tile-grey', 'Бетон', '#8f8d89']];
@@ -35,7 +36,7 @@ const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ'
 // 360° fotodaǵı pollar; tórtinshisi — 3D kórinistegi eń jaqın pol
 const PFL = [['foto', 'Фотодағыдай', ''], ['oak', 'Емен', '#b88f60', 'lam-oak'], ['walnut', 'Жаңғақ', '#7d5337', 'lam-walnut'], ['wenge', 'Венге', '#432f23', 'lam-walnut'], ['grey', 'Сур ағаш', '#a5a099', 'lam-grey'], ['white', 'Ақ ағаш', '#cbc2b3', 'lam-grey'], ['parket', 'Паркет', '#9c7447', 'lam-oak'], ['marble', 'Ақ плитка', '#cfcbc4', 'tile-white'], ['graphite', 'Қара плитка', '#4c4844', 'tile-grey'], ['beton', 'Бетон', '#a3a09b', 'tile-grey']];
 
-const S = { p: 'b-340', b: '', n: '', nb: '', m: '', mb: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', cut: '', lay: '', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
+const S = { p: 'b-340', b: '', n: '', nb: '', m: '', mb: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', cut: '', pn: '', lay: '', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
 let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
 let sel = [0, 0];   // tańlanǵan diywal hám bólek
 let pick = null;    // tańlanǵan mebel ['i', n] yamasa esik-ayna ['o', n]
@@ -50,6 +51,7 @@ function readHash() {
     if (k === 'm' || k === 'mb') { S[k] = fmtM(readM(v)); continue; }
     if (ok[k] && ok[k](v)) S[k] = v;
     else if (k === 'cut') S.cut = Cut.format(Cut.parse(v, cat));
+    else if (k === 'pn') S.pn = v ? Panno.format(Panno.parse(v)) : '';
     else if (k === 'lay') { const L = Lay.parse(v); S.lay = L ? Lay.format(L) : ''; }
     else if (k === 'view') S.view = v === '3d' ? '3d' : 'foto';
     else if (k === 'led' || k === 'night') S[k] = v === '1' ? 1 : 0;
@@ -62,7 +64,7 @@ const LIM = { w: [1, 30], d: [1, 30], h: [1.8, 10] }, SLD = { w: [1, 12], d: [1,
 const tiny = () => S.w < 2.4 || S.d < 2.8 || S.h < 2.4, laid = () => S.lay || tiny();
 const lim = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Number.isFinite(v) && v ? v : { w: 4.88, d: 5.4, h: 3 }[k]));
 // mebel, esik hám aynalar: ózgertilgeni S.lay da, bolmasa fotodaǵı tayar jaylasıw
-const portal = () => S.mix === 'portal' ? Math.min(2.44, S.w - .64) : 0;
+const portal = () => { const pn = S.mix === 'panno'; Lay.DEEP.d = pn ? Panno.parse(S.pn).d / 100 + .025 : .125; return pn ? S.w : S.mix === 'portal' ? Math.min(2.44, S.w - .64) : 0; };
 const layout = () => { const L = Lay.parse(S.lay); return L ? Lay.fit(L, S.w, S.d, S.h, portal()) : Lay.defaults(S.scene, S.w, S.d, S.h, portal()); };
 const setLay = L => { S.lay = Lay.format(L); };
 // fotodaǵı pol: óz jaylasıwında bos bólmege sol saxnanıń polı salınadı
@@ -71,7 +73,7 @@ const POL = { divan: 'parket', yatoq: 'oak', tv: 'marble', as: 'parket', ofis: '
 function seed(mix) {
   const mid = Math.min(2.44, S.w - .64), side = (S.w - mid) / 2, b = second().id, p = S.p, e = { h: 0, z: [] }, one = { h: 0, z: [{ m: p, t: S.m, w: 1 }] };
   const m3 = (s, t = '') => ({ h: 0, z: [{ m: s, t, w: side }, { m: p, t: S.m, w: mid }, { m: s, t, w: side }] });
-  return Cut.format(mix === 'all' ? [one, one, one, one] : [mix === 'full' ? one : mix === 'duo' || mix === 'portal' ? m3(b, S.mb) : m3(S.s), e, e, e]);
+  return Cut.format(mix === 'all' ? [one, one, one, one] : [mix === 'full' ? one : mix === 'duo' || mix === 'portal' || mix === 'panno' ? m3(b, S.mb) : m3(S.s), e, e, e]);
 }
 const walls = () => { const f = Cut.fit(Cut.parse(S.cut, cat), S.w, S.d, S.h); return own() ? [f[0], ...f.slice(1).map(w => ({ ...w, z: [] }))] : f; };
 // naǵısı salınǵan panel: n — tiykarǵısı, nb — ekinshisi; m, mb — jılısıwı hám burılıwı; bóleklepte barlıq panelge n
@@ -80,26 +82,49 @@ const two2 = () => S.mix === 'duo' || S.mix === 'portal', sheets = w => Math.min
 const spanZ = q => q.t ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .0041)) : 1, spanP = () => S.mix === 'full' ? sheets(S.w) : S.mix === 'all' ? sheets(Math.max(S.w, S.d)) : 2, spanB = () => sheets(S.mix === 'portal' ? S.w : (S.w - 2.44) / 2);
 const suit = k => k === 'b' ? [second(), S.nb, S.prof, S.mb, spanB()] : [cat.get(S.p), S.n, S.prof, S.m, spanP()];
 const P1 = () => worn(...suit('p')), P2 = () => worn(...suit('b')), zs = q => [cat.get(q.m), S.n, S.prof, q.t, spanZ(q)], PZ = q => Ost.read(q.m) ? ostNow(q) : worn(...zs(q));
-const suits = () => S.mix === 'cut' ? walls().flatMap(w => w.z.map(zs)) : [suit('p'), ...(two2() ? [suit('b')] : [])];
-const undressed = () => ostAll().some(o => !osts.has(o.key)) || suits().some(a => a[0]?.code && (a[1] || a[3]) && worn(...a) === a[0]);
-const dress = async () => { const L = suits(); await dressOst(); if (ostAll().length) paintSkins(); await Promise.all(L.map(([p, n, f, m, k]) => wear(p, n, f, cat, m, k))); tidy(cat, [...L.map(a => worn(...a)?.id), ...(R?.worn || [])], p => { dropImg(p.img); R?.forget(p); }); };
-const cutData = () => S.mix === 'cut' ? Cut.pack(walls().map(w => ({ ...w, z: w.z.map(q => ({ ...q, m: PZ(q)?.id || '' })) })), cat) : null;
+const suits = () => S.mix === 'panno' ? [] : S.mix === 'cut' ? walls().flatMap(w => w.z.map(zs)) : [suit('p'), ...(two2() ? [suit('b')] : [])];
+const undressed = () => S.mix === 'panno' && !flat3() && !pns.has(pnKey()) || ostAll().some(o => !osts.has(o.key)) || suits().some(a => a[0]?.code && (a[1] || a[3]) && worn(...a) === a[0]);
+const dress = async () => { const L = suits(); if (S.mix === 'panno' && !flat3()) await dressPn(); await dressOst(); if (ostAll().length) paintSkins(); await Promise.all(L.map(([p, n, f, m, k]) => wear(p, n, f, cat, m, k))); tidy(cat, [...L.map(a => worn(...a)?.id), ...(R?.worn || [])], p => { dropImg(p.img); R?.forget(p); }); };
+const cutData = () => S.mix === 'panno' ? Cut.pack([{ h: S.h, z: [{ m: pnKey(), x0: 0, x1: S.w }] }, ...[1, 2, 3].map(() => ({ h: S.h, z: [] }))], cat) : S.mix === 'cut' ? Cut.pack(walls().map(w => ({ ...w, z: w.z.map(q => ({ ...q, m: PZ(q)?.id || '' })) })), cat) : null;
 // ataması kórinetuǵın tiykarǵı panel
 const main = () => { if (S.mix !== 'cut') return cat.get(S.p); let r = null, v = 0; for (const w of walls()) for (const q of w.z) if (cat.get(q.m)?.code && (q.x1 - q.x0) * w.h > v + .01) { v = (q.x1 - q.x0) * w.h; r = cat.get(q.m); } return r || cat.get(S.p); };
 const second = () => cat.get(S.b) || cat.get(cat.get(S.p).pair) || PANELS[0];
+
+/* ---------- kólemli panno ---------- */
+const flat3 = () => S.view === '3d', pns = new Map(), smix = () => S.mix === 'panno' ? 'cut' : S.mix;
+const pnMat = () => { const o = Panno.parse(S.pn), b = second().id, ok = v => cat.get(v)?.code ? v : b; return { mid: S.p, box: b, col: ok(o.c), niche: ok(o.i) }; };
+const pnGeo = () => Panno.shape(Panno.parse(S.pn), S.w);
+// 360° fotonıń kamerası; óz fotosında belgisiz, 4 m dep alınadı
+const eye = () => own() ? [4, 1.5] : [3.55 * Math.min(1, S.d / 5.4), 1.4];
+const pnKey = () => 'pn~' + JSON.stringify([S.pn, pnMat(), S.prof, S.led, S.w, S.h, eye(), LEN.panel]);
+async function dressPn() {
+  const key = pnKey(); if (pns.has(key)) return; const m = pnMat(), g = pnGeo(), [C, E] = eye(), H = S.h, prof = S.prof, led = !!S.led, ids = Object.entries(m), im = await Promise.all(ids.map(([, id]) => source(cat.get(id), '')));
+  const { c, span } = Panno.paint(g, H, Object.fromEntries(ids.map(([k], i) => [k, im[i]])), { prof, led, C, E, sl: LEN.panel, k: Math.min(500, 5000 / g.W) }), b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93)); if (!b) throw new Error('blob');
+  const p = { id: key, ost: true, type: 'panel', code: 'Панно', w: 1.22, l: 3, r: .6, m: 0, cc: 0, span, img: URL.createObjectURL(b) }; pns.set(key, p); cat.set(key, p);
+  for (const [k, v] of pns) { if (pns.size <= 4) break; if (k === key || k === pnKey()) continue; pns.delete(k); cat.delete(k); dropImg(v.img); URL.revokeObjectURL(v.img); }
+}
+function pnUI() {
+  const on = S.mix === 'panno'; $('pnBox').hidden = !on; if (!on) return; const o = Panno.parse(S.pn), set = (k, v) => { const q = Panno.parse(S.pn); q[k] = v; S.pn = Panno.format(Panno.parse(Panno.format(q))); ui(); build(); };
+  if (!$('pnf').children.length) $('pnf').append(...Panno.FIELDS.map(([k, n, a, b]) => { const i = el('input', { id: 'pn' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'pr' + k, min: a, max: b, step: 1 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => set(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Panno.parse(S.pn)[k]; if (v < a || v > b) toast(`${n}: ${a} см ден ${b} см ге шекем.`); set(k, v); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'pn' + k }, n), r, i); }));
+  for (const [k] of Panno.FIELDS) { if (document.activeElement !== $('pn' + k)) $('pn' + k).value = o[k]; $('pr' + k).value = o[k]; }
+  const g = Panno.shape(o, S.w), door = !own() && layout().open.some(q => q.k === 0); $('pnled').setAttribute('aria-pressed', !!S.led);
+  $('pnn').textContent = `Ортасына ${String(+g.m.toFixed(2)).replace(".", ",")} м қалады. Белбеўди алып таслаў ушын 0 жазың.` + (g.bw < o.bw / 100 - .001 ? ` Дийўал тар: қаптал бөлеклери ${Math.round(g.bw * 100)}, ${Math.round(g.nw * 100)} ҳәм ${Math.round(g.cw * 100)} см ге қысылды.` : '') + (door ? ' 1-дийўалдағы есик-терезе панноның астында қалады.' : '');
+}
+$('pnled').onclick = () => { S.led = +!S.led; ui(); build(); };
+$('pndef').onclick = () => { S.pn = Panno.format({ ...Panno.parse(Panno.DEF), c: Panno.parse(S.pn).c, i: Panno.parse(S.pn).i }); ui(); build(); };
 
 function room() {
   const p = P1().id, b = P2().id, W = S.w, mid = Math.min(2.44, W - .64), side = (W - mid) / 2;
   const front = S.mix === 'slat' ? [{ mat: S.s, w: side }, { mat: p, w: mid }, { mat: S.s }]
     : S.mix === 'duo' ? [{ mat: b, w: side }, { mat: p, w: mid }, { mat: b }]
-    : S.mix === 'portal' ? [{ mat: b }] : [{ mat: p }];
+    : S.mix === 'portal' ? [{ mat: b }] : [{ mat: S.mix === 'panno' ? '' : p }];
   const all = S.mix === 'all', cw = S.mix === 'cut' ? walls().map(w => ({ h: w.h, zones: w.z.length ? w.z.map((q, i) => ({ mat: PZ(q)?.id || '', ...(i < w.z.length - 1 ? { w: q.x1 - q.x0 } : {}) })) : [{ mat: '' }] })) : null, wall = (k, o = []) => ({ ...(cw ? cw[k] : { zones: [{ mat: all ? p : '' }] }), open: o });
   const sc = SCENES.find(x => x.id === S.scene), D = S.d;
   const L = layout(), holes = k => L.open.filter(o => o.k === k).map(o => ({ t: o.t, x: o.x, y: o.y, w: o.w, h: o.h, c: o.c }));
   const furn = L.items.map(i => ({ ...i, z: i.y - D / 2 }));
   return {
     id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: S.floor, paint: '#ece7de', shape: 'rect', furn: { t: sc.type, a: furn },
-    walls: [{ ...(cw ? cw[0] : { zones: front }), open: holes(0) }, wall(1, holes(1)), wall(2, holes(2)), wall(3, holes(3))]
+    walls: [{ ...(cw ? cw[0] : { zones: front }), open: S.mix === 'panno' ? [] : holes(0) }, wall(1, holes(1)), wall(2, holes(2)), wall(3, holes(3))]
   };
 }
 
@@ -112,7 +137,8 @@ async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   wait(true);
   if (undressed()) { try { await dress(); } catch (e) { console.warn(e); } if (my !== job) return; }
-  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: S.mix, prof: S.prof, slat: S.s, floor: pol(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null };
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: smix(), mid: portal(), prof: S.prof, slat: S.s, floor: pol(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null };
+  if (q.lay && S.mix === 'panno') q.lay.open = q.lay.open.filter(o => o.k);
   try { await O.show(q); if (O.items) { O.items.sel = pick; O.items.mark(); O.draw(); } }
   catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
@@ -133,7 +159,7 @@ async function buildOwn() {
   try { if (!W) { W = new Own($('own'), null, wallSize); ui(); } } catch (e) { console.warn(e); toast('Бул браузерде фотоға панель қойыў ислемейди.'); S.view = 'foto'; ui(); return build(); }
   if (undressed()) { try { await dress(); } catch (e) { console.warn(e); } if (my !== job) return; }
   const hex = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);
-  return W.show({ p: P1().img, b: P2().img, mix: S.mix, cut: cutData(), prof: PR[S.prof], line: S.prof === 'none' ? .5 : 1, slat: hex(cat.get(S.s).c), w: S.w, h: S.h }).then(() => W.fit()).catch(e => { console.warn(e); toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); });
+  return W.show({ p: P1().img, b: P2().img, mix: smix(), cut: cutData(), prof: PR[S.prof], line: S.prof === 'none' ? .5 : 1, slat: hex(cat.get(S.s).c), w: S.w, h: S.h }).then(() => W.fit()).catch(e => { console.warn(e); toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); });
 }
 function start3d() {
   if (R) return true;
@@ -144,18 +170,19 @@ async function make3d(off) {
   if (undressed()) { await dress().catch(e => console.warn(e)); if (off()) return null; }
   const need = [P1()];
   if (S.mix === 'duo' || S.mix === 'portal') need.push(P2());
+  if (S.mix === 'panno') need.push(...Object.values(pnMat()).map(id => cat.get(id)));
   if (S.mix === 'cut') need.push(...walls().flatMap(w => w.z.map(q => PZ(q))).filter(q => q?.code));
   const kinds = [...new Set(layout().items.map(i => i.k))], mods = Promise.all(kinds.map(k => model(k).catch(e => console.warn(e))));
   // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
   await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(S.floor)).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
   if (off()) return null;
-  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.n, S.nb, S.m, S.mb, LEN, fsel, late]);
+  const r = room(), fsel = pick?.[0] === 'i' ? pick[1] : -1, late = kinds.filter(k => !ready(k)), key = JSON.stringify([r, S.p, S.b, S.s, S.mix, S.prof, S.led, S.night, S.cut, S.mix === 'panno' && [S.pn, pnMat()], S.n, S.nb, S.m, S.mb, LEN, fsel, late]);
   R.resize();
   if (key !== R.key || late.length || R.hold) {
     const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false, len: { ...LEN } });
     if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
     R.late = new Set(late); R.key = null; R.night = !!S.night; R.fsel = fsel; R.roomId = 'r';
-    R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? P1() : null });
+    R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? P1() : null, panno: S.mix === 'panno' ? { g: pnGeo(), mat: Object.fromEntries(Object.entries(pnMat()).map(([k, id]) => [k, cat.get(id)])) } : null });
     if (!await R.settleIn() || off()) return null;
     R.key = key; R.worn = suits().map(a => worn(...a)?.id);
   } else await new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 0)));
@@ -206,7 +233,7 @@ function designs() {
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const seg = (box, list, key, view) => {
   box.replaceChildren(...list.map(x => {
-    const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { if (id === 'cut' && !S.cut) { S.cut = seed(S.mix); sel = [0, 0]; } if (key === 'scene' && S.lay && id !== S.scene) { const L = layout(); S.scene = id; L.items = Lay.defaults(id, S.w, S.d, S.h, portal()).items; setLay(L); pick = null; } S[key] = id; if (key === 'pol' && x[3]) S.floor = x[3]; ui(); build(); } }, ...view(x));
+    const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { if (id === 'cut' && !S.cut) { S.cut = seed(S.mix); sel = [0, 0]; } if (id === 'panno' && !S.pn) Object.assign(S, Panno.START); if (key === 'scene' && S.lay && id !== S.scene) { const L = layout(); S.scene = id; L.items = Lay.defaults(id, S.w, S.d, S.h, portal()).items; setLay(L); pick = null; } S[key] = id; if (key === 'pol' && x[3]) S.floor = x[3]; ui(); build(); } }, ...view(x));
     b.setAttribute('aria-pressed', S[key] === id);
     return b;
   }));
@@ -273,9 +300,10 @@ function mscale() {
 /* ---------- diywaldıń ústinde bóleklew: shegaralar súyreledi, bólek barmaq penen tańlanadı ---------- */
 const zoning = () => mving && S.mix === 'cut';
 // diywaldaǵı noqattıń ekrandaǵı ornı (piksel, #stage ishinde)
-function spot(k, t, z) {
+function spot(k, t, z, d = 0) {   // d — diywaldan qansha shıǵıp turǵanı
+  if (d && S.view !== '3d') { [t, z] = Panno.proj(t, z, d, S.w, ...eye()); t = Math.min(S.w, Math.max(0, t)); z = Math.min(S.h, Math.max(0, z)); }
   const r = $('stage').getBoundingClientRect(); if (own()) { const b = W.box.getBoundingClientRect(), [x, y] = onPhoto(W.q, t / S.w, 1 - z / S.h); return [b.left - r.left + x * b.width, b.top - r.top + y * b.height]; }
-  const [x, y, e] = foto() ? O.spot(k, t, z) : R.spot(k, t, z, S.w, S.d); return [x * r.width, y * r.height, e];
+  const [x, y, e] = foto() ? O.spot(k, t, z) : R.spot(k, t, z, S.w, S.d, d); return [x * r.width, y * r.height, e];
 }
 // ekrandaǵı x → diywal boylap metr
 function along(k, L, z, x) { x -= $('stage').getBoundingClientRect().left; let a = 0, b = L; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (spot(k, m, z)[0] < x) a = m; else b = m; } return (a + b) / 2; }
@@ -387,7 +415,7 @@ function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   arm();
   const cutting = S.mix === 'cut', p = main(), b = second(), two = S.mix === 'duo' || S.mix === 'portal';
-  if (!two) target = 'p';
+  const pn = S.mix === 'panno', pnm = pn ? pnMat() : null; if (!two && !pn) target = 'p'; if (two && target !== 'b') target = 'p';
   designs();
   $('code').textContent = p.code; $('kind').textContent = FAM[p.f] + (p.note ? ' · ' + p.note : '');
   seg($('scenes'), SCENES, 'scene', x => [x.n]);
@@ -396,9 +424,9 @@ function ui() {
   if (foto()) seg($('floor'), PFL, 'pol', x => x[2] ? [dot(x[2]), x[1]] : [x[1]]); else seg($('floor'), FLOOR, 'floor', x => [dot(x[2]), x[1]]);
   seg($('slat'), SLATS, 's', x => [dot(x.c), x.name]);
   $('slatBox').hidden = S.mix !== 'slat';
-  $('nagisBox').hidden = cutting; if (MVB.parentNode !== $('nagisBox')) $('nagisBox').append(MVB);
-  if (cutting && own()) sel[0] = 0; cutA = cutting ? Cut.parse(S.cut, cat) : null; nagis(two, p, b); moveUI(); $('target').hidden = !two;
-  $('target').replaceChildren(...[['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]].map(([k, n, q]) => {
+  $('nagisBox').hidden = cutting || pn; pnUI(); if (MVB.parentNode !== $('nagisBox')) $('nagisBox').append(MVB);
+  if (cutting && own()) sel[0] = 0; cutA = cutting ? Cut.parse(S.cut, cat) : null; nagis(two, p, b); moveUI(); $('target').hidden = !two && !pn;
+  $('target').replaceChildren(...(pn ? [['p', 'Ортасы', p], ['b', 'Қуты', b], ['c', 'Бағана', cat.get(pnm.col)], ['i', 'Ойық', cat.get(pnm.niche)]] : [['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]]).map(([k, n, q]) => {
     const t = el('button', { type: 'button', onclick: () => { target = k; ui(); } }, el('img', { src: q.sw, alt: '' }), el('span', {}, el('small', {}, n), el('b', {}, q.code)));
     t.setAttribute('aria-pressed', target === k); return t;
   }));
@@ -419,8 +447,8 @@ function ui() {
     $('edbar').querySelector('[data-a=rot]').hidden = !at || pick[0] === 'o' || at.k === 'art';
   }
   $('edbar').hidden = !room3 || !pick; $('edit').hidden = !foto() || !!S.lay;
-  const cur = zone ? zone.m : target === 'p' ? S.p : b.id;
-  choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
+  const cur = zone ? zone.m : target === 'p' ? S.p : pn && target === 'c' ? pnm.col : pn && target === 'i' ? pnm.niche : b.id;
+  choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (pn && 'ci'.includes(target)) S.pn = Panno.format({ ...Panno.parse(S.pn), c: pnm.col, i: pnm.niche, [target]: id }); else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
   if (shownFam !== fam) {
     shownFam = fam;
     $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => fam < 0 || (fam === FAM.length ? x.mine : x.f === fam)).map(x => {
@@ -457,6 +485,7 @@ function cutWalls(as) {   // as — basqa bóliniw (mısalı, qaldıq qoyılmaǵ
   const P = (x0, x1) => ({ m: S.p, n: S.n, t: S.m, x0, x1 }), B = (x0, x1) => ({ m: b, n: S.nb, t: S.mb, x0, x1 }), R = (x0, x1) => ({ m: S.s, x0, x1 });
   if (mix === 'cut') return (as || walls()).map((w, k) => wall(k, w.z, w.h)).filter(w => w.z.some(q => q.m));
   if (mix === 'full') return [wall(0, [P(0, S.w)])];
+  if (mix === 'panno') { const q = Panno.parts(pnGeo(), pnMat()); return [{ ...wall(0, q.flat), open: [] }, { ...wall(0, q.open), k: 8, L: q.L, name: 'Қуты ҳәм бағана, жайылған', open: [] }]; }
   if (mix === 'all') return [0, 1, 2, 3].map(k => wall(k, [P(0, k % 2 ? S.d : S.w)]));
   if (mix === 'slat') return [wall(0, [R(0, a), P(a, a + mid), R(a + mid, S.w)])];
   if (mix === 'duo') return [wall(0, [B(0, a), P(a, a + mid), B(a + mid, S.w)])];
@@ -627,7 +656,7 @@ function numUI() { $('num').setAttribute('aria-pressed', nums); $('nums').hidden
 $('num').onclick = () => { nums = !nums; hot = ''; numUI(); };
 function numList() {
   const c = cutPlan(), x4 = (S.w - Math.min(2.44, S.w - .3)) / 2, port = c.walls.some(w => w.k === 4), L = [];
-  for (const p of c.plan.all) { const q = { k: p.wall % 4, x: p.x / 1000, y: p.y / 1000, w: p.w / 1000, h: p.h / 1000, tag: p.tag, size: dims(p), room: gap(p), kus: p.kus, rail: rail(p.id), at: seat(p) }; if (p.wall === 4) { q.x += x4; q.y += .08; } else if (port && !p.wall && q.x + q.w > x4 + .05 && q.x < S.w - x4 - .05) { if (q.x < x4) q.w = x4 - q.x; else { const e = q.x + q.w; q.x = S.w - x4; q.w = e - q.x; if (q.w < .05) continue; } } L.push(q); }
+  for (const p of c.plan.all) { const q = { k: p.wall % 4, x: p.x / 1000, y: p.y / 1000, w: p.w / 1000, h: p.h / 1000, tag: p.tag, size: dims(p), room: gap(p), dep: p.real?.[4] || 0, kus: p.kus, rail: rail(p.id), at: seat(p) }; if (p.real) { const [a, b, X, Y] = p.real, f = v => X + (v - a) / (b - a) * (Y - X), e = q.x + q.w; q.x = f(q.x); q.w = f(e) - q.x; } else if (p.wall === 4) { q.x += x4; q.y += .08; } else if (port && !p.wall && q.x + q.w > x4 + .05 && q.x < S.w - x4 - .05) { if (q.x < x4) q.w = x4 - q.x; else { const e = q.x + q.w; q.x = S.w - x4; q.w = e - q.x; if (q.w < .05) continue; } } L.push(q); }
   for (const o of c.osts) for (const p of o.d.put) L.push({ k: o.k, x: o.x + p.x, y: p.y, w: p.w, h: p.h, tag: p.t.tag, size: dims({ w: p.w * 1000, h: p.h * 1000 }), kus: true });
   return L;
 }
@@ -639,10 +668,10 @@ function ndraw() {
   for (const p of numList()) {
     if (own() && p.k || vis && !vis[p.k]) continue; const top = foto() && p.k ? S.h - .18 : S.h, y1 = Math.min(p.y + p.h, top); if (y1 - p.y < .03) continue;
     // artta qalǵan mýyeshler kesiledi: tereńlik diywal boylap tegis ózgeredi
-    const C = [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, y1], [p.x, y1]].map(v => [...v, own() ? 1 : spot(p.k, ...v)[2]]), V = [];
+    const C = [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, y1], [p.x, y1]].map(v => [...v, own() ? 1 : spot(p.k, ...v, p.dep)[2]]), V = [];
     C.forEach((a, j) => { const b = C[(j + 1) % 4]; if (a[2] >= N) V.push(a); if (a[2] >= N !== b[2] >= N) { const f = (N - a[2]) / (b[2] - a[2]) * 1.0001; V.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } }); if (V.length < 3) continue;
-    const Q = V.map(v => spot(p.k, v[0], v[1])), xs = Q.map(v => v[0]), wd = Math.max(...xs) - Math.min(...xs); if (Math.max(...xs) < 0 || Math.min(...xs) > box.clientWidth) continue;
-    const cx = V.reduce((s, v) => s + v[0], 0) / V.length, cy = V.reduce((s, v) => s + v[1], 0) / V.length, [x, y] = p.at && C.every(a => a[2] >= N) ? spot(p.k, p.x + p.at[0] / 1000, Math.min(p.y + p.at[1] / 1000, top - .05)) : spot(p.k, cx, p.kus || p.h < 1.5 ? cy : p.y + (y1 - p.y) * .72), on = p.tag === hot, w = p.tag.length * 9 + 12, dy = p.kus && wd < w ? (i++ % 3 - 1) * 24 : 0;
+    const Q = V.map(v => spot(p.k, v[0], v[1], p.dep)), xs = Q.map(v => v[0]), wd = Math.max(...xs) - Math.min(...xs); if (Math.max(...xs) < 0 || Math.min(...xs) > box.clientWidth) continue;
+    const cx = V.reduce((s, v) => s + v[0], 0) / V.length, cy = V.reduce((s, v) => s + v[1], 0) / V.length, [x, y] = p.at && C.every(a => a[2] >= N) ? spot(p.k, p.x + p.at[0] / 1000, Math.min(p.y + p.at[1] / 1000, top - .05)) : spot(p.k, cx, p.kus || p.h < 1.5 ? cy : p.y + (y1 - p.y) * .72, p.dep), on = p.tag === hot, w = p.tag.length * 9 + 12, dy = p.kus && wd < w ? (i++ % 3 - 1) * 24 : 0;
     if (p.rail && !on && wd < w) continue; const cls = (p.kus && !p.rail ? 'kus' : '') + (on ? ' hot' : ''), z = on ? 4 : 0;
     g += `<polygon class="${cls}" points="${Q.map(v => v[0].toFixed(1) + ',' + v[1].toFixed(1)).join(' ')}"/>`; const Y = y + dy, ys = Q.map(v => v[1]), lo = Math.max(...ys), ht = lo - Math.min(...ys), sw = p.size.length * 7.2 + 12, f = v => v.toFixed(1), pill = (a, b, c, d) => `<rect x="${f(a)}" y="${f(b)}" width="${f(c)}" height="${d}" rx="6"/>`;
     // ólshemi nomerdiń astında; bólek pás bolsa — qasında, tar bolsa — tigine; sıymasa tek nomeri
@@ -659,6 +688,7 @@ function ostThumb(o) { if (thumbs.has(o.key)) return thumbs.get(o.key); const m 
 const whole = () => { const a = Cut.parse(S.mix === 'cut' ? S.cut : seed(own() && S.mix === 'all' ? 'full' : S.mix), cat), f = Cut.fit(a, S.w, S.d, S.h); return a.map((w, k) => { const z = []; if (own() && k) return w; f[k].z.forEach(q => { const o = Ost.read(q.m), m = o ? o.m : q.m, v = q.x1 - q.x0, l = z[z.length - 1]; if (l && l.m === m && l.t === (q.t || '') && (o || l.o)) { l.w += v; l.o = 1; } else z.push({ m, t: q.t || '', w: v, o: !!o }); }); return { h: w.h, z: z.map(({ m, t, w }) => ({ m, t, w })) }; }); };
 // qaysı paneldi qaldıq penen almastırsa, bir list únemlenedi
 function ostFind() {
+  if (S.mix === 'panno') return { slots: [], left: 0, need: 1, why: 'Көлемли панноға қалдықтан дизайн әзирше исленбейди. Басқа дизайн түрин таңлаң.' };
   const a = whole(), fit = x => cutWalls(Cut.fit(x, S.w, S.d, S.h).map((w, k) => own() && k ? { ...w, z: [] } : w)), W0 = fit(a), P0 = plan(W0, stock, rates.cut), sum = P => P.mats.reduce((v, m) => v + (rail(m.id) ? 0 : m.n), 0), cost = P => P.mats.reduce((v, m) => v + m.n * (rates.price[m.id] || 0), 0), was = sum(P0), slots = [], out = { slots, left: 0, need: 0, was: ostAll()[0], flat: S.mix === 'portal' };
   if (!was) { out.why = 'Дийўалда бамбук панель жоқ. Алдын панель қойың.'; return out; }
   if (W0.every(w => w.h > 3.005)) { out.why = 'Дийўал 3 метрден бийик: бул жерде қалдықтан дизайн әзирше исленбейди.'; return out; }
@@ -686,5 +716,5 @@ const small = async src => { const i = new Image(); i.src = src; await i.decode(
 projects({
   toast, name: () => client.name || title(),
   pack: async () => ({ S: { ...S }, own: own() ? W?.data() : null, client: { ...client }, sum: SM.total(), thumb: await small(still(720) || main().sw) }),
-  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); fixS(); if (S.cut) S.cut = Cut.format(Cut.parse(S.cut, cat)); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
+  open: async p => { Object.assign(S, { cut: '', pn: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); fixS(); if (S.cut) S.cut = Cut.format(Cut.parse(S.cut, cat)); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
 });
