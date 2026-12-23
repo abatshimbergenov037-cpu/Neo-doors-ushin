@@ -18,7 +18,7 @@ const PIV = {
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
+uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT;uniform vec2 fk;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
 uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
@@ -73,12 +73,14 @@ void main(){
  vec3 d=ray();Hit h=hit(d);float ln;vec3 k=skin(h,ln);vec2 uv=dir(h.s);
  vec3 a=one(A,H,uv).rgb,m=one(M,HM,uv).rgb,l=pow(one(L,HL,uv).rgb,vec3(2.2))*lmax;
  // pol: sozılǵan jerde taqtay naǵısı óz ólsheminde qayta salınadı
- if(h.f==0){vec2 e=max(vec2(grow(),dim.y-5.4),0.);float ka=edge(h.p.x,h.p.y),t=abs(h.p.x),q=-h.p.y;
+ if(h.f==0&&fk.x==0.){vec2 e=max(vec2(grow(),dim.y-5.4),0.);float ka=edge(h.p.x,h.p.y),t=abs(h.p.x),q=-h.p.y;
   vec2 z=vec2(smoothstep(ka-.04,ka+.04,t)*(1.-smoothstep(ka+.09+e.x,ka+.17+e.x,t))*step(.02,e.x),smoothstep(kx.w-.04,kx.w+.04,q)*(1.-smoothstep(kx.w+.16+e.y,kx.w+.24+e.y,q))*step(.02,e.y));
   float w=max(z.x,z.y);
   // naǵıs artqı jaqtaǵı bos poldan alınadı (ya…yc), sheti aynadaǵıday qaytadı
   if(w>0.){vec3 s=h.s;s.x=1.9-abs(mod(h.p.x+1.9,7.6)-3.8);float r=yc-kx.w-.05;s.y=-(kx.w+.05+r-abs(mod(q-kx.w-.05,2.*r)-r));
    vec2 b=dir(s);a=mix(a,clamp(around(h.s)*clamp(one(A,H,b).rgb/max(around(s),.02),.82,1.2),0.,1.),w);}}
+ // tańlanǵan pol: FL — poldaǵı jaqtı, FT — material, I.b — pol maskası
+ if(h.f==0&&fk.x>0.){vec2 t=h.p.xy/fk.x;vec3 e=pow(textureLod(FL,uv,0.).rgb,vec3(2.2))*fk.y,c=lin(textureGrad(FT,t,clamp(dFdx(t),-.1,.1),clamp(dFdy(t),-.1,.1)).rgb);a=mix(a,tone(e*(c+.012)),textureLod(I,uv,0.).b);}
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_==4)z+=m.b*(tone(l*k)-tone(l*ap));
  float on=h.f==5?max(m.r,m.g):mix_==4?m.b:0.;
