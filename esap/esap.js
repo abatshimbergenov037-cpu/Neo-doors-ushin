@@ -65,7 +65,7 @@ const LKEY = 'neo-sawda-esap-v1', CKEY = 'neo-sawda-esap-cart';
 const emptyCart = () => ({ lines: [], disc: '', method: 'naqd', paid: '', paidBy: 'naqd', cname: '', cphone: '', due: '', note: '' });
 const S = {
   mode: 'boot', loaded: false, ro: false, busy: false, ver: 0, settings: { ...DEF },
-  cart: emptyCart(), pq: '', pcat: '', tq: '', tcat: '', dq: '', dall: false, dtab: '', dside: 'c', dshop: '', dfrom: '', dto: '', asof: '', asofD: null, iq: '', ibdBusy: false, kshop: '', kall: false, rtab: '', cp: { k: 'bugin', from: '', to: '' }, cop: '', call: false, cbox: '', cq: '',
+  cart: emptyCart(), pq: '', pcat: '', tq: '', tcat: '', dq: '', dall: false, dtab: '', dside: 'c', dshop: '', dfrom: '', dto: '', asof: '', asofD: null, iq: '', ibdBusy: false, kshop: '', kall: false, rtab: '', cp: { k: 'bugin', from: '', to: '' }, cop: '', call: false, cbox: '', cq: '', cfull: false, ctab: '', sshop: '', sop: '', sq: '', sall: false, xg: '', xsel: '', xq: '', xall: false, xgall: false,
   ef: { date: '', cat: ECATS[0], amt: '', note: '' }, em: '', rp: { k: 'ay', from: '', to: '' }, sf: {},
 };
 KINDS.forEach(k => { S[k] = new Map(); });
@@ -843,7 +843,7 @@ const wipe = async () => {
    («Esabat» beti), kassalar hám kirim-shıǵım («Kassa» beti). iBox-qa hesh nárse jazılmaydı.
    Claude ishinde bet basqa saytqa jibere almaydı — onda sayttaǵı nusqaǵa silteme kórsetiledi. */
 const IBK = 'neo-sawda-esap-ibox', IBD = 'neo-sawda-esap-ibdebt';
-const VER = '23.12-1'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
+const VER = '23.12-2'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
 const IB_HOST = 'neodoors.ibox.io';
 const IB_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
 const IB_CAN = !IN_CLAUDE && !FRAMED && typeof fetch === 'function';
@@ -1191,7 +1191,8 @@ const ibAuto = () => {
   if (!IB.token || document.visibilityState === 'hidden') return;
   if (route() === 'kassa' && !dlg.open) { /* «Kassa» beti ashıq tursa — eskirgen qaldıq hám operaciyalar qayta alınadı */
     const [a, b] = period(S.cp);
-    if (!balFresh() || !movFresh(MOV.get([IB.filial || '', a, b].join('|')), b)) bump();
+    const q = [IB.filial || '', a, b].join('|');
+    if (S.ctab === 'satiw' ? !kFresh(SAL.get(q), b) : !balFresh() || !movFresh(MOV.get(q), b)) bump();
   }
   if (ibDRun) return;
   if (!IBDebt || IBDebt.v !== 4 || IBDebt.filial !== IB.filial || Date.now() - (IBDebt.at || 0) > 5 * 60e3) ibDebts(false);
@@ -1875,7 +1876,7 @@ const boxKey = n => sq(n).toLowerCase();
 const NOBOX = 'Kassa kórsetilmegen';
 const opLabel = o => (o.k === 'tr' || o.k === 'fx' ? OP_NAME[o.k] : o.dir || (o.k ? OP_NAME[o.k] : o.inc ? 'Basqa kirim' : 'Basqa shıǵım'));
 /* saylanǵan dáwir boyınsha hámme esap: kassalar, kirim-shıǵım, kúnler, operaciyalar */
-const cashData = () => {
+const cashData = (allBoxes = false) => {
   const [a, b] = period(S.cp), t = today(), q = [IB.filial || '', a, b].join('|');
   const M = MOV.get(q) || null, bal = balOk() ? IBCash.bal : null, live = b >= t;
   const ops = M ? M.ops : [], E = M ? M.edge : null;
@@ -1898,7 +1899,7 @@ const cashData = () => {
     const was = new Map((E.cur || []).map(x => [boxKey(x.name), x.bal])); /* operaciyalar alınǵan waqıttaǵı qaldıq */
     for (const x of boxes.values()) { x.close = x.bal || {}; x.open = subCur(subCur(plusCur(was.get(x.k) || {}, x.out), x.inc), x.tr); }
   }
-  const sel = S.cbox && boxes.has(S.cbox) ? boxes.get(S.cbox) : null;
+  const sel = !allBoxes && S.cbox && boxes.has(S.cbox) ? boxes.get(S.cbox) : null;
   const list = [...boxes.values()].filter(x => x.bal || x.n || (x.open && !zeroCur(x.open))).sort((x, y) => sortVal(y.bal || y.close) - sortVal(x.bal || x.close));
   /* saylanǵan kassa (bolmasa barlıǵı) boyınsha */
   const mine = sel ? ops.filter(o => boxKey(o.box || NOBOX) === sel.k) : ops;
@@ -1941,7 +1942,7 @@ const opRow = (o, D) => {
 };
 const cashOpsHtml = (D = cashData()) => {
   const f = cashOps(D), max = S.call ? 2000 : 80, shown = f.slice(0, max);
-  if (!shown.length) return empty(S.cq.trim() ? 'Hesh nárse tabılmadı' : 'Operaciya joq', S.cq.trim() ? 'Basqa sóz benen izlep kóriń.' : '');
+  if (!shown.length) return empty(S.cq.trim() ? 'Hesh nárse tabılmadı' : 'Tólem joq', S.cq.trim() ? 'Basqa sóz benen izlep kóriń.' : '');
   const multi = D.a !== D.b && shown.every(o => o.dd);
   let html = '', day = null;
   const dayTot = new Map();
@@ -1953,80 +1954,294 @@ const cashOpsHtml = (D = cashData()) => {
     }
     html += opRow(o, D);
   }
-  return `<ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 80 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="call">${S.call ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}`;
+  const fin = {}, fout = {};
+  if (S.cq.trim()) for (const o of f) if (!o.k) { addCur(fin, o.c, o.inc); addCur(fout, o.c, o.out); }
+  const found = S.cq.trim() ? `<p class="found">Tabıldı: ${fmtN(f.length)} tólem${zeroCur(fin) ? '' : ` · kirdi <b class="in">${curHtml(fin, '+')}</b>`}${zeroCur(fout) ? '' : ` · shıqtı <b>${curHtml(fout, '−')}</b>`}</p>` : '';
+  return `${found}<ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 80 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="call">${S.call ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}`;
 };
 const csvCash = () => {
   const D = cashData(), f = cashOps(D);
   if (!f.length) return toast('Operaciya joq');
-  const rows = [['Sáne', 'Waqıt', 'Túri', 'Kim', 'Kassa', 'Valyuta', 'Kirim', 'Shıǵım', 'Juwaplı', 'Eskertpe']];
+  const rows = [['Sáne', 'Waqıt', 'Túri', 'Kim', 'Kassa', 'Valyuta', 'Kirdi', 'Shıqtı', 'Juwaplı', 'Eskertpe']];
   for (const o of f) rows.push([o.dd || o.raw, o.tm, opLabel(o), o.who, o.peer && o.k === 'tr' ? `${o.out ? o.box : o.peer.box} → ${o.out ? o.peer.box : o.box}` : o.box, o.c, o.inc ? String(o.inc).replace('.', ',') : '', o.out ? String(o.out).replace('.', ',') : '', o.resp || o.by, o.note]);
   saveFile(`kassa-${D.a}-${D.b}.csv`, csv(rows), 'text/csv');
 };
+const hint = t => `<p class="hint">${t}</p>`;
+/* dáwirdi sóz benen: «búgin kirgen pul», «usı dáwirde kirgen pul» */
+const whenWord = (a, b, t = today()) => (a === b ? (a === t ? 'búgin' : a === addDays(t, -1) ? 'keshe' : 'sol kúni') : 'usı dáwirde');
 const vIbCash = tabs => {
   const D = cashData(), { a, b, t, q, M, bal, live, sel } = D;
   if (IB.token && (!balFresh() || !movFresh(M, b))) ibCash(a, b);
-  const P = sel ? null : kData(a, b, '');
-  if (P && IB.token && P.rows.length && kJobs(a, b, '', false).jobs.some(j => !kFresh(IBDay.e[j.key], j.b))) ibDay(a, b, '', false);
   const busy = !!(CR && CR.q === q && CR.busy), R = CR && CR.q === q ? CR : null;
-  const kq = kQ(a, b, '', false), kbusy = !!(P && KR && KR.q === kq && KR.busy);
-  const ptext = a === b ? (a === t ? 'búgin, ' : a === addDays(t, -1) ? 'keshe, ' : '') + dHuman(a) : dHuman(a) + ' — ' + dHuman(b);
-  const head = `<div class="head"><div><h1>Kassa</h1><p>iBox-tan · ${ptext}${sel ? ' · ' + esc(sel.name) : ''}</p></div>
-    <div class="acts">${IB.token ? `<button type="button" class="btn line" data-act="cref"${busy ? ' disabled' : ''}>${busy ? '<span class="spin sm"></span>Alınıp atır…' : 'Jańalaw'}</button>` : ''}</div></div>`;
-  const per = `<div class="seg" role="group" aria-label="Dáwir" style="margin-bottom:12px">${CPER.map(([k, l]) => `<button type="button" data-act="cper" data-v="${k}" aria-pressed="${S.cp.k === k}">${l}</button>`).join('')}</div>
-  ${S.cp.k === 'basqa' ? `<div class="bar"><label class="fld"><span>Baslap</span><input id="cf" type="date" max="${t}" value="${esc(a)}"></label><label class="fld"><span>Shekem</span><input id="ct" type="date" max="${t}" value="${esc(b)}"></label></div>` : ''}`;
-  if (!IB.token && !bal && !M) return head + tabs + per + `<div class="card">${empty('iBox-qa kirilmegen', 'iBox-taǵı kassa hám rasxodlardı kóriw ushın iBox-qa kiriń.' + (IB.err ? `<br><span class="ferr">${esc(IB.err)}</span>` : ''), '<button type="button" class="btn red" data-act="iblogin">iBox-qa kiriw</button>')}</div>`;
-  const errl = !IB.token ? `<p class="ferr" style="margin:0 0 12px">${esc(IB.err || IB_MSG.auth)} <button type="button" class="btn line xs" data-act="iblogin">iBox-qa kiriw</button></p>`
-    : R && R.err && !busy ? `<p class="ferr" style="margin:0 0 12px">${esc(R.err)} <button type="button" class="btn line xs" data-act="cref">Qaytadan</button></p>` : '';
+  const head = cashHead('Kassa', perText(a, b, t) + (sel ? ' · ' + esc(sel.name) : ''), busy, 'cref'), per = cashPer();
+  if (!IB.token && !bal && !M) return head + tabs + per + noLogin('kassanı');
+  const errl = cashErr(R, busy, 'cref');
   if (!bal && !M) return head + tabs + per + errl + (busy || !errl ? `<div class="card"><div class="loading"><span class="spin"></span>iBox-tan kassa alınıp atır…</div></div>` : '');
   const chips = D.list.length > 1 ? `<div class="chips" role="group" aria-label="Kassa">${[{ k: '', name: 'Barlıq kassalar' }, ...D.list].map(x => `<button type="button" data-act="cbox" data-v="${esc(x.k)}" aria-pressed="${(sel ? sel.k : '') === x.k}">${esc(x.name)}</button>`).join('')}</div>` : '';
-  /* kórsetkishler */
-  const wait = busy ? 'alınıp atır…' : 'alınbadı';
-  const T = P ? P.T : null, xs = T ? Object.entries(T.x).filter(([, v]) => v > 0.5).sort((x, y) => y[1] - x[1]) : [];
-  const net = subCur(D.inc, D.out);
+  /* úsh tiykarǵı san: házir qansha bar, qansha kirdi, qansha shıqtı */
+  const wait = busy ? 'alınıp atır…' : 'alınbadı', when = whenWord(a, b, t);
   const kpis = `<div class="kpis k5">
-    ${D.now ? debtKpi(sel ? 'Kassada házir' : 'Kassalarda házir', [{ bal: D.now }], `${sel ? '' : D.list.filter(x => x.bal).length + ' kassa · '}${agoText(IBCash.at)}`, 'main') : kpi(sel ? 'Kassada házir' : 'Kassalarda házir', '—', 'iBox qaldıqtı bermedi', 'main')}
-    ${D.open ? debtKpi(a === b ? 'Kún basında' : 'Dáwir basında', [{ bal: D.open }], !live && D.close ? `aqırında ${esc(curText(D.close))}` : `${dHuman(a)} azanda`) : ''}
-    ${M ? debtKpi('Kirim', [{ bal: D.inc }], `${fmtN(D.nIn)} operaciya`, 'good') : kpi('Kirim', '—', wait)}
-    ${M ? debtKpi('Shıǵım', [{ bal: D.out }], `${fmtN(D.nOut)} operaciya${zeroCur(net) ? '' : ` · ayırma ${esc(curSigned(net))}`}`) : kpi('Shıǵım', '—', wait)}
-    ${sel ? (M && !zeroCur(D.tr) ? debtKpi('Ótkeriw', [{ bal: D.tr }], `basqa kassalar menen · ${fmtN(D.nTr)} operaciya`) : '')
-      : kpi('Rasxodlar', T.np ? money(T.exp) : '—', T.np ? (xs.length ? xs.slice(0, 2).map(([k]) => esc(k)).join(', ') : 'joq') : kbusy ? 'alınıp atır…' : 'alınbadı', T.exp > 0 ? 'bad' : '')}
+    ${D.now ? debtKpi(sel ? 'Kassada házir bar' : 'Kassalarda házir bar', [{ bal: D.now }], `${sel ? '' : D.list.filter(x => x.bal).length + ' kassa · '}${agoText(IBCash.at)}`, 'main') : kpi(sel ? 'Kassada házir bar' : 'Kassalarda házir bar', '—', 'iBox qaldıqtı bermedi', 'main')}
+    ${M ? debtKpi('Kirdi', [{ bal: D.inc }], `${when} kassaǵa kirgen pul · ${fmtN(D.nIn)} tólem`, 'good') : kpi('Kirdi', '—', wait)}
+    ${M ? debtKpi('Shıqtı', [{ bal: D.out }], `${when} kassadan shıqqan pul · ${fmtN(D.nOut)} tólem`) : kpi('Shıqtı', '—', wait)}
   </div>`;
-  /* kassalar: basında + kirim − shıǵım ± ótkeriw = aqırında */
-  const hasOpen = !!D.edge, endL = live || !D.edge ? 'Házir' : 'Aqırında';
+  /* kassalar. Qısqa túri: kirdi, shıqtı, házir. Tolıq túri: basında + kirdi − shıqtı ± ótkeriw = házir */
+  const canFull = !!D.edge || D.hasTr, full = S.cfull && canFull, hasOpen = full && !!D.edge, hasTr = full && D.hasTr;
+  const endL = live || !D.edge ? 'Házir bar' : 'Aqırında';
   const endOf = x => (live || !D.edge ? x.bal : x.close);
   const tot = f => { const o = {}; for (const x of D.list) for (const [c, n] of Object.entries(f(x) || {})) o[c] = (o[c] || 0) + n; return o; };
   const cell = (l, html, cls = '') => `<td class="r num ${cls}" data-l="${l}">${html}</td>`;
-  const boxRow = (x, foot) => `<tr${foot ? '' : ` class="click${sel && sel.k === x.k ? ' sel' : ''}" data-act="cbox" data-v="${esc(sel && sel.k === x.k ? '' : x.k)}"`}><td data-l="Kassa"><b>${esc(x.name)}</b>${foot || !x.n ? '' : `<small>${fmtN(x.n)} operaciya</small>`}</td>
-    ${hasOpen ? cell(a === b ? 'Kún basında' : 'Basında', x.open ? curCell(x.open) : '—') : ''}${cell('Kirim', M ? curCell(x.inc, '+', '—') : '—', 'in')}${cell('Shıǵım', M ? curCell(x.out, '−', '—') : '—', 'out')}${D.hasTr ? cell('Ótkeriw', curCell(x.tr, '±', '—')) : ''}${cell(endL, endOf(x) ? curCell(endOf(x)) : '—', 'fin')}</tr>`;
-  const boxCard = D.list.length ? `<section class="card tcard"><h2>Kassalar<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span></h2>
-    <table class="days kbx"><thead><tr><th>Kassa</th>${hasOpen ? `<th class="r">${a === b ? 'Kún basında' : 'Dáwir basında'}</th>` : ''}<th class="r">Kirim</th><th class="r">Shıǵım</th>${D.hasTr ? '<th class="r">Ótkeriw</th>' : ''}<th class="r">${endL}</th></tr></thead><tbody>
+  const boxRow = (x, foot) => `<tr${foot ? '' : ` class="click${sel && sel.k === x.k ? ' sel' : ''}" data-act="cbox" data-v="${esc(sel && sel.k === x.k ? '' : x.k)}"`}><td data-l="Kassa"><b>${esc(x.name)}</b></td>
+    ${hasOpen ? cell(a === b ? 'Kún basında' : 'Basında', x.open ? curCell(x.open) : '—') : ''}${cell('Kirdi', M ? curCell(x.inc, '+', '—') : '—', 'in')}${cell('Shıqtı', M ? curCell(x.out, '−', '—') : '—', 'out')}${hasTr ? cell('Ótkeriw', curCell(x.tr, '±', '—')) : ''}${cell(endL, endOf(x) ? curCell(endOf(x)) : '—', 'fin')}</tr>`;
+  const boxCard = D.list.length ? `<section class="card tcard"><h2>Kassalar<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span>${canFull ? `<button type="button" class="btn line xs more" data-act="cfull">${full ? 'Qısqa túri' : 'Tolıq esap'}</button>` : ''}</h2>
+    ${hint(`Hár kassaǵa ${when} qansha pul kirdi, qansha shıqtı hám ${endL === 'Aqırında' ? 'kún aqırında qansha qaldı' : 'házir qansha bar'}. Kassanı bassańız — tek sol kassa kórinedi.`)}
+    <table class="days kbx"><thead><tr><th>Kassa</th>${hasOpen ? `<th class="r">${a === b ? 'Kún basında' : 'Dáwir basında'}</th>` : ''}<th class="r">Kirdi</th><th class="r">Shıqtı</th>${hasTr ? '<th class="r">Ótkeriw</th>' : ''}<th class="r">${endL}</th></tr></thead><tbody>
     ${D.list.map(x => boxRow(x)).join('')}</tbody>
     ${D.list.length > 1 ? `<tfoot>${boxRow({ name: 'Jámi', open: hasOpen ? tot(x => x.open) : null, inc: tot(x => x.inc), out: tot(x => x.out), tr: tot(x => x.tr), bal: tot(x => x.bal), close: tot(x => x.close) }, true)}</tfoot>` : ''}</table>
-    ${D.hasTr || D.edge === 'calc' ? `<p class="muted tnote">${D.hasTr ? 'Ótkeriw — kassalar arası ótkeriw, valyuta almastırıw hám qaldıqtı dúzetiw: kirim-shıǵımǵa qosılmaydı. ' : ''}${D.edge === 'calc' ? `${a === b ? 'Kún' : 'Dáwir'} basındaǵı qaldıq házirgi qaldıqtan operaciyalar boyınsha esaplandı.` : ''}</p>` : ''}</section>` : '';
+    ${full ? `<p class="muted tnote">Esap: ${hasOpen ? `${a === b ? 'kún' : 'dáwir'} basında bar pul + kirdi − shıqtı${hasTr ? ' ± ótkeriw' : ''} = ${endL === 'Aqırında' ? 'aqırında' : 'házir bar'}. ` : ''}${hasTr ? 'Ótkeriw — pul bir kassadan ekinshisine ótkerilgeni (yamasa dollar swmǵa almastırılǵanı): bul kirim de, shıǵım da emes.' : ''}</p>` : ''}</section>` : '';
   const dirBars = m => [...m].sort((x, y) => sortVal(y[1]) - sortVal(x[1])).map(([k, v]) => ({ t: k, v: sortVal(v), vh: curHtml(v) }));
-  const flow = M ? `<div class="grid2" style="margin-top:16px"><section class="card good"><h2>Pul qayaqtan keldi</h2>${D.dIn.size ? hbars(dirBars(D.dIn)) : empty('Kirim joq', '')}</section>
-    <section class="card"><h2>Pul qayda ketti</h2>${D.dOut.size ? hbars(dirBars(D.dOut)) : empty('Shıǵım joq', '')}</section></div>` : '';
+  const flow = M ? `<div class="grid2" style="margin-top:16px"><section class="card good"><h2>Pul qayaqtan keldi</h2>${hint('Kassaǵa kirgen pul — ne ushın tólengeni boyınsha.')}${D.dIn.size ? hbars(dirBars(D.dIn)) : empty('Kirgen pul joq', '')}</section>
+    <section class="card"><h2>Pul qayda ketti<button type="button" class="btn line xs more" data-act="ctab" data-v="rasxod">Tolıǵıraq</button></h2>${hint('Kassadan shıqqan pul — ne ushın tólengeni boyınsha.')}${D.dOut.size ? hbars(dirBars(D.dOut)) : empty('Shıqqan pul joq', '')}</section></div>` : '';
   /* kúnler (yamasa aylar) boyınsha */
-  const dayName = k => (D.unit === 'm' ? monthName(k) : (k === t ? 'Búgin, ' : k === addDays(t, -1) ? 'Keshe, ' : '') + dHuman(k));
+  const net = subCur(D.inc, D.out);
+  const dayName = k => (D.unit === 'm' ? monthName(k) : dayLabel(k, t));
   const dayCard = M && a !== b && D.days.length > 1 ? `<section class="card tcard" style="margin-top:16px"><h2>${D.unit === 'm' ? 'Aylar boyınsha' : 'Kúnler boyınsha'}<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span></h2>
-    <table class="days kdy"><thead><tr><th>${D.unit === 'm' ? 'Ay' : 'Kún'}</th><th class="r">Kirim</th><th class="r">Shıǵım</th><th class="r">Ayırma</th></tr></thead><tbody>
-    ${D.days.map(d => `<tr${D.unit === 'd' ? ` class="click" data-act="cday" data-v="${d.k}"` : ''}><td data-l=""><b>${dayName(d.k)}</b><small>${fmtN(d.n)} operaciya</small></td>${cell('Kirim', curCell(d.inc, '+', '—'), 'in')}${cell('Shıǵım', curCell(d.out, '−', '—'), 'out')}${cell('Ayırma', curCell(subCur(d.inc, d.out), '±', '—'), 'fin')}</tr>`).join('')}</tbody>
-    <tfoot><tr><td data-l=""><b>Jámi</b></td>${cell('Kirim', curCell(D.inc, '+', '—'), 'in')}${cell('Shıǵım', curCell(D.out, '−', '—'), 'out')}${cell('Ayırma', curCell(net, '±', '—'), 'fin')}</tr></tfoot></table></section>` : '';
-  const exp = P ? `<div style="margin-top:16px">${expCardHtml(T)}</div>` : '';
+    ${hint(`Hár ${D.unit === 'm' ? 'ayda' : 'kúni'} qansha kirdi, qansha shıqtı hám neshe pul artıp qaldı.${D.unit === 'd' ? ' Kúndi bassańız — sol kúnniń ózi ashıladı.' : ''}`)}
+    <table class="days kdy"><thead><tr><th>${D.unit === 'm' ? 'Ay' : 'Kún'}</th><th class="r">Kirdi</th><th class="r">Shıqtı</th><th class="r">Artıp qaldı</th></tr></thead><tbody>
+    ${D.days.map(d => `<tr${D.unit === 'd' ? ` class="click" data-act="cday" data-v="${d.k}"` : ''}><td data-l=""><b>${dayName(d.k)}</b></td>${cell('Kirdi', curCell(d.inc, '+', '—'), 'in')}${cell('Shıqtı', curCell(d.out, '−', '—'), 'out')}${cell('Artıp qaldı', curCell(subCur(d.inc, d.out), '±', '—'), 'fin')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td data-l=""><b>Jámi</b></td>${cell('Kirdi', curCell(D.inc, '+', '—'), 'in')}${cell('Shıqtı', curCell(D.out, '−', '—'), 'out')}${cell('Artıp qaldı', curCell(net, '±', '—'), 'fin')}</tr></tfoot></table></section>` : '';
   const nAll = sel ? D.mine.length : D.mine.filter(o => !o.dup).length;
-  const opCard = M ? `<section class="card" style="margin-top:16px"><h2>Operaciyalar · ${fmtN(nAll)}<button type="button" class="btn line xs more" data-act="csvcash">${IC.dl}Excel CSV</button></h2>
-    <div class="bar" style="margin-bottom:10px"><label class="search">${IC.search}<input id="cq" type="search" placeholder="Klient, túri, eskertpe yamasa summa" value="${esc(S.cq)}" autocomplete="off" aria-label="Operaciya izlew"></label></div>
-    <div class="seg" role="group" aria-label="Operaciyalar" style="margin-bottom:6px"><button type="button" data-act="cop" data-v="" aria-pressed="${!S.cop}">Barlıǵı</button><button type="button" data-act="cop" data-v="in" aria-pressed="${S.cop === 'in'}">Kirim · ${fmtN(D.nIn)}</button><button type="button" data-act="cop" data-v="out" aria-pressed="${S.cop === 'out'}">Shıǵım · ${fmtN(D.nOut)}</button>${D.nTr ? `<button type="button" data-act="cop" data-v="tr" aria-pressed="${S.cop === 'tr'}">Ótkeriw · ${fmtN(D.nTr)}</button>` : ''}</div>
+  const opCard = M ? `<section class="card" style="margin-top:16px"><h2>Hár bir tólem · ${fmtN(nAll)}<button type="button" class="btn line xs more" data-act="csvcash">${IC.dl}Excel CSV</button></h2>
+    ${hint('Kassaǵa kirgen hám shıqqan hár bir pul: kim, ne ushın, qaysı kassa, qansha. Jasıl — kirdi, qızıl — shıqtı.')}
+    <div class="bar" style="margin-bottom:10px"><label class="search">${IC.search}<input id="cq" type="search" placeholder="Izlew: klient atı, ne ushın yamasa summa" value="${esc(S.cq)}" autocomplete="off" aria-label="Tólem izlew"></label></div>
+    <div class="seg" role="group" aria-label="Tólemler" style="margin-bottom:6px"><button type="button" data-act="cop" data-v="" aria-pressed="${!S.cop}">Barlıǵı</button><button type="button" data-act="cop" data-v="in" aria-pressed="${S.cop === 'in'}">Kirdi · ${fmtN(D.nIn)}</button><button type="button" data-act="cop" data-v="out" aria-pressed="${S.cop === 'out'}">Shıqtı · ${fmtN(D.nOut)}</button>${D.nTr ? `<button type="button" data-act="cop" data-v="tr" aria-pressed="${S.cop === 'tr'}">Ótkeriw · ${fmtN(D.nTr)}</button>` : ''}</div>
     <div id="coplist">${cashOpsHtml(D)}</div>
-    ${M.partial ? `<p class="ferr" style="margin:8px 0 0;font-size:14px">Operaciyalar kóp${M.total ? ` (${fmtN(M.total)})` : ''} — tek sońǵı ${fmtN(M.ops.length)} operaciya alındı, kirim-shıǵım tolıq emes. Qısqaraq dáwir saylań.</p>` : ''}</section>` : '';
-  const missP = P ? P.rows.length - T.np : 0;
-  const miss = missP && !kbusy ? `<p class="ferr" style="margin:0 0 12px;font-size:14px">Rasxodlar bazı kúnler ushın alınbadı: ${missP} ${P.B.unit === 'd' ? 'kún' : 'ay'}.${KR && KR.q === kq && KR.err ? ' ' + esc(KR.err) : ''}</p>` : '';
-  return `${head}${tabs}${per}${chips}${busy || kbusy ? `<p class="muted" style="margin:0 0 12px;font-size:14px"><span class="spin sm"></span> iBox-tan alınıp atır…</p>` : ''}${errl}${miss}${kpis}
-  ${boxCard}${flow}${dayCard}${exp}${opCard}
-  <p class="muted" style="font-size:14px">Kassalardaǵı qaldıq hám operaciyalar iBox-tıń «Остатки денег» hám «Движение денег по кассам» esabatlarınan, rasxodlar — iBox payda-zıyan esabatınan (ayliq, ijara hám t.b.; jetkiziwshige tovar ushın tólem rasxod emes). Qaldıq hám búgingi operaciyalar 2 minutta bir jańalanadı. <span style="white-space:nowrap">Nusqa ${VER}</span></p>`;
+    ${M.partial ? `<p class="ferr" style="margin:8px 0 0;font-size:14px">Tólemler kóp${M.total ? ` (${fmtN(M.total)})` : ''} — tek sońǵı ${fmtN(M.ops.length)} tólem alındı, sanlar tolıq emes. Qısqaraq dáwir saylań.</p>` : ''}</section>` : '';
+  return `${head}${tabs}${per}${chips}${busy ? `<p class="muted" style="margin:0 0 12px;font-size:14px"><span class="spin sm"></span> iBox-tan alınıp atır…</p>` : ''}${errl}${kpis}
+  ${boxCard}${flow}${dayCard}${opCard}
+  <p class="muted" style="font-size:14px">Maǵlıwmat iBox-tan alınadı hám 2 minutta bir ózi jańalanadı. Kassalar arası ótkerilgen pul «Kirdi» hám «Shıqtı»ǵa qosılmaydı. <span style="white-space:nowrap">Nusqa ${VER}</span></p>`;
 };
-const kTabs = r => (IB_CAN ? `<nav class="tabs"><a href="#kassa" class="${r === 'kassa' ? 'on' : ''}">iBox: kassa, rasxod</a><a href="#rasxod" class="${r === 'rasxod' ? 'on' : ''}">Usı programma</a></nav>` : '');
-const vKassa = () => (IB_CAN ? vIbCash(kTabs('kassa')) : vExp(''));
+/* dáwir túymeleri — «Kassa» betiniń úsh bólimine ortaq (S.cp) */
+const cashPer = () => {
+  const [a, b] = period(S.cp), t = today();
+  return `<div class="seg" role="group" aria-label="Dáwir" style="margin-bottom:12px">${CPER.map(([k, l]) => `<button type="button" data-act="cper" data-v="${k}" aria-pressed="${S.cp.k === k}">${l}</button>`).join('')}</div>
+  ${S.cp.k === 'basqa' ? `<div class="bar"><label class="fld"><span>Baslap</span><input id="cf" type="date" max="${t}" value="${esc(a)}"></label><label class="fld"><span>Shekem</span><input id="ct" type="date" max="${t}" value="${esc(b)}"></label></div>` : ''}`;
+};
+const perText = (a, b, t = today()) => (a === b ? (a === t ? 'búgin, ' : a === addDays(t, -1) ? 'keshe, ' : '') + dHuman(a) : dHuman(a) + ' — ' + dHuman(b));
+const dayLabel = (k, t = today()) => (k === t ? 'Búgin, ' : k === addDays(t, -1) ? 'Keshe, ' : '') + dHuman(k);
+const noLogin = what => `<div class="card">${empty('iBox-qa kirilmegen', `iBox-taǵı ${what} kóriw ushın iBox-qa kiriń.` + (IB.err ? `<br><span class="ferr">${esc(IB.err)}</span>` : ''), '<button type="button" class="btn red" data-act="iblogin">iBox-qa kiriw</button>')}</div>`;
+const cashErr = (R, busy, act) => (!IB.token ? `<p class="ferr" style="margin:0 0 12px">${esc(IB.err || IB_MSG.auth)} <button type="button" class="btn line xs" data-act="iblogin">iBox-qa kiriw</button></p>`
+  : R && R.err && !busy ? `<p class="ferr" style="margin:0 0 12px">${esc(R.err)} <button type="button" class="btn line xs" data-act="${act}">Qaytadan</button></p>` : '');
+const cashHead = (title, sub, busy, act) => `<div class="head"><div><h1>${title}</h1><p>iBox-tan · ${sub}</p></div>
+    <div class="acts">${IB.token ? `<button type="button" class="btn line" data-act="${act}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin sm"></span>Alınıp atır…' : 'Jańalaw'}</button>` : ''}</div></div>`;
+/* basılatuǵın jolaqlar: qatardı bassa — dizim sol boyınsha súziledi */
+const pickBars = (list, act, cur) => {
+  const mx = Math.max(1, ...list.map(x => x.v));
+  return list.map(x => `<button type="button" class="hbar pick${cur === x.k ? ' on' : ''}" data-act="${act}" data-v="${esc(cur === x.k ? '' : x.k)}" aria-pressed="${cur === x.k}"><span class="t">${esc(x.t)}${x.n ? `<small>${fmtN(x.n)}</small>` : ''}</span><span class="v num">${x.vh}</span><span class="track"><i style="width:${(Math.max(0, x.v) / mx * 100).toFixed(1)}%"></i></span></button>`).join('');
+};
+
+/* ================= iBox: satıw (Отгрузки) =================
+   document/shipment, filters.date — saylanǵan dáwirdegi satıw hújjetleri: number, date, status (21 — qoralama, 25 — biykar etilgen),
+   outlet.name, total, return_total, payment_total, unpaid_total, profit, currency.code, sales_user.name, sklad (dúkan). Tek oqıw. */
+const SAL = new Map(); /* `${filial}|${a}|${b}` → {at, rows, partial} — tek usı ashılıwda */
+const ibSales = async (a, b) => {
+  const [from, to] = dayISO(a, b), rows = [], ids = new Set();
+  let partial = false;
+  for (let pg = 1; pg <= 20; pg++) {
+    const res = await ibApi('document/shipment', { params: { available: 1, per_page: 500, page: pg, filters: { date: { from, to } } } });
+    const list = pickRows(res);
+    if (!list) throw ibErr('shape');
+    for (const r of list) {
+      if (!r || typeof r !== 'object') continue;
+      if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
+      const st = +fld(r, 'status');
+      if (st === 21 || st === 25) continue;
+      const [dd, tm] = opWhen(fld(r, 'shipment_date') ?? fld(r, 'date'));
+      if (dd && (dd < a || dd > b)) continue; /* iBox súzgishti esapqa almasa da — tek usı dáwir */
+      const total = ibNum(fld(r, 'total')) || 0, ret = ibNum(fld(r, 'return_total')) || 0, sum = r2(total - ret);
+      let un = ibNum(fld(r, 'unpaid_total'));
+      if (un === null) un = total - ret + (ibNum(fld(r, 'total_cashback_used')) || 0) - (ibNum(fld(r, 'payment_total')) || 0);
+      un = r2(Math.min(Math.max(0, un), Math.max(0, sum)));
+      const w = shipWh(r);
+      rows.push({ id: r.id ?? null, no: sq(fld(r, 'number')), dd, tm, who: sq(fld(r, 'outlet.name') ?? fld(r, 'outlet_name')) || 'Klient kórsetilmegen', c: ibCur(fld(r, 'currency.code') || fld(r, 'currency_code')) || IB.cur || 'UZS',
+        sum, ret: r2(ret), un, paid: r2(sum - un), profit: ibNum(fld(r, 'profit')), wh: w ? w.name || kShopName(w.id) : '', resp: sq(fld(r, 'sales_user.name') ?? fld(r, 'sales_user_name')), note: sq(fld(r, 'comment') ?? fld(r, 'description')) });
+    }
+    const last = res && !Array.isArray(res) ? +res.last_page || (res.total && res.per_page ? Math.ceil(res.total / res.per_page) : 0) : 0;
+    if (!list.length || !(last > pg)) break;
+    if (pg === 20) partial = true;
+  }
+  if (rows.every(x => x.dd)) { rows.forEach((x, i) => { x.i = i; }); rows.sort((x, y) => (x.dd + x.tm < y.dd + y.tm ? 1 : x.dd + x.tm > y.dd + y.tm ? -1 : x.i - y.i)); }
+  return { rows, partial };
+};
+let SR = null; /* satıw alıw: {q, busy, err, at} */
+const ibSal = (a, b, force = false) => {
+  if (!IB_CAN || !IB.token) return;
+  const q = [IB.filial || '', a, b].join('|');
+  if (SR && SR.busy) { if (SR.q === q) return; }
+  else if (!force && SR && SR.q === q && Date.now() - SR.at < 60e3) return;
+  const R = SR = { q, busy: true, err: '', at: Date.now() };
+  if (force) toast('iBox-tan alınıp atır…');
+  bump();
+  (async () => {
+    try {
+      const m = await ibSales(a, b);
+      SAL.delete(q); SAL.set(q, { ...m, at: Date.now() }); if (SAL.size > 12) SAL.delete(SAL.keys().next().value);
+      if (force && SR === R) toast('iBox-tan satıwlar alındı');
+    } catch (e) { R.err = ibMsg(e); if (e && e.ib === 'auth') ibFail(e, true); else console.warn('iBox satıwlar', e); }
+    finally { R.busy = false; R.at = Date.now(); bump(); }
+  })();
+};
+const salData = () => {
+  const [a, b] = period(S.cp), t = today(), q = [IB.filial || '', a, b].join('|'), M = SAL.get(q) || null;
+  const all = M ? M.rows : [], shops = new Map(), NOSHOP = 'Dúkan kórsetilmegen';
+  const agg = () => ({ sum: {}, paid: {}, un: {}, n: 0, nUn: 0, profit: 0, np: 0 });
+  const put = (x, r) => { x.n++; addCur(x.sum, r.c, r.sum); addCur(x.paid, r.c, r.paid); addCur(x.un, r.c, r.un); if (r.un > 0.005) x.nUn++; if (r.profit !== null) { x.profit += r.profit; x.np++; } };
+  for (const r of all) { const k = r.wh || NOSHOP; let x = shops.get(k); if (!x) shops.set(k, x = { k, name: k, ...agg() }); put(x, r); }
+  const sel = S.sshop && shops.has(S.sshop) ? S.sshop : '';
+  const mine = sel ? all.filter(r => (r.wh || NOSHOP) === sel) : all;
+  const T = agg(), days = new Map(), unit = Math.round((parseD(b) - parseD(a)) / 864e5) + 1 > 62 ? 'm' : 'd';
+  for (const r of mine) { put(T, r); if (r.dd) { const k = unit === 'm' ? r.dd.slice(0, 7) : r.dd; let d = days.get(k); if (!d) days.set(k, d = { k, ...agg() }); put(d, r); } }
+  return { a, b, t, q, M, all, mine, sel, T, unit, shops: [...shops.values()].sort((x, y) => sortVal(y.sum) - sortVal(x.sum)), days: [...days.values()].sort((x, y) => (x.k < y.k ? 1 : -1)), hasTm: all.some(r => r.tm) };
+};
+const salRows = D => {
+  let f = D.mine;
+  if (S.sop === 'paid') f = f.filter(r => !(r.un > 0.005)); else if (S.sop === 'un') f = f.filter(r => r.un > 0.005);
+  if (S.sq.trim()) f = f.filter(r => match([r.who, r.no, r.wh, r.resp, r.note, r.sum].join(' '), S.sq));
+  return f;
+};
+const salListHtml = (D = salData()) => {
+  const f = salRows(D), max = S.sall ? 2000 : 80, shown = f.slice(0, max);
+  if (!shown.length) return empty(S.sq.trim() ? 'Hesh nárse tabılmadı' : 'Satıw joq', S.sq.trim() ? 'Basqa sóz benen izlep kóriń.' : '');
+  const multi = D.a !== D.b && shown.every(r => r.dd), dayTot = new Map();
+  if (multi) for (const r of f) dayTot.set(r.dd, addCur(dayTot.get(r.dd) || {}, r.c, r.sum));
+  let html = '', day = null;
+  for (const r of shown) {
+    if (multi && r.dd !== day) { day = r.dd; html += `<li class="opday"><b>${dayLabel(day, D.t)}</b><span class="num">${curHtml(dayTot.get(day))}</span></li>`; }
+    const sub = [r.no ? '№ ' + r.no : '', D.sel ? '' : r.wh, r.resp, r.ret ? 'qaytarıldı ' + curText({ [r.c]: r.ret }) : '', r.note].filter(Boolean).join(' · ');
+    html += `<li class="op">${D.hasTm ? `<span class="tm num">${esc(r.tm || '')}</span>` : ''}<span class="tt"><b>${esc(r.who)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="bx">${r.un > 0.005 ? `<span class="tag warn">${r.paid > 0.005 ? 'jartılay · ' : ''}tólenbegen ${esc(curText({ [r.c]: r.un }))}</span>` : '<span class="tag ok">tólendi</span>'}</span><b class="am num">${esc(curText({ [r.c]: r.sum }))}</b></li>`;
+  }
+  const found = S.sq.trim() || S.sop ? `<p class="found">Tabıldı: ${fmtN(f.length)} satıw · <b>${curHtml(f.reduce((m, r) => addCur(m, r.c, r.sum), {}))}</b></p>` : '';
+  return `${found}<ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 80 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="sall">${S.sall ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}`;
+};
+const csvSal = () => {
+  const D = salData(), f = salRows(D);
+  if (!f.length) return toast('Satıw joq');
+  const n = v => (v ? String(v).replace('.', ',') : '');
+  const rows = [['Sáne', 'Waqıt', '№', 'Klient', 'Dúkan', 'Valyuta', 'Satıw', 'Tólendi', 'Tólenbegen', 'Qaytarıldı', 'Payda', 'Juwaplı', 'Eskertpe']];
+  for (const r of f) rows.push([r.dd, r.tm, r.no, r.who, r.wh, r.c, n(r.sum), n(r.paid), n(r.un), n(r.ret), r.profit === null ? '' : n(r.profit), r.resp, r.note]);
+  saveFile(`satiw-ibox-${D.a}-${D.b}.csv`, csv(rows), 'text/csv');
+};
+const vIbSales = tabs => {
+  const D = salData(), { a, b, t, q, M, T } = D;
+  if (IB.token && !kFresh(M, b)) ibSal(a, b);
+  const busy = !!(SR && SR.q === q && SR.busy), R = SR && SR.q === q ? SR : null;
+  const head = cashHead('Satıw', `satıwlar · ${perText(a, b, t)}${D.sel ? ' · ' + esc(D.sel) : ''}`, busy, 'sref'), per = cashPer();
+  if (!IB.token && !M) return head + tabs + per + noLogin('satıwlardı');
+  const errl = cashErr(R, busy, 'sref');
+  if (!M) return head + tabs + per + errl + (busy || !errl ? `<div class="card"><div class="loading"><span class="spin"></span>iBox-tan satıwlar alınıp atır…</div></div>` : '');
+  const chips = D.shops.length > 1 ? `<div class="chips" role="group" aria-label="Dúkan">${[{ k: '', name: 'Barlıq dúkanlar' }, ...D.shops].map(x => `<button type="button" data-act="sshop" data-v="${esc(x.k)}" aria-pressed="${D.sel === x.k}">${esc(x.name)}</button>`).join('')}</div>` : '';
+  const pct = (x, y) => { const s = sortVal(y); return s ? Math.round(sortVal(x) / s * 100) : 0; };
+  const when = whenWord(a, b, t);
+  const kpis = `<div class="kpis k5">
+    ${debtKpi('Satıldı', [{ bal: T.sum }], `${when} · ${fmtN(T.n)} satıw${T.np ? ` · payda ${money(T.profit)}` : ''}`, 'main')}
+    ${debtKpi('Tólendi', [{ bal: T.paid }], 'klientler tólegen pul', 'good')}
+    ${debtKpi('Tólenbegen', [{ bal: T.un }], T.nUn ? `${fmtN(T.nUn)} satıw qarızǵa berilgen` : 'hámmesi tólengen', T.nUn ? 'bad' : '')}
+  </div>`;
+  const cell = (l, html, cls = '') => `<td class="r num ${cls}" data-l="${l}">${html}</td>`;
+  const line = (x, first, attrs = '') => `<tr${attrs}><td data-l="">${first}</td>${cell('Tólenbegen', curCell(x.un, '', '—'), zeroCur(x.un) ? '' : 'bad')}${cell('Satıldı', curCell(x.sum, '', '—'), 'fin')}</tr>`;
+  const thead = l => `<thead><tr><th>${l}</th><th class="r">Sonnan tólenbegen</th><th class="r">Satıldı</th></tr></thead>`;
+  const foot = `<tfoot>${line(T, '<b>Jámi</b>')}</tfoot>`;
+  const shopCard = !D.sel && D.shops.length > 1 ? `<section class="card tcard"><h2>Dúkanlar boyınsha<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span></h2>
+    ${hint('Hár dúkan qansha satqanı. Dúkandı bassańız — tek sol dúkannıń satıwları kórinedi.')}<table class="days kdy">${thead('Dúkan')}<tbody>
+    ${D.shops.map(x => line(x, `<b>${esc(x.name)}</b><small>${fmtN(x.n)} satıw</small>`, ` class="click" data-act="sshop" data-v="${esc(x.k)}"`)).join('')}</tbody>${foot}</table></section>` : '';
+  const dayCard = a !== b && D.days.length > 1 ? `<section class="card tcard" style="margin-top:16px"><h2>${D.unit === 'm' ? 'Aylar boyınsha' : 'Kúnler boyınsha'}<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span></h2>
+    ${hint(`Hár ${D.unit === 'm' ? 'ayda' : 'kúni'} qansha satılǵanı.${D.unit === 'd' ? ' Kúndi bassańız — sol kúnniń ózi ashıladı.' : ''}`)}<table class="days kdy">${thead(D.unit === 'm' ? 'Ay' : 'Kún')}<tbody>
+    ${D.days.map(d => line(d, `<b>${D.unit === 'm' ? monthName(d.k) : dayLabel(d.k, t)}</b><small>${fmtN(d.n)} satıw</small>`, D.unit === 'd' ? ` class="click" data-act="cday" data-v="${d.k}"` : '')).join('')}</tbody>${foot}</table></section>` : '';
+  const listCard = `<section class="card" style="margin-top:16px"><h2>Hár bir satıw · ${fmtN(D.mine.length)}<button type="button" class="btn line xs more" data-act="csvsal">${IC.dl}Excel CSV</button></h2>
+    ${hint('Kimge, qansha satıldı hám pulı tólendi me.')}
+    <div class="bar" style="margin-bottom:10px"><label class="search">${IC.search}<input id="sq" type="search" placeholder="Izlew: klient atı, № yamasa summa" value="${esc(S.sq)}" autocomplete="off" aria-label="Satıw izlew"></label></div>
+    <div class="seg" role="group" aria-label="Tólem" style="margin-bottom:6px"><button type="button" data-act="sop" data-v="" aria-pressed="${!S.sop}">Barlıǵı</button><button type="button" data-act="sop" data-v="paid" aria-pressed="${S.sop === 'paid'}">Tólengen · ${fmtN(T.n - T.nUn)}</button><button type="button" data-act="sop" data-v="un" aria-pressed="${S.sop === 'un'}">Tólenbegen · ${fmtN(T.nUn)}</button></div>
+    <div id="slist">${salListHtml(D)}</div>
+    ${M.partial ? `<p class="ferr" style="margin:8px 0 0;font-size:14px">Satıwlar kóp — tek dáslepki ${fmtN(M.rows.length)} satıw alındı. Qısqaraq dáwir saylań.</p>` : ''}</section>`;
+  return `${head}${tabs}${per}${chips}${busy ? `<p class="muted" style="margin:0 0 12px;font-size:14px"><span class="spin sm"></span> iBox-tan alınıp atır…</p>` : ''}${errl}${kpis}
+  ${shopCard}${dayCard}${listCard}
+  <p class="muted" style="font-size:14px">Satıwlar iBox-tan alınadı (qaytarılǵan tovar shegerilgen). «Tólenbegen» — sol satıwdıń ózi ushın ele tólenbegen pul; klienttiń ulıwma qarızı «Qarızlar» betinde. <span style="white-space:nowrap">Nusqa ${VER}</span></p>`;
+};
+
+/* ================= iBox: rasxod (tólengen shıǵımlar) =================
+   Kassadan shıqqan pul (ótkeriwsiz) — ne ushın (iBox aqsha baǵdarı) hám kimge. Qatardı bassa yamasa izlese — sol boyınsha tólemler hám jámi. */
+const NOWHO = 'Kim ekeni kórsetilmegen';
+const xKey = o => (S.xg === 'who' ? o.who || NOWHO : opLabel(o));
+const expRows = D => {
+  let f = D.ops.filter(o => !o.k && o.out);
+  if (S.xsel) f = f.filter(o => xKey(o) === S.xsel);
+  if (S.xq.trim()) f = f.filter(o => match([o.who, opLabel(o), o.note, o.box, o.resp, o.by, o.no, o.out].join(' '), S.xq));
+  return f;
+};
+const expListHtml = (D = cashData(true)) => {
+  const f = expRows(D), max = S.xall ? 2000 : 80, shown = f.slice(0, max);
+  if (!shown.length) return empty(S.xq.trim() ? 'Hesh nárse tabılmadı' : 'Tólem joq', S.xq.trim() ? 'Basqa sóz benen izlep kóriń — mısalı klient yamasa jumısshı atı.' : '');
+  const multi = D.a !== D.b && shown.every(o => o.dd), dayTot = new Map();
+  if (multi) for (const o of f) dayTot.set(o.dd, addCur(dayTot.get(o.dd) || {}, o.c, o.out));
+  let html = '', day = null;
+  for (const o of shown) {
+    if (multi && o.dd !== day) { day = o.dd; html += `<li class="opday"><b>${dayLabel(day, D.t)}</b><span class="num">${curHtml(dayTot.get(day), '−')}</span></li>`; }
+    html += opRow(o, D);
+  }
+  const tot = f.reduce((m, o) => addCur(m, o.c, o.out), {});
+  const found = S.xsel || S.xq.trim() ? `<p class="found">${S.xsel ? `<button type="button" class="tag red" data-act="xsel" data-v="" title="Súzgini alıp taslaw">${esc(S.xsel)} ✕</button> ` : ''}Jámi tólendi: <b>${curHtml(tot)}</b> · ${fmtN(f.length)} tólem</p>` : '';
+  return `${found}<ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 80 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="xall">${S.xall ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}`;
+};
+const csvExp = () => {
+  const D = cashData(true), f = expRows(D);
+  if (!f.length) return toast('Tólem joq');
+  const rows = [['Sáne', 'Waqıt', 'Túri', 'Kimge', 'Kassa', 'Valyuta', 'Summa', 'Juwaplı', 'Eskertpe']];
+  for (const o of f) rows.push([o.dd || o.raw, o.tm, opLabel(o), o.who, o.box, o.c, String(o.out).replace('.', ','), o.resp || o.by, o.note]);
+  saveFile(`rasxod-ibox-${D.a}-${D.b}.csv`, csv(rows), 'text/csv');
+};
+const vIbExp = tabs => {
+  const D = cashData(true), { a, b, t, q, M } = D;
+  if (IB.token && (!balFresh() || !movFresh(M, b))) ibCash(a, b);
+  const P = kData(a, b, '');
+  if (IB.token && P.rows.length && kJobs(a, b, '', false).jobs.some(j => !kFresh(IBDay.e[j.key], j.b))) ibDay(a, b, '', false);
+  const busy = !!(CR && CR.q === q && CR.busy), R = CR && CR.q === q ? CR : null, kq = kQ(a, b, '', false), kbusy = !!(KR && KR.q === kq && KR.busy);
+  const head = cashHead('Rasxod', `tólengen shıǵımlar · ${perText(a, b, t)}`, busy, 'cref'), per = cashPer();
+  if (!IB.token && !M) return head + tabs + per + noLogin('rasxodlardı');
+  const errl = cashErr(R, busy, 'cref');
+  if (!M) return head + tabs + per + errl + (busy || !errl ? `<div class="card"><div class="loading"><span class="spin"></span>iBox-tan rasxodlar alınıp atır…</div></div>` : '');
+  const outs = D.ops.filter(o => !o.k && o.out), by = new Map();
+  for (const o of outs) { const k = xKey(o); let g = by.get(k); if (!g) by.set(k, g = { k, t: k, m: {}, n: 0 }); g.n++; addCur(g.m, o.c, o.out); }
+  const groups = [...by.values()].map(g => ({ ...g, v: sortVal(g.m), vh: curHtml(g.m) })).sort((x, y) => y.v - x.v);
+  if (S.xsel && !by.has(S.xsel)) S.xsel = '';
+  const top = S.xgall ? groups : groups.slice(0, 12);
+  const T = P.T, when = whenWord(a, b, t);
+  const kpis = `<div class="kpis k5">
+    ${debtKpi('Tólendi', [{ bal: D.out }], `${when} kassadan shıqqan pul · ${fmtN(D.nOut)} tólem`, 'main')}
+    ${groups[0] ? debtKpi(S.xg === 'who' ? 'Eń kóp tólengen' : 'Eń úlken shıǵım', [{ bal: groups[0].m }], esc(groups[0].t)) : ''}
+  </div>`;
+  const grpCard = `<section class="card"><h2>Pul ${S.xg === 'who' ? 'kimge tólendi' : 'ne ushın tólendi'}</h2>
+    ${hint(`Atın bassańız — tómende tek ${S.xg === 'who' ? 'sol adamǵa' : 'sol ushın'} tólengen pul hám jámi kórinedi.`)}
+    <div class="seg" role="group" aria-label="Bóliw" style="margin-bottom:8px"><button type="button" data-act="xg" data-v="" aria-pressed="${S.xg !== 'who'}">Ne ushın</button><button type="button" data-act="xg" data-v="who" aria-pressed="${S.xg === 'who'}">Kimge</button></div>
+    ${groups.length ? pickBars(top, 'xsel', S.xsel) + (groups.length > 12 ? `<div class="btnrow" style="margin-top:8px"><button type="button" class="btn line sm" data-act="xgall">${S.xgall ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${groups.length})`}</button></div>` : '') : empty('Tólengen pul joq', '')}</section>`;
+  const listCard = `<section class="card" style="margin-top:16px"><h2>Hár bir tólem · ${fmtN(outs.length)}<button type="button" class="btn line xs more" data-act="csvexp">${IC.dl}Excel CSV</button></h2>
+    ${hint('Kassadan shıqqan hár bir pul: kimge, ne ushın, qaysı kassadan, qansha.')}
+    <div class="bar" style="margin-bottom:10px"><label class="search">${IC.search}<input id="xq" type="search" placeholder="Izlew: adam atı, ne ushın yamasa summa" value="${esc(S.xq)}" autocomplete="off" aria-label="Tólem izlew"></label></div>
+    <div id="xlist">${expListHtml(D)}</div>
+    ${M.partial ? `<p class="ferr" style="margin:8px 0 0;font-size:14px">Operaciyalar kóp — tek sońǵı ${fmtN(M.ops.length)} operaciya alındı, jámi tolıq emes. Qısqaraq dáwir saylań.</p>` : ''}</section>`;
+  const missP = P.rows.length - T.np;
+  const miss = missP && !kbusy ? `<p class="ferr" style="margin:0 0 12px;font-size:14px">Payda-zıyan rasxodları bazı kúnler ushın alınbadı: ${missP} ${P.B.unit === 'd' ? 'kún' : 'ay'}.</p>` : '';
+  return `${head}${tabs}${per}${busy || kbusy ? `<p class="muted" style="margin:0 0 12px;font-size:14px"><span class="spin sm"></span> iBox-tan alınıp atır…</p>` : ''}${errl}${miss}${kpis}
+  ${grpCard}${listCard}
+  <details class="fold"><summary>iBox esabı boyınsha rasxodlar${T.np && T.exp ? ` · ${money(T.exp)}` : ''}</summary>
+    ${hint('iBox-tıń payda-zıyan esabatı esaplaǵan rasxod (ayliq, ijara hám t.b.). Jetkiziwshige tovar ushın tólengen pul bul jerge kirmeydi, sonlıqtan joqarıdaǵı «Tólendi» sanınan ózgeshe boladı.')}${expCardHtml(T)}</details>
+  <p class="muted" style="font-size:14px">Maǵlıwmat iBox-tan alınadı. Kassalar arası ótkerilgen pul bul jerge kirmeydi. <span style="white-space:nowrap">Nusqa ${VER}</span></p>`;
+};
+const kTabs = r => {
+  if (!IB_CAN) return '';
+  const cur = r === 'rasxod' ? 'esap' : S.ctab || 'kassa';
+  return `<nav class="tabs">${[['kassa', 'Kassa'], ['satiw', 'Satıw'], ['rasxod', 'Rasxod']].map(([k, l]) => `<button type="button" data-act="ctab" data-v="${k}" class="${cur === k ? 'on' : ''}">${l}</button>`).join('')}<a href="#rasxod" class="${cur === 'esap' ? 'on' : ''}">Usı programma</a></nav>`;
+};
+const vKassa = () => (!IB_CAN ? vExp('') : S.ctab === 'satiw' ? vIbSales(kTabs('kassa')) : S.ctab === 'rasxod' ? vIbExp(kTabs('kassa')) : vIbCash(kTabs('kassa')));
 const vRasxod = () => vExp(kTabs('rasxod'));
 /* bas bet ushın: kassalardaǵı házirgi qaldıq */
 let cbAt = 0;
@@ -2182,13 +2397,25 @@ const ACT = {
   kshop: b => { S.kshop = b.dataset.v; S.kall = false; render(); },
   kall: () => { S.kall = !S.kall; render(); },
   kday: b => { S.rp = { k: 'basqa', from: b.dataset.v, to: b.dataset.v }; S.kall = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
-  cper: b => { S.cp.k = b.dataset.v; S.call = false; render(); },
+  cper: b => { S.cp.k = b.dataset.v; S.call = S.sall = S.xall = false; render(); },
   cop: b => { S.cop = b.dataset.v; S.call = false; render(); },
   call: () => { S.call = !S.call; render(); },
   cbox: b => { S.cbox = b.dataset.v; S.call = false; render(); },
-  cday: b => { S.cp = { k: 'basqa', from: b.dataset.v, to: b.dataset.v }; S.call = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+  cfull: () => { S.cfull = !S.cfull; render(); },
+  ctab: b => { S.ctab = b.dataset.v === 'kassa' ? '' : b.dataset.v; if (location.hash !== '#kassa') location.hash = 'kassa'; else { render(); } },
+  sshop: b => { S.sshop = b.dataset.v; S.sall = false; render(); },
+  sop: b => { S.sop = b.dataset.v; S.sall = false; render(); },
+  sall: () => { S.sall = !S.sall; render(); },
+  sref: () => { if (!IB.token) return ibLoginForm(); const [a, b] = period(S.cp); ibSal(a, b, true); },
+  csvsal: () => csvSal(),
+  xg: b => { S.xg = b.dataset.v; S.xsel = ''; S.xall = S.xgall = false; render(); },
+  xsel: b => { S.xsel = b.dataset.v; S.xall = false; render(); if (S.xsel) { const el = document.getElementById('xlist'); if (el) el.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+  xall: () => { S.xall = !S.xall; render(); },
+  xgall: () => { S.xgall = !S.xgall; render(); },
+  csvexp: () => csvExp(),
+  cday: b => { S.cp = { k: 'basqa', from: b.dataset.v, to: b.dataset.v }; S.call = S.sall = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   csvcash: () => csvCash(),
-  cref: () => { if (!IB_CAN) return ibHere('kassa'); if (!IB.token) return ibLoginForm(); const [a, b] = period(S.cp); ibCash(a, b, true); ibDay(a, b, '', false, 2); },
+  cref: () => { if (!IB_CAN) return ibHere('kassa'); if (!IB.token) return ibLoginForm(); const [a, b] = period(S.cp); ibCash(a, b, true); if (S.ctab === 'rasxod') ibDay(a, b, '', false, 2); },
   kref: () => { if (!IB_CAN) return ibHere('esabat'); if (!IB.token) return ibLoginForm(); const [a, b, w] = kCur(); ibDay(a, b, w, true, true); },
   pcat: b => { S.pcat = b.dataset.v; $$('.chips button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#pgrid').innerHTML = posGrid(); },
   rc: b => showReceipt(b.dataset.id),
@@ -2267,6 +2494,8 @@ document.addEventListener('input', e => {
     case 'dq': S.dq = v; $('#dlist').innerHTML = debtList(); return;
     case 'iq': S.iq = v; $('#ilist').innerHTML = ibDebtRowsHtml(); return;
     case 'cq': S.cq = v; S.call = false; $('#coplist').innerHTML = cashOpsHtml(); return;
+    case 'sq': S.sq = v; S.sall = false; $('#slist').innerHTML = salListHtml(); return;
+    case 'xq': S.xq = v; S.xall = false; $('#xlist').innerHTML = expListHtml(); return;
     case 'eAmt': S.ef.amt = v; return;
     case 'sName': case 'sPhone': case 'sCur': case 'sAddr': case 'sThanks': case 'sPct': case 'sMon': S.sf[t.id] = v; return;
     case 'eNote': S.ef.note = v; return;
