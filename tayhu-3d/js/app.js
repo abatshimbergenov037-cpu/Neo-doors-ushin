@@ -105,7 +105,7 @@ async function buildFoto() {
   try { await O.show(q); if (O.items) { O.items.sel = pick; O.items.mark(); O.draw(); } }
   catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
-  if (q.day) { S.night = 0; ui(); toast('Бул бөлмениң түнги фотосы еле таяр емес, күндизгиси көрсетилди.'); }
+  if (q.day) { commit(); S.night = 0; ui(); settle(); toast('Бул бөлмениң түнги фотосы еле таяр емес, күндизгиси көрсетилди.'); }
   wait(false);
   link();
 }
@@ -247,7 +247,7 @@ function moved(v) {
     if (cz) { const u = own() ? W.o.cut : foto() ? O.cut : null; if (u) { u.n[(wi * 6 + zi) * 4 + 3] = 1.4; (own() ? W : O).patch('P', c); } else if (S.view === '3d') R.patchZone(wi, zi, p, c, k); return; }
     if (foto()) O.patch(s, c); else if (own()) W.patch(s, c); else R.patch(R.worn[target === 'b' ? 1 : 0], p, c, k);
   });
-  clearTimeout(mt); mt = setTimeout(() => { if (drags.size) return moved(readM(getM())); note(); designs(); count(); paintSkins(); build(); }, 350);
+  clearTimeout(mt); mt = setTimeout(() => { if (drags.size) return moved(readM(getM())); arm(); designs(); count(); paintSkins(); build(); }, 350);
 }
 const drags = new Map();
 // kórinip turǵan diywaldıń nomeri hám 3D kameradan oǵan shekemgi aralıq
@@ -321,10 +321,27 @@ function copyWall() {
   const was = S.cut; S.cut = Cut.format(Cut.spread(Cut.parse(S.cut, cat), sel[0], S.w, S.d, S.h)); same.was = was; same.now = S.cut; ui(); build(); toast('Қалған 3 дийўал да усындай болды.');
 }
 $('zall').onclick = copyWall;
-// bóleklewdiń tariyxı: «Kerı» bir qádem artqa qaytaradı
-const past = []; let last = null;
-function note() { if (S.mix === 'cut' && last !== null && last !== S.cut) { past.push(last); if (past.length > 40) past.shift(); } last = S.mix === 'cut' ? S.cut : null; $('zback').disabled = !past.length; }
-$('zback').onclick = () => { if (!past.length) return; clearTimeout(mt); S.cut = last = past.pop(); const z = Cut.parse(S.cut, cat)[sel[0]].z; sel = z.length ? [sel[0], Math.min(sel[1], z.length - 1)] : [0, 0]; ui(); build(); };
+// «Artqa»: hár bir ózgeris bir qádem — dizayn, panel, ólshem, mebel, bólek, óz fotodaǵı múyesh hám ashılǵan mebel. Kórinis (360°, 3D) esapqa kirmeydi
+const past = []; let cur = null, at = 0, down = false;
+const snap = () => { const { view, ...s } = S, p = W?.photo || null; return { s: JSON.stringify(s), p, q: p && JSON.stringify(W.q), k: p ? W.strokes.slice() : [] }; };
+const mine2 = (a, b) => a.p === b.p && a.p && (a.q !== b.q || a.k.length !== b.k.length), differ = (a, b) => a.s !== b.s || mine2(a, b);
+const backs = () => { for (const id of ['back', 'zback']) $(id).disabled = !past.length; };
+function commit() { clearTimeout(at); if (down) return; const n = snap(); if (cur && differ(cur, n)) { past.push(cur); if (past.length > 60) past.shift(); } cur = n; backs(); }
+const arm = () => { clearTimeout(at); at = setTimeout(commit, 400); };
+// programma ózi dúzetken ózgeris bólek qádem bolmaydı
+function settle() { commit(); past.pop(); if (past.length && !differ(past[past.length - 1], cur)) past.pop(); backs(); }
+function back() {
+  commit(); let t; do t = past.pop(); while (t && !differ(t, cur)); if (!t) return backs();
+  clearTimeout(mt); const o = mine2(t, cur); if (o && t.s === cur.s) S.view = 'own';
+  Object.assign(S, JSON.parse(t.s)); if (o) W.back(JSON.parse(t.q), t.k);
+  pick = null; const z = S.mix === 'cut' ? Cut.parse(S.cut, cat)[sel[0]].z : []; sel = z.length ? [sel[0], Math.min(sel[1], z.length - 1)] : [0, 0];
+  ui(); cur = snap(); backs(); build();
+}
+$('back').onclick = $('zback').onclick = back;
+addEventListener('pointerdown', () => { commit(); down = true; }, true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { down = false; arm(); }, true);
+for (const e of ['click', 'change', 'input', 'keyup', 'wheel']) addEventListener(e, arm, { passive: true });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' && !e.target.closest?.('input:not([type=range]),textarea,select') && !document.querySelector('dialog[open]')) { e.preventDefault(); back(); } });
 // bólektiń panelin diywaldıń ózinde tańlaw
 let strip = false, chips = null;
 function panelStrip(on) {
@@ -355,7 +372,7 @@ $('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 let choosePanel = null, shownFam = null; const cells = new Map();
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
-  note();
+  arm();
   const cutting = S.mix === 'cut', p = main(), b = second(), two = S.mix === 'duo' || S.mix === 'portal';
   if (!two) target = 'p';
   designs();
@@ -556,5 +573,5 @@ const small = async src => { const i = new Image(); i.src = src; await i.decode(
 projects({
   toast, name: () => client.name || title(),
   pack: async () => ({ S: { ...S }, own: own() ? W?.data() : null, client: { ...client }, sum: SM.total(), thumb: await small(still(720) || main().sw) }),
-  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); past.length = 0; last = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); }
+  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
 });
