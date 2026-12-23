@@ -84,3 +84,4 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 .edbar{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(29,26,22,.86);border-radius:14px;padding:6px 6px 6px 14px;color:#fff;max-width:calc(100% - 20px)}.edbar b{font-size:14px;margin-right:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .edbar button:not(.go){color:var(--ink)}.edbar button{padding:0 12px;flex:none}.stage{user-select:none;-webkit-user-select:none}
 @media(max-width:480px){.edbar b{display:none}.edbar{padding:6px}}
+.nagis{margin-top:0}.nagis canvas{width:100%;aspect-ratio:4/3;display:block}.nwho{margin-bottom:8px}
