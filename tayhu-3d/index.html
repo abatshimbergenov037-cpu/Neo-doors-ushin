@@ -26,6 +26,7 @@
   <div class="mode"><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
   <div id="edbar" class="edbar" hidden><b id="edname"></b><button type="button" data-a="rot">Бурыў</button><button type="button" data-a="small" aria-label="Киширейтиў">−</button><button type="button" data-a="big" aria-label="Үлкейтиў">+</button><button type="button" data-a="del">Өшириў</button><button type="button" data-a="ok" class="go">Болды</button></div>
   <div class="act"><button type="button" id="edit">Мебельди өзгертиў</button><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
+  <div id="mvp" class="mvp" hidden><p>Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.</p><div><button type="button" data-m="0,0,-15" aria-label="Солға бурыў">⟲ 15°</button><button type="button" data-m="0,0,15" aria-label="Оңға бурыў">⟳ 15°</button><button type="button" id="mvok" class="go">Болды</button></div></div>
   <p id="busy" class="busy">Жүкленип атыр…</p>
   <p id="nogl" class="busy" hidden>Браузериңиз 3D көрсете алмайды. Chrome яки Safari'диң жаңасын ашың.</p>
   <div id="prog" class="prog" hidden><span id="pt"></span><div><i id="bar"></i></div><button type="button" id="stop">Тоқтатып алыў</button></div>
@@ -33,7 +34,10 @@
 <aside class="side">
   <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button></div>
   <section><h2>Таяр дизайнлер</h2><div id="ready" class="ready"></div></section>
-  <section><h2>Панель нағысы</h2><div id="nwho" class="chips nwho" hidden></div><div id="nagis" class="grid nagis"></div></section>
+  <section><h2>Панель нағысы</h2><div id="nwho" class="chips nwho" hidden></div><div id="nagis" class="grid nagis"></div>
+    <button type="button" id="mvgo" class="mvgo"></button>
+    <div id="mvbox" class="mvbox" hidden><label for="mvr">Айландырыў <b id="mva"></b></label><input type="range" id="mvr" min="-180" max="180" step="1">
+      <div class="mvrow"><button type="button" data-m="-0.05,0,0" aria-label="Солға">←</button><button type="button" data-m="0.05,0,0" aria-label="Оңға">→</button><button type="button" data-m="0,-0.05,0" aria-label="Жоқарыға">↑</button><button type="button" data-m="0,0.05,0" aria-label="Төменге">↓</button><button type="button" id="mvz">Қайтарыў</button></div></div></section>
   <section><h2>Дизайн түри</h2><div id="mix" class="mix"></div></section>
   <section id="cutBox" hidden><h2>Дийўалды бөлеклеў</h2><div id="cut" class="cut"></div></section>
   <section><h2>Панель</h2><p id="cutNote" class="hint" hidden></p><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="grid" class="grid"></div></section>
