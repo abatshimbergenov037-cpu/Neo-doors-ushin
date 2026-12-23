@@ -299,7 +299,7 @@ function zdraw() {
     });
     box.replaceChildren(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), ...grips);
   }
-  const T = P.map(p => p.map(v => v.map(x => x.toFixed(1)).join()).join(' ')), on = sel[1];
+  const T = P.map(p => p.map(v => v.slice(0, 2).map(x => x.toFixed(1)).join()).join(' ')), on = sel[1];
   box.firstChild.innerHTML = T.map(t => `<polygon points="${t}"/>`).join('') + (T[on] ? `<polygon class="on" points="${T[on]}"/>` : '') + w.z.map((q, i) => { const [x, y] = spot(k, (q.x0 + q.x1) / 2, top * .9); return Math.abs(P[i][1][0] - P[i][0][0]) > 34 ? `<text x="${x}" y="${y}">${(q.x1 - q.x0).toFixed(2).replace('.', ',')}</text>` : ''; }).join('');
   grips.forEach((g, i) => { const [x, y] = spot(k, w.z[i].x1, w.h * .5); g.style.left = x + 'px'; g.style.top = y + 'px'; });
 }
