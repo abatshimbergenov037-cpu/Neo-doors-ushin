@@ -217,8 +217,8 @@ let mving = false, mf = 0, mt = 0;
 function moveUI() {
   if (own() && !W?.photo) mving = false;
   const cz = S.mix === 'cut', q = cz ? zoneNow() : null, z = cz ? cutA?.[sel[0]]?.z : null; if (cz && !z?.[sel[1]]) mving = false;
-  $('zbar').hidden = !cz; $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
-  if (cz && mving) { $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
+  $('zbar').hidden = !cz; $('zall').hidden = !cz || own(); $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
+  if (cz && mving) { $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zall').textContent = same.now === S.cut ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалға да'; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
   $('mvt').textContent = cz ? `${sel[1] + 1}-бөлек${q ? ' · ' + cat.get(q.m).code : ''}. ${q ? 'Шегарасын ямаса нағысын' : 'Шегарасын'} сүйреңиз.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
   $('stage').classList.toggle('mv', mving); $('mvp').hidden = !mving; $('mvbox').hidden = !mving;
   $('mvgo').textContent = mving ? 'Болды' : 'Жылжытыў ҳәм айландырыў'; $('mvgo').setAttribute('aria-pressed', mving);
@@ -299,6 +299,13 @@ $('zgo').onclick = () => {
 $('zcut').onclick = () => { zfix(); const z = cutA[sel[0]].z, q = z[sel[1]]; if (z.length >= Cut.MAXZ) return toast(`Ең көби ${Cut.MAXZ} бөлек.`); if (q.w < Cut.MINZ * 2) return; const h = q.w > 1.23 ? Math.ceil(Math.round(q.w / 1.22) / 2) * 1.22 : q.w / 2, a = Math.round((h < q.w - .05 ? h : q.w / 2) * 100) / 100; z.splice(sel[1], 1, { ...q, w: a }, { ...q, w: Math.round((q.w - a) * 100) / 100 }); sel = [sel[0], sel[1] + 1]; zsave(); };
 $('zdel').onclick = () => { zfix(); const z = cutA[sel[0]].z; if (z.length < 2) return; const [q] = z.splice(sel[1], 1), j = Math.max(0, sel[1] - 1); z[j].w += q.w; sel = [sel[0], j]; zsave(); };
 const swap = d => { zfix(); const z = cutA[sel[0]].z, i = sel[1], j = i + d; if (!z[j]) return; [z[i], z[j]] = [z[j], z[i]]; sel = [sel[0], j]; zsave(); };
+// tańlanǵan diywaldı qalǵan 3 diywalǵa kóshiriw; qayta basılsa — aldıńǵı halı qaytadı
+const same = { now: null, was: '' };
+function copyWall() {
+  if (same.now === S.cut) { S.cut = same.was; same.now = null; ui(); build(); return toast('Алдыңғы ҳалы қайтарылды.'); }
+  const was = S.cut; S.cut = Cut.format(Cut.spread(Cut.parse(S.cut, cat), sel[0], S.w, S.d, S.h)); same.was = was; same.now = S.cut; ui(); build(); toast('Қалған 3 дийўал да усындай болды.');
+}
+$('zall').onclick = copyWall;
 $('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 {
   const m = $('mvp'); let raw = null;
@@ -343,7 +350,7 @@ function ui() {
   if (cutting) {
     zone = cw[sel[0]].z[sel[1]] || null;
     const wide = [...cw.flatMap(w => w.z)].find(q => cat.get(q.m)?.code), rail = cw.flatMap(w => w.z).find(q => cat.get(q.m)?.type === 'slat');
-    skins = []; Cut.cutUI({ moving: mving, tools: MVB, skin: (b, k, i) => skins.push([b, k, i]), move: (k, i) => { const same = mving && sel[0] === k && sel[1] === i; sel = [k, i]; moveOn(!same); }, box: $('cut'), el, cat, panels: PANELS, slats: SLATS, fam: FAM, sel, walls: own() ? 1 : 4, lay: own() ? null : layout(), pickO: n => { pick = ['o', n]; choose(); $('layBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, addO: (t, k) => { const L = layout(); if (L.open.length >= Lay.MAX.open) return toast(`Ең көби ${Lay.MAX.open} есик-терезе.`); L.open.push(Lay.placeOpen(L, t, S.h, k)); pick = ['o', L.open.length - 1]; setLay(L); ui(); build(); if (foto()) O.look(k); }, main: wide?.m || S.p, slat: rail?.m || S.s, get: () => cw, dims: () => [S.w, S.d, S.h], set: a => { S.cut = Cut.format(a); ui(); build(); }, pick: (w, z) => { sel = [w, z]; ui(); }, look: k => { if (foto() && O.ready) O.look(k); else if (mving && S.view === '3d' && R) R.view('wall', k); } }); paintSkins();
+    skins = []; Cut.cutUI({ copied: same.now === S.cut, same: copyWall, moving: mving, tools: MVB, skin: (b, k, i) => skins.push([b, k, i]), move: (k, i) => { const same = mving && sel[0] === k && sel[1] === i; sel = [k, i]; moveOn(!same); }, box: $('cut'), el, cat, panels: PANELS, slats: SLATS, fam: FAM, sel, walls: own() ? 1 : 4, lay: own() ? null : layout(), pickO: n => { pick = ['o', n]; choose(); $('layBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, addO: (t, k) => { const L = layout(); if (L.open.length >= Lay.MAX.open) return toast(`Ең көби ${Lay.MAX.open} есик-терезе.`); L.open.push(Lay.placeOpen(L, t, S.h, k)); pick = ['o', L.open.length - 1]; setLay(L); ui(); build(); if (foto()) O.look(k); }, main: wide?.m || S.p, slat: rail?.m || S.s, get: () => cw, dims: () => [S.w, S.d, S.h], set: a => { S.cut = Cut.format(a); ui(); build(); }, pick: (w, z) => { sel = [w, z]; ui(); }, look: k => { if (foto() && O.ready) O.look(k); else if (mving && S.view === '3d' && R) R.view('wall', k); } }); paintSkins();
     $('cutNote').textContent = zone ? `Төмендеги панель усы жерге қойылады: ${sel[0] + 1}-дийўал, ${sel[1] + 1}-бөлек.` : 'Алдын жоқарыдан бөлекти таңлаң.';
   }
   const room3 = !own(); $('layBox').hidden = !room3;
