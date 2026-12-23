@@ -1,12 +1,13 @@
 /* TAYHU 3D — 360° foto ústindegi mebel, esik hám ayna (three.js, tınıq qabat). Modeller: mebel/<atı>.bin + -c/-n/-o.jpg.
    Koordinata: x — ońǵa, y — joqarıǵa, z — aldıńǵı diywaldan artqa; kamera fotodaǵı menen bir. */
 import * as THREE from '../vendor/three.min.js';
+import { decode } from './decode.js';
 import { TONE } from './glsl.js';
 import { SIZE, ENV } from './mebel.js';
 import { along, half, move, moveOpen } from './lay.js';
 
 const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
-const tex = (i, srgb) => { const t = new THREE.Texture(i); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
+const tex = (i, srgb) => { const t = new THREE.Texture(i); t.flipY = !self.ImageBitmap || !(i instanceof ImageBitmap); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
 const cache = new Map();
 export const ready = k => cache.get(k)?.ok;
 export function model(k) {
@@ -15,7 +16,7 @@ export function model(k) {
 }
 async function load(k) {
   const s = SIZE[k], url = `mebel/${k}`;
-  const [buf, ...im] = await Promise.all([fetch(url + '.bin').then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }), ...(s.t ? ['c', 'n', 'o'].map(q => img(`${url}-${q}.jpg`)) : []), ...(s.s ? [img(url + '-s.png')] : [])]);
+  const [buf, ...im] = await Promise.all([fetch(url + '.bin').then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }), ...(s.t ? ['c', 'n', 'o'].map(q => decode(`${url}-${q}.jpg`, true)) : []), ...(s.s ? [decode(url + '-s.png', true)] : [])]);
   const n = s.v, P = new Uint16Array(buf, 0, n * 3), N = new Int8Array(buf, n * 6, n * 3), at = Math.ceil(n * 13 / 4) * 4, pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
   for (let i = 0; i < n * 3; i++) pos[i] = s.lo[i % 3] + P[i] / 65535 * (s.hi[i % 3] - s.lo[i % 3]);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(N, x => x / 127), 3));
@@ -89,7 +90,7 @@ export class Items {
   }
   toned(m) { return glow(m, this.u, true); }
   async light(n) {
-    this.env[n] ||= Promise.all([img(`mebel/env-${n}.png`), img(`mebel/out-${n}.jpg`)]).then(([a, b]) => {
+    this.env[n] ||= Promise.all([img(`mebel/env-${n}.png`), decode(`mebel/out-${n}.jpg`, true)]).then(([a, b]) => {
       // jaqtı kartası: (mán / max)^(1/4); aldıńǵı jaq ortada
       const w = a.width, h = a.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(a, 0, 0);
       const d = g.getImageData(0, 0, w, h).data, f = new Float32Array(w * h * 4), m = ENV[n]; let s = 0, k = 0;
