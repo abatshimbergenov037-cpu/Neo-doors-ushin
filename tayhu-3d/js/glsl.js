@@ -1,9 +1,11 @@
 // pano.js hám resize.js ushın ortaq shader bólekleri: AgX reń kestesi (T) hám panel súwreti
 export const TONE = `vec3 tone(vec3 x){vec3 v=clamp((log2(max(x*ev,1e-5))+10.)/16.,0.,1.)*31.;float b=floor(min(v.b,30.)),f=v.b-b;vec2 u=(vec2(v.r+b*32.,v.g)+.5)/vec2(1024,32);return mix(textureLod(T,u,0.).rgb,textureLod(T,u+vec2(1./32.,0),0.).rgb,f);}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}`;
-// panel uzınlıǵı (m) — kesiw kartasınan
-export const LEN = { panel: 3 };
-export const TEX = `uniform float sl;// list uzınlıǵı
+// panel hám reyka uzınlıǵı (m) — kesiw kartasınan
+export const LEN = { panel: 3, rail: 2.9 };
+export const TEX = `uniform float sl,rl;// list hám reyka uzınlıǵı
+// reykanıń uzınlıǵı boyınsha tigisi: qara juqa sızıq; px — yarım piksel (m)
+float rj(float z,float top,float px){float k=floor(z/rl+.5);if(k<.5||top-k*rl<.005)return 1.;float w=max(.002,px*.8);return mix(.22,1.,smoothstep(w-px*.5,w+px,abs(z-k*rl)));}
 float row(float z){return z-max(0.,floor((z-.004)/sl))*sl;}// list ishindegi biyiklik
 // t: diywal boylap metr, z: biyiklik; kesh: bir list 1,22 m
 float span(sampler2D s){vec2 r=vec2(textureSize(s,0));return max(1.,floor(r.x/r.y*2.459+.5));}// súwrette qansha list bar
@@ -11,12 +13,12 @@ vec3 tex(sampler2D s,float t,float z){vec2 q=vec2(t/1.22/span(s),1.-z/3.);vec2 d
 // diywaldı bóleklew: zn — 4 diywal × 6 bólek (x0, x1, qabat, túri: 0 panelsiz 1 panel 1.2 bir neshe listke jayılǵan naǵıs 1.4 jılısıp turǵan naǵıs — P 2 reyka), zc — reyka reńi, zh — panel biyikligi
 export const CUT = `precision highp sampler2DArray;uniform sampler2DArray Z;uniform vec4 zn[24];uniform vec3 zc[24];uniform vec4 zh;
 vec3 cut(int w,float t,float z,float top,out float kd,out float s){
- kd=0.;s=9.;vec2 r=vec2(t/1.22,-z/3.),dx=clamp(dFdx(r),-.05,.05),dy=clamp(dFdy(r),-.05,.05);float zz=row(z),fw=length(vec2(dx.x,dy.x))*1.22,h=zh[w];
+ kd=0.;s=9.;vec2 r=vec2(t/1.22,-z/3.),dx=clamp(dFdx(r),-.05,.05),dy=clamp(dFdy(r),-.05,.05);float dFz=fwidth(z),zz=row(z),fw=length(vec2(dx.x,dy.x))*1.22,h=zh[w];
  if(z>h)return vec3(0);if(h<top-.02)s=h-z;t=max(t,0.);
  for(int i=0;i<6;i++){vec4 q=zn[w*6+i];if(t>=q.y)continue;if(q.w<.5)return vec3(0);
   kd=q.w;if(i>0)s=min(s,t-q.x);if(i<5&&zn[w*6+i+1].y>0.)s=min(s,q.y-t);
   float x=t-q.x,d=q.y-q.x;
-  if(q.w>1.5){float n=max(1.,floor(d/.0425+.5)),u=fract(x/d*n),f=clamp(fw/.0425,0.,1.);return zc[w*6+i]*mix(mix(.13,1.,smoothstep(.0,.07,u)*(1.-smoothstep(.64,.71,u)))*(.86+.28*u),.68,smoothstep(.35,.9,f));}
+  if(q.w>1.5){float n=max(1.,floor(d/.0425+.5)),u=fract(x/d*n),f=clamp(fw/.0425,0.,1.);return zc[w*6+i]*rj(z,h,abs(dFz)*.5+1e-4)*mix(mix(.13,1.,smoothstep(.0,.07,u)*(1.-smoothstep(.64,.71,u)))*(.86+.28*u),.68,smoothstep(.35,.9,f));}
   // kesiw kartasınday: aldın pútin listler, oń shetinde qalǵanı
   float n=max(1.,ceil(d/1.22-.0041)),j=clamp(floor(x/1.22),0.,n-1.),e=x-j*1.22;vec2 g=vec2(e/1.22,1.-zz/3.);g.y=g.y<0.?g.y+1.:g.y;
   float J=q.w>1.1?j:0.;

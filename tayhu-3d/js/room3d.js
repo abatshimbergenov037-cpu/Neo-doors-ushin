@@ -752,6 +752,13 @@ export class Room3D {
       wg.add(pm);
     }
 
+    // reykanıń uzınlıǵı boyınsha tigisi
+    if (w.cuts?.length) {
+      const gs = w.cuts.map(c => new THREE.BoxGeometry(c.x1 - c.x0, 0.005, 0.002, this.seg(c.x1 - c.x0)).translate((c.x0 + c.x1) / 2, c.y, ST));
+      const jm = new THREE.Mesh(THREE.mergeGeometries(gs), (this.jm ||= {})[w.cuts[0].c] ||= new THREE.MeshStandardMaterial({ color: new THREE.Color(w.cuts[0].c).multiplyScalar(0.12), roughness: 0.9 }));
+      gs.forEach(x => x.dispose()); jm.userData = { cut: true }; wg.add(jm);
+    }
+
     // skirting board, in front of the panels, broken by the doors
     const doors = opens.filter(o => o.y0 < EPS).map(o => [o.x0 - 0.07, o.x1 + 0.07]).sort((a, b) => a[0] - b[0]);
     let x = 0;

@@ -58,11 +58,11 @@ Hit hit(vec3 d){
 // jańa panel reńi; line — profil/tigis úlesi
 vec3 skin(inout Hit h,out float line){
  vec3 p=h.p,k=vec3(.5);float seam=9.,x=p.x,W=dim.x,m=mid*.5,px=fwidth(abs(p.x)+abs(p.z))*.5+1e-4,w=.0035;line=0.;
- vec3 kP=vec3(.5),kB=kP;float s1,s2;
+ vec3 kP=vec3(.5),kB=kP;float s1,s2,jr=rj(p.z,dim.z,fwidth(p.z)*.5+1e-4);
  if(mix_==5){float kd=0.;if(h.f>1)k=cut(h.f==5?0:h.f==2?1:h.f==4?2:3,h.f==5?x+W*.5:h.f==2?-p.y:h.f==4?W*.5-x:p.y+dim.y,p.z,dim.z-.18,kd,seam);if(kd<.5){k=ap;seam=9.;}}
  else if(mix_==1){kP=list(P,x+m,mid,p.z,s1);kB=list(B,x+W*.5,W,p.z,s2);if(h.f==6)k=kP;else{k=kB;seam=s2;}}
  else if(mix_==0||mix_==4){k=list(P,h.f==5?x+W*.5:h.f==4?W*.5-x:h.f==2?-p.y:p.y+dim.y,h.f>=4?W:dim.y,p.z,seam);}
- else{kP=list(P,x+m,mid,p.z,s1);kB=list(B,x<0.?x+W*.5:x-m,W*.5-m,p.z,s2);bool c=abs(x)<m;k=c?kP:mix_==2?slat:kB;seam=c?s1:mix_==2?9.:s2;float e=abs(abs(x)-m)-.003;if(e<seam){seam=max(e,0.);w=.004;}}
+ else{kP=list(P,x+m,mid,p.z,s1);kB=list(B,x<0.?x+W*.5:x-m,W*.5-m,p.z,s2);bool c=abs(x)<m;k=c?kP:mix_==2?slat*jr:kB;seam=c?s1:mix_==2?9.:s2;float e=abs(abs(x)-m)-.003;if(e<seam){seam=max(e,0.);w=.004;}}
  if(h.f==5||(mix_>3&&h.f>1&&h.f<5))line=1.-smoothstep(w-px,w+px,seam);
  if(h.f==5){float a=h.s.x;
   if(mix_==2&&abs(x)>m+.006){float N=max(1.,floor((W*.5-m-.02)/.0425+.5)),c=(W*.5-m-.02)/N,u=clamp((abs(x)-m-.01)/c,0.,N-.001),j=clamp(floor((abs(a)-1.23)/.0428571+.5),0.,27.);a=sign(x)*(1.23+(j+fract(u))*.0428571);}

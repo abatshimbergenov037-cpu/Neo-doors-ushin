@@ -119,7 +119,7 @@ export class Pano {
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const at = `pano/${o.id}`, want = { T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || LEN.panel < (sz?.h || 3) - .005 || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || LEN.panel < (sz?.h || 3) - .005 || o.mix === 'slat' && LEN.rail < (sz?.h || 3) - .18 || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
     if (lay) want.H = want.HL = want.HM = 'pano/lut.png';
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
@@ -143,7 +143,7 @@ export class Pano {
     }
     this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mix === 'portal' ? this.rs.F.mid : 0 });
     this.cut = o.cut; this.big = big; this.set = u => {
-      const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
+      const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.rl, LEN.rail); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
       setCut(gl, u, o.cut);
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
