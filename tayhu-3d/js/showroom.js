@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { Room3D } from './room3d.js';
 import { mesh3d } from './items.js';
-import { solid } from './panno.js';
+import { solid, calm } from './panno.js';
 import { LEN } from './glsl.js';
 
 const imgs = new Map();
@@ -106,6 +106,8 @@ export class Showroom extends Room3D {
     const [x, y] = [[t - w / 2, e0 - d / 2], [w / 2, t - d / 2], [w / 2 - t, d / 2], [-w / 2, d / 2 - t]][k]; this.cam.updateMatrixWorld();
     const v = new THREE.Vector3(x, z, y), e = -v.clone().applyMatrix4(this.cam.matrixWorldInverse).z; v.project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2, e];
   }
+  glass() { return this.gl0 ||= new THREE.MeshStandardMaterial({ color: '#e6e3dd', metalness: 1, roughness: .03 }); }
+  lathMat(p, t) { const L = this.lm0 ||= {}, k = t.toFixed(2), m = L[k] ||= new THREE.MeshStandardMaterial({ roughness: .6 }); { const c = m.color.set(p.c); c.setRGB(...calm([c.r, c.g, c.b])).multiplyScalar(1.35 * t); } return m; }
   // LED tuwra túsetuǵın jerde jaqtı, uzaqlasqan sayın sónedi
   glowMat() {
     if (!this.gm) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 1; for (let x = 0; x < 256; x++) { const v = Math.round(255 * Math.exp(-x / 70) * (1 - x / 256)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 1); }
@@ -164,16 +166,16 @@ export class Showroom extends Room3D {
     }
 
     if (opt.panno) {
-      const { g, mat } = opt.panno;
+      const { g, mat, rail } = opt.panno;
       for (const s of solid(g, H, LEN.panel)) {
         const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); q.setIndex(s.idx);
-        const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? g.kind ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : this.M.black : s.part === 'glow' ? this.glowMat() : this.mat(mat[s.part]));
+        const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? g.kind ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : this.M.black : s.part === 'glow' ? this.glowMat() : s.part === 'dark' ? this.M.black : s.part === 'mirror' ? this.glass() : s.tone ? this.lathMat(rail, s.tone) : this.mat(mat[s.part]));
         if (s.part === 'glow') { if (!opt.led) continue; o.userData.glow = true; o.renderOrder = 2; } else o.castShadow = o.receiveShadow = true; wg.add(o);
       }
       const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
-      if (g.kind) {
+      if (g.kind === 'w') {
         const E = g.runs.filter(r => r.wave === 2); if (opt.led) E.forEach((r, i) => { for (const x of [r.x0 + .008, r.x1 - .008]) box(.01, H - .02, .01, this.M.led, x, H / 2, .02, false); if (i % Math.ceil(E.length / 3) === 0) led((r.x0 + r.x1) / 2, H * .5, .5, .35, 2.4); });
-      } else {
+      } else if (!g.kind) {
       for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
       for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) box(.004, H, .001, this.M.black, x, H / 2, g.D, false);
       g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') box(.004, H, .003, pm, r.x1, H / 2, r.d, false); });

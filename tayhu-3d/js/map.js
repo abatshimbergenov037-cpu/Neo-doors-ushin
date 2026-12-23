@@ -14,7 +14,7 @@ export function pieces(walls, stock) {
       for (let x = mm(q.x0); X1 - x > TOL;) {
         const e = X1 - x - s.w <= TOL ? X1 : x + s.w, cw = Math.min(s.w, e - x);
         // esik-ayna baǵananı tolıq jawsa, bólek onıń astında hám ústinde óz aldına kesiledi
-        let runs = [[0, top]]; const cross = open.filter(o => o.x0 < e && o.x1 > x);
+        let runs = [[0, q.h ? mm(q.h) : top]]; const cross = open.filter(o => o.x0 < e && o.x1 > x);
         for (const o of cross) if (o.x0 <= x + TOL && o.x1 >= e - TOL) runs = runs.flatMap(([a, b]) => [[a, Math.min(b, o.y0)], [Math.max(a, o.y1), b]]);
         for (const [a, b] of runs) for (let y = a; b - y > TOL;) {
           const t = b - y - s.h <= TOL ? b : y + s.h, ch = Math.min(s.h, t - y);
@@ -74,7 +74,7 @@ export function groups(bins, each) {   // each — kesiletuǵın hár list óz a
   return [...g.values()].map(a => ({ tiles: a[0][2].tiles || [], nos: a.map(x => x[0]), at: a[0][1], codes: a[0][1].map((_, j) => a.map(x => x[1][j].p)) }));
 }
 export const runs = a => { const s = [...a].sort((x, y) => x - y), o = []; for (const v of s) { const l = o[o.length - 1]; if (l && l[1] === v - 1) l[1] = v; else o.push([v, v]); } return o.map(([x, y]) => x === y ? `${x}` : `${x}–${y}`).join(', '); };
-const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w === 8 ? 'жайылған' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
+const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w === 8 ? 'жайылған' : w > 8 ? (w === 9 ? 'сол' : 'оң') + ' қыя рейка' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
 
 const mt = v => (v / 1000).toFixed(2).replace('.', ',') + ' м';
 // nomer jazılatuǵın orın (bólektiń ishinde, mm): esik-ayna tesiginiń ústine túspeydi
@@ -103,7 +103,7 @@ export function mapUI(ctx) {
     g.at.forEach((q, j) => {
       const c = box('cmp1', q.x, q.y, q.p.w, q.p.h, m.w, m.h); if (rail) c.style.background = `linear-gradient(90deg,${p.c} 66%,#2a1c12 66%) 0 0/${pc(40 / q.p.w)} 100%`; else { c.style.backgroundImage = `url("${p.sw}")`; c.style.backgroundSize = `${pc(m.w / q.p.w)} ${pc(m.h / q.p.h)}`; c.style.backgroundPosition = `${m.w > q.p.w ? pc(q.x / (m.w - q.p.w)) : 0} ${m.h > q.p.h ? pc(1 - q.y / (m.h - q.p.h)) : 0}`; }
       for (const o of q.p.cut) c.append(box('cmh', o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, q.p.w, q.p.h));
-      if (q.p.h < m.h * .1) c.classList.add(j % 2 ? 'low' : 'lowr'); c.append(sit(el('b', { className: q.p.kus && !rail ? 'kus' : '' }, g.nos.length > 1 ? (g.at.length > 1 ? abc(j) : rail ? '' : runs(g.nos.map(n => n + m.from))) : q.p.tag), q.p)); if (!c.lastChild.textContent) c.lastChild.remove(); b.append(c);
+      if (q.p.h < m.h * .1) c.classList.add(j % 2 ? 'low' : 'lowr'); c.append(sit(el('b', { className: q.p.kus && !rail ? 'kus' : '' }, g.nos.length > 1 ? (g.at.length > 1 ? abc(j) : rail ? '' : runs(g.nos.map(n => n + m.from))) : rail && g.at.length > 1 ? abc(j) : q.p.tag), q.p)); if (!c.lastChild.textContent) c.lastChild.remove(); b.append(c);
     });
     for (const t of g.tiles) { const i = box('cmo', t.x, t.y, t.w, t.h, m.w, m.h); i.append(el('b', {}, t.tag)); b.append(i); }
     // bir ólshemli bólekler bir qatarda
