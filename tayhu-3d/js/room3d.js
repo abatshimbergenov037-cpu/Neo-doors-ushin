@@ -718,7 +718,7 @@ export class Room3D {
     this.pick.push(paint);
 
     // panel zones
-    let tmax = 0;
+    let tmax = w.tmax || 0;
     zones.forEach(z => {
       if (!z.prod || hc <= EPS) return;
       const zq = new Quads(this.bstep), t = z.prod.type === 'slat' ? ST : PT;

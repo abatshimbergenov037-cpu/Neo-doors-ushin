@@ -48,8 +48,8 @@ export class Own {
     this.box = document.createElement('div'); this.box.className = 'ownbox'; this.box.append(cv); host.prepend(this.box);
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, V)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, F)); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on', 'zn', 'zc', 'zh'].map(k => [k, gl.getUniformLocation(p, k)]));
-    N.forEach((k, i) => gl.uniform1i(gl.getUniformLocation(p, k), i));
+    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on', 'Y'].map(k => [k, gl.getUniformLocation(p, k)]));
+    N.forEach((k, i) => gl.uniform1i(gl.getUniformLocation(p, k), i)); gl.uniform1i(this.u.Y, N.length);
     this.mask = document.createElement('canvas');
     this.pins = [0, 1, 2, 3].map(i => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pin'; b.setAttribute('aria-label', ['Сол жоқары', 'Оң жоқары', 'Оң төмен', 'Сол төмен'][i] + ' мүйеш');
@@ -116,7 +116,7 @@ export class Own {
   draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(1); }); }
   paint(on) {
     const { gl, u, o } = this; if (!this.photo || !o) return; if (this.dirty) this.light();
-    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); setCut(gl, u, o.cut); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); setCut(gl, u, o.cut, N.length); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   shot(on = 1) { this.paint(on); const r = this.cv.toDataURL('image/jpeg', .93); if (!on) this.paint(1); return r; }
 }
