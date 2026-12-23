@@ -91,6 +91,14 @@ export class Showroom extends Room3D {
     this.mats.delete(k); this.lm = { k, m }; this.key = null; const t = new THREE.CanvasTexture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / p.w / span, 1 / p.l);
     const old = m.map; if (m.bumpMap === old) m.bumpMap = t; m.map = t; old?.dispose(); this.draw();
   }
+  // bóleklepte tek bir bólektiń naǵısı jılısadı: onıń materialı bólek alınadı
+  patchZone(wi, zi, p, im, span) {
+    for (const o of this.pick) if (o.userData.wi === wi && o.userData.zi === zi && o.material?.map) {
+      const own = o.userData.lv; if (!own) { o.material = o.material.clone(); o.userData.lv = true; } const m = o.material, t = new THREE.CanvasTexture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / p.w / span, 1 / p.l);
+      if (own) m.map.dispose(); if (m.bumpMap) m.bumpMap = t; m.map = t;
+    }
+    this.key = null; this.draw();
+  }
   forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
   update(room, lay, opt = {}) {
     this.leds = [];

@@ -1,25 +1,26 @@
 import { holes, label } from './lay.js';
+import { readM, fmtM } from './nagis.js';
 /* TAYHU 3D — diywaldı bóleklerge bóliw. Saqlanıwı: diywallar «|», bólekler «~»: «2.4@sl-oak*1.38~b-342*2.44~sl-oak».
-   Sońǵı bólek — qalǵanı; «0» — panelsiz jer; «2.4@» — panel biyikligi (joq bolsa tóbege shekem). */
+   «b-342!0.1,0,45*2.44» — naǵısı jıljıtılǵan hám burılǵan. Sońǵı bólek — qalǵanı; «0» — panelsiz jer; «2.4@» — panel biyikligi (joq bolsa tóbege shekem). */
 export const MAXZ = 6, MINZ = .1;
 const r2 = v => Math.round(v * 100) / 100, ru = v => String(r2(v)).replace('.', ',');
 export function parse(str, cat) {
   const a = String(str || '').split('|').slice(0, 4).map(w => {
     const [, h, body] = /^(?:([\d.]+)@)?(.*)$/.exec(w);
-    return { h: +h > 0 ? +h : 0, z: body ? body.split('~').slice(0, MAXZ).map(q => { const [m, v] = q.split('*'); return { m: m !== '0' && cat.get(m) ? m : '', w: +v > 0 ? +v : 1 }; }) : [] };
+    return { h: +h > 0 ? +h : 0, z: body ? body.split('~').slice(0, MAXZ).map(q => { const [b, v] = q.split('*'), [m, t] = b.split('!'), ok = m !== '0' && cat.get(m); return { m: ok ? m : '', t: ok?.code && t ? fmtM(readM(t)) : '', w: +v > 0 ? +v : 1 }; }) : [] };
   });
   while (a.length < 4) a.push({ h: 0, z: [] });
   return a;
 }
-export const format = a => a.map(w => (w.h && w.z.length ? w.h + '@' : '') + w.z.map((q, i) => (q.m || '0') + (i < w.z.length - 1 ? '*' + r2(q.w) : '')).join('~')).join('|');
+export const format = a => a.map(w => (w.h && w.z.length ? w.h + '@' : '') + w.z.map((q, i) => (q.m || '0') + (q.m && q.t ? '!' + q.t : '') + (i < w.z.length - 1 ? '*' + r2(q.w) : '')).join('~')).join('|');
 // haqıyqıy ólshemge túsiriw: [{h, z:[{m,x0,x1}]}]
 export function fit(a, W, D, H) {
-  return a.map((w, k) => { const L = k % 2 ? D : W; let x = 0; return { L, h: Math.min(H, w.h || H), z: w.z.map((q, i) => { const left = w.z.length - 1 - i, v = left ? Math.min(Math.max(MINZ, q.w), L - x - left * MINZ) : L - x, o = { m: q.m, x0: x, x1: x + v }; x += v; return o; }) }; });
+  return a.map((w, k) => { const L = k % 2 ? D : W; let x = 0; return { L, h: Math.min(H, w.h || H), z: w.z.map((q, i) => { const left = w.z.length - 1 - i, v = left ? Math.min(Math.max(MINZ, q.w), L - x - left * MINZ) : L - x, o = { m: q.m, t: q.t, x0: x, x1: x + v }; x += v; return o; }) }; });
 }
 // shader ushın sanlar
 export function pack(f, cat) {
   const n = new Float32Array(96), c = new Float32Array(72), h = new Float32Array(4), imgs = [];
-  f.forEach((w, k) => { h[k] = w.z.length ? w.h : 0; w.z.forEach((q, i) => { const p = cat.get(q.m), j = k * 6 + i; let l = 0, t = 0; if (p?.type === 'slat') { t = 2; const v = [1, 3, 5].map(s => (parseInt(p.c.slice(s, s + 2), 16) / 255) ** 2.2), g = (v[0] + v[1] + v[2]) / 3; v.forEach((x, e) => { c[j * 3 + e] = (g + (x - g) * .72) * .95; }); } else if (p) { t = 1; l = imgs.indexOf(p.img); if (l < 0) l = imgs.push(p.img) - 1; } n.set([q.x0, i === w.z.length - 1 ? q.x1 + .004 : q.x1, l, t], j * 4); }); });
+  f.forEach((w, k) => { h[k] = w.z.length ? w.h : 0; w.z.forEach((q, i) => { const p = cat.get(q.m), j = k * 6 + i; let l = 0, t = 0; if (p?.type === 'slat') { t = 2; const v = [1, 3, 5].map(s => (parseInt(p.c.slice(s, s + 2), 16) / 255) ** 2.2), g = (v[0] + v[1] + v[2]) / 3; v.forEach((x, e) => { c[j * 3 + e] = (g + (x - g) * .72) * .95; }); } else if (p) { const s = p.span || 1, u = e => p.img + (s > 1 ? `#${e}/${s}` : ''); t = s > 1 ? 1.2 : 1; l = imgs.indexOf(u(0)); if (l < 0) { l = imgs.length; for (let e = 0; e < s; e++) imgs.push(u(e)); } } n.set([q.x0, i === w.z.length - 1 ? q.x1 + .004 : q.x1, l, t], j * 4); }); });
   return { n, c, h, imgs };
 }
 
@@ -41,17 +42,19 @@ export function cutUI(ctx) {
       b.setAttribute('aria-label', `${i + 1}-бөлек`); b.setAttribute('aria-pressed', on && ctx.sel[1] === i);
       Object.assign(b.style, { left: q.x0 / w.L * 100 + '%', width: d / w.L * 100 + '%', height: (p ? w.h : H) / H * 100 + '%' });
       if (p?.type === 'slat') { b.style.background = `linear-gradient(90deg,${p.c} 62%,#2a1c12 62%)`; b.style.backgroundSize = `${100 / Math.max(1, Math.round(d / .085))}% 100%`; }
-      else if (p) { b.style.backgroundImage = `url("${p.sw}")`; b.style.backgroundSize = `${100 / Math.ceil(d / 1.22 - .02)}% ${Math.max(100, 300 / w.h)}%`; }
+      else if (p) { b.style.backgroundImage = `url("${p.sw}")`; b.style.backgroundSize = `${100 / Math.ceil(d / 1.22 - .02)}% ${Math.max(100, 300 / w.h)}%`; ctx.skin(b, k, i); }
       draw.append(b);
     });
     for (const [o] of opens) { const h = el('i', { className: 'whole ' + o.t }); Object.assign(h.style, { left: o.x / w.L * 100 + '%', width: o.w / w.L * 100 + '%', bottom: o.y / H * 100 + '%', height: o.h / H * 100 + '%' }); draw.append(h); }
-    card.append(draw, ...w.z.map((q, i) => {
+    card.append(draw, ...w.z.flatMap((q, i) => {
       const id = `z${k}${i}`, sel = el('select', { id: id + 'm', onchange: e => { s.z[i].m = e.target.value; ctx.pick(k, i); commit(); } }, opt('', 'Панельсиз', q.m), el('optgroup', { label: 'Рейка' }, ...ctx.slats.map(p => opt(p.id, 'Рейка, ' + p.name.toLowerCase(), q.m))), ...ctx.fam.map((n, t) => el('optgroup', { label: n }, ...ctx.panels.filter(p => p.f === t).map(p => opt(p.id, p.code, q.m)))));
       const wide = i < last ? el('input', { id: id + 'w', inputMode: 'decimal', value: ru(q.x1 - q.x0), onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); if (v > 0) { const free = w.z.slice(i + 1).reduce((t, o, j) => t + (i + 1 + j === last ? MINZ : o.x1 - o.x0), 0); s.z[i].w = Math.max(MINZ, Math.min(v, w.L - q.x0 - free)); } commit(); } }) : el('output', {}, ru(q.x1 - q.x0));
       const del = el('button', { type: 'button', className: 'x', onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); s.z.splice(i, 1); ctx.pick(k, Math.max(0, Math.min(ctx.sel[1], s.z.length - 1))); commit(); } }, '×'); del.setAttribute('aria-label', `${i + 1}-бөлекти алып таслаў`);
-      return el('div', { className: 'zrow' + (on && ctx.sel[1] === i ? ' on' : '') }, el('label', {}, el('span', {}, `Бөлек ${i + 1}`), sel), el('label', {}, el('span', {}, i < last ? 'Ени, м' : 'Қалғаны, м'), wide), del);
+      const act = on && ctx.sel[1] === i && ctx.moving, mv = cat.get(q.m)?.code ? [el('button', { type: 'button', className: 'zmv', onclick: () => ctx.move(k, i) }, act ? 'Болды' : 'Нағысты жылжытыў ҳәм айландырыў')] : [];
+      if (mv[0]) { mv[0].setAttribute('aria-pressed', act); if (act) mv.push(ctx.tools); }
+      return [el('div', { className: 'zrow' + (on && ctx.sel[1] === i ? ' on' : '') }, el('label', {}, el('span', {}, `Бөлек ${i + 1}`), sel), el('label', {}, el('span', {}, i < last ? 'Ени, м' : 'Қалғаны, м'), wide), del), ...mv];
     }));
-    const add = el('button', { type: 'button', className: 'split', disabled: w.z.length >= MAXZ, onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); const i = on ? Math.min(ctx.sel[1], last) : last, q = s.z[i], half = r2(q.w / 2); if (half < MINZ * 2) return; s.z.splice(i, 1, { m: q.m, w: half }, { m: cat.get(q.m)?.type === 'slat' ? ctx.main : ctx.slat, w: r2(q.w - half) }); ctx.pick(k, i + 1); commit(); } }, 'Бөлекке бөлиў');
+    const add = el('button', { type: 'button', className: 'split', disabled: w.z.length >= MAXZ, onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); const i = on ? Math.min(ctx.sel[1], last) : last, q = s.z[i], half = r2(q.w / 2); if (half < MINZ * 2) return; s.z.splice(i, 1, { m: q.m, t: q.t, w: half }, { m: cat.get(q.m)?.type === 'slat' ? ctx.main : ctx.slat, w: r2(q.w - half) }); ctx.pick(k, i + 1); commit(); } }, 'Бөлекке бөлиў');
     card.append(el('label', { className: 'zh' }, el('span', {}, 'Панель бийиклиги, м'), el('input', { id: `zh${k}`, inputMode: 'decimal', placeholder: 'Төбеге шекем', value: s.h && s.h < H ? ru(s.h) : '', onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); s.h = v > 0 && v < H ? Math.max(.3, r2(v)) : 0; commit(); } })), add, ...oRow);
     return card;
   }));

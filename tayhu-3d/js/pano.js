@@ -1,7 +1,7 @@
 /* TAYHU 3D — 360° foto bólme. Bólme aldın ala render etilgen (pano/<saxna>-<túr>-<d|n>.jpg), al panel, profil
    hám reyka usı jerde qoyıladı: L — sol jerdegi jaqtı, M — maska (r: panel/reyka, g: profil, b: basqa diywallar). */
 import { decode } from './decode.js';
-import { TONE, TEX, layers, setCut } from './glsl.js';
+import { TONE, TEX, layers, slices, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
 import { Items, fine } from './items.js';
 const V = `#version 300 es
@@ -126,7 +126,7 @@ export class Pano {
     return { full: { A: at + '.webp', L: at + '-l.webp', M: at + '-m.webp' }, fast: { A: at + '-s.webp', L: at + '-ls.webp', M: at + '-ms.webp' }, rest: want, meta, lay, fl, sz, big, sc, v };
   }
   async apply(o, want, { meta, lay, fl, sz, big, sc, v }, late) {
-    const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(u => decode(u))) : null;
+    const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await slices(o.cut.imgs, u => decode(u)) : null;
     const got = Object.entries(want).map(([k, u]) => [k, this.tex(k, u)]); got.forEach(([, e]) => e.hold++);
     const [net] = await Promise.all([big && this.net !== v && (lay ? new ArrayBuffer(0) : fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); })), ...got.map(([, e]) => e.p)]).finally(() => got.forEach(([, e]) => e.hold--));
     const keep = got.map(([, e]) => e); keep.forEach(e => e.hold++);
@@ -142,7 +142,7 @@ export class Pano {
       this.rs.size(sc, sz);
     }
     this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mix === 'portal' ? this.rs.F.mid : 0 });
-    this.big = big; this.set = u => {
+    this.cut = o.cut; this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
       setCut(gl, u, o.cut);
@@ -182,8 +182,8 @@ export class Pano {
     if (this.step < 1) this.calm = setTimeout(rest, 250);
     if (this.still) { this.still = false; return false; } return true;
   }
-  // aldıńǵı diywalda bir piksel neshe metr
-  scale() { const a = this.host.clientWidth / this.host.clientHeight; return 2 * Math.tan(this.fov(a) / 2) * (this.big ? this.rs.F.cam : 3.55) / this.host.clientHeight; }
+  // k diywalda bir piksel neshe metr
+  scale(k = 0) { const a = this.host.clientWidth / this.host.clientHeight; return 2 * Math.tan(this.fov(a) / 2) * (this.big ? k % 2 ? this.rs.s.w / 2 : k ? this.rs.s.d - this.rs.F.cam : this.rs.F.cam : 3.55) / this.host.clientHeight; }
   turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -80 * rad, 80 * rad); }
   look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
   view(v) {
