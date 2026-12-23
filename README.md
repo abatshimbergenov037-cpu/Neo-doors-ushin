@@ -70,11 +70,13 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 ## KARDAR saytı (`kardar/`)
 
-KARDAR shourumı ushın bir betlik sayt: esikler, dárwazalar hám natyajnoy potoloklar, 71 esikli katalog (Neo Doors katalogınıń súwretleri: `js/items.js`, `img/doors/`, `img/thumbs/`), bólip tólew, baylanıs. Eki tilde: qaraqalpaqsha hám orıssha (joqarıdaǵı túyme, yamasa silteme sońına `?lang=ru`).
+KARDAR shourumı ushın bir betlik sayt: esikler, dárwazalar hám natyajnoy potoloklar, 71 esikli katalog (Neo Doors katalogınıń súwretleri: `js/items.js`, `img/doors/`), bólip tólew, baylanıs. Eki tilde: qaraqalpaqsha hám orıssha (joqarıdaǵı túyme, yamasa silteme sońına `?lang=ru`).
 
+- Bas bet: bet sıpırılǵanda esik ashıladı, jaqtı shıǵadı hám kóriwshi shourumǵa «kirip» ketedi (háreketti azaytıw qosılǵan telefonda esik tek qıya ashıq turadı)
+- Katalog: hár seriya — bir zal, esikler diywal boylap qatar turadı; esikti basqanda úlken súwreti ashıladı: «Qońıraw etiw» hám «Direct'ke jazıw» (model atı kóshiriledi, klient onı xabarǵa qoyadı)
 - `kardar/config.js` — telefon, Instagram, karta siltemesi; Telegram, WhatsApp, mánzil hám jumıs waqtı bos tur — toltırsańız, saytta ózi shıǵadı
-- `kardar/index.html`, `kardar/kardar.css`, `kardar/kardar.js` — bet, dizayn, katalog hám til
-- Esikti basqanda úlken súwreti ashıladı: «Qońıraw etiw» hám «Direct'ke jazıw» (model atı kóshiriledi, klient onı xabarǵa qoyadı)
+- `kardar/index.html`, `kardar/kardar.css`, `kardar/kardar.js` — bet, dizayn, esiktiń ashılıwı, zallar hám til
+- `kardar/doors/NN.jpg`, `kardar/doors.js` — fonsız kesilgen esikler (zallar ushın). Katalog súwretleri ózgerse, qaytadan jasań: `python3 tools/kardar_doors.py`
 - Bir esiktiń siltemesi: `kardar/#esik-12`
 
 Sayt `img/` hám `js/items.js` penen bir jerde turıwı kerek (`../img/...`), sonlıqtan ol katalog penen birge shıǵarıladı.
