@@ -46,7 +46,7 @@ export function onPhoto(q, s, t) {
 const inside = (q, x, y) => q.every(([a, b], i) => { const [c, d] = q[(i + 1) % 4]; return (c - a) * (y - b) - (d - b) * (x - a) > 0; });
 
 export class Own {
-  constructor(host, moved) {
+  constructor(host, moved, sized) {
     this.host = host; this.moved = moved; this.q = null; this.strokes = []; this.brush = false; this.slot = {};
     const cv = this.cv = document.createElement('canvas'), gl = this.gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('webgl2');
@@ -63,6 +63,12 @@ export class Own {
       b.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { e.preventDefault(); this.pin(i, this.q[i][0] + d[0] * .001, this.q[i][1] + d[1] * .001); this.loupe(i); } }; b.onblur = () => { this.lens.hidden = true; };
       this.box.append(b); return b;
     });
+    // diywaldıń eni (joqarı shette) hám biyikligi (shep shette) — fotonıń ústinde jazıladı
+    this.sz = { w: 'Ени', h: 'Бийиклиги' }; for (const k in this.sz) {
+      const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'), m = document.createElement('span'); l.className = 'sz'; s.textContent = this.sz[k]; m.textContent = 'м';
+      i.id = 'own' + k; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Дийўалдың ' + this.sz[k].toLowerCase() + ', метр'); i.onfocus = () => i.select(); i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; i.onchange = () => sized?.(k, i);
+      l.append(s, i, m); this.box.append(l); this.sz[k] = l;
+    }
     this.lens = document.createElement('canvas'); this.lens.className = 'lens'; this.lens.width = this.lens.height = 280; this.lens.hidden = true; this.box.append(this.lens);
     cv.onpointerdown = e => { if (!this.brush || !this.photo) return; cv.setPointerCapture(e.pointerId); const s = { r: this.size || .03, p: [] }; this.strokes.push(s); const add = v => { const r = cv.getBoundingClientRect(); s.p.push([+((v.clientX - r.left) / r.width).toFixed(4), +((v.clientY - r.top) / r.height).toFixed(4)]); this.paintMask(); }; add(e); cv.onpointermove = add; };
     cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = null; };
@@ -93,7 +99,9 @@ export class Own {
   }
   data() { return this.photo && { photo: this.photo.toDataURL('image/jpeg', .88), q: this.q, strokes: this.strokes }; }
   fit() { if (!this.photo) return; const c = getComputedStyle(this.host), w = this.host.clientWidth, h = this.host.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); if (w < 9 || h < 9) return; const k = Math.min(w / this.photo.width, h / this.photo.height); this.box.style.width = this.photo.width * k + 'px'; this.box.style.height = this.photo.height * k + 'px'; this.place(); }
-  place() { this.q.forEach(([x, y], i) => { const r = 22, W = this.box.clientWidth, H = this.box.clientHeight; Object.assign(this.pins[i].style, { left: x * W - r + 'px', top: y * H - r + 'px' }); }); }
+  place() { this.q.forEach(([x, y], i) => { const r = 22, W = this.box.clientWidth, H = this.box.clientHeight; Object.assign(this.pins[i].style, { left: x * W - r + 'px', top: y * H - r + 'px' }); });
+    const W = this.box.clientWidth, H = this.box.clientHeight; for (const [k, s, t] of [['w', .5, 0], ['h', 0, .5]]) { const l = this.sz[k], [x, y] = onPhoto(this.q, s, t), a = l.offsetWidth / 2 + 4, b = l.offsetHeight / 2 + 4; l.style.left = Math.min(W - a, Math.max(a, x * W)) + 'px'; l.style.top = Math.min(H - b, Math.max(b, y * H)) + 'px'; }
+  }
   paintMask() {
     const m = this.mask, g = m.getContext('2d'), W = m.width; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, m.height); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 2;
     for (const s of this.strokes) { g.lineWidth = s.r * W; g.beginPath(); s.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * m.height)); if (s.p.length === 1) g.lineTo(s.p[0][0] * W + .1, s.p[0][1] * m.height); g.stroke(); }
