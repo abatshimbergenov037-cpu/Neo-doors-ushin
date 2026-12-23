@@ -109,9 +109,15 @@ async function buildFoto() {
   wait(false);
   link();
 }
+// fotonıń ústinde jazılǵan ólshem: metr, santimetr (420) yamasa millimetr (4200)
+function wallSize(k, i) {
+  let v = parseFloat(i.value.replace(',', '.')); if (v > 900) v /= 1000; else if (v >= 10) v /= 100;
+  const [a, b] = LIM[k], n = v > 0 ? +lim(k, v).toFixed(2) : S[k]; if (!(v > 0)) toast('Метр менен жазың. Мысалы: 4,2'); else if (v < a || v > b) toast(`${k === 'w' ? 'Ени' : 'Бийиклиги'} ${m1(a)} метрден ${m1(b)} метрге шекем болады.`);
+  S[k] = n; i.value = m1(n); ui(); build();
+}
 async function buildOwn() {
   const my = ++job; $('busy').hidden = true;
-  try { W ||= new Own($('own')); } catch (e) { console.warn(e); toast('Бул браузерде фотоға панель қойыў ислемейди.'); S.view = 'foto'; ui(); return build(); }
+  try { if (!W) { W = new Own($('own'), null, wallSize); ui(); } } catch (e) { console.warn(e); toast('Бул браузерде фотоға панель қойыў ислемейди.'); S.view = 'foto'; ui(); return build(); }
   if (undressed()) { try { await dress(); } catch (e) { console.warn(e); } if (my !== job) return; }
   const hex = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);
   return W.show({ p: P1().img, b: P2().img, mix: S.mix, cut: cutData(), prof: PR[S.prof], line: S.prof === 'none' ? .5 : 1, slat: hex(cat.get(S.s).c), w: S.w, h: S.h }).then(() => W.fit()).catch(e => { console.warn(e); toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); });
@@ -403,6 +409,7 @@ function ui() {
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
   for (const k of ['w', 'd', 'h']) if (document.activeElement !== $(k)) $(k).value = String(S[k]).replace('.', ',');
   for (const k of ['w', 'd', 'h']) $(k + 'r').value = S[k];
+  if (W) for (const k of ['w', 'h']) if (document.activeElement !== $('own' + k)) $('own' + k).value = m1(S[k]);
   count();
 }
 
@@ -497,7 +504,7 @@ $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFul
 for (const k of ['w', 'd', 'h']) {
   const r = $(k + 'r'); [r.min, r.max] = LIM[k]; r.step = .02; r.value = S[k]; let f = 0;
   $(k).onchange = e => { S[k] = lim(k, parseFloat(e.target.value.replace(',', '.'))); e.target.value = String(S[k]).replace('.', ','); ui(); build(); };
-  r.oninput = () => { S[k] = +(+r.value).toFixed(2); $(k).value = String(S[k]).replace('.', ','); count(); if (S.mix === 'cut' && !own() && !foto()) ui(); if (foto() && !f) f = requestAnimationFrame(() => { f = 0; buildFoto(); }); else if (own()) buildOwn(); };
+  r.oninput = () => { S[k] = +(+r.value).toFixed(2); $(k).value = String(S[k]).replace('.', ','); if (W && k !== 'd') $('own' + k).value = $(k).value; count(); if (S.mix === 'cut' && !own() && !foto()) ui(); if (foto() && !f) f = requestAnimationFrame(() => { f = 0; buildFoto(); }); else if (own()) buildOwn(); };
   r.onchange = () => { ui(); build(); };
 }
 $('real').onclick = async () => {
@@ -518,7 +525,7 @@ addEventListener('hashchange', () => { readHash(); ui(); build(); });
 $('ownfirst').onclick = $('ownpick').onclick = () => $('ownfile').click();
 $('ownfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const url = URL.createObjectURL(f);
-  try { await W.load(url); W.brush = false; W.box.classList.remove('brush'); ui(); await buildOwn(); toast('4 ноқатты дийўалдың мүйешлерине қойың, соң дийўалдың ҳақыйқый енин жазың.'); }
+  try { await W.load(url); W.brush = false; W.box.classList.remove('brush'); ui(); await buildOwn(); toast('4 ноқатты дийўалдың мүйешлерине қойың, соң фотоның үстинде енин ҳәм бийиклигин жазың.'); }
   catch (x) { toast('Бул фото ашылмады. JPG ямаса PNG таңлаң.'); }
   URL.revokeObjectURL(url);
 };
@@ -549,5 +556,5 @@ const small = async src => { const i = new Image(); i.src = src; await i.decode(
 projects({
   toast, name: () => client.name || title(),
   pack: async () => ({ S: { ...S }, own: own() ? W?.data() : null, client: { ...client }, sum: SM.total(), thumb: await small(still(720) || main().sw) }),
-  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); past.length = 0; last = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own')); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); }
+  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); past.length = 0; last = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); }
 });
