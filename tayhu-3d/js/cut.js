@@ -17,6 +17,17 @@ export const format = a => a.map(w => (w.h && w.z.length ? w.h + '@' : '') + w.z
 export function fit(a, W, D, H) {
   return a.map((w, k) => { const L = k % 2 ? D : W; let x = 0; return { L, h: Math.min(H, w.h || H), z: w.z.map((q, i) => { const left = w.z.length - 1 - i, v = left ? Math.min(Math.max(MINZ, q.w), L - x - left * MINZ) : L - x, o = { m: q.m, t: q.t, x0: x, x1: x + v }; x += v; return o; }) }; });
 }
+export const written = z => z.map(q => ru(q.x1 - q.x0)).join(' + ');
+// jazılǵan enler boyınsha bóliw: «1,22 + 2,44 + 1,22»; santimetr (122) hám millimetr (1220) de túsiniledi. Qátesi bolsa tekst qaytadı
+export function write(w, L, str) {
+  let v = (String(str).match(/(?<![\d.,])[.,]\d+|\d+(?:[.,]\d+)?/g) || []).map(x => +x.replace(',', '.')); if (!v.length) return 'Бөлеклердиң енин жазың. Мысалы: 1,22 + 2,44 + 1,22';
+  const top = Math.max(...v), u = top > 900 ? 1000 : top >= 10 ? 100 : 1; v = v.map(x => r2(x / u)); const sum = r2(v.reduce((s, x) => s + x, 0));
+  if (v.some(x => x < MINZ)) return `Бөлектиң ени ${ru(MINZ)} метрден кем болмаўы керек.`;
+  if (sum > L + .011) return `Жыйындысы ${ru(sum)} м болды, дийўал ${ru(L)} м. ${ru(sum - L)} м артық.`;
+  if (L - sum >= MINZ) v.push(r2(L - sum)); else v[v.length - 1] = r2(v[v.length - 1] + L - sum);
+  if (v.length > MAXZ) return `Ең көби ${MAXZ} бөлек болады.`;
+  const old = w.z, end = old[old.length - 1]; w.z = v.map((x, i) => ({ ...(old[i] || end), w: x })); return '';
+}
 // k-diywaldı qalǵan úshewine kóshiriw: enleri saqlanadı, artıǵı sońǵı bólekke (eki sheti birdey bolsa — ekewine teń) túsedi
 export function spread(a, k, W, D, H) {
   const w = fit(a, W, D, H)[k], v = w.z.map(q => q.x1 - q.x0), n = v.length - 1, even = n > 1 && w.z[0].m === w.z[n].m && Math.abs(v[0] - v[n]) < .02;
@@ -51,7 +62,7 @@ export function cutUI(ctx) {
       draw.append(b);
     });
     for (const [o] of opens) { const h = el('i', { className: 'whole ' + o.t }); Object.assign(h.style, { left: o.x / w.L * 100 + '%', width: o.w / w.L * 100 + '%', bottom: o.y / H * 100 + '%', height: o.h / H * 100 + '%' }); draw.append(h); }
-    card.append(draw, ...w.z.flatMap((q, i) => {
+    card.append(draw, el('label', { className: 'zh' }, el('span', {}, 'Бөлеклердиң енин жазың, м'), el('input', { id: `zs${k}`, value: written(w.z), autocomplete: 'off', onfocus: e => e.target.select(), onchange: e => ctx.write(k, e.target.value) })), ...w.z.flatMap((q, i) => {
       const id = `z${k}${i}`, sel = el('select', { id: id + 'm', onchange: e => { s.z[i].m = e.target.value; ctx.pick(k, i); commit(); } }, opt('', 'Панельсиз', q.m), el('optgroup', { label: 'Рейка' }, ...ctx.slats.map(p => opt(p.id, 'Рейка, ' + p.name.toLowerCase(), q.m))), ...ctx.fam.map((n, t) => el('optgroup', { label: n }, ...ctx.panels.filter(p => p.f === t).map(p => opt(p.id, p.code, q.m)))));
       const wide = i < last ? el('input', { id: id + 'w', inputMode: 'decimal', value: ru(q.x1 - q.x0), onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); if (v > 0) { const free = w.z.slice(i + 1).reduce((t, o, j) => t + (i + 1 + j === last ? MINZ : o.x1 - o.x0), 0); s.z[i].w = Math.max(MINZ, Math.min(v, w.L - q.x0 - free)); } commit(); } }) : el('output', {}, ru(q.x1 - q.x0));
       const del = el('button', { type: 'button', className: 'x', onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); s.z.splice(i, 1); ctx.pick(k, Math.max(0, Math.min(ctx.sel[1], s.z.length - 1))); commit(); } }, '×'); del.setAttribute('aria-label', `${i + 1}-бөлекти алып таслаў`);

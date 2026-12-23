@@ -96,3 +96,5 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 @media(min-width:861px){#owntools{left:20px;transform:none}.mine .name{display:none}}
 @media(min-width:861px) and (max-width:1279px){.tools:not(#owntools){left:20px;top:114px;transform:none;flex-direction:column}.stage button{padding:0 10px;font-size:14px}.stage .grip,.stage .pin{padding:0}.act{max-width:calc(100% - 160px);flex-wrap:wrap;justify-content:flex-end}.mine .act{max-width:none}.kind{max-width:calc(100% - 190px);flex-wrap:wrap;justify-content:flex-end}}
 @media(min-width:861px) and (max-width:1100px){#owntools{bottom:64px;left:auto;right:18px}.own{padding-bottom:118px}}
+.zwl{flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:9px}.zwl span{background:rgba(29,26,22,.86);color:#fff;border-radius:9px;padding:0 12px;line-height:40px;font-size:14px}.zwl input{height:40px;width:min(300px,100%);min-width:0;border:2px solid var(--go);border-radius:9px;background:#fff;padding:0 12px;font-size:16px;text-align:center;user-select:text;-webkit-user-select:text}
+.zwl span{white-space:nowrap}body:has(.mv) .toast{bottom:auto;top:72px}
