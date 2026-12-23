@@ -4,6 +4,7 @@ import { Room3D } from './room3d.js';
 import { mesh3d } from './items.js';
 
 const imgs = new Map();
+export const dropImg = src => imgs.delete(src);
 export function loadImg(src) {
   if (!imgs.has(src)) imgs.set(src, new Promise((ok, no) => {
     const im = new Image();
@@ -77,13 +78,20 @@ export class Showroom extends Room3D {
       return t;
     };
     const m = new THREE.MeshPhysicalMaterial({ roughness: p.r, metalness: p.m, clearcoat: p.cc, clearcoatRoughness: .08 });
-    m.map = rep(imgs.get(p.img).img, [1 / p.w, 1 / p.l], true);
+    m.map = rep(imgs.get(p.img).img, [1 / p.w / (p.span || 1), 1 / p.l], true);
     if (p.rib) { m.normalMap = rep(ribTex(), [1 / p.rib, 1], false); m.normalScale.set(1, 1); }
     else if (p.bump) { m.bumpMap = m.map; m.bumpScale = p.bump; }
     this.mats.set(k, m);
     return m;
   }
 
+  // jılısıp turǵan naǵıstıń jeńil súwreti; tolıǵın keyingi update() qoyadı
+  patch(id, p, im, span) {
+    const k = 'ty' + id, m = this.mats.get(k) || (this.lm?.k === k ? this.lm.m : null); if (!m) return;
+    this.mats.delete(k); this.lm = { k, m }; this.key = null; const t = new THREE.CanvasTexture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / p.w / span, 1 / p.l);
+    const old = m.map; if (m.bumpMap === old) m.bumpMap = t; m.map = t; old?.dispose(); this.draw();
+  }
+  forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
   update(room, lay, opt = {}) {
     this.leds = [];
     if (this.ledG) { this.scene.remove(this.ledG); this.ledG = null; }
@@ -142,7 +150,7 @@ export class Showroom extends Room3D {
       const n = Math.max(1, Math.round(pw2 / p.w)), m = this.mat(p), cw = pw2 / n;
       for (let i = 0; i < n; i++) {
         const geo = new THREE.BoxGeometry(cw - .002, h, .012), uv = geo.attributes.uv, ps = geo.attributes.position;
-        for (let j = 0; j < uv.count; j++) uv.setXY(j, ps.getX(j) + cw / 2 + (p.w - cw) / 2, ps.getY(j) + h / 2 + y0);
+        for (let j = 0; j < uv.count; j++) uv.setXY(j, p.span > 1 ? ps.getX(j) + cw * (i + .5) : ps.getX(j) + cw / 2 + (p.w - cw) / 2, ps.getY(j) + h / 2 + y0);
         const o = new THREE.Mesh(geo, m);
         o.position.set(x0 + cw * (i + .5), (y0 + y1) / 2, D); o.castShadow = o.receiveShadow = true;
         o.userData = { wi, zi: 0 };

@@ -20,7 +20,7 @@ void main(){
  float ty=(-.008-C.y)/max(d.y,1e-4);vec2 w=C.xz+d.xz*ty,pp=C.xz+d.xz*((-.122-C.y)/max(d.y,1e-4));
  // basqa diywallar: nur qaysısına barıp tiredi
  float tx=2.44/max(abs(d.x),1e-4),tb=1.85/max(-d.y,1e-4);vec3 h=C+d*min(tx,tb);
- vec3 kP=tex(P,w.x+2.44,w.y),kB=tex(B,w.x+2.44,w.y),kV=tex(P,pp.x+1.22,pp.y),kS=tex(P,tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1),h.z);
+ vec3 kP=tex(P,w.x+(mix_==2||mix_==3?1.22:2.44),w.y),kB=tex(B,w.x+(mix_==3&&w.x>0.?-1.22:2.44),w.y),kV=tex(P,pp.x+1.22,pp.y),kS=tex(P,tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1),h.z);
  vec3 k=kP;
  if(mix_==1)k=(abs(pp.x)<1.225&&pp.y>.095&&pp.y<2.705)?kV:kB;
  else if(mix_==2)k=abs(w.x)<1.22?kP:slat;
@@ -81,6 +81,13 @@ export class Pano {
     gl.bindTexture(gl.TEXTURE_2D, null); e.bytes = s.width * s.height * (pan ? 5.4 : 4); e.t = t; im.close?.();
   }
   bind(k, e) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + TEXS.indexOf(k)); gl.bindTexture(gl.TEXTURE_2D, e.t); this.slot[k] = e; }
+  // barmaq astında jılısıp turǵan naǵıs: jeńil súwret tuwrı videokartaǵa beriledi, tolıǵın keyin show() qoyadı
+  patch(k, im) {
+    const gl = this.gl, T = this.pt ||= {}, t = T[k] ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + TEXS.indexOf(k)); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [n, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, n, v);
+    this.slot[k] = {}; this.draw();
+  }
   // orın tolsa, eń kópten beri kerek bolmaǵan úlken teksturalar óshiriledi
   trim() {
     const use = new Set(Object.values(this.slot)), a = [...this.store.values()].filter(e => e.t); let n = a.reduce((v, e) => v + e.bytes, 0);
@@ -175,6 +182,8 @@ export class Pano {
     if (this.step < 1) this.calm = setTimeout(rest, 250);
     if (this.still) { this.still = false; return false; } return true;
   }
+  // aldıńǵı diywalda bir piksel neshe metr
+  scale() { const a = this.host.clientWidth / this.host.clientHeight; return 2 * Math.tan(this.fov(a) / 2) * (this.big ? this.rs.F.cam : 3.55) / this.host.clientHeight; }
   turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -80 * rad, 80 * rad); }
   look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
   view(v) {

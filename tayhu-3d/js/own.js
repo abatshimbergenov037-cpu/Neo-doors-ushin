@@ -11,7 +11,7 @@ vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.0
 ${TEX}
 ${CUT}
 // zona ishindegi panel: listler teń bólinedi, s — eń jaqın tigis
-vec3 list(sampler2D t,float x,float w,float z,out float s){float n=ceil(w/1.22-1e-4),c=w/n;s=min(mod(x,c),c-mod(x,c));if(x<c*.5||x>w-c*.5)s=min(s,min(x,w-x));if(z>.3)s=min(s,abs(z-3.));return tex(t,x*1.22/c,z>3.?z-3.:z);}
+vec3 list(sampler2D t,float x,float w,float z,out float s){float n=ceil(w/1.22-1e-4),c=w/n;s=min(mod(x,c),c-mod(x,c));if(x<c*.5||x>w-c*.5)s=min(s,min(x,w-x));if(z>.3)s=min(s,abs(z-3.));return tex(t,span(t)>1.?x:x*1.22/c,z>3.?z-3.:z);}
 void main(){
  vec3 ph=texture(Ph,uv).rgb,q=hm*vec3(uv,1);vec2 w=q.xy/q.z;vec2 p=vec2(w.x*dim.x,(1.-w.y)*dim.y),fw=fwidth(p)+1e-5;
  vec2 e=min(p,dim-p)/fw;float a=clamp(min(e.x,e.y)+.5,0.,1.)*step(0.,q.z)*(1.-texture(Mk,uv).r)*on;
@@ -106,6 +106,7 @@ export class Own {
     for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, a, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pan ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (pan) { gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   }
+  patch(k, im) { this.tex(k, im); this['src' + k] = ''; this.draw(); }
   // o: {p,b,mix,prof,slat,w,h}
   async show(o) {
     const my = this.job = (this.job || 0) + 1, zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(pic)) : null, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
