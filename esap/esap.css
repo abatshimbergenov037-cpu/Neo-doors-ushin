@@ -293,6 +293,12 @@ button.hbar:hover{background:var(--bg)}
 button.hbar.on{background:var(--tint)}
 button.hbar .t small{display:inline;margin-left:8px;color:var(--mute);font-weight:400;font-size:13px}
 .card{scroll-margin-top:84px}
+@media (min-width:601px){
+  .days.ksh td:first-child{min-width:210px}
+  .days.ksh td small{display:block}
+  .days.ksh th,.days.ksh td{padding-left:8px;padding-right:8px}
+  .days.ksh td.num{font-size:14.5px}
+}
 .fold{margin-top:16px}
 .fold>summary{cursor:pointer;font-weight:700;color:var(--soft);padding:10px 4px}
 .fold .hint{margin:4px 4px 12px}
