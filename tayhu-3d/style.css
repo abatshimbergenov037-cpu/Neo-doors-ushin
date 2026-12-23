@@ -166,4 +166,10 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
  .sheet #edit,.sheet #real{grid-column:span 2}
 }
 @media(max-width:340px){.name{display:none}}
+/* ---------- ólshem: eń joqarıda, úsh qutı bir qatarda (aldın paneldiń eń tómeninde edi) ---------- */
+.dtop{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.dtop .dim{grid-template-columns:minmax(0,1fr);gap:2px}.dtop .dim label{font-size:13px}
+.dtop .dim input[inputmode]{order:1;height:46px;font-size:18px;font-weight:600;text-align:center;padding:0 6px}
+.dtop .dim input[type=range]{order:2;height:28px}
+#sizeBox{padding-top:12px}#sizeBox .hint{margin:2px 0 0;font-size:12px}
 
