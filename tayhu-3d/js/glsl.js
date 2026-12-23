@@ -20,9 +20,10 @@ vec3 cut(int w,float t,float z,float top,out float kd,out float s){
   float x=t-q.x,d=q.y-q.x;
   if(q.w>1.5){float n=max(1.,floor(d/.0425+.5)),u=fract(x/d*n),f=clamp(fw/.0425,0.,1.);return zc[w*6+i]*rj(z,h,abs(dFz)*.5+1e-4)*mix(mix(.13,1.,smoothstep(.0,.07,u)*(1.-smoothstep(.64,.71,u)))*(.86+.28*u),.68,smoothstep(.35,.9,f));}
   // kesiw kartasınday: aldın pútin listler, oń shetinde qalǵanı
+  bool os=q.w>1.22&&q.w<1.28;if(os)zz=z;// qaldıqtan jıynalǵan panno: listleri joq
   float n=max(1.,ceil(d/1.22-.0041)),j=clamp(floor(x/1.22),0.,n-1.),e=x-j*1.22;vec2 g=vec2(e/1.22,1.-zz/3.);g.y=g.y<0.?g.y+1.:g.y;
   float J=q.w>1.1?j:0.;
-  if(j>0.)s=min(s,e);if(j<n-1.)s=min(s,1.22-e);if(z>sl)s=min(s,zz);else if(h>sl+.01)s=min(s,sl-z);if(h>sl*2.&&z>sl)s=min(s,sl-zz);
+  if(!os){if(j>0.)s=min(s,e);if(j<n-1.)s=min(s,1.22-e);if(z>sl)s=min(s,zz);else if(h>sl+.01)s=min(s,sl-z);if(h>sl*2.&&z>sl)s=min(s,sl-zz);}
   if(q.w>1.3)return tex(P,x,zz);
   return lin(textureGrad(Z,vec3(clamp(g,.002,.998),q.z+J),dx,dy).rgb);}
  return vec3(0);}`;

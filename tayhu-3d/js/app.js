@@ -7,12 +7,16 @@ import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
 import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI } from './map.js';
+import * as Ost from './ost.js';
+import { ostUI } from './ostui.js';
 import { LEN } from './glsl.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
 const $ = id => document.getElementById(id);
 const cat = new Map([...PANELS, ...SLATS].map(p => [p.id, p]));
+// «ost-…» — qaldıqtan jıynalǵan panno: ataması boyınsha tabıladı
+{ const g = cat.get; cat.get = id => { let p = g.call(cat, id); if (!p && String(id).startsWith('ost-') && (p = Ost.base(id))) cat.set(id, p); return p; }; }
 
 const SCENES = [
   { id: 'divan', n: 'Мийманхана', type: 'zal' }, { id: 'tv', n: 'ТВ зона', type: 'zal' }, { id: 'yatoq', n: 'Уйқы бөлмеси', type: 'yatoq' },
@@ -70,10 +74,10 @@ const two2 = () => S.mix === 'duo' || S.mix === 'portal', sheets = w => Math.min
 // jılıstırılǵan naǵıs pútin zonaǵa salınadı: neshe list eninde
 const spanZ = q => q.t ? Math.max(1, Math.ceil((q.x1 - q.x0) / 1.22 - .0041)) : 1, spanP = () => S.mix === 'full' ? sheets(S.w) : S.mix === 'all' ? sheets(Math.max(S.w, S.d)) : 2, spanB = () => sheets(S.mix === 'portal' ? S.w : (S.w - 2.44) / 2);
 const suit = k => k === 'b' ? [second(), S.nb, S.prof, S.mb, spanB()] : [cat.get(S.p), S.n, S.prof, S.m, spanP()];
-const P1 = () => worn(...suit('p')), P2 = () => worn(...suit('b')), zs = q => [cat.get(q.m), S.n, S.prof, q.t, spanZ(q)], PZ = q => worn(...zs(q));
+const P1 = () => worn(...suit('p')), P2 = () => worn(...suit('b')), zs = q => [cat.get(q.m), S.n, S.prof, q.t, spanZ(q)], PZ = q => Ost.read(q.m) ? ostNow(q) : worn(...zs(q));
 const suits = () => S.mix === 'cut' ? walls().flatMap(w => w.z.map(zs)) : [suit('p'), ...(two2() ? [suit('b')] : [])];
-const undressed = () => suits().some(a => a[0]?.code && (a[1] || a[3]) && worn(...a) === a[0]);
-const dress = async () => { const L = suits(); await Promise.all(L.map(([p, n, f, m, k]) => wear(p, n, f, cat, m, k))); tidy(cat, [...L.map(a => worn(...a)?.id), ...(R?.worn || [])], p => { dropImg(p.img); R?.forget(p); }); };
+const undressed = () => ostAll().some(o => !osts.has(o.key)) || suits().some(a => a[0]?.code && (a[1] || a[3]) && worn(...a) === a[0]);
+const dress = async () => { const L = suits(); await dressOst(); if (ostAll().length) paintSkins(); await Promise.all(L.map(([p, n, f, m, k]) => wear(p, n, f, cat, m, k))); tidy(cat, [...L.map(a => worn(...a)?.id), ...(R?.worn || [])], p => { dropImg(p.img); R?.forget(p); }); };
 const cutData = () => S.mix === 'cut' ? Cut.pack(walls().map(w => ({ ...w, z: w.z.map(q => ({ ...q, m: PZ(q)?.id || '' })) })), cat) : null;
 // ataması kórinetuǵın tiykarǵı panel
 const main = () => { if (S.mix !== 'cut') return cat.get(S.p); let r = null, v = 0; for (const w of walls()) for (const q of w.z) if (cat.get(q.m)?.code && (q.x1 - q.x0) * w.h > v + .01) { v = (q.x1 - q.x0) * w.h; r = cat.get(q.m); } return r || cat.get(S.p); };
@@ -218,7 +222,7 @@ const setM = v => { if (S.mix !== 'cut') { S[mk()] = v; return; } const q = zone
 // kartadaǵı kishi súwrette de naǵıs jılısqan, burılǵan túrinde kórinedi
 function paintSkins() {
   const f = walls();
-  for (const [b, k, i] of skins) { const w = f[k], q = w?.z[i]; if (!q || !q.t && !b.skin) continue; const n = spanZ(q), p = cat.get(q.m), key = [q.m, S.n, S.prof, q.t, n].join(); if (b.skin === key) continue; b.skin = key;
+  for (const [b, k, i] of skins) { const w = f[k], q = w?.z[i], o = q && Ost.read(q.m) && PZ(q); if (o?.ost) { b.style.backgroundImage = `url("${o.img}")`; b.style.backgroundSize = `${o.span * 122 / (q.x1 - q.x0)}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; } if (!q || !q.t && !b.skin) continue; const n = spanZ(q), p = cat.get(q.m); if (p?.type === 'ost') continue; const key = [q.m, S.n, S.prof, q.t, n].join(); if (b.skin === key) continue; b.skin = key;
     source(p, S.n).then(im => { if (b.skin !== key) return; b.style.backgroundImage = `url(${compose(im, S.n, S.prof, 60, q.t || '0,0,0', n).toDataURL('image/jpeg', .85)})`; b.style.backgroundSize = `${n * 122 / (q.x1 - q.x0)}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; }).catch(() => { b.skin = ''; }); }
 }
 let mving = false, mf = 0, mt = 0;
@@ -438,12 +442,12 @@ let lf = 0;
 const live = () => { if (foto() && !lf) lf = requestAnimationFrame(() => { lf = 0; buildFoto(); }); };
 // kesiw: panel qoyılǵan diywallar, bólekleri hám esik-aynası (metr)
 const SIDE = ['алды', 'оң жақ', 'артқы', 'сол жақ'];
-const stock = id => { const p = cat.get(id); return p && { w: p.type === 'slat' ? 160 : 1220, h: rates.cut[p.type === 'slat' ? 'rail' : 'panel'] }; };
-function cutWalls() {
-  const mix = own() && S.mix === 'all' ? 'full' : S.mix, mid = Math.min(2.44, S.w - .64), a = (S.w - mid) / 2, b = second().id, hl = own() ? null : layout();
+const stock = id => { const p = cat.get(id); return p && p.type !== 'ost' && { w: p.type === 'slat' ? 160 : 1220, h: rates.cut[p.type === 'slat' ? 'rail' : 'panel'] }; };
+function cutWalls(as) {   // as — basqa bóliniw (mısalı, qaldıq qoyılmaǵan halı)
+  const mix = as ? 'cut' : own() && S.mix === 'all' ? 'full' : S.mix, mid = Math.min(2.44, S.w - .64), a = (S.w - mid) / 2, b = second().id, hl = own() ? null : layout();
   const wall = (k, z, h = S.h) => { const L = k % 2 ? S.d : S.w; return { k, L, H: S.h, h, name: own() ? '1-дийўал' : `${k + 1}-дийўал, ${SIDE[k]}`, z: z.map(q => ({ ...q, more: cat.get(q.m)?.code ? wasteM(q.n || '', q.t || '') - 1 : 0 })), open: (hl?.open || []).filter(o => o.k === k) }; };
   const P = (x0, x1) => ({ m: S.p, n: S.n, t: S.m, x0, x1 }), B = (x0, x1) => ({ m: b, n: S.nb, t: S.mb, x0, x1 }), R = (x0, x1) => ({ m: S.s, x0, x1 });
-  if (mix === 'cut') return walls().map((w, k) => wall(k, w.z, w.h)).filter(w => w.z.some(q => q.m));
+  if (mix === 'cut') return (as || walls()).map((w, k) => wall(k, w.z, w.h)).filter(w => w.z.some(q => q.m));
   if (mix === 'full') return [wall(0, [P(0, S.w)])];
   if (mix === 'all') return [0, 1, 2, 3].map(k => wall(k, [P(0, k % 2 ? S.d : S.w)]));
   if (mix === 'slat') return [wall(0, [R(0, a), P(a, a + mid), R(a + mid, S.w)])];
@@ -452,7 +456,34 @@ function cutWalls() {
 }
 const lens = () => { LEN.panel = rates.cut.panel / 1000; LEN.rail = rates.cut.rail / 1000; }; lens();
 let ck = '', cp = null;
-function cutPlan() { const w = cutWalls(), k = JSON.stringify([w, rates.cut]); if (k !== ck) { ck = k; cp = { walls: w, plan: plan(w, stock, rates.cut) }; } return cp; }
+function cutPlan() { const w = cutWalls(), k = JSON.stringify([w, rates.cut]); if (k !== ck) { ck = k; cp = { walls: w, plan: plan(w, stock, rates.cut), osts: [] }; share(cp); } return cp; }
+// qaldıqtan panno: taqtashalar kesiw kartasındaǵı qaldıqtan alınadı, bir taqtasha eki orınǵa túspeydi
+const rail = id => cat.get(id)?.type === 'slat';
+function share(c) {
+  const Z = c.walls.flatMap(w => w.z.filter(q => Ost.read(q.m)).map(q => [w, q])); if (!Z.length) return; let pool = null, was = ''; const gone = new Set(), hits = [];
+  for (const [w, q] of Z) {
+    const { n, st, b } = Ost.read(q.m), k = n + '_' + b;
+    // hár qıylı ólshemli eki panno bolsa, ekinshisine birinshisi tiymegen listler qaladı
+    if (k !== was) { was = k; pool = Ost.offcuts(c.plan, rates.cut, n, b, rail); for (const f of ['tiles', 'bits']) pool[f] = pool[f].filter(t => !gone.has(t.id + t.sheet)); }
+    const d = Ost.deal(Ost.grid(q.m, q.x0, q.x1, w.h, w.open), st, pool); for (const p of d.put) hits.push(p.t);
+    if (Z.length > 1) for (const p of d.put) gone.add(p.t.id + p.t.sheet);
+    if (Z.length > 1) was = '';
+    c.osts.push({ k: w.k, x: q.x0, id: q.m, d, key: `ost~${JSON.stringify([q.m, S.prof, d.w, d.h, d.put.map(p => [p.c, p.y, p.t.id, p.t.x, p.t.y])])}` });
+  }
+  for (const m of c.plan.mats) m.bins.forEach((b, i) => { b.tiles = hits.filter(t => t.id === m.id && t.sheet === i); }); c.plan.ost = c.osts.reduce((v, o) => v + o.d.area, 0);
+}
+const osts = new Map();
+const ostAll = () => S.mix === 'cut' && S.cut.includes('ost-') ? cutPlan().osts : [];
+function ostNow(q) { const o = ostAll().find(o => o.id === q.m && Math.abs(o.x - q.x0) < .001); return o && osts.get(o.key) || cat.get(q.m); }
+async function dressOst() {
+  const A = ostAll(); for (const o of A) if (!osts.has(o.key)) {
+    const span = Math.max(1, Math.ceil(o.d.w / 1.22 - .0041)), imgs = await ostImgs(o.d), c = Ost.paint(o.d, imgs, cat, S.prof, Math.min(700, 4096 / 1.22 / span), span), b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (!b) throw new Error('blob');
+    const p = { id: o.key, ost: true, type: 'panel', code: 'Қалдық', w: 1.22, l: 3, r: .6, m: 0, cc: 0, span, img: URL.createObjectURL(b) }; osts.set(o.key, p); cat.set(o.key, p);
+    if (o.d.miss) toast(`Қалдық жетпеди: ${o.d.miss} орын бос қалды. «Қалдықтан дизайн» түймесин қайта басың.`);
+  }
+  for (const [k, p] of osts) { if (osts.size <= 5) break; if (A.some(o => o.key === k) || R?.worn?.includes(k)) continue; osts.delete(k); cat.delete(k); dropImg(p.img); R?.forget(p); URL.revokeObjectURL(p.img); }
+}
+const ostImgs = async d => { const m = new Map(); await Promise.all([...new Set(d.put.map(p => p.t.id))].filter(id => !rail(id)).map(async id => m.set(id, await source(cat.get(id), '')))); return m; };
 const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
 // neshe list kerek: kesiw kartasınan alınadı, sonlıqtan smeta hám karta birdey
 function items() { const p = cutPlan().plan; return { list: p.mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })), area: p.net }; }
@@ -576,7 +607,21 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
-mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, toast });
+mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, osts: k => cutPlan().osts.filter(o => o.k === k && o.d.put.length).map(o => ({ ...o, url: ostThumb(o) })), toast });
+const thumbs = new Map();
+function ostThumb(o) { if (thumbs.has(o.key)) return thumbs.get(o.key); const m = new Map(), p = osts.get(o.key); for (const t of o.d.put) { const i = shots.get(t.t.id); if (i) m.set(t.t.id, i); } const full = o.d.put.every(t => rail(t.t.id) || m.has(t.t.id)), c = Ost.paint(o.d, m, cat, S.prof, 160, o.d.w / 1.22, o.d.h).toDataURL('image/jpeg', .85); if (full) thumbs.set(o.key, c); return c; }
+const shots = new Map();   // ashılǵan panel súwretleri
+// diywaldı bosatıp, qalǵan panellerdiń qaldıǵınan panno jıynaw
+const freed = k => { const a = S.mix === 'cut' ? Cut.parse(S.cut, cat) : Cut.parse(seed(own() && S.mix === 'all' ? 'full' : S.mix), cat); a.forEach((w, i) => { if (i === k || w.z.some(q => Ost.read(q.m))) { w.z = []; w.h = 0; } }); return a; };
+function ostTry(k, st, n) {
+  const a = freed(k), w = cutWalls(Cut.fit(a, S.w, S.d, S.h)), P = plan(w, stock, rates.cut); if (!P.mats.length) return { k, none: true };
+  const L = k % 2 ? S.d : S.w, open = layout().open.filter(o => o.k === k), b = Ost.best(P, rates.cut, L, S.h, open, rail, st, n), out = { k, L, H: S.h, open, plan: P, left: Ost.left(P), b }; if (!b) return out;
+  const r = Ost.read(b.id), pool = Ost.offcuts(P, rates.cut, r.n, r.b, rail); out.d = Ost.deal(Ost.grid(b.id, b.x0, b.x0 + b.w, b.h, open), st, pool); return out;
+}
+ostUI({ el, cat, toast, own, info: () => { const a = freed(-1); return { full: a.map(w => w.z.some(q => q.m)), was: ostAll()[0], flat: S.mix === 'portal' }; }, walls: SIDE, try: ostTry, imgs: async d => { const m = await ostImgs(d); m.forEach((v, k) => shots.set(k, v)); return m; }, prof: () => S.prof, map: () => $('kesiw').click(),
+  put: r => { const a = freed(r.k), b = r.b, e = +(r.L - b.x0 - b.w).toFixed(2); a[r.k] = { h: b.h, z: [{ m: '', t: '', w: b.x0 }, { m: b.id, t: '', w: b.w }, { m: '', t: '', w: e }] }; mving = false; pick = null; S.cut = Cut.format(a); S.mix = 'cut'; sel = [r.k, 1]; ui(); build().then(() => look(r.k)); look(r.k); },
+  drop: () => { S.cut = Cut.format(freed(-1)); sel = [0, 0]; if (!Cut.parse(S.cut, cat)[0].z.length) { const k = Cut.parse(S.cut, cat).findIndex(w => w.z.length); sel = [Math.max(0, k), 0]; } ui(); build(); } });
+function look(k) { if (foto() && O.ready) O.look(k); else if (S.view === '3d' && R?.shown) R.view('wall', k); }
 const small = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 240; c.height = 160; const k = Math.max(240 / i.width, 160 / i.height); c.getContext('2d').drawImage(i, 120 - i.width * k / 2, 80 - i.height * k / 2, i.width * k, i.height * k); return c.toDataURL('image/jpeg', .8); };
 projects({
   toast, name: () => client.name || title(),
