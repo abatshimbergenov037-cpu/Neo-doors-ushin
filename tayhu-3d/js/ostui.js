@@ -18,6 +18,8 @@ export function ostUI(ctx) {
       note.push('Қойғаннан соң қайсы листтен қандай тақташа кесилетуғыны «Кесиў картасы» нда жасыл болып турады.');
       ctx.imgs(r.d).then(m => { if (id === my) $('odpic').replaceChildren(wall(r, m)); }).catch(() => { if (id === my) ctx.toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); });
     }
+    // dizayn shıqpasa, sebebi súwrettiń ornında jazıladı
+    if (!r.d) $('odpic').replaceChildren(el('p', { className: 'odno' }, note.shift() + (r.none || st.n ? '' : ` Қалдық тек ${m2(Math.max(0, r.left))}: панельлер дийўалға дәл сыйып тур.` + (I.flat ? ' 3D портал жалпақ панель болып есапланды.' : ''))));
     $('odh').textContent = note.join(' ');
   }
   // diywaldıń sızılması: panno, esik-ayna
