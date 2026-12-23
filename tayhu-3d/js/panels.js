@@ -79,9 +79,12 @@ const L = [
   ['B-267', 4, {'pair': 'b-224', 'r': 0.34, 'm': 0.6, 'rib': 0.024}]
 ];
 export const FAM = ['Ағаш', 'Бир реңли', 'Тас', 'Нағыслы', 'Металлик'];
+// jańa naǵıs jıynalǵanda isletiletuǵın taza aǵash beti bar paneller (tools/tayhu-render/grain.py)
+const GRAIN = ['B-340', 'B-342', 'B-343', 'B-263', 'B-264', 'B-4', 'B-258', 'B-259'];
 export const PANELS = L.map(([code, f, o]) => ({
   id: code.toLowerCase(), code, f, note: o.n || '', pair: o.pair, type: 'panel', w: 1.22, l: 3,
   r: o.r ?? .5, m: o.m || 0, cc: o.cc || 0, bump: o.bump ?? (f === 1 ? 0 : .7), rib: o.rib || 0,
+  grain: GRAIN.includes(code) ? `panels/g/${code.toLowerCase()}.jpg` : '',
   img: `panels/${code.toLowerCase()}.jpg`, sw: `panels/s/${code.toLowerCase()}.jpg`
 }));
 export const SLATS = [
