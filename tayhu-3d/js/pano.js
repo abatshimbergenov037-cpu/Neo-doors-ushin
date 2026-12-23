@@ -33,7 +33,7 @@ export const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03
 export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 1.5, marble: 1.6, graphite: 1.6, beton: 2.4 };
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
 const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4, cut: 5 };
-const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT', 'Z'];
+const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'Y', 'FL', 'FT', 'Z'];
 // tekstura túri: k — sheti kesilgen, r — eni qaytalanadı, p — panel, f — pol
 const KIND = { T: 'k', P: 'p', B: 'p', FT: 'f' }, SPARE = 15;
 const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4, ROOM = (small ? 230 : 700) * 1e6;   // teksturalar ushın orın, bayt
@@ -138,7 +138,7 @@ export class Pano {
     this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
-      setCut(gl, u, o.cut);
+      setCut(gl, u, o.cut, TEXS.indexOf('Y'));
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
     if (lay) { this.extra = fine(this.items.kinds(lay)).then(x => { if (x) this.draw(); }); } else this.extra = null;
@@ -149,7 +149,7 @@ export class Pano {
   paint(w, h) {
     const gl = this.gl, fov = this.fov(w / h), set = u => { gl.uniform2f(u.res, w, h); gl.uniform2f(u.rot, this.yaw, this.pitch); gl.uniform1f(u.fov, fov); this.set(u); };
     gl.viewport(0, 0, w, h);
-    if (this.lay) this.items.render(this.yaw, this.pitch, fov, this.rs.F.cam, w, h);
+    this.ondraw?.(w, h); if (this.lay) this.items.render(this.yaw, this.pitch, fov, this.rs.F.cam, w, h);
     if (this.big) return this.rs.paint(w, h, set);
     gl.useProgram(this.main.p); set(this.main.u); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -181,24 +181,44 @@ export class Pano {
     const n = Math.PI * 2, y = Math.round(this.yaw / n) * n;
     this.vy = this.vp = 0; this.to = v === 'wall' ? [y, 0, 1.45] : v === 'back' ? [y + Math.PI, -.05, this.big && this.rs.s.d < 4.6 ? .65 : .85] : [y, 0, 1]; this.draw();
   }
+  // ekran noqatı (−1…1) astındaǵı diywal: k — nomeri, x — sheptten, z — polden
+  wall(X, Y) {
+    if (!this.rs?.s) return null;
+    const c = this.cv, a = c.clientWidth / c.clientHeight, f = Math.tan(this.fov(a) / 2), [ca, sa, cp, sp] = [Math.cos(this.yaw), Math.sin(this.yaw), Math.cos(this.pitch), Math.sin(this.pitch)], u = X * f * a, v = Y * f, { w, d } = this.rs.s, m = this.rs.F.cam;
+    const D = [sa * cp + ca * u - sa * sp * v, sp + cp * v, -ca * cp + sa * u + ca * sp * v]; let b = null;
+    for (let k = 0; k < 4; k++) { const e = k % 2 ? 0 : 2, q = [0, w / 2, d, -w / 2][k], t = (q - (e ? m : 0)) / D[e]; if (D[e] * [-1, 1, 1, -1][k] > 1e-5 && t > 0 && (!b || t < b.t)) { const x = D[0] * t, y = m + D[2] * t; b = { t, k, z: 1.4 + D[1] * t, x: [x + w / 2, y, w / 2 - x, d - y][k] }; } }
+    return b && b.z >= 0 && b.z <= this.rs.s.h ? b : null;
+  }
+  // diywaldaǵı kópmúyesh ekranda (px); kamera artındaǵı jeri kesiledi
+  outline(k, P) {
+    if (!this.rs?.s) return [];
+    const c = this.cv, W = c.clientWidth, H = c.clientHeight, f = Math.tan(this.fov(W / H) / 2), [ca, sa, cp, sp] = [Math.cos(this.yaw), Math.sin(this.yaw), Math.cos(this.pitch), Math.sin(this.pitch)], { w, d } = this.rs.s, out = [];
+    const V = P.map(([t, z]) => { const [x, y] = [[t - w / 2, 0], [w / 2, t], [w / 2 - t, d], [-w / 2, d - t]][k], a = x, b = z - 1.4, e = y - this.rs.F.cam; return [ca * a + sa * e, -sa * sp * a + cp * b + ca * sp * e, sa * cp * a + sp * b - ca * cp * e]; });
+    const p = v => out.push([W / 2 + v[0] / v[2] / f * H / 2, H / 2 - v[1] / v[2] / f * H / 2]);
+    V.forEach((a, i) => { const b = V[(i + 1) % V.length], N = .08; if (a[2] > N) p(a); if ((a[2] > N) !== (b[2] > N)) { const t = (N - a[2]) / (b[2] - a[2]); p(a.map((x, j) => x + (b[j] - x) * t)); } });
+    return out;
+  }
   controls() {
-    const c = this.cv, P = new Map(); let gap = 0, drag = null, tap = null;
+    const c = this.cv, P = new Map(); let cutting = false, gap = 0, drag = null, tap = null;
     const aim = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; }, end = () => { if (!drag) return; const d = drag; drag = null; if (d.moved) this.onlay?.(true); };
     c.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
     c.onpointerdown = e => {
       c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]);
+      // kesiw quralı tańlanǵan: barmaq bólmeni burmaydı, sızıq sızadı
+      if (this.tool) { if (P.size > 1) { this.tool.stop(); cutting = false; } else { cutting = this.tool.down(...aim(e)); } if (cutting) { this.to = null; this.vy = this.vp = 0; return; } }
       // tańlanǵan zattı súyrewge boladı; tańlanbaǵanı basılǵanda tek tańlanadı
-      if (P.size > 1) { end(); tap = null; } else if (this.lay && this.ready) { const h = this.items.at(...aim(e)), s = this.items.sel; tap = { h, x: e.clientX, y: e.clientY }; if (h && s && h.sel.join() === s.join()) drag = { f: this.items.grab(h) }; }
+      if (P.size > 1) { end(); tap = null; } else if (this.tool) tap = { x: e.clientX, y: e.clientY }; else if (this.lay && this.ready) { const h = this.items.at(...aim(e)), s = this.items.sel; tap = { h, x: e.clientX, y: e.clientY }; if (h && s && h.sel.join() === s.join()) drag = { f: this.items.grab(h) }; }
       this.held = true; this.to = null; this.vy = this.vp = 0; gap = 0; c.style.cursor = 'grabbing'; };
     c.onpointermove = e => {
       const q = P.get(e.pointerId); if (!q) return; this.act = performance.now();
       const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 7) tap = null;
+      if (cutting) { this.tool.move(...aim(e)); return; }
       if (drag) { if (tap) return; drag.moved = true; this.items.at(...aim(e)); drag.f(); this.items.build(); this.onlay?.(false); this.draw(); return; }
       if (P.size === 2) { const [a, b] = [...P.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.zoom = clamp(this.zoom * g / gap, .65, 3); gap = g; }
       else { const k = this.fov(c.clientWidth / c.clientHeight) / c.clientHeight; this.vy = -dx * k; this.vp = dy * k; this.turn(this.vy, this.vp); this.at = e.timeStamp; }
       this.draw();
     };
-    const up = e => { P.delete(e.pointerId); gap = 0; end(); if (tap && e.type === 'pointerup') this.onpick?.(tap.h?.sel || null); tap = null; if (!P.size) { this.held = false; if (e.timeStamp - this.at > 80) this.vy = this.vp = 0; c.style.cursor = 'grab'; this.draw(); } };
+    const up = e => { P.delete(e.pointerId); if (cutting) { cutting = false; if (e.type === 'pointerup') this.tool?.up(...aim(e)); else this.tool?.stop(); return; } gap = 0; end(); if (tap && e.type === 'pointerup') { if (this.tool) this.tool.tap(...aim(e)); else this.onpick?.(tap.h?.sel || null); } tap = null; if (!P.size) { this.held = false; if (e.timeStamp - this.at > 80) this.vy = this.vp = 0; c.style.cursor = 'grab'; this.draw(); } };
     c.onpointerup = up; c.onpointercancel = up;
     c.addEventListener('wheel', e => { e.preventDefault(); this.to = null; this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * .001), .65, 3); this.draw(); }, { passive: false });
     c.tabIndex = 0;
