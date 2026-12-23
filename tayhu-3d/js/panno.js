@@ -105,14 +105,15 @@ export function parts(g, mat, H, rail) {
 }
 
 /* ---------- foto ushın súwret: kameradan qaraǵanda diywal tegisligine túsken kórinisi ----------
-   C — kameradan diywalǵa shekem, E — kóz biyikligi (m). 360° fotoda kamera orınınan jıljımaytuǵın bolǵanlıqtan kólemi dál shıǵadı. */
-export const proj = (x, z, d, W, C, E) => [W / 2 + (x - W / 2) * C / (C - d), E + (z - E) * C / (C - d)];
+   C — kameradan diywalǵa shekem, E — kóz biyikligi, cx — kamera diywal boylap qay jerde (m; jazılmasa — ortasında).
+   360° fotoda kamera orınınan jıljımaytuǵın bolǵanlıqtan kólemi dál shıǵadı. */
+export const proj = (x, z, d, W, C, E, cx = W / 2) => [cx + (x - cx) * C / (C - d), E + (z - E) * C / (C - d)];
 const METAL = { gold: [201, 158, 84], silver: [205, 208, 212], black: [40, 39, 40] };
 // ayna: kóz tuwrısınan aynaǵa túsken nur bólmeniń qay jerine baratuǵının tawıp, sol noqattı refl/ súwretinen aladı (4,88 × 5,4 × 3 m saxna)
-function shine(q, g, H, C, E, k, Y, refl, night) {
+function shine(q, g, H, C, E, k, Y, refl, night, cx) {
   const T = Math.tan(52.5 * Math.PI / 180), A = 55 * Math.PI / 180, ca = Math.cos(A), sa = Math.sin(A);
   for (const r of g.runs) if (r.part === 'mirror') {
-    const right = r.x0 > g.W / 2, im = refl?.[right ? 1 : 0], far = x => proj(x, 0, .034, g.W, C, E)[0], i0 = Math.round(far(r.x0) * k), w = Math.round(far(r.x1) * k) - i0, y0 = Math.max(0, Math.round(Y(H))), h = Math.round(Y(0)) - y0; if (w < 1) continue;
+    const right = r.x0 > g.W / 2, im = refl?.[right ? 1 : 0], far = x => proj(x, 0, .034, g.W, C, E, cx)[0], i0 = Math.round(far(r.x0) * k), w = Math.round(far(r.x1) * k) - i0, y0 = Math.max(0, Math.round(Y(H))), h = Math.round(Y(0)) - y0; if (w < 1) continue;
     if (!im) { const l = q.createLinearGradient(0, y0, 0, y0 + h); [[0, '#e9e8e4'], [.35, '#d3d1cb'], [.62, '#b9b5ad'], [1, '#8f877b']].forEach(([a, c]) => l.addColorStop(a, c)); q.fillStyle = l; q.fillRect(i0, y0, w, h); const s = q.createLinearGradient(i0, 0, i0 + w, 0); s.addColorStop(0, 'rgba(255,255,255,.32)'); s.addColorStop(.5, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(60,55,48,.16)'); q.fillStyle = s; q.fillRect(i0, y0, w, h); continue; }
     const S = im.width, t = document.createElement('canvas'); t.width = t.height = S; const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(im, 0, 0, S, S); const src = tg.getImageData(0, 0, S, S).data, D = q.createImageData(w, h), o = D.data;
     for (let i = 0; i < w; i++) { const X = Math.max(.02, Math.abs((i0 + i + .5) / k - g.W / 2) * 4.88 / g.W); for (let j = 0; j < h; j++) {
@@ -124,10 +125,10 @@ function shine(q, g, H, C, E, k, Y, refl, night) {
 // reyka reńi 360° fotodaǵı reykalarday sál tınıshlaw
 export const calm = v => { const g = (v[0] + v[1] + v[2]) / 3; return v.map(x => g + (x - g) * .68); };
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-export function paint(g, H, ims, { prof, led, C, E, sl, k, rail, refl, night }) {
+export function paint(g, H, ims, { prof, led, C, E, cx: cam, sl, k, rail, refl, night }) {
   const span = Math.max(1, Math.ceil(g.W / 1.22 - .0041)), HH = Math.max(3, H), c = document.createElement('canvas'), q = c.getContext('2d'); c.width = Math.round(1.22 * span * k); c.height = Math.round(HH * k); // panel súwreti aldın kerekli ólshemge kishireytiledi: hár baǵana ushın úlken súwretten oqıw áste
   ims = { ...ims }; const avg = {}; for (const p in ims) { const a = document.createElement('canvas'), b = a.getContext('2d'); a.width = Math.max(64, Math.round(1.22 * k)); a.height = Math.round(3 * k); b.imageSmoothingQuality = 'high'; b.drawImage(ims[p], 0, 0, a.width, a.height); ims[p] = a; const t = document.createElement('canvas'); t.width = t.height = 1; const h = t.getContext('2d'); h.drawImage(ims[p], 0, 0, 1, 1); avg[p] = h.getImageData(0, 0, 1, 1).data; }
-  const cx = g.W / 2, Y = z => (HH - z) * k, M = METAL[prof] || METAL.gold, N = Math.min(c.width, Math.round(g.W * k)), rgb = (v, f) => `rgb(${v.slice(0, 3).map(x => Math.round(Math.min(255, x * f)))})`;
+  const cx = cam ?? g.W / 2, Y = z => (HH - z) * k, M = METAL[prof] || METAL.gold, N = Math.min(c.width, Math.round(g.W * k)), rgb = (v, f) => `rgb(${v.slice(0, 3).map(x => Math.round(Math.min(255, x * f)))})`;
   for (let i = 0; i < N; i++) {
     const X = (i + .5) / k - cx; let s = 2, hit = null, t = 0;
     for (const e of g.segs) { const ax = e.x0 - cx, bx = e.x1 - e.x0, bd = e.d1 - e.d0, det = X * bd + C * bx; if (Math.abs(det) < 1e-9) continue; const v = ((C - e.d0) * X - ax * C) / det, z = v >= -1e-6 && v <= 1 + 1e-6 ? (C - e.d0 - bd * v) / C : 9; if (z > 0 && z < s) { s = z; hit = e; t = v; } }
@@ -165,9 +166,9 @@ export function paint(g, H, ims, { prof, led, C, E, sl, k, rail, refl, night }) 
     }
   }
   if (g.kind === 'm') {
-    shine(q, g, H, C, E, k, Y, refl, night); const base = calm(hex(rail));
+    shine(q, g, H, C, E, k, Y, refl, night, cx); const base = calm(hex(rail));
     for (const r of g.runs) if (r.dir) {
-      const X = x => proj(r.dir > 0 ? r.x0 + x : r.x1 - x, 0, .04, g.W, C, E)[0] * k, w = r.x1 - r.x0; q.save(); q.beginPath(); q.rect(Math.min(X(0), X(w)), Y(H), Math.abs(X(w) - X(0)), H * k); q.clip(); q.fillStyle = rgb(base, .2); q.fillRect(Math.min(X(0), X(w)), Y(H), Math.abs(X(w) - X(0)), H * k);
+      const X = x => proj(r.dir > 0 ? r.x0 + x : r.x1 - x, 0, .04, g.W, C, E, cx)[0] * k, w = r.x1 - r.x0; q.save(); q.beginPath(); q.rect(Math.min(X(0), X(w)), Y(H), Math.abs(X(w) - X(0)), H * k); q.clip(); q.fillStyle = rgb(base, .2); q.fillRect(Math.min(X(0), X(w)), Y(H), Math.abs(X(w) - X(0)), H * k);
       for (const { p, t } of laths(w, H, r.dir)) { q.beginPath(); p.forEach(([x, z], i) => q[i ? 'lineTo' : 'moveTo'](X(x), Y(z))); q.closePath(); q.fillStyle = rgb(base, t * 1.12); q.fill(); }
       const e = q.createLinearGradient(X(w), 0, X(w - .03), 0); e.addColorStop(0, 'rgba(0,0,0,.45)'); e.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = e; q.fillRect(Math.min(X(0), X(w)), Y(H), Math.abs(X(w) - X(0)), H * k); q.restore();
     }

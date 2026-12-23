@@ -129,7 +129,7 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 .grid button{scroll-margin-bottom:90px}
 .cmp1 b small{font:600 10.5px/14px system-ui,sans-serif;opacity:.85;white-space:nowrap}.cmp1 b.mm2{padding:2px 5px 3px;line-height:15px;text-align:center}.cmp1 b.mm2 small{display:block}.cmp1 b.mm1{white-space:nowrap}.cmp1 b.mm1 small{margin-left:5px}.cmp1 b.thin small{margin-top:4px}.nums .mm{font-size:12px;font-weight:600}
 #pnkind{margin-bottom:12px}
-.pnr{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
+.pnr{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}#pnallh{margin:14px 0 7px;padding-top:12px;border-top:1px solid var(--line)}#pnall{margin-bottom:12px}
 /* dúkan isi: joqarıdaǵı 5 túyme hám ayna (js/kassa.js) */
 .kn{display:flex;gap:8px;background:var(--dark);min-width:0}#kbar{grid-column:1/-1;padding:9px 20px}.kn button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:11px;min-height:46px;padding:0 17px;background:#3a342b;color:#fff;font-weight:600;white-space:nowrap}.kn button:hover{background:#4b4338}.kn button[aria-pressed=true]{background:var(--go)}.kn svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.kn .sh{display:none}
 #kassa{width:min(1000px,96vw);height:92dvh;padding:0 22px 20px}#kassa div{display:block;margin:0;justify-content:normal}#kassa .hint{margin:0 0 11px}#kassa .kres{margin-top:12px}#kassa .kh{position:sticky;top:0;z-index:2;display:flex;gap:8px;background:var(--dark);margin:0 -22px 14px;padding:9px 14px 9px 22px}#kassa .kh .kn{flex:1}#ksx{border:0;background:none;color:#fff;font-size:27px;min-width:46px;padding:0}#kassa h3{margin:0;font-size:18px}
