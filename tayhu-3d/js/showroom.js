@@ -109,7 +109,7 @@ export class Showroom extends Room3D {
   // LED tuwra túsetuǵın jerde jaqtı, uzaqlasqan sayın sónedi
   glowMat() {
     if (!this.gm) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 1; for (let x = 0; x < 256; x++) { const v = Math.round(255 * Math.exp(-x / 70) * (1 - x / 256)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 1); }
-      const t = new THREE.CanvasTexture(c); this.gm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+      const t = new THREE.CanvasTexture(c); this.gm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); }
     this.gm.color.set(WARM).multiplyScalar(this.night ? .55 : .8); return this.gm;
   }
   forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
@@ -170,14 +170,14 @@ export class Showroom extends Room3D {
         const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? this.M.black : this.mat(mat[s.part])); o.castShadow = o.receiveShadow = true; wg.add(o);
       }
       const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
-      for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .008, false);
+      for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
       for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) box(.004, H, .001, this.M.black, x, H / 2, g.D, false);
       g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') box(.004, H, .003, pm, r.x1, H / 2, r.d, false); });
       if (opt.led) for (const s of [0, 1]) {
-        const at = x => s ? W - x : x; box(.01, H - .02, .01, this.M.led, at(g.bw + .008), H / 2, .008, false); if (g.cw) box(.005, H - .02, .005, this.M.led, at(g.a + .004), H / 2, .016, false);
+        const at = x => s ? W - x : x; box(.01, H - .02, .01, this.M.led, at(g.bw + .008), H / 2, .014, false); if (g.cw) box(.005, H - .02, .005, this.M.led, at(g.a + .004), H / 2, .016, false);
         // jarıq diywal boylap teń jayıladı: noqat lampalar daq beredi, sonlıqtan jumsaq gradient
         const glow = (w, x, z, ry, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.glowMat()); o.position.set(x, H / 2, z); o.rotation.y = ry; if (s) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; wg.add(o); return o; };
-        glow(g.nw, at(g.bw + g.nw / 2), .003, 0); led(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
+        glow(g.nw, at(g.bw + g.nw / 2), .013, 0); led(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
       }
     }
 
