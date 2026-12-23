@@ -38,6 +38,11 @@ function homo(q) {
   const r = [G * K - H * J, C * J - B * K, B * H - C * G, H * I - E * K, A * K - C * I, C * E - A * H, E * J - G * I, B * I - A * J, A * G - B * E], det = A * r[0] + B * r[3] + C * r[6];
   return r.map(z => z / det);
 }
+// diywaldaǵı noqat (0…1, joqarıdan) → fotodaǵı orın
+export function onPhoto(q, s, t) {
+  const [[a, b], [c, d], [e, f], [g, h]] = q, x1 = c - e, x2 = g - e, sx = a - c + e - g, y1 = d - f, y2 = h - f, sy = b - d + f - h, D = x1 * y2 - x2 * y1 || 1e-9, u = (sx * y2 - x2 * sy) / D, v = (x1 * sy - sx * y1) / D, w = u * s + v * t + 1;
+  return [((c - a + u * c) * s + (g - a + v * g) * t + a) / w, ((d - b + u * d) * s + (h - b + v * h) * t + b) / w];
+}
 const inside = (q, x, y) => q.every(([a, b], i) => { const [c, d] = q[(i + 1) % 4]; return (c - a) * (y - b) - (d - b) * (x - a) > 0; });
 
 export class Own {
