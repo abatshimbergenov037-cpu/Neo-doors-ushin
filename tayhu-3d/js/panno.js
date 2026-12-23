@@ -3,7 +3,7 @@
    shape() — kese kesim: 3D (solid()), foto (paint()) hám kesiw kartası (parts()) úshewi de sonnan alınadı. */
 export const DEF = '60,36,25,10,75;b-209;b-777', START = { p: 'b-227', b: 'b-209', pn: DEF };
 export const FIELDS = [['bw', 'Қуты ени', 20, 120], ['nw', 'Ойық ени', 15, 100], ['cw', 'Бағана ени', 0, 80], ['d', 'Алға шығыўы', 4, 20], ['belt', 'Белбеў бийиклиги', 0, 250]];
-const GAP = .02, FACE = .012, R = .02, BELT = .055;
+const GAP = .02, BASE = .008, FACE = .012, R = .02, BELT = .055;
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
 export function parse(s) {
   const [a, c, i] = String(s || DEF).split(';'), v = a.split(',').map(Number), d = DEF.split(';')[0].split(',').map(Number), o = { c: /^b-[\w-]+$/.test(c) ? c : '', i: /^b-[\w-]+$/.test(i) ? i : '' };
@@ -14,11 +14,11 @@ export const format = o => FIELDS.map(([k]) => o[k]).join() + `;${o.c};${o.i}`;
 export function shape(o, W) {
   const sum = (o.bw + o.nw + o.cw) / 100, k = Math.min(1, W * .36 / sum), bw = o.bw / 100 * k, nw = o.nw / 100 * k, cw = o.cw / 100 * k, D = o.d / 100, Dc = cw ? Math.min(D * .6, cw * .5) : 0, half = [], arc = [];
   const r = Math.min(R, D * .4, bw * .2); for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; arc.push([bw - r + r * Math.sin(a), D - r + r * Math.cos(a)]); }
-  half.push({ part: 'box', p: [[0, D], ...arc, [bw, 0]] }, { part: 'niche', p: [[bw, 0], [bw + nw, 0]] });
-  if (cw) half.push({ part: 'col', p: [[bw + nw, 0], [bw + nw + cw * .35, Dc], [bw + nw + cw, Dc], [bw + nw + cw, FACE]] });
+  half.push({ part: 'box', p: [[0, D], ...arc, [bw, 0]] }, { part: 'niche', p: [[bw, BASE], [bw + nw, BASE]] });
+  if (cw) half.push({ part: 'col', p: [[bw + nw, BASE], [bw + nw + cw * .35, Dc], [bw + nw + cw, Dc], [bw + nw + cw, FACE]] });
   const a = bw + nw + cw, m = W - 2 * a, h = (m - GAP) / 2, n = Math.max(1, Math.ceil(h / 1.22 - .0041)), rest = h - (n - 1) * 1.22, mid = [], add = (x, w) => mid.push({ part: 'mid', p: [[x, FACE], [x + w, FACE]] });
   for (let i = 0; i < n; i++) add(i ? a + rest + (i - 1) * 1.22 : a, i ? 1.22 : rest);
-  mid.push({ part: 'gap', p: [[a + h, .001], [a + h + GAP, .001]] }); for (let i = 0; i < n; i++) add(a + h + GAP + i * 1.22, i < n - 1 ? 1.22 : rest);
+  mid.push({ part: 'gap', p: [[a + h, .006], [a + h + GAP, .006]] }); for (let i = 0; i < n; i++) add(a + h + GAP + i * 1.22, i < n - 1 ? 1.22 : rest);
   const runs = [...half, ...mid, ...half.map(q => ({ part: q.part, right: true, p: [...q.p].reverse().map(([x, d]) => [W - x, d]) })).reverse()], segs = [];
   runs.forEach((q, no) => { let u = 0; q.x0 = Math.min(...q.p.map(v => v[0])); q.x1 = Math.max(...q.p.map(v => v[0])); q.d = Math.max(...q.p.map(v => v[1]));
     for (let i = 1; i < q.p.length; i++) { const [x0, d0] = q.p[i - 1], [x1, d1] = q.p[i], l = Math.hypot(x1 - x0, d1 - d0); if (l < 1e-6) continue; segs.push({ part: q.part, right: q.right, no, x0, d0, x1, d1, u0: u, u1: u + l, nx: -(d1 - d0) / l, nd: (x1 - x0) / l }); u += l; } q.u = u; });
