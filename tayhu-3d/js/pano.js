@@ -27,9 +27,11 @@ void main(){
  if(mix_==4){float e=fract((tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1))/1.22)*1.22;e=min(e,1.22-e);kS=mix(prof*.6,kS,smoothstep(.002,.004+fwidth(h.z)*.5,e));a+=m.b*(tone(l*kS)-tone(l*ap));}
  o=vec4(clamp(a,0.,1.),1);}`;
 const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03, .03, .033], none: [.12, .11, .1] };
+// foto rejimindegi pollar: floors/<id>.jpg hám bir súwrettiń eni, metr
+export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 1.5, marble: 1.6, graphite: 1.6, beton: 2.4 };
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
 const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4 };
-const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q'];
+const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT'];
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Pano {
@@ -63,8 +65,9 @@ export class Pano {
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const sz = o.size, big = !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!fl || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
+    if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
     const ch = Object.keys(want).filter(k => this.slot[k]?.src !== want[k]);
     const [net, ...im] = await Promise.all([big && this.net !== v && fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); }), ...ch.map(k => Pano.img(want[k]))]);
     if (my !== this.busy) return false;
@@ -78,11 +81,12 @@ export class Pano {
     }
     this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
+      if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
     this.ready = true; this.draw(); return true;
   }
   tex(k, src, im) {
-    const gl = this.gl, i = TEXS.indexOf(k), pan = k === 'P' || k === 'B';
+    const gl = this.gl, i = TEXS.indexOf(k), pan = k === 'P' || k === 'B' || k === 'FT';
     if (this.slot[k]) gl.deleteTexture(this.slot[k].t);
     const t = gl.createTexture(); this.slot[k] = { t, src };
     gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -90,7 +94,7 @@ export class Pano {
     const max = gl.getParameter(gl.MAX_TEXTURE_SIZE); let s = im;
     if (im.naturalWidth > max) { s = document.createElement('canvas'); s.width = max; s.height = max * im.naturalHeight / im.naturalWidth; s.getContext('2d').drawImage(im, 0, 0, s.width, s.height); }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, !'TPB'.includes(k) ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, !['T', 'P', 'B'].includes(k) ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, k === 'FT' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pan ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     if (pan) { gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   }

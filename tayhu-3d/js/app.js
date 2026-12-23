@@ -1,5 +1,5 @@
 import { Showroom, loadImg, PORTAL } from './showroom.js';
-import { Pano } from './pano.js';
+import { Pano, FLOORS } from './pano.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
@@ -17,14 +17,17 @@ const MIX = [
 const PROF = [['gold', 'Алтын', '#c9a45a'], ['silver', 'Күмис', '#d3d6da'], ['black', 'Қара', '#1c1c1e'], ['none', 'Жоқ', '']];
 const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ', '#7a5236'], ['lam-grey', 'Сур ламинат', '#a9a49c'], ['tile-white', 'Ақ мрамор', '#eeedea'], ['tile-grey', 'Бетон', '#8f8d89']];
 
-const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
+// 360° fotodaǵı pollar; tórtinshisi — 3D kórinistegi eń jaqın pol
+const PFL = [['foto', 'Фотодағыдай', ''], ['oak', 'Емен', '#b88f60', 'lam-oak'], ['walnut', 'Жаңғақ', '#7d5337', 'lam-walnut'], ['wenge', 'Венге', '#432f23', 'lam-walnut'], ['grey', 'Сур ағаш', '#a5a099', 'lam-grey'], ['white', 'Ақ ағаш', '#cbc2b3', 'lam-grey'], ['parket', 'Паркет', '#9c7447', 'lam-oak'], ['marble', 'Ақ плитка', '#cfcbc4', 'tile-white'], ['graphite', 'Қара плитка', '#4c4844', 'tile-grey'], ['beton', 'Бетон', '#a3a09b', 'tile-grey']];
+
+const S = { p: 'b-340', b: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
 let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
 const foto = () => S.view === 'foto' && !!O;
 
 // silteme: #p=b-342&mix=portal…
 function readHash() {
   const q = new URLSearchParams(location.hash.slice(1));
-  const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v) };
+  const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v), pol: v => v === 'foto' || v in FLOORS };
   for (const [k, v] of q) {
     if (ok[k] && ok[k](v)) S[k] = v;
     else if (k === 'view') S.view = v === '3d' ? '3d' : 'foto';
@@ -83,7 +86,7 @@ const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() 
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   wait(true);
-  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s, size: { w: S.w, d: S.d, h: S.h } };
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: cat.get(S.p), b: second(), mix: S.mix, prof: S.prof, slat: S.s, floor: S.pol, size: { w: S.w, d: S.d, h: S.h } };
   try { await O.show(q); }
   catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
   if (my !== job) return;
@@ -136,14 +139,14 @@ $('gal').onkeydown = e => { if (e.key === 'ArrowLeft') photoAt(shown - 1); if (e
 function designs() {
   $('ready').replaceChildren(...DESIGNS.map((x, i) => {
     const on = Object.keys(x).every(k => S[k] === x[k]) && !!S.night === !!x.night && !!S.led;
-    const t = el('button', { type: 'button', onclick: () => { Object.assign(S, { b: '', night: 0, led: 1 }, x); target = 'p'; ui(); build(); } }, el('img', { src: `designs/${i + 1}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, cat.get(x.p).code + ' · ' + SCENES.find(s => s.id === x.scene).n));
+    const t = el('button', { type: 'button', onclick: () => { Object.assign(S, { b: '', night: 0, led: 1, pol: 'foto' }, x); target = 'p'; ui(); build(); } }, el('img', { src: `designs/${i + 1}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, cat.get(x.p).code + ' · ' + SCENES.find(s => s.id === x.scene).n));
     t.setAttribute('aria-pressed', on); return t;
   }));
 }
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const seg = (box, list, key, view) => {
   box.replaceChildren(...list.map(x => {
-    const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { S[key] = id; ui(); build(); } }, ...view(x));
+    const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { S[key] = id; if (key === 'pol' && x[3]) S.floor = x[3]; ui(); build(); } }, ...view(x));
     b.setAttribute('aria-pressed', S[key] === id);
     return b;
   }));
@@ -158,7 +161,7 @@ function ui() {
   seg($('scenes'), SCENES, 'scene', x => [x.n]);
   seg($('mix'), MIX, 'mix', x => [el('b', {}, x.n), el('small', {}, x.d)]);
   seg($('prof'), PROF, 'prof', x => [dot(x[2]), x[1]]);
-  seg($('floor'), FLOOR, 'floor', x => [dot(x[2]), x[1]]);
+  if (foto()) seg($('floor'), PFL, 'pol', x => x[2] ? [dot(x[2]), x[1]] : [x[1]]); else seg($('floor'), FLOOR, 'floor', x => [dot(x[2]), x[1]]);
   seg($('slat'), SLATS, 's', x => [dot(x.c), x.name]);
   $('slatBox').hidden = S.mix !== 'slat';
   $('target').hidden = !two;
@@ -173,7 +176,7 @@ function ui() {
     t.setAttribute('aria-pressed', x.id === cur); return t;
   }));
   const f = foto();
-  $('led').hidden = $('real').hidden = $('floorBox').hidden = f; $('sizeNote').hidden = !f;
+  $('led').hidden = $('real').hidden = f; $('sizeNote').hidden = !f;
   $('vtop').hidden = f; $('vback').hidden = !f;
   $('m360').setAttribute('aria-pressed', f); $('m3d').setAttribute('aria-pressed', !f);
   $('led').setAttribute('aria-pressed', !!S.led); $('night').setAttribute('aria-pressed', !!S.night);
