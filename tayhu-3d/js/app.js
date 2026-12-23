@@ -1,6 +1,6 @@
 import { Showroom, loadImg, floor3d, PORTAL, dropImg } from './showroom.js';
 import { Pano, FLOORS, PROF as PR } from './pano.js';
-import { Own } from './own.js';
+import { Own, onPhoto } from './own.js';
 import * as Cut from './cut.js';
 import { NAGIS, wasteM, compose, source, worn, wear, readM, fmtM, tidy } from './nagis.js';
 import * as Lay from './lay.js';
@@ -216,8 +216,10 @@ function paintSkins() {
 let mving = false, mf = 0, mt = 0;
 function moveUI() {
   if (own() && !W?.photo) mving = false;
-  const q = S.mix === 'cut' ? zoneNow() : null; if (S.mix === 'cut' && !q) mving = false;
-  $('mvt').textContent = q ? `${sel[1] + 1}-бөлек · ${cat.get(q.m).code}. Сүйрең ямаса еки бармақ пенен бурың.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
+  const cz = S.mix === 'cut', q = cz ? zoneNow() : null, z = cz ? cutA?.[sel[0]]?.z : null; if (cz && !z?.[sel[1]]) mving = false;
+  $('zbar').hidden = !cz; $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
+  if (cz && mving) { $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
+  $('mvt').textContent = cz ? `${sel[1] + 1}-бөлек${q ? ' · ' + cat.get(q.m).code : ''}. ${q ? 'Шегарасын ямаса нағысын' : 'Шегарасын'} сүйреңиз.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
   $('stage').classList.toggle('mv', mving); $('mvp').hidden = !mving; $('mvbox').hidden = !mving;
   $('mvgo').textContent = mving ? 'Болды' : 'Жылжытыў ҳәм айландырыў'; $('mvgo').setAttribute('aria-pressed', mving);
   const a = readM(getM())[2]; $('mvr').value = a; $('mva').textContent = a + '°'; $('mvz').disabled = !getM() && !S[target === 'b' ? 'nb' : 'n'];
@@ -248,13 +250,56 @@ function mscale() {
   const r = $('stage').getBoundingClientRect(); if (own()) { const b = W.box.getBoundingClientRect(), q = W.q, L = (i, j) => Math.hypot((q[i][0] - q[j][0]) * b.width, (q[i][1] - q[j][1]) * b.height); return [2 * S.w / (L(0, 1) + L(3, 2)), 2 * S.h / (L(0, 3) + L(1, 2))]; }
   const k = 2 * Math.tan(R.cam.fov * Math.PI / 360) * Math.max(.5, [R.cam.position.z + S.d / 2, S.w / 2 - R.cam.position.x, S.d / 2 - R.cam.position.z, R.cam.position.x + S.w / 2][wallNow()]) / r.height; return [k, k];
 }
-// bóleklepte: barmaq basqa bólekke tiyse, sol bólek tańlanadı
-function zoneAt(x) {
-  const k = sel[0], w = walls()[k], r = $('stage').getBoundingClientRect(); let t;
-  if (own()) { const b = W.box.getBoundingClientRect(), q = W.q, a = b.left + (q[0][0] + q[3][0]) / 2 * b.width, c = b.left + (q[1][0] + q[2][0]) / 2 * b.width; t = (x - a) / (c - a) * w.L; }
-  else { if (foto() && O.to) return; const c = foto() ? [S.w / 2, O.rs?.F?.cam, S.w / 2, S.d - O.rs?.F?.cam][k] : w.L / 2; t = c + (x - r.left - r.width / 2) * mscale()[0]; }
-  const i = w.z.findIndex(q => t >= q.x0 && t < q.x1); if (i >= 0 && i !== sel[1] && cat.get(w.z[i].m)?.code) { sel = [k, i]; ui(); }
+/* ---------- diywaldıń ústinde bóleklew: shegaralar súyreledi, bólek barmaq penen tańlanadı ---------- */
+const zoning = () => mving && S.mix === 'cut';
+// diywaldaǵı noqattıń ekrandaǵı ornı (piksel, #stage ishinde)
+function spot(k, t, z) {
+  const r = $('stage').getBoundingClientRect(); if (own()) { const b = W.box.getBoundingClientRect(), [x, y] = onPhoto(W.q, t / S.w, 1 - z / S.h); return [b.left - r.left + x * b.width, b.top - r.top + y * b.height]; }
+  const [x, y] = foto() ? O.spot(k, t, z) : R.spot(k, t, z, S.w, S.d); return [x * r.width, y * r.height];
 }
+// ekrandaǵı x → diywal boylap metr
+function along(k, L, z, x) { x -= $('stage').getBoundingClientRect().left; let a = 0, b = L; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (spot(k, m, z)[0] < x) a = m; else b = m; } return (a + b) / 2; }
+function zoneAt(x) {
+  const k = sel[0], w = walls()[k], t = along(k, w.L, w.h * .6, x), i = w.z.findIndex(q => t >= q.x0 && t < q.x1); if (i >= 0 && i !== sel[1]) { sel = [k, i]; ui(); }
+}
+const zfix = () => { const f = walls()[sel[0]]; f.z.forEach((q, i) => { cutA[sel[0]].z[i].w = Math.round((q.x1 - q.x0) * 100) / 100; }); return f; };
+const zsave = () => { S.cut = Cut.format(cutA); ui(); build(); };
+// i-shegara: eki qasındaǵı bólektiń eni ózgeredi, pútin listke (1,22 m) jaqın kelse jabısadı
+function border(i, t, snap = .05) {
+  const f = zfix(), a = f.z[i], b = f.z[i + 1], z = cutA[sel[0]].z, sum = b.x1 - a.x0; let v = t - a.x0;
+  for (const w of [a, b]) { const o = w === a ? v : sum - v, n = Math.round(o / 1.22) * 1.22; if (n && Math.abs(o - n) < snap) { v = w === a ? n : sum - n; break; } }
+  v = Math.round(Math.min(sum - Cut.MINZ, Math.max(Cut.MINZ, v)) * 100) / 100; if (Math.abs(v - z[i].w) < .004) return; z[i].w = v; z[i + 1].w = Math.round((sum - v) * 100) / 100; S.cut = Cut.format(cutA);
+  if (foto()) live(); else if (own()) buildOwn();
+}
+let grips = [], zlast = '', held = -1;
+function zdraw() {
+  const box = $('zones'); if (!zoning()) { if (grips.length) { box.replaceChildren(); grips = []; zlast = ''; } return; }
+  requestAnimationFrame(zdraw); const k = sel[0], w = walls()[k], ok = own() ? W?.photo : foto() ? O.ready && O.rs?.s : R?.shown && R.dims; if (!ok || !w.z.length) return;
+  const top = foto() && k ? Math.min(w.h, S.h - .18) : w.h, P = w.z.map(q => [[q.x0, 0], [q.x1, 0], [q.x1, top], [q.x0, top]].map(([t, z]) => spot(k, t, z))), key = JSON.stringify([P, sel, w.z]); if (key === zlast) return; zlast = key;
+  const n = w.z.length - 1; if (grips.length !== n || !box.firstChild) {
+    grips = Array.from({ length: n }, (_, i) => {
+      const g = el('button', { type: 'button', className: 'grip' }, '‹ ›'); g.setAttribute('aria-label', `${i + 1} ҳәм ${i + 2}-бөлектиң шегарасы`);
+      g.onpointerdown = e => { g.setPointerCapture(e.pointerId); held = i; const c = g.getBoundingClientRect(), o = e.clientX - c.left - c.width / 2; g.onpointermove = v => { const f = walls()[sel[0]]; border(i, along(sel[0], f.L, f.h * .5, v.clientX - o)); }; };
+      g.onpointerup = g.onpointercancel = () => { if (held < 0) return; held = -1; g.onpointermove = null; ui(); build(); };
+      g.onkeydown = e => { const d = { ArrowLeft: -.01, ArrowRight: .01 }[e.key]; if (d) { e.preventDefault(); border(i, walls()[sel[0]].z[i].x1 + d, 0); clearTimeout(mt); mt = setTimeout(() => { ui(); build(); }, 400); } };
+      return g;
+    });
+    box.replaceChildren(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), ...grips);
+  }
+  const T = P.map(p => p.map(v => v.map(x => x.toFixed(1)).join()).join(' ')), on = sel[1];
+  box.firstChild.innerHTML = T.map(t => `<polygon points="${t}"/>`).join('') + (T[on] ? `<polygon class="on" points="${T[on]}"/>` : '') + w.z.map((q, i) => { const [x, y] = spot(k, (q.x0 + q.x1) / 2, top * .9); return Math.abs(P[i][1][0] - P[i][0][0]) > 34 ? `<text x="${x}" y="${y}">${(q.x1 - q.x0).toFixed(2).replace('.', ',')}</text>` : ''; }).join('');
+  grips.forEach((g, i) => { const [x, y] = spot(k, w.z[i].x1, w.h * .5); g.style.left = x + 'px'; g.style.top = y + 'px'; });
+}
+$('zgo').onclick = () => {
+  if (S.mix !== 'cut') { S.cut ||= seed(S.mix); S.mix = 'cut'; sel = [0, 0]; }
+  const a = Cut.parse(S.cut, cat), k = foto() ? ((Math.round(O.yaw / (Math.PI / 2)) % 4) + 4) % 4 : 0;
+  if (a[k].z.length && k !== sel[0] && !own()) sel = [k, 0]; if (!a[sel[0]].z[sel[1]]) sel = [0, 0]; if (!a[0].z.length && !sel[0]) { a[0].z = [{ m: S.p, w: 1 }]; S.cut = Cut.format(a); }
+  moveOn(true); build();
+};
+$('zcut').onclick = () => { zfix(); const z = cutA[sel[0]].z, q = z[sel[1]]; if (z.length >= Cut.MAXZ) return toast(`Ең көби ${Cut.MAXZ} бөлек.`); if (q.w < Cut.MINZ * 2) return; const h = q.w > 1.23 ? Math.ceil(Math.round(q.w / 1.22) / 2) * 1.22 : q.w / 2, a = Math.round((h < q.w - .05 ? h : q.w / 2) * 100) / 100; z.splice(sel[1], 1, { ...q, w: a }, { ...q, w: Math.round((q.w - a) * 100) / 100 }); sel = [sel[0], sel[1] + 1]; zsave(); };
+$('zdel').onclick = () => { zfix(); const z = cutA[sel[0]].z; if (z.length < 2) return; const [q] = z.splice(sel[1], 1), j = Math.max(0, sel[1] - 1); z[j].w += q.w; sel = [sel[0], j]; zsave(); };
+const swap = d => { zfix(); const z = cutA[sel[0]].z, i = sel[1], j = i + d; if (!z[j]) return; [z[i], z[j]] = [z[j], z[i]]; sel = [sel[0], j]; zsave(); };
+$('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 {
   const m = $('mvp'); let raw = null;
   m.onpointerdown = e => { if (e.target.closest('button')) return; m.setPointerCapture(e.pointerId); if (S.mix === 'cut' && !drags.size) zoneAt(e.clientX); drags.set(e.pointerId, [e.clientX, e.clientY]); raw = readM(getM()); };
