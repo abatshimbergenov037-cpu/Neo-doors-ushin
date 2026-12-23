@@ -107,7 +107,7 @@
   // items.js: "Sirtqi esik, jasıl reń, …" — the type has its own line, so it is dropped from the description
   const specOf = i => !isEnt(i) ? '' : lang === 'ru' ? (SPEC_RU[i.n] || '') : i.spec.replace(/^(Premium |Eki qanatlı )?sirtqi esik,\s*/i, (m, p) => p ? p.trim() + ', ' : '').replace(/^./, c => c.toUpperCase());
   const full = i => BASE + i.img;
-  const cut = i => 'doors/' + String(i.n).padStart(2, '0') + '.jpg';
+  const cut = i => 'doors/' + String(i.n).padStart(2, '0') + '.jpg?v=2'; // raise v when the doors are cut again: phones keep the old files
 
   /* ---------------- contacts ---------------- */
   const digits = s => String(s || '').replace(/\D/g, '');
