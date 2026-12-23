@@ -18,7 +18,7 @@ async function load(k) {
   const [buf, ...im] = await Promise.all([fetch(url + '.bin').then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); }), ...(s.t ? ['c', 'n', 'o'].map(q => img(`${url}-${q}.jpg`)) : []), ...(s.s ? [img(url + '-s.png')] : [])]);
   const n = s.v, P = new Uint16Array(buf, 0, n * 3), N = new Int8Array(buf, n * 6, n * 3), at = Math.ceil(n * 13 / 4) * 4, pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
   for (let i = 0; i < n * 3; i++) pos[i] = s.lo[i % 3] + P[i] / 65535 * (s.hi[i % 3] - s.lo[i % 3]);
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 3, true));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(N, x => x / 127), 3));
   geo.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(buf, at, s.i) : new Uint32Array(buf, at, s.i), 1));
   const E = new Uint8Array(buf, n * 9, n * 4), mat = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1 });
   if (s.t) {

@@ -16,3 +16,10 @@ for n,h,ev in(('d','greenwich_park',.95),('n','courtyard_night',1.8)):
   im=bpy.data.images.load(os.path.abspath(f'as/{h}.hdr'));W,H=im.size;a=np.empty(W*H*4,'f4');im.pixels.foreach_get(a);a=a.reshape(H,W,4)[::-1,:,:3];print(n,W,H,np.median(a),m)
   a=np.roll(a,W//6,1)*(.95 if n=='d' else .3);a=a.reshape(1024,H//1024,2048,W//2048,3).mean((1,3)) if H>1024 else a;save(tone(a,ev),f'{D}/out-{n}.jpg',84)
 open(f'{S}/js/mebel.js','w').write('// tools/tayhu-render/mbout.py jazǵan: modellerdiń ólshemleri (metr) hám jaqtı kartasınıń eń úlken máni\nexport const SIZE = '+json.dumps(Z,separators=(',',':')).replace('"','')+';\nexport const ENV = '+json.dumps(E).replace('"','')+';\n')
+# túngi kórinis: kúndizgi baǵ ay jaqtısında (túngi HDRI de garaj hawlısı kórinedi)
+import numpy as _n
+from PIL import Image as _I
+_p='/home/user/Neo-doors-ushin/tayhu-3d/mebel/out-'
+_a=_n.asarray(_I.open(_p+'d.jpg').convert('RGB'),float)/255
+_l=(_a**2.2)@[.25,.6,.15];_g=(_l[...,None]*.6+_a**2.2*.4)*_n.array([.055,.085,.15])
+_I.fromarray((_n.clip(_g,0,1)**(1/2.2)*255+_n.random.rand(*_g.shape)).clip(0,255).astype('uint8')).save(_p+'n.jpg',quality=88)
