@@ -212,7 +212,7 @@ export function openingsOf(wall, width, H) {
   return ((wall && wall.open) || []).map((o, k) => {
     const x0 = clamp(num(o.x), 0, width), x1 = clamp(x0 + num(o.w), 0, width);
     const y0 = clamp(o.t === 'door' ? 0 : num(o.y), 0, H), y1 = clamp(y0 + num(o.h), 0, H);
-    return { k, t: o.t === 'door' ? 'door' : 'window', x0, x1, y0, y1 };
+    return { k, t: o.t === 'door' ? 'door' : 'window', x0, x1, y0, y1, c: o.c };
   }).filter(o => o.x1 - o.x0 > EPS && o.y1 - o.y0 > EPS);
 }
 
