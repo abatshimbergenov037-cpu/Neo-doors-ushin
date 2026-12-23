@@ -1,6 +1,6 @@
 /* TAYHU 3D — «Óz bólmem»: klienttiń óz fotosındaǵı diywalǵa panel qoyıw. Foto tek usı qurılmada qaladı.
    4 múyesh → gomografiya; diywaldıń óz jaqtısı fotodan alınıp panelge ótedi; mebeldiń ústi sıpırıp ashıladı. */
-import { TEX, CUT, layers, setCut } from './glsl.js';
+import { TEX, CUT, layers, slices, setCut } from './glsl.js';
 const V = `#version 300 es
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
 const F = `#version 300 es
@@ -109,7 +109,7 @@ export class Own {
   patch(k, im) { this.tex(k, im); this['src' + k] = ''; this.draw(); }
   // o: {p,b,mix,prof,slat,w,h}
   async show(o) {
-    const my = this.job = (this.job || 0) + 1, zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(pic)) : null, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
+    const my = this.job = (this.job || 0) + 1, zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await slices(o.cut.imgs, pic) : null, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
     if (my !== this.job) return false;
     if (!this.zt || cz) { this.zt = layers(this.gl, 5, this.zt, cz || []); this.zk = zk; }
     need.forEach((k, i) => { this.tex(k, im[i]); this['src' + k] = o[k === 'P' ? 'p' : 'b']; }); this.o = o; this.draw(); return true;
