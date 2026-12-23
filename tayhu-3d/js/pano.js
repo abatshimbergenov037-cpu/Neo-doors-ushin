@@ -1,5 +1,6 @@
 /* TAYHU 3D — 360° foto bólme. Bólme aldın ala render etilgen (pano/<saxna>-<túr>-<d|n>.jpg), al panel, profil
    hám reyka usı jerde qoyıladı: L — sol jerdegi jaqtı, M — maska (r: panel/reyka, g: profil, b: basqa diywallar). */
+import { decode } from './decode.js';
 import { TONE, TEX, layers, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
 import { Items } from './items.js';
@@ -33,6 +34,10 @@ export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
 const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4, cut: 5 };
 const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT', 'Z'];
+// tekstura túri: k — sheti kesilgen, r — eni qaytalanadı, p — panel, f — pol
+const KIND = { T: 'k', P: 'p', B: 'p', FT: 'f' }, SPARE = 15;
+const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4, ROOM = (small ? 230 : 700) * 1e6;   // teksturalar ushın orın, bayt
+const tick = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Pano {
@@ -42,7 +47,7 @@ export class Pano {
     host.append(cv); this.host = host;
     this.VERT = V; this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao);
     this.main = this.program(V, F);
-    this.slot = {}; this.yaw = 0; this.pitch = 0; this.zoom = 1; this.vy = this.vp = 0; this.busy = 0; this.ready = false;
+    this.slot = {}; this.store = new Map(); this.line = Promise.resolve(); this.clock = 0; this.sharp = null; this.step = 1; this.yaw = 0; this.pitch = 0; this.zoom = 1; this.vy = this.vp = 0; this.busy = 0; this.ready = false;
     this.controls();
     new ResizeObserver(() => this.draw()).observe(host);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ready = false; });
@@ -57,27 +62,70 @@ export class Pano {
     TEXS.forEach((k, i) => u[k] && gl.uniform1i(u[k], i));
     return { p, u };
   }
-  static img(src) {
-    return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+  // bir ret júklengen tekstura este qaladı: aldıńǵı dizaynǵa qaytıw birden boladı
+  tex(k, src) {
+    const kind = KIND[k] || 'r', key = kind + src; let e = this.store.get(key);
+    if (!e) { e = { key, src, t: null, bytes: 0, hold: 0 }; this.store.set(key, e); e.p = decode(src).then(im => (this.line = this.line.then(() => this.upload(e, kind, im)))).then(() => e).catch(x => { this.store.delete(key); throw x; }); }
+    e.at = ++this.clock; return e;
   }
+  async upload(e, kind, im) {
+    // úlken súwretler hár kadrda birewden jiberiledi: ekran toqtap qalmaydı
+    if (im.width * im.height > 3e6) await tick();
+    const gl = this.gl, pan = kind === 'p' || kind === 'f', t = gl.createTexture(), max = gl.getParameter(gl.MAX_TEXTURE_SIZE); let s = im;
+    if (im.width > max) { s = document.createElement('canvas'); s.width = max; s.height = max * im.height / im.width; s.getContext('2d').drawImage(im, 0, 0, s.width, s.height); }
+    gl.activeTexture(gl.TEXTURE0 + SPARE); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, kind === 'r' || kind === 'f' ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, kind === 'f' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pan ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (pan) { gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+    gl.bindTexture(gl.TEXTURE_2D, null); e.bytes = s.width * s.height * (pan ? 5.4 : 4); e.t = t; im.close?.();
+  }
+  bind(k, e) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + TEXS.indexOf(k)); gl.bindTexture(gl.TEXTURE_2D, e.t); this.slot[k] = e; }
+  // orın tolsa, eń kópten beri kerek bolmaǵan úlken teksturalar óshiriledi
+  trim() {
+    const use = new Set(Object.values(this.slot)), a = [...this.store.values()].filter(e => e.t); let n = a.reduce((v, e) => v + e.bytes, 0);
+    for (const e of a.filter(e => !use.has(e) && !e.hold).sort((p, q) => (q.bytes > 1e7) - (p.bytes > 1e7) || p.at - q.at)) { if (n <= ROOM) break; this.gl.deleteTexture(e.t); this.store.delete(e.key); n -= e.bytes; }
+  }
+  // aldın jeńil (2048) nusqası shıǵadı, keyin tolıǵı onıń ornına qoyıladı; sharp — tolıǵı qoyılǵanda pitedi
   async show(o) {
-    const my = ++this.busy, meta = this.meta ||= await (await fetch('pano/meta.json')).json();
+    const my = ++this.busy, late = () => my !== this.busy; let end; this.sharp = new Promise(ok => { end = ok; });
+    try {
+      const w = await this.want(o); if (late()) return end(), false;
+      const have = k => this.store.get('r' + w.full[k])?.t, all = have('A') && have('L') && have('M');
+      if (!all) {
+        const q = await this.apply(o, { ...w.rest, ...w.fast }, w, late).catch(e => (console.warn(e), null));
+        if (q === false) return end(), false;
+        if (q) { setTimeout(() => late() ? end() : this.apply(o, { ...w.rest, ...w.full }, w, late).catch(e => console.warn(e)).then(end), 120); return true; }
+      }
+      const q = await this.apply(o, { ...w.rest, ...w.full }, w, late); end(); return q;
+    } catch (e) { end(); throw e; }
+  }
+  // súwret túsiriwden aldın: ekrandaǵı tolıq nusqa ekenine isenim
+  async full() { for (let q; q !== this.sharp;) await (q = this.sharp); }
+  // keyin kerek bolatuǵın jeńil súwretlerdi aldın ala júklep qoyıw
+  async warm(ids, more = []) { for (const u of [...ids.flatMap(i => ['s', 'ls', 'ms'].map(x => `pano/${i}-${x}.webp`)), ...more]) await fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); }
+  async want(o) {
+    const meta = this.meta ||= await (await fetch('pano/meta.json')).json();
     o.day = false;
     // óz jaylasıwı bar bólme: bos bólme fotosı, mebel-esik-ayna ústine salınadı
     const lay = o.lay; if (lay) o.id = 'bos' + o.id.slice(o.id.indexOf('-'));
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
-    const want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
+    const at = `pano/${o.id}`, want = { T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
     const fl = FLOORS[o.floor], sz = o.size, big = !!lay || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
     if (lay) want.H = want.HL = want.HM = 'pano/lut.png';
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
-    const ch = Object.keys(want).filter(k => this.slot[k]?.src !== want[k]);
-    const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(Pano.img)) : null;
-    const [net, ...im] = await Promise.all([big && this.net !== v && (lay ? new ArrayBuffer(0) : fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); })), ...ch.map(k => Pano.img(want[k]))]);
-    const light = lay ? await (this.items ||= new Items(this.host)).load(lay, o.id.endsWith('n')) : null;
-    if (my !== this.busy) return false;
-    ch.forEach((k, i) => this.tex(k, want[k], im[i]));
+    return { full: { A: at + '.webp', L: at + '-l.webp', M: at + '-m.webp' }, fast: { A: at + '-s.webp', L: at + '-ls.webp', M: at + '-ms.webp' }, rest: want, meta, lay, fl, sz, big, sc, v };
+  }
+  async apply(o, want, { meta, lay, fl, sz, big, sc, v }, late) {
+    const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(u => decode(u))) : null;
+    const got = Object.entries(want).map(([k, u]) => [k, this.tex(k, u)]); got.forEach(([, e]) => e.hold++);
+    const [net] = await Promise.all([big && this.net !== v && (lay ? new ArrayBuffer(0) : fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); })), ...got.map(([, e]) => e.p)]).finally(() => got.forEach(([, e]) => e.hold--));
+    const keep = got.map(([, e]) => e); keep.forEach(e => e.hold++);
+    const light = lay ? await (this.items ||= new Items(this.host)).load(lay, o.id.endsWith('n')).finally(() => keep.forEach(e => e.hold--)) : (keep.forEach(e => e.hold--), null);
+    if (late()) return false;
+    const ch = got.filter(([k, e]) => this.slot[k] !== e).map(([k, e]) => (this.bind(k, e), k)); this.trim();
     const m = meta[o.id];
     if (big) {
       if (!this.zt || cz) { this.zt = layers(this.gl, TEXS.indexOf('Z'), this.zt, cz || []); this.zk = zk; }
@@ -95,19 +143,6 @@ export class Pano {
     };
     this.ready = true; this.draw(); return true;
   }
-  tex(k, src, im) {
-    const gl = this.gl, i = TEXS.indexOf(k), pan = k === 'P' || k === 'B' || k === 'FT';
-    if (this.slot[k]) gl.deleteTexture(this.slot[k].t);
-    const t = gl.createTexture(); this.slot[k] = { t, src };
-    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE); let s = im;
-    if (im.naturalWidth > max) { s = document.createElement('canvas'); s.width = max; s.height = max * im.naturalHeight / im.naturalWidth; s.getContext('2d').drawImage(im, 0, 0, s.width, s.height); }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, !['T', 'P', 'B'].includes(k) ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, k === 'FT' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pan ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (pan) { gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
-  }
   // aldıńǵı diywal keń ekranda tolıq, telefonda biyikligi menen sıyadı
   fov(a) { const h = 2 * Math.atan((this.big ? this.rs.wide : Math.tan(41 * rad)) / a); return clamp(clamp(h, 50 * rad, 78 * rad) / this.zoom, 22 * rad, 95 * rad); }
   paint(w, h) {
@@ -119,16 +154,25 @@ export class Pano {
   }
   draw() {
     if (this.raf) return;
-    this.raf = requestAnimationFrame(() => {
-      this.raf = 0;
+    this.raf = requestAnimationFrame(now => {
+      this.raf = 0; const go = this.pace(now);
       if (this.to) { const t = this.to, e = .16; this.yaw += (t[0] - this.yaw) * e; this.pitch += (t[1] - this.pitch) * e; this.zoom += (t[2] - this.zoom) * e; if (Math.abs(t[0] - this.yaw) + Math.abs(t[1] - this.pitch) + Math.abs(t[2] - this.zoom) < .002) { [this.yaw, this.pitch, this.zoom] = t; this.to = null; } this.draw(); }
       else if (!this.held && Math.abs(this.vy) + Math.abs(this.vp) > .0003) { this.turn(this.vy, this.vp); this.vy *= .93; this.vp *= .93; this.draw(); }
       if (!this.ready) return;
-      const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.host.clientWidth * k), h = Math.round(this.host.clientHeight * k);
+      const k = Math.min(devicePixelRatio || 1, 2) * (go ? this.step : 1), w = Math.round(this.host.clientWidth * k), h = Math.round(this.host.clientHeight * k);
       if (!w || !h) return;
       if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
       this.paint(w, h);
     });
+  }
+  // kúshsiz telefonda qozǵalıp turǵanda súwret jeńillenedi, toqtaǵanda tolıq anıqlıqta salınadı
+  pace(now) {
+    const go = !!this.to || this.held || Math.abs(this.vy) + Math.abs(this.vp) > .0003, d = now - (this.was || 0); this.was = now; clearTimeout(this.calm);
+    if (!go) { this.mean = 0; return false; }
+    if (this.mean && !this.still) { this.mean = this.mean * .85 + Math.min(d, 80) * .15; if (this.mean > 27 && this.step > .5) { this.step = this.step > .8 ? .72 : .5; this.mean = 17; } } else this.mean = 17;
+    const rest = () => { if (this.to || !this.held || performance.now() - this.act < 240 + 2 * Math.min(d, 600)) { this.calm = setTimeout(rest, 250); return; } this.still = true; this.draw(); };
+    if (this.step < 1) this.calm = setTimeout(rest, 250);
+    if (this.still) { this.still = false; return false; } return true;
   }
   turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -80 * rad, 80 * rad); }
   look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
@@ -146,7 +190,7 @@ export class Pano {
       if (P.size > 1) { end(); tap = null; } else if (this.lay && this.ready) { const h = this.items.at(...aim(e)), s = this.items.sel; tap = { h, x: e.clientX, y: e.clientY }; if (h && s && h.sel.join() === s.join()) drag = { f: this.items.grab(h) }; }
       this.held = true; this.to = null; this.vy = this.vp = 0; gap = 0; c.style.cursor = 'grabbing'; };
     c.onpointermove = e => {
-      const q = P.get(e.pointerId); if (!q) return;
+      const q = P.get(e.pointerId); if (!q) return; this.act = performance.now();
       const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 7) tap = null;
       if (drag) { if (tap) return; drag.moved = true; this.items.at(...aim(e)); drag.f(); this.items.build(); this.onlay?.(false); this.draw(); return; }
       if (P.size === 2) { const [a, b] = [...P.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.zoom = clamp(this.zoom * g / gap, .65, 3); gap = g; }

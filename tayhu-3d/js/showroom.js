@@ -67,7 +67,16 @@ export class Showroom extends Room3D {
       p.position.copy(l.wg.localToWorld(l.p));
       g.add(p);
     }
-    this.scene.add(g);
+    this.scene.add(g); this.even();
+  }
+
+  // Jarıq sanı ózgerse, videokarta barlıq materialdı qaytadan jıynaydı (telefonda sekundlap toqtaydı).
+  // Sonlıqtan san tek ósedi: jetpegeni kúshi nol lampa menen toltırıladı
+  even() {
+    const P = this.pads ||= new THREE.Group(), n = { PointLight: 0, SpotLight: 0 }; P.clear();
+    this.scene.traverse(o => { if (o.type in n) n[o.type]++; }); this.most ||= { ...n, PointLight: this.lite ? 5 : n.PointLight };
+    for (const k in n) { this.most[k] = Math.max(this.most[k], n[k]); while (n[k]++ < this.most[k]) P.add(new THREE[k]('#000000', 0)); }
+    this.scene.add(P);
   }
 
   // tayar model bolsa sonı qoyadı, bolmasa ápiwayı geometriya
@@ -126,11 +135,12 @@ export class Showroom extends Room3D {
 
   lights(L, W, H, spots) {
     super.lights(L, W, H, spots);
+    this.sun.castShadow = true;
     this.M.sky.emissiveIntensity = this.night ? .02 : 2.2;
     this.M.shade.emissiveIntensity = this.night ? 2.2 : .8;
     this.M.led.emissiveIntensity = this.night ? 9 : 6;
     if (!this.night) return;
-    this.sun.intensity = 0; this.sun.castShadow = false;
+    this.sun.intensity = 0;
     this.hemi.intensity *= .6; this.top.intensity *= .55;
     this.wfill.clear();
     this.spots.children.forEach(s => { if (s.isSpotLight) s.intensity *= .5; });
@@ -147,11 +157,12 @@ export class Showroom extends Room3D {
       q.z += .35; q.y = Math.min(q.y, this.dims.H - .3);
       p.position.copy(l.wg.localToWorld(q));
     });
-    this.ledG.updateMatrixWorld(true);
+    this.ledG.updateMatrixWorld(true); this.pads.removeFromParent(); this.sun.castShadow = this.sun.intensity > 0;
     try {
       const url = await super.photo(on);
       return url && await despeckle(url);
     } finally {
+      this.scene.add(this.pads); this.sun.castShadow = true;
       this.M.led.emissiveIntensity = k;
       this.ledG.children.forEach((p, i) => p.position.copy(old[i]));
       this.draw();

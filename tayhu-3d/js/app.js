@@ -148,12 +148,10 @@ $('gal').onkeydown = e => { if (e.key === 'ArrowLeft') photoAt(shown - 1); if (e
 { let x0 = null; const g = $('gpic'); g.ontouchstart = e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }; g.ontouchend = e => { if (x0 === null) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) > 45) photoAt(shown + (d < 0 ? 1 : -1)); }; }
 
 /* ---------- basqarıw ---------- */
+let dz = null;
 function designs() {
-  $('ready').replaceChildren(...DESIGNS.map((x, i) => {
-    const on = Object.keys(x).every(k => S[k] === x[k]) && !!S.night === !!x.night && !!S.led && !S.lay;
-    const t = el('button', { type: 'button', onclick: () => { Object.assign(S, { b: '', night: 0, led: 1, pol: 'foto', lay: '' }, x); pick = null; target = 'p'; ui(); build(); } }, el('img', { src: `designs/${i + 1}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, cat.get(x.p).code + ' · ' + SCENES.find(s => s.id === x.scene).n));
-    t.setAttribute('aria-pressed', on); return t;
-  }));
+  if (!dz) $('ready').replaceChildren(...dz = DESIGNS.map((x, i) => el('button', { type: 'button', onclick: () => { Object.assign(S, { b: '', night: 0, led: 1, pol: 'foto', lay: '' }, x); pick = null; target = 'p'; ui(); build(); } }, el('img', { src: `designs/${i + 1}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, cat.get(x.p).code + ' · ' + SCENES.find(s => s.id === x.scene).n))));
+  DESIGNS.forEach((x, i) => dz[i].setAttribute('aria-pressed', Object.keys(x).every(k => S[k] === x[k]) && !!S.night === !!x.night && !!S.led && !S.lay));
 }
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const seg = (box, list, key, view) => {
@@ -165,6 +163,8 @@ const seg = (box, list, key, view) => {
 };
 const dot = c => { const s = el('i', { className: 'dot' + (c ? '' : ' no') }); if (c) s.style.background = c; return s; };
 
+// panel torı bir ret jasaladı, keyin tek belgisi ózgeredi
+let choosePanel = null, shownFam = null; const cells = new Map();
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   const cutting = S.mix === 'cut', p = main(), b = second(), two = S.mix === 'duo' || S.mix === 'portal';
@@ -201,10 +201,15 @@ function ui() {
   }
   $('edbar').hidden = !room3 || !pick; $('edit').hidden = !foto() || !!S.lay;
   const cur = zone ? zone.m : target === 'p' ? S.p : b.id;
-  $('grid').replaceChildren(...PANELS.filter(x => fam < 0 || x.f === fam).map(x => {
-    const t = el('button', { type: 'button', onclick: () => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = x.id; S.cut = Cut.format(cw); } else if (target === 'b') S.b = x.id; else { S.p = x.id; } ui(); build(); } }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code));
-    t.setAttribute('aria-pressed', x.id === cur); return t;
-  }));
+  choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
+  if (shownFam !== fam) {
+    shownFam = fam;
+    $('grid').replaceChildren(...PANELS.filter(x => fam < 0 || x.f === fam).map(x => {
+      if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => choosePanel(x.id) }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
+      return cells.get(x.id);
+    }));
+  }
+  for (const [id, t] of cells) t.setAttribute('aria-pressed', id === cur);
   const f = foto();
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
   $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
@@ -243,10 +248,18 @@ let tt = 0;
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; if (t.showPopover) { t.popover = 'manual'; if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } clearTimeout(tt); tt = setTimeout(() => { if (t.hidePopover) t.hidePopover(); t.hidden = true; }, 4500); }
 const save = url => { const a = el('a', { href: url, download: `TAYHU-${main().code}-3D.jpg` }); document.body.append(a); a.click(); a.remove(); };
 
+// basqa dizaynlardıń jeńil súwretleri bos waqıtta aldın ala júklenedi: basqanda birden ashıladı
+async function warm() {
+  const c = navigator.connection; if (!foto() || c?.saveData || /2g/.test(c?.effectiveType || '')) return;
+  await O.full(); await new Promise(ok => setTimeout(ok, 1200));
+  const g = d => `${d.scene}-${{ portal: 'portal', slat: 'slat' }[d.mix] || 'flat'}-${d.night ? 'n' : 'd'}`;
+  await O.warm([...new Set([...DESIGNS.map(g), g({ ...S, night: 1 }), ...SCENES.map(x => g({ ...S, scene: x.id }))])], DESIGNS.map(d => cat.get(d.p).img));
+}
+
 readHash();
 try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
-build();
+build().then(warm);
 window.show3d = { S, get R() { return R; }, get O() { return O; }, get W() { return W; }, get busy() { return working || !$('busy').hidden; }, build, ui };
 
 if (O) {
@@ -264,7 +277,7 @@ $('led').onclick = () => { S.led = +!S.led; ui(); build(); };
 $('night').onclick = () => { S.night = +!S.night; ui(); build(); };
 $('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (foto()) O.view(v); else if (R) R.view(v, 0); };
 for (const [id, v] of [['m360', 'foto'], ['m3d', '3d'], ['mown', 'own']]) $(id).onclick = () => { S.view = v; ui(); build(); };
-$('shot').onclick = () => { if (own()) { if (W?.photo) save(W.shot()); return; } if (foto()) { if (O.ready) save(O.shot(2400)); return; } if (R && !R.photoing) save(R.shot(2400)); };
+$('shot').onclick = async () => { if (foto() && O.ready) await O.full(); if (own()) { if (W?.photo) save(W.shot()); return; } if (foto()) { if (O.ready) save(O.shot(2400)); return; } if (R && !R.photoing) save(R.shot(2400)); };
 $('share').onclick = async () => {
   const url = location.href;
   try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + main().code, url }); else { await navigator.clipboard.writeText(url); toast('Силтеме көширилди.'); } }
@@ -308,8 +321,8 @@ $('cmp').onclick = async () => {
   let a, b;
   if (own()) { a = W.shot(); b = W.shot(0); }
   else {
-    if (!O.ready || working) return; const my = ++job, k = 1800; wait(true); $('cmp').disabled = true; a = O.shot(k);
-    try { const P = { img: PLAIN }; if (await O.show({ id: `${S.scene}-flat-${S.night ? 'n' : 'd'}`, p: P, b: P, mix: 'full', prof: 'bare', slat: S.s, floor: pol(), size: { w: S.w, d: S.d, h: S.h }, lay: S.lay ? layout() : null }) && my === job) b = O.shot(k); } catch (e) { console.warn(e); }
+    if (!O.ready || working) return; const my = ++job, k = 1800; wait(true); $('cmp').disabled = true; await O.full(); if (my !== job) return $('cmp').disabled = false; a = O.shot(k);
+    try { const P = { img: PLAIN }; if (await O.show({ id: `${S.scene}-flat-${S.night ? 'n' : 'd'}`, p: P, b: P, mix: 'full', prof: 'bare', slat: S.s, floor: pol(), size: { w: S.w, d: S.d, h: S.h }, lay: S.lay ? layout() : null }) && (await O.full(), my === job)) b = O.shot(k); } catch (e) { console.warn(e); }
     $('cmp').disabled = false; if (my !== job) return; await buildFoto(); if (!b) return toast('Салыстырыў ашылмады. Интернетти тексериң.');
   }
   $('cma').src = a; $('cmb').src = b; $('cmr').value = 50; $('cmr').oninput(); await Promise.all([$('cma').decode(), $('cmb').decode()]).catch(() => {}); $('cm').showModal();
