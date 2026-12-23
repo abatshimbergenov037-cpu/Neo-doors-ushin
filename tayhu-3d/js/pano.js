@@ -1,6 +1,6 @@
 /* TAYHU 3D — 360° foto bólme. Bólme aldın ala render etilgen (pano/<saxna>-<túr>-<d|n>.jpg), al panel, profil
    hám reyka usı jerde qoyıladı: L — sol jerdegi jaqtı, M — maska (r: panel/reyka, g: profil, b: basqa diywallar). */
-import { TONE, TEX } from './glsl.js';
+import { TONE, TEX, layers, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
 const V = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -30,8 +30,8 @@ export const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03
 // foto rejimindegi pollar: floors/<id>.jpg hám bir súwrettiń eni, metr
 export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 1.5, marble: 1.6, graphite: 1.6, beton: 2.4 };
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
-const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4 };
-const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT'];
+const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4, cut: 5 };
+const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT', 'Z'];
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Pano {
@@ -65,15 +65,17 @@ export class Pano {
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const fl = FLOORS[o.floor], sz = o.size, big = !!fl || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
     const ch = Object.keys(want).filter(k => this.slot[k]?.src !== want[k]);
+    const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(Pano.img)) : null;
     const [net, ...im] = await Promise.all([big && this.net !== v && fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); }), ...ch.map(k => Pano.img(want[k]))]);
     if (my !== this.busy) return false;
     ch.forEach((k, i) => this.tex(k, want[k], im[i]));
     const m = meta[o.id];
     if (big) {
+      if (!this.zt || cz) { this.zt = layers(this.gl, TEXS.indexOf('Z'), this.zt, cz || []); this.zk = zk; }
       this.rs ||= new Resizer(this);
       if (net) { this.rs.mesh(net); this.net = v; }
       if (ch.includes('A') || ch.includes('H')) this.rs.low();
@@ -82,6 +84,7 @@ export class Pano {
     this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
+      setCut(gl, u, o.cut);
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
     this.ready = true; this.draw(); return true;
@@ -121,6 +124,7 @@ export class Pano {
     });
   }
   turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -80 * rad, 80 * rad); }
+  look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
   view(v) {
     const n = Math.PI * 2, y = Math.round(this.yaw / n) * n;
     this.vy = this.vp = 0; this.to = v === 'wall' ? [y, 0, 1.45] : v === 'back' ? [y + Math.PI, -.05, this.big && this.rs.s.d < 4.6 ? .65 : .85] : [y, 0, 1]; this.draw();

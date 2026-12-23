@@ -1,6 +1,6 @@
 /* TAYHU 3D — «Óz bólmem»: klienttiń óz fotosındaǵı diywalǵa panel qoyıw. Foto tek usı qurılmada qaladı.
    4 múyesh → gomografiya; diywaldıń óz jaqtısı fotodan alınıp panelge ótedi; mebeldiń ústi sıpırıp ashıladı. */
-import { TEX } from './glsl.js';
+import { TEX, CUT, layers, setCut } from './glsl.js';
 const V = `#version 300 es
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`;
 const F = `#version 300 es
@@ -9,13 +9,15 @@ uniform sampler2D Ph,Sh,Mk,P,B;uniform mat3 hm;uniform vec2 dim;uniform int mix_
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));}
 ${TEX}
+${CUT}
 // zona ishindegi panel: listler teń bólinedi, s — eń jaqın tigis
 vec3 list(sampler2D t,float x,float w,float z,out float s){float n=ceil(w/1.22-1e-4),c=w/n;s=min(mod(x,c),c-mod(x,c));if(x<c*.5||x>w-c*.5)s=min(s,min(x,w-x));if(z>.3)s=min(s,abs(z-3.));return tex(t,x*1.22/c,z>3.?z-3.:z);}
 void main(){
  vec3 ph=texture(Ph,uv).rgb,q=hm*vec3(uv,1);vec2 w=q.xy/q.z;vec2 p=vec2(w.x*dim.x,(1.-w.y)*dim.y),fw=fwidth(p)+1e-5;
  vec2 e=min(p,dim-p)/fw;float a=clamp(min(e.x,e.y)+.5,0.,1.)*step(0.,q.z)*(1.-texture(Mk,uv).r)*on;
  float W=dim.x,m=min(2.44,W-.64)*.5,x=p.x-W*.5,s=9.,s2,g=1.,gl=0.;vec3 k,kB;
- if(mix_==1){m=min(2.44,W-.3)*.5;float t=dim.y-.28,b=.1;k=list(P,x+m,2.*m,p.y,s);kB=list(B,p.x,W,p.y,s2);
+ if(mix_==5){float kd;k=cut(0,p.x,p.y,dim.y,kd,s);a*=step(.5,kd);}
+ else if(mix_==1){m=min(2.44,W-.3)*.5;float t=dim.y-.28,b=.1;k=list(P,x+m,2.*m,p.y,s);kB=list(B,p.x,W,p.y,s2);
   vec2 d2=vec2(abs(x)-m,abs(p.y-(t+b)*.5)-(t-b)*.5);float d=length(max(d2,0.))+min(max(d2.x,d2.y),0.);
   float c=smoothstep(-fw.x,fw.x,d);k=mix(k,kB,c);s=mix(min(s,-d),s2,step(0.,d));g=mix(1.,.55+.45*smoothstep(0.,.05,d),c);gl=c*exp(-max(d,0.)*9.);}
  else if(mix_==2||mix_==3){bool c=abs(x)<m;vec3 kP=list(P,x+m,2.*m,p.y,s);
@@ -25,7 +27,7 @@ void main(){
  vec3 l=texture(Sh,uv).rgb*2.;k=mix(k,prof,(1.-smoothstep(.0035-fw.x*.5,.0035+fw.x*.5,s))*min(1.,.007/fw.x+.25)*line);
  vec3 z=k*l*g+k*gl*vec3(1.1,.78,.45)*.7;z=z/(1.+max(z-.85,0.));
  o=vec4(mix(ph,enc(clamp(z,0.,1.)),a),1);}`;
-const N = ['Ph', 'Sh', 'Mk', 'P', 'B'], MIX = { full: 0, all: 0, portal: 1, slat: 2, duo: 3 };
+const N = ['Ph', 'Sh', 'Mk', 'P', 'B', 'Z'], MIX = { full: 0, all: 0, portal: 1, slat: 2, duo: 3, cut: 5 };
 const l1 = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = src; });
 // birlik kvadrat → tórt múyesh (l-joq, o-joq, o-tóm, l-tóm); shader ushın kerisi kerek
@@ -46,7 +48,7 @@ export class Own {
     this.box = document.createElement('div'); this.box.className = 'ownbox'; this.box.append(cv); host.prepend(this.box);
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, V)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, F)); gl.linkProgram(p); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
-    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on'].map(k => [k, gl.getUniformLocation(p, k)]));
+    this.u = Object.fromEntries(['hm', 'dim', 'mix_', 'prof', 'slat', 'line', 'on', 'zn', 'zc', 'zh'].map(k => [k, gl.getUniformLocation(p, k)]));
     N.forEach((k, i) => gl.uniform1i(gl.getUniformLocation(p, k), i));
     this.mask = document.createElement('canvas');
     this.pins = [0, 1, 2, 3].map(i => {
@@ -106,14 +108,15 @@ export class Own {
   }
   // o: {p,b,mix,prof,slat,w,h}
   async show(o) {
-    const my = this.job = (this.job || 0) + 1, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
+    const my = this.job = (this.job || 0) + 1, zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(pic)) : null, need = ['P', 'B'].filter(k => this['src' + k] !== o[k === 'P' ? 'p' : 'b']), im = await Promise.all(need.map(k => pic(o[k === 'P' ? 'p' : 'b'])));
     if (my !== this.job) return false;
+    if (!this.zt || cz) { this.zt = layers(this.gl, 5, this.zt, cz || []); this.zk = zk; }
     need.forEach((k, i) => { this.tex(k, im[i]); this['src' + k] = o[k === 'P' ? 'p' : 'b']; }); this.o = o; this.draw(); return true;
   }
   draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.paint(1); }); }
   paint(on) {
     const { gl, u, o } = this; if (!this.photo || !o) return; if (this.dirty) this.light();
-    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.uniformMatrix3fv(u.hm, true, homo(this.q)); gl.uniform2f(u.dim, o.w, o.h); gl.uniform1i(u.mix_, MIX[o.mix]); setCut(gl, u, o.cut); gl.uniform3fv(u.prof, o.prof); gl.uniform3fv(u.slat, o.slat); gl.uniform1f(u.line, o.line); gl.uniform1f(u.on, on); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   shot(on = 1) { this.paint(on); const r = this.cv.toDataURL('image/jpeg', .93); if (!on) this.paint(1); return r; }
 }
