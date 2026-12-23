@@ -9,11 +9,13 @@ import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI, abc, seat } from './map.js';
 import * as Ost from './ost.js';
 import { ostUI } from './ostui.js';
+import { mineUI, saved } from './mine.js';
 import { LEN } from './glsl.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
 
 const $ = id => document.getElementById(id);
+const MINE = await saved(); PANELS.unshift(...MINE);   // klienttiń óz panelleri dizimniń basında
 const cat = new Map([...PANELS, ...SLATS].map(p => [p.id, p]));
 // «ost-…» — qaldıqtan jıynalǵan panno: ataması boyınsha tabıladı
 { const g = cat.get; cat.get = id => { let p = g.call(cat, id); if (!p && String(id).startsWith('ost-') && (p = Ost.base(id))) cat.set(id, p); return p; }; }
@@ -357,7 +359,7 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey &
 let strip = false, chips = null;
 function panelStrip(on) {
   $('zps').hidden = !on || !strip; $('zp').setAttribute('aria-pressed', strip); if (on && strip) $('zwl').hidden = true; if (!on || !strip) return;
-  if (!chips) { const mkb = (id, name, k) => [id, el('button', { type: 'button', onclick: () => { cutA[sel[0]].z[sel[1]].m = id; zsave(); } }, k, el('span', {}, name))]; chips = new Map([...SLATS.map(p => { const i = el('i'); i.style.background = `repeating-linear-gradient(90deg,${p.c} 0 5px,#2a1c12 5px 8px)`; return mkb(p.id, 'Рейка', i); }), mkb('', 'Жоқ', el('i')), ...PANELS.map(p => mkb(p.id, p.code, el('img', { src: p.sw, alt: '' })))]); $('zps').replaceChildren(...chips.values()); }
+  if (!chips) { const plus = el('button', { type: 'button', onclick: () => MY.open() }, el('i', { className: 'plus' }, '+'), el('span', {}, 'Қосыў')), mkb = (id, name, k) => [id, el('button', { type: 'button', onclick: () => { cutA[sel[0]].z[sel[1]].m = id; zsave(); } }, k, el('span', {}, name))]; chips = new Map([...SLATS.map(p => { const i = el('i'); i.style.background = `repeating-linear-gradient(90deg,${p.c} 0 5px,#2a1c12 5px 8px)`; return mkb(p.id, 'Рейка', i); }), mkb('', 'Жоқ', el('i')), ...PANELS.map(p => mkb(p.id, p.code, el('img', { src: p.sw, alt: '' })))]); $('zps').replaceChildren(plus, ...chips.values()); }
   const cur = cutA[sel[0]].z[sel[1]].m; for (const [id, b] of chips) { const o = id === cur; if (o && b.getAttribute('aria-pressed') !== 'true') { const s = $('zps'), r = b.getBoundingClientRect(), q = s.getBoundingClientRect(); if (r.left < q.left || r.right > q.right) s.scrollLeft += r.left - q.left - q.width / 2 + r.width / 2; } b.setAttribute('aria-pressed', o); }
 }
 $('zp').onclick = () => { strip = !strip; moveUI(); };
@@ -380,7 +382,7 @@ $('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 }
 
 // panel torı bir ret jasaladı, keyin tek belgisi ózgeredi
-let choosePanel = null, shownFam = null; const cells = new Map();
+let choosePanel = null, shownFam = null, plusB = null; const cells = new Map();
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   arm();
@@ -400,7 +402,7 @@ function ui() {
     const t = el('button', { type: 'button', onclick: () => { target = k; ui(); } }, el('img', { src: q.sw, alt: '' }), el('span', {}, el('small', {}, n), el('b', {}, q.code)));
     t.setAttribute('aria-pressed', target === k); return t;
   }));
-  $('fam').replaceChildren(...['Бәри', ...FAM].map((n, i) => { const t = el('button', { type: 'button', onclick: () => { fam = i - 1; ui(); } }, n); t.setAttribute('aria-pressed', fam === i - 1); return t; }));
+  $('fam').replaceChildren(...['Бәри', ...FAM, ...(PANELS[0].mine ? ['Меники'] : [])].map((n, i) => { const t = el('button', { type: 'button', onclick: () => { fam = i - 1; ui(); } }, n); t.setAttribute('aria-pressed', fam === i - 1); return t; }));
   $('cutBox').hidden = !cutting; $('cutNote').hidden = !cutting;
   let zone = null; const cw = cutA;
   if (cutting) {
@@ -421,12 +423,13 @@ function ui() {
   choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
   if (shownFam !== fam) {
     shownFam = fam;
-    $('grid').replaceChildren(...PANELS.filter(x => fam < 0 || x.f === fam).map(x => {
+    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => fam < 0 || (fam === FAM.length ? x.mine : x.f === fam)).map(x => {
       if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => choosePanel(x.id) }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
       return cells.get(x.id);
     }));
   }
   for (const [id, t] of cells) t.setAttribute('aria-pressed', id === cur);
+  const mp = cat.get(cur); $('mybar').hidden = !mp?.mine; if (mp?.mine) { $('myname').textContent = mp.code; $('mychg').onclick = () => MY.edit(mp); }
   const f = foto();
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
   $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
@@ -529,6 +532,15 @@ async function warm3d() {
   for (const f of u) await fetch(f, { priority: 'low' }).then(r => r.blob()).catch(() => {});
 }
 
+// óz panelin qosıw, atın ózgertiw, óshiriw
+const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
+const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine),
+  add: p => { PANELS.unshift(p); cat.set(p.id, p); relist(p); if (fam >= 0 && fam < FAM.length && fam !== p.f) fam = -1; ui(); choosePanel(p.id); cells.get(p.id)?.scrollIntoView({ block: 'end' }); },
+  change: p => { relist(p); R?.forget(p); ui(); build(); },
+  // óshken panel turǵan jerlerge ápiwayı panel qoyıladı; «Артқа» onı qaytara almaydı
+  drop: p => { PANELS.splice(PANELS.indexOf(p), 1); cat.delete(p.id); relist(p); if (!PANELS[0].mine && fam === FAM.length) fam = -1; past.length = 0; cur = null; if (S.cut) S.cut = S.cut.replaceAll(p.id, 'b-224'); fixS(); ui(); build(); dropImg(p.img); R?.forget(p); } });
+// joybarda óshirilgen panel bolsa
+function fixS() { if (!cat.get(S.p)) S.p = 'b-340'; if (S.b && !cat.get(S.b)) S.b = ''; }
 readHash();
 try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
@@ -552,8 +564,8 @@ $('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if 
 for (const [id, v] of [['m360', 'foto'], ['m3d', '3d'], ['mown', 'own']]) $(id).onclick = () => { S.view = v; ui(); build(); };
 $('shot').onclick = async () => { if (foto() && O.ready) await O.full(); if (own()) { if (W?.photo) save(W.shot()); return; } if (foto()) { if (O.ready) save(O.shot(2400)); return; } if (R && !R.photoing) save(R.shot(2400)); };
 $('share').onclick = async () => {
-  const url = location.href;
-  try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + main().code, url }); else { await navigator.clipboard.writeText(url); toast('Силтеме көширилди.'); } }
+  const url = location.href; if (url.includes('b-my')) toast('Өз панелиңиз басқа адамда көринбейди: оған «Сүўрет» ти жибериң.');
+  try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · ' + main().code, url }); else { await navigator.clipboard.writeText(url); toast(url.includes('b-my') ? 'Силтеме көширилди. Өз панелиңиз басқа адамда көринбейди: оған «Сүўрет» ти жибериң.' : 'Силтеме көширилди.'); } }
   catch (e) { if (e.name !== 'AbortError') toast('Силтемени браузер мәнзил қатарынан көшириң.'); }
 };
 $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : $('stage').requestFullscreen?.())?.catch?.(() => {}); };
@@ -669,5 +681,5 @@ const small = async src => { const i = new Image(); i.src = src; await i.decode(
 projects({
   toast, name: () => client.name || title(),
   pack: async () => ({ S: { ...S }, own: own() ? W?.data() : null, client: { ...client }, sum: SM.total(), thumb: await small(still(720) || main().sw) }),
-  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
+  open: async p => { Object.assign(S, { cut: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); fixS(); if (S.cut) S.cut = Cut.format(Cut.parse(S.cut, cat)); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
 });

@@ -5,7 +5,7 @@
 <title>TAYHU 3D — бамбук панель дизайны</title>
 <meta name="description" content="TAYHU бамбук панельлери 3D бөлмеде: панельди таңлаң, айландырып көриң, реал фото алың.">
 <meta name="theme-color" content="#1d1a16">
-<link rel="stylesheet" href="style.css?v=778f3618">
+<link rel="stylesheet" href="style.css?v=e0121a52">
 </head>
 <body>
 <main id="stage" class="stage">
@@ -39,7 +39,7 @@
       <div class="mvrow"><button type="button" data-m="-0.05,0,0" aria-label="Солға">←</button><button type="button" data-m="0.05,0,0" aria-label="Оңға">→</button><button type="button" data-m="0,-0.05,0" aria-label="Жоқарыға">↑</button><button type="button" data-m="0,0.05,0" aria-label="Төменге">↓</button><button type="button" id="mvz">Қайтарыў</button></div></div></section>
   <section><h2>Дизайн түри</h2><div id="mix" class="mix"></div></section>
   <section id="cutBox" hidden><h2>Дийўалды бөлеклеў</h2><div id="cut" class="cut"></div></section>
-  <section><h2>Панель</h2><p id="cutNote" class="hint" hidden></p><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="grid" class="grid"></div></section>
+  <section><h2>Панель</h2><p id="cutNote" class="hint" hidden></p><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="mybar" class="mybar" hidden><span id="myname"></span><button type="button" id="mychg">Атын өзгертиў, өшириў</button></div><div id="grid" class="grid"></div></section>
   <section id="slatBox" hidden><h2>Рейка</h2><div id="slat" class="chips"></div></section>
   <section id="sceneBox"><h2>Бөлме</h2><div id="scenes" class="chips"></div></section>
   <section id="layBox"><h2>Есик, терезе, мебель</h2><div id="lay" class="lay"></div></section>
@@ -68,12 +68,25 @@
   <div id="odpic" class="odpic"></div><ul id="odn" class="count"></ul>
   <div id="odwb"><h3>Қайсы панельдиң орнына</h3><div id="odw" class="chips"></div></div><div id="odzb"><h3>Бөлеклери</h3><div id="odz" class="chips"></div></div><div id="odsb"><h3>Жайласыўы</h3><div id="ods" class="chips"></div></div><p id="odh" class="hint"></p>
   <div class="foot"><button type="button" id="odclose">Жабыў</button><button type="button" id="oddel">Алып таслаў</button><button type="button" id="odput" class="go">Дийўалға қойыў</button></div></dialog>
+<input type="file" id="myfile" accept="image/*" multiple hidden>
+<dialog id="my" class="form" aria-labelledby="myt"><h2 id="myt">Өз панелиңизди қосыў</h2>
+  <form id="myform">
+    <div id="myedit"><p class="hint">4 ноқатты панельдиң мүйешлерине қойың: артықшасы кесиледи, қыя түскен сүўрет тегисленеди.</p>
+      <div class="myw"><div class="myl"><div id="mybox" class="mybox"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon id="myln"/></svg></div><button type="button" id="myrot">90° буриў</button></div>
+      <figure><div id="myout"></div><figcaption>Таяр лист, 1,22 × 3 м</figcaption></figure></div>
+      <h3>Сүўреттеги бөлектиң ҳақыйқый өлшеми, метр</h3><div class="cmi two2"><label><span>Ени</span><input id="myw" inputmode="decimal" autocomplete="off"></label><label><span>Бийиклиги</span><input id="myh" inputmode="decimal" autocomplete="off"></label></div>
+      <p class="hint">Листтиң бир бөлеги ғана түскен болса, оның өлшемин жазың: қалған жери нағысты қайталап толтырылады.</p></div>
+    <h3>Аты ямаса номери</h3><input id="myn" class="myn" maxlength="24" autocomplete="off" aria-label="Панель аты">
+    <h3>Түри</h3><div id="myf" class="chips"></div>
+    <p class="hint">Панельлериңиз тек усы браузерде сақланады.</p>
+    <div class="foot"><button type="button" id="mydel" hidden>Өшириў</button><button type="button" id="myclose">Жабыў</button><button id="myok" class="go">Қосыў</button></div>
+  </form></dialog>
 <dialog id="pr" class="form" aria-labelledby="prt"><h2 id="prt">Жойбарлар</h2>
   <form id="prform" class="prform"><input id="prname" aria-label="Жойбар аты" maxlength="80" autocomplete="off"><button id="prsave" class="go">Сақлаў</button><button type="button" id="prnew" hidden>Жаңа қылып сақлаў</button></form>
   <ul id="prlist" class="prlist"></ul><p class="hint">Жойбарлар тек усы браузерде сақланады.</p><div class="foot"><button type="button" id="prclose">Жабыў</button></div></dialog>
 <section id="paper" class="paper"></section>
 <p id="toast" class="toast" role="status" hidden></p>
-<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=36ca2e74","./js/items.js":"./js/items.js?v=8a5176bd","./js/lay.js":"./js/lay.js?v=83520fe4","./js/map.js":"./js/map.js?v=e6403582","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/pano.js":"./js/pano.js?v=e3ee9dfe","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=e6d2b291","./js/showroom.js":"./js/showroom.js?v=5ffc67ef","./js/tex.js":"./js/tex.js?v=e86160bc","./js/work.js":"./js/work.js?v=45cd9bb0","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
-<script type="module" src="js/app.js?v=0f23bfeb"></script>
+<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=36ca2e74","./js/items.js":"./js/items.js?v=8a5176bd","./js/lay.js":"./js/lay.js?v=83520fe4","./js/map.js":"./js/map.js?v=e6403582","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/pano.js":"./js/pano.js?v=e3ee9dfe","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=e6d2b291","./js/showroom.js":"./js/showroom.js?v=5ffc67ef","./js/tex.js":"./js/tex.js?v=e86160bc","./js/work.js":"./js/work.js?v=45cd9bb0","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
+<script type="module" src="js/app.js?v=f5ea5b53"></script>
 </body>
 </html>
