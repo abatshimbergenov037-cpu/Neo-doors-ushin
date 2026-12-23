@@ -68,6 +68,17 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## KARDAR saytı (`kardar/`)
+
+KARDAR shourumı ushın bir betlik sayt: esikler, dárwazalar hám natyajnoy potoloklar, 71 esikli katalog (Neo Doors katalogınıń súwretleri: `js/items.js`, `img/doors/`, `img/thumbs/`), bólip tólew, baylanıs. Eki tilde: qaraqalpaqsha hám orıssha (joqarıdaǵı túyme, yamasa silteme sońına `?lang=ru`).
+
+- `kardar/config.js` — telefon, Instagram, karta siltemesi; Telegram, WhatsApp, mánzil hám jumıs waqtı bos tur — toltırsańız, saytta ózi shıǵadı
+- `kardar/index.html`, `kardar/kardar.css`, `kardar/kardar.js` — bet, dizayn, katalog hám til
+- Esikti basqanda úlken súwreti ashıladı: «Qońıraw etiw» hám «Direct'ke jazıw» (model atı kóshiriledi, klient onı xabarǵa qoyadı)
+- Bir esiktiń siltemesi: `kardar/#esik-12`
+
+Sayt `img/` hám `js/items.js` penen bir jerde turıwı kerek (`../img/...`), sonlıqtan ol katalog penen birge shıǵarıladı.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
