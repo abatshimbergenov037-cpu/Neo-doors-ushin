@@ -194,16 +194,10 @@ const seg = (box, list, key, view) => {
 };
 const dot = c => { const s = el('i', { className: 'dot' + (c ? '' : ' no') }); if (c) s.style.background = c; return s; };
 
-// naǵıs tańlaw: hár kartada tańlanǵan paneldiń ózi sol naǵısta kórsetiledi
-let ncells = null, nshown = '';
+// eki panelli dizaynda qaysı paneldiń naǵısı jıljıtıladı
 function nagis(two, p, b) {
-  const k = two && target === 'b' ? 'nb' : 'n', q = k === 'nb' ? b : p;
   $('nwho').hidden = !two;
   $('nwho').replaceChildren(...[['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]].map(([t, n, x]) => { const e = el('button', { type: 'button', onclick: () => { target = t; ui(); } }, `${n} · ${x.code}`); e.setAttribute('aria-pressed', target === t); return e; }));
-  if (!ncells) $('nagis').replaceChildren(...ncells = NAGIS.map(x => { const c = el('canvas', { width: 240, height: 180 }); return el('button', { type: 'button', onclick: () => { S[target === 'b' ? 'nb' : 'n'] = x.id; if (!x.id) S[mk()] = ''; ui(); build(); } }, c, el('span', {}, x.n)); }));
-  NAGIS.forEach((x, i) => ncells[i].setAttribute('aria-pressed', S[k] === x.id));
-  const key = q.id + S.prof; if (nshown === key) return; nshown = key;
-  Promise.all([source(q, ''), source(q, 1)]).then(async ([own, clean]) => { for (const [i, x] of NAGIS.entries()) { if (nshown !== key) return; const c = compose(x.id ? clean : own, x.id, S.prof, 100), g = ncells[i].firstChild.getContext('2d'); for (const e of [0, 1]) g.drawImage(c, 0, 0, c.width, 183, e * 120, 0, 120, 180); await new Promise(ok => setTimeout(ok, 0)); } }).catch(e => { nshown = ''; console.warn(e); });
 }
 
 // naǵıstı qol menen jılıstırıw hám aylandırıw
@@ -213,7 +207,7 @@ function moveUI() {
   if (own() && !W?.photo) mving = false;
   $('stage').classList.toggle('mv', mving); $('mvp').hidden = !mving; $('mvbox').hidden = !mving;
   $('mvgo').textContent = mving ? 'Болды' : 'Жылжытыў ҳәм айландырыў'; $('mvgo').setAttribute('aria-pressed', mving);
-  const a = readM(S[mk()])[2]; $('mvr').value = a; $('mva').textContent = a + '°'; $('mvz').disabled = !S[mk()];
+  const a = readM(S[mk()])[2]; $('mvr').value = a; $('mva').textContent = a + '°'; $('mvz').disabled = !S[mk()] && !S[target === 'b' ? 'nb' : 'n'];
 }
 function moveOn(on) {
   if (on && own() && !W?.photo) return toast('Алдын дийўалдың фотосын таңлаң.');
@@ -251,7 +245,7 @@ function mscale() {
   $('mvr').oninput = e => { const v = readM(S[mk()]); v[2] = +e.target.value; moved(v); };
   const step = d => { const v = readM(S[mk()]); v[0] += d[0]; v[1] += d[1]; v[2] += d[2]; moved(v); };
   for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => step(b.dataset.m.split(',').map(Number));
-  $('mvz').onclick = () => { S[mk()] = ''; clearTimeout(mt); ui(); build(); };
+  $('mvz').onclick = () => { S[mk()] = S[target === 'b' ? 'nb' : 'n'] = ''; clearTimeout(mt); ui(); build(); };
 }
 
 // panel torı bir ret jasaladı, keyin tek belgisi ózgeredi
