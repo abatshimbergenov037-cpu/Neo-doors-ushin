@@ -68,6 +68,16 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## 3D zal (`zal/`)
+
+Esikler zalınıń 3D núsqası: klient zal ishinde júredi, esikti basadı (kamera jaqınlap baradı) hám usı jerdiń ózinde bronlaydı. Bron teksti dúkandaǵıday Telegram arqalı `dukan/config.js` ishindegi nomerge jiberiledi: klient Telegramda «Jiberiw» túymesin basadı.
+
+- Júriw: telefonda joystik, kompyuterde W A S D / kórsetkishler; edendi, bólim atın yamasa plandı basıp ta barıwǵa boladı
+- `zal/hall.js` — zaldıń jobası (bólimler, diywal reńleri, esiklerdiń ornı), `zal/zal.js` — júriw, esik betshesi hám bron forması
+- Modeller `js/items.js` faylınan alınadı. Jańa model qosılsa: ornın `tools/videos/boxes.json` faylına jazıń, keyin `python3 tools/zal/textures.py` (teksturalar hám `zal/doors.js`)
+- Esiklerdiń ólshemi shama menen alınǵan: súwrettegi proporciya boyınsha, biyikligi 2,12–2,5 m
+- `zal/vendor/` — [three.js](https://github.com/mrdoob/three.js) 0.180.0, MIT litsenziyası
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:

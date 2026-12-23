@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="kaa-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neo Doors 3D zalı</title>
+<meta name="description" content="Neo Doors esikler zalında 3D-de júrip shıǵıń: 71 model, esikti saylap, usı jerde bronlań.">
+<meta name="theme-color" content="#1c1714">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="zal.css">
+</head>
+<body data-shop="../dukan/">
+<canvas id="view" tabindex="0" aria-label="Neo Doors 3D zalı. Kórsetkishler menen júriń, Enter — aldıńızdaǵı esikti saylaw."></canvas>
+
+<header id="bar">
+  <a class="brand" id="brand" href="../dukan/" aria-label="Neo Doors dúkanı"><b>NEO</b><span>DOORS</span></a>
+  <nav id="secs" aria-label="Bólimler"></nav>
+  <button id="listBtn" class="btn red" type="button" hidden>Bron <i id="cnt">0</i></button>
+</header>
+
+<canvas id="map" aria-hidden="true"></canvas>
+<div id="joy" aria-hidden="true"><i></i></div>
+<p id="hint" role="status"></p>
+
+<section id="sheet" aria-label="Saylanǵan esik" hidden></section>
+
+<section id="intro">
+  <h1>Neo Doors 3D zalı</h1>
+  <p>Zalda júriń, jaqqan esikti basıń, usı jerdiń ózinde bronlań. 71 model.</p>
+  <button id="enter" class="btn red" type="button" disabled><span id="load">Júklenbekte</span><i id="pbar"></i></button>
+</section>
+<noscript><p class="fail">3D zal ushın JavaScript kerek. <a href="../dukan/">Ápiwayı dúkandı ashıw</a></p></noscript>
+
+<script src="../js/items.js"></script>
+<script src="../dukan/config.js"></script>
+<script src="doors.js"></script>
+<script type="module" src="zal.js"></script>
+</body>
+</html>
