@@ -1,6 +1,7 @@
 /* TAYHU 3D — Room3D dvigateliniń ústine: TAYHU materialları, LED jaqtılıq, kóterińki portal, kún/tún */
 import * as THREE from '../vendor/three.min.js';
 import { Room3D } from './room3d.js';
+import { mesh3d } from './items.js';
 
 const imgs = new Map();
 export function loadImg(src) {
@@ -67,6 +68,12 @@ export class Showroom extends Room3D {
       g.add(p);
     }
     this.scene.add(g);
+  }
+
+  // tayar model bolsa sonı qoyadı, bolmasa ápiwayı geometriya
+  piece(it, H) {
+    const m = it.h ? mesh3d(it, H) : null; if (m) return m;
+    const g = super.piece(it, H); if (!g.children.length) { const o = new THREE.Mesh(new THREE.BoxGeometry(it.w || .5, it.h || .5, it.d || .5), this.M.fabric); o.position.y = (it.h || .5) / 2; g.add(o); } return g;
   }
 
   buildWall(wg, w, wi, room, opt, pw) {

@@ -2,6 +2,7 @@
    hám reyka usı jerde qoyıladı: L — sol jerdegi jaqtı, M — maska (r: panel/reyka, g: profil, b: basqa diywallar). */
 import { TONE, TEX, layers, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
+import { Items } from './items.js';
 const V = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const F = `#version 300 es
@@ -62,15 +63,19 @@ export class Pano {
   async show(o) {
     const my = ++this.busy, meta = this.meta ||= await (await fetch('pano/meta.json')).json();
     o.day = false;
+    // óz jaylasıwı bar bólme: bos bólme fotosı, mebel-esik-ayna ústine salınadı
+    const lay = o.lay; if (lay) o.id = 'bos' + o.id.slice(o.id.indexOf('-'));
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const want = { A: `pano/${o.id}.jpg`, L: `pano/${o.id}-l.jpg`, M: `pano/${o.id}-m.png`, T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const fl = FLOORS[o.floor], sz = o.size, big = !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
+    if (lay) want.H = want.HL = want.HM = 'pano/lut.png';
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
     const ch = Object.keys(want).filter(k => this.slot[k]?.src !== want[k]);
     const zk = o.cut ? o.cut.imgs.join() : this.zk, cz = zk !== this.zk ? await Promise.all(o.cut.imgs.map(Pano.img)) : null;
-    const [net, ...im] = await Promise.all([big && this.net !== v && fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); }), ...ch.map(k => Pano.img(want[k]))]);
+    const [net, ...im] = await Promise.all([big && this.net !== v && (lay ? new ArrayBuffer(0) : fetch(`pano/${v}-v.bin`).then(r => { if (!r.ok) throw new Error(v); return r.arrayBuffer(); })), ...ch.map(k => Pano.img(want[k]))]);
+    const light = lay ? await (this.items ||= new Items(this.host)).load(lay, o.id.endsWith('n')) : null;
     if (my !== this.busy) return false;
     ch.forEach((k, i) => this.tex(k, want[k], im[i]));
     const m = meta[o.id];
@@ -81,6 +86,7 @@ export class Pano {
       if (ch.includes('A') || ch.includes('H')) this.rs.low();
       this.rs.size(sc, sz);
     }
+    this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mix === 'portal' ? this.rs.F.mid : 0 });
     this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
@@ -107,6 +113,7 @@ export class Pano {
   paint(w, h) {
     const gl = this.gl, fov = this.fov(w / h), set = u => { gl.uniform2f(u.res, w, h); gl.uniform2f(u.rot, this.yaw, this.pitch); gl.uniform1f(u.fov, fov); this.set(u); };
     gl.viewport(0, 0, w, h);
+    if (this.lay) this.items.render(this.yaw, this.pitch, fov, this.rs.F.cam, w, h);
     if (this.big) return this.rs.paint(w, h, set);
     gl.useProgram(this.main.p); set(this.main.u); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -130,25 +137,33 @@ export class Pano {
     this.vy = this.vp = 0; this.to = v === 'wall' ? [y, 0, 1.45] : v === 'back' ? [y + Math.PI, -.05, this.big && this.rs.s.d < 4.6 ? .65 : .85] : [y, 0, 1]; this.draw();
   }
   controls() {
-    const c = this.cv, P = new Map(); let gap = 0;
+    const c = this.cv, P = new Map(); let gap = 0, drag = null, tap = null;
+    const aim = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; }, end = () => { if (!drag) return; const d = drag; drag = null; if (d.moved) this.onlay?.(true); };
     c.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
-    c.onpointerdown = e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); this.held = true; this.to = null; this.vy = this.vp = 0; gap = 0; c.style.cursor = 'grabbing'; };
+    c.onpointerdown = e => {
+      c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]);
+      // tańlanǵan zattı súyrewge boladı; tańlanbaǵanı basılǵanda tek tańlanadı
+      if (P.size > 1) { end(); tap = null; } else if (this.lay && this.ready) { const h = this.items.at(...aim(e)), s = this.items.sel; tap = { h, x: e.clientX, y: e.clientY }; if (h && s && h.sel.join() === s.join()) drag = { f: this.items.grab(h) }; }
+      this.held = true; this.to = null; this.vy = this.vp = 0; gap = 0; c.style.cursor = 'grabbing'; };
     c.onpointermove = e => {
       const q = P.get(e.pointerId); if (!q) return;
-      const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+      const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 7) tap = null;
+      if (drag) { if (tap) return; drag.moved = true; this.items.at(...aim(e)); drag.f(); this.items.build(); this.onlay?.(false); this.draw(); return; }
       if (P.size === 2) { const [a, b] = [...P.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.zoom = clamp(this.zoom * g / gap, .65, 3); gap = g; }
       else { const k = this.fov(c.clientWidth / c.clientHeight) / c.clientHeight; this.vy = -dx * k; this.vp = dy * k; this.turn(this.vy, this.vp); this.at = e.timeStamp; }
       this.draw();
     };
-    const up = e => { P.delete(e.pointerId); gap = 0; if (!P.size) { this.held = false; if (e.timeStamp - this.at > 80) this.vy = this.vp = 0; c.style.cursor = 'grab'; this.draw(); } };
+    const up = e => { P.delete(e.pointerId); gap = 0; end(); if (tap && e.type === 'pointerup') this.onpick?.(tap.h?.sel || null); tap = null; if (!P.size) { this.held = false; if (e.timeStamp - this.at > 80) this.vy = this.vp = 0; c.style.cursor = 'grab'; this.draw(); } };
     c.onpointerup = up; c.onpointercancel = up;
     c.addEventListener('wheel', e => { e.preventDefault(); this.to = null; this.zoom = clamp(this.zoom * Math.exp(-e.deltaY * .001), .65, 3); this.draw(); }, { passive: false });
     c.tabIndex = 0;
     c.onkeydown = e => { const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key]; if (k) { e.preventDefault(); this.to = null; this.turn(...k); this.draw(); } };
   }
   shot(w) {
-    const c = this.cv, a = c.width, b = c.height, h = Math.round(w * b / a);
-    c.width = w; c.height = h; this.paint(w, h); const url = c.toDataURL('image/jpeg', .93);
-    c.width = a; c.height = b; this.paint(a, b); return url;
+    const c = this.cv, a = c.width, b = c.height, h = Math.round(w * b / a), out = document.createElement('canvas'), g = out.getContext('2d'), it = this.lay && this.items;
+    if (it) { it.quiet = true; it.mark(); }
+    c.width = w; c.height = h; out.width = w; out.height = h; this.paint(w, h); g.drawImage(c, 0, 0); if (it) g.drawImage(it.cv, 0, 0);
+    if (it) { it.quiet = false; it.mark(); }
+    c.width = a; c.height = b; this.paint(a, b); return out.toDataURL('image/jpeg', .93);
   }
 }

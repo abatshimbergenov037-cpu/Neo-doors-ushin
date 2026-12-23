@@ -157,7 +157,8 @@ const segDist = (px, pz, a, b) => {
    pieces; without it (or when it was made for another room type) they stand where furnAuto puts them */
 const FDEF = {
   sofa: { w: 2.2 }, arm: {}, ctable: {}, tv: { w: 1.8 }, rug: { w: 2.4, d: 1.6 }, flamp: {}, plant: { s: 1 },
-  bed: { w: 1.6, d: 2 }, night: {}, wardrobe: { w: 1.2 }, dining: { w: 1.4 }, chair: {}, desk: { w: 1.3 }, console: { w: 1.1 }
+  bed: { w: 1.6, d: 2 }, night: {}, wardrobe: { w: 1.2 }, dining: { w: 1.4 }, chair: {}, desk: { w: 1.3 }, console: { w: 1.1 },
+  lounge: {}, ctable2: {}, shelf: {}, side: {}, plant2: {}, pend: {}, art: {}
 };
 export const FURN = Object.keys(FDEF);
 // the pieces of a room type in the room's biggest free rectangle, the first wall behind them
@@ -833,7 +834,7 @@ export class Room3D {
       // curtains on a rod, pushed to the sides
       const cwid = Math.min(0.7, 0.3 + w * 0.18), top = Math.min(H - 0.04, o.y1 + 0.2);
       const left = Math.max(0.03 + cwid / 2, o.x0 - cwid * 0.3), right = Math.min(width - 0.03 - cwid / 2, o.x1 + cwid * 0.3);
-      if (top > 1 && right - left > cwid * 0.8) {
+      if (o.c !== 0 && top > 1 && right - left > cwid * 0.8) {
         for (const x of [left, right]) this.curtain(wg, x, cwid, top);
         const rl = right - left + cwid + 0.16, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, rl, 12, this.seg(rl)), this.M.black);
         rod.rotation.z = Math.PI / 2; rod.position.set((left + right) / 2, top + 0.02, 0.17);
@@ -1137,7 +1138,7 @@ export class Room3D {
     const r2 = v => Math.round(v * 100) / 100;
     return this.items.map(it => {
       const o = { k: it.k, x: r2(it.x), z: r2(it.z), r: Math.round(it.r || 0) };
-      for (const q of ['w', 'd', 's']) if (it[q] != null) o[q] = r2(it[q]);
+      for (const q of ['w', 'd', 'h', 'e', 's']) if (it[q] != null) o[q] = r2(it[q]);
       if (it.seed != null) o.seed = it.seed | 0;
       return o;
     });

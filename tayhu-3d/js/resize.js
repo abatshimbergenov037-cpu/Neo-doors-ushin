@@ -6,14 +6,15 @@ import { TONE, TEX, CUT } from './glsl.js';
 export const BASE = { w: 4.88, d: 5.4, h: 3 };
 const C0 = 3.55, EYE = 1.4;
 // l, r — aldıńǵı diywal janında poldıń sozılıw orı; m — bólme ortasında; ya — gilemniń sońı, yb — artqı mebeldiń aldı, ya…yc — taza pol
-const KN = { divan: { l: 1.95, r: 1.6, m: 2.1, ya: 3.1, yb: 4.7, yc: 4.25 }, yatoq: { l: 1.72, r: 1.7, m: 1.72, ya: 3.1, yb: 4.7, yc: 4.25 }, tv: { l: 1.68, r: 1.58, m: 2.1, ya: 3.55, yb: 4.1, yc: 3.98 }, as: { l: 1.6, r: 1.6, m: 1.6, ya: 3.1, yb: 4.7, yc: 4.25 }, ofis: { l: 2.2, r: 1.6, m: 1.6, ya: 3.1, yb: 4.7, yc: 4.25 } };
+const KN = { divan: { l: 1.95, r: 1.6, m: 2.1, ya: 3.1, yb: 4.7, yc: 4.25 }, yatoq: { l: 1.72, r: 1.7, m: 1.72, ya: 3.1, yb: 4.7, yc: 4.25 }, tv: { l: 1.68, r: 1.58, m: 2.1, ya: 3.55, yb: 4.1, yc: 3.98 }, as: { l: 1.6, r: 1.6, m: 1.6, ya: 3.1, yb: 4.7, yc: 4.25 }, ofis: { l: 2.2, r: 1.6, m: 1.6, ya: 3.1, yb: 4.7, yc: 4.25 }, bos: { l: 1.6, r: 1.6, m: 1.6, ya: 3.1, yb: 4.7, yc: 4.25 } };
 // mebel toparları: tayanısh noqatı (x, y)
 const PIV = {
   divan: { 1: [0, 0], 2: [-.1, -2.07], 3: [1.65, -2.12], 4: [1.98, -.54], 5: [-1.68, -.54], 8: [-.35, -5.4] },
   yatoq: { 1: [0, 0], 4: [2.05, -.67], 6: [-1.42, -.32], 7: [1.42, -.32], 8: [-.7, -5.4] },
   tv: { 1: [0, 0], 2: [-.1, -2.32], 3: [1.55, -2.47], 4: [2, -.62], 8: [-.2, -5.4] },
   as: { 2: [0, -1.87], 4: [1.95, -.57], 5: [-1.95, -.52], 8: [-.3, -5.4] },
-  ofis: { 1: [0, 0], 2: [0, -1.67], 4: [1.95, -.57], 5: [-1.85, -.47], 8: [-.35, -5.4] }
+  ofis: { 1: [0, 0], 2: [0, -1.67], 4: [1.95, -.57], 5: [-1.85, -.47], 8: [-.35, -5.4] },
+  bos: {}
 };
 
 const HEAD = `#version 300 es
@@ -118,6 +119,7 @@ export function fields(scene, s) {
   // oń diywal: súwret (1,65–2,95) hám esik (3,72–4,86) óz eninde
   const rig = 2.44, flex = 2.96, f = Math.max(.35, (s.d - rig) / flex), r = Math.min(1, s.d / (rig + flex * f)); let y = 0;
   const kr = [[0, 0], ...[[1.65, 1], [2.95, 0], [3.72, 1], [4.86, 0], [5.4, 1]].map(([v, fl], i, a) => { const l = v - (i ? a[i - 1][0] : 0); y += l * (fl ? f : 1) * r; return [v, y]; })];
+  if (scene === 'bos') kr.forEach((v, i) => { v[0] = i * 1.08; v[1] = i / 5 * s.d; });
   const kz = dz >= 0 ? [[0, 0], [2.3, 2.3], [2.69, 2.69 + dz], [3, s.h]] : [[0, 0], [1, 1], [2.69, 2.69 + dz], [3, s.h]];
   const mid = Math.min(2.44, s.w - .64);
   const cam = C0 * q;
