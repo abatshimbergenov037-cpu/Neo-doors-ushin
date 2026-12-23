@@ -1,7 +1,7 @@
 /* TAYHU 3D — 360° foto bólme. Bólme aldın ala render etilgen (pano/<saxna>-<túr>-<d|n>.jpg), al panel, profil
    hám reyka usı jerde qoyıladı: L — sol jerdegi jaqtı, M — maska (r: panel/reyka, g: profil, b: basqa diywallar). */
 import { decode } from './decode.js';
-import { TONE, TEX, layers, slices, setCut } from './glsl.js';
+import { LEN, TONE, TEX, layers, slices, setCut } from './glsl.js';
 import { Resizer, BASE } from './resize.js';
 import { Items, fine } from './items.js';
 const V = `#version 300 es
@@ -20,13 +20,13 @@ void main(){
  float ty=(-.008-C.y)/max(d.y,1e-4);vec2 w=C.xz+d.xz*ty,pp=C.xz+d.xz*((-.122-C.y)/max(d.y,1e-4));
  // basqa diywallar: nur qaysısına barıp tiredi
  float tx=2.44/max(abs(d.x),1e-4),tb=1.85/max(-d.y,1e-4);vec3 h=C+d*min(tx,tb);
- vec3 kP=tex(P,w.x+(mix_==2||mix_==3?1.22:2.44),w.y),kB=tex(B,w.x+(mix_==3&&w.x>0.?-1.22:2.44),w.y),kV=tex(P,pp.x+1.22,pp.y),kS=tex(P,tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1),h.z);
+ vec3 kP=tex(P,w.x+(mix_==2||mix_==3?1.22:2.44),w.y),kB=tex(B,w.x+(mix_==3&&w.x>0.?-1.22:2.44),w.y),kV=tex(P,pp.x+1.22,pp.y),kS=tex(P,tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+5.4),h.z);
  vec3 k=kP;
  if(mix_==1)k=(abs(pp.x)<1.225&&pp.y>.095&&pp.y<2.705)?kV:kB;
  else if(mix_==2)k=abs(w.x)<1.22?kP:slat;
  else if(mix_==3)k=abs(w.x)<1.22?kP:kB;
  a+=m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
- if(mix_==4){float e=fract((tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+6.1))/1.22)*1.22;e=min(e,1.22-e);kS=mix(prof*.6,kS,smoothstep(.002,.004+fwidth(h.z)*.5,e));a+=m.b*(tone(l*kS)-tone(l*ap));}
+ if(mix_==4){float e=fract((tb<tx?2.44-h.x:(h.x>0.?-h.y:h.y+5.4))/1.22)*1.22;e=min(e,1.22-e);kS=mix(prof*.6,kS,smoothstep(.002,.004+fwidth(h.z)*.5,e));a+=m.b*(tone(l*kS)-tone(l*ap));}
  o=vec4(clamp(a,0.,1.),1);}`;
 export const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03, .03, .033], none: [.12, .11, .1], bare: [.74, .71, .66] };
 // foto rejimindegi pollar: floors/<id>.jpg hám bir súwrettiń eni, metr
@@ -119,7 +119,7 @@ export class Pano {
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const at = `pano/${o.id}`, want = { T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || LEN.panel < (sz?.h || 3) - .005 || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
     if (lay) want.H = want.HL = want.HM = 'pano/lut.png';
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
@@ -143,7 +143,7 @@ export class Pano {
     }
     this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mix === 'portal' ? this.rs.F.mid : 0 });
     this.cut = o.cut; this.big = big; this.set = u => {
-      const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
+      const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
       setCut(gl, u, o.cut);
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);

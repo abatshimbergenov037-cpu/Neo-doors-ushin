@@ -35,9 +35,9 @@ float grow(){return dim.x*.5-2.44;}
 float invx(float x,float a){float e=grow();if(e<=0.){float t=abs(x),m=mid*.5;return sign(x)*(t<m?t*1.22/m:1.22+(t-m)*1.22/(dim.x*.5-m));}float t=abs(x),b=a+.13;return sign(x)*(t<a?t:t<b+e?a+(t-a)*.13/(.13+e):t-e);}
 float edge(float x,float y){return x<0.?kx.x:mix(kx.y,kx.z,smoothstep(1.,1.25,-y));}
 vec4 one(sampler2D s,sampler2D h,vec2 uv){return mix(textureLod(s,uv,0.),textureLod(h,uv,0.),smoothstep(0.,1.,textureLod(I,uv,0.).g));}
-// bir zona: n teń list, shetki kesim ortadan
-vec3 list(sampler2D s,float t,float wd,float z,out float seam){float n=max(1.,ceil(wd/1.22-.02)),c=wd/n,i=clamp(floor(t/c),0.,n-1.),q=t-i*c;vec2 g=vec2((q+(1.22-c)*.5)/1.22,1.-z/3.);g.y=g.y<0.?g.y+1.:g.y;float N=span(s);if(N>1.)g.x=fract(t/1.22/N);
- seam=min(i>0.?q:9.,i<n-1.?c-q:9.);if(dim.z>3.01)seam=min(seam,abs(z-3.));
+// bir zona: aldın pútin listler, sońında qalǵanı (kesiw kartasınday)
+vec3 list(sampler2D s,float t,float wd,float z,out float seam){float n=max(1.,ceil(wd/1.22-.0041)),i=clamp(floor(t/1.22),0.,n-1.),q=t-i*1.22,zz=row(z);vec2 g=vec2(q/1.22,1.-zz/3.);g.y=g.y<0.?g.y+1.:g.y;float N=span(s);if(N>1.)g.x=fract(t/1.22/N);
+ seam=min(i>0.?q:9.,i<n-1.?1.22-q:9.);if(z>sl)seam=min(seam,zz);if(dim.z>(floor(z/sl)+1.)*sl+.01)seam=min(seam,sl-zz);
  vec2 r=vec2(t/1.22/N,-z/3.),dx=clamp(dFdx(r),-.05,.05),dy=clamp(dFdy(r),-.05,.05);return lin(textureGrad(s,clamp(g,.002,.998),dx,dy).rgb);}
 struct Hit{vec3 p,s;int f;};// f: 0 pol 1 potolok 2 on 3 sol 4 artqı 5 aldı 6 portal
 Hit hit(vec3 d){
