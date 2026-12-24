@@ -33,6 +33,10 @@ function load() {
   let d = null; try { d = clean(JSON.parse(raw)); } catch { /* buzılǵan */ } if (d) return d;
   try { localStorage.setItem(KEY + '-buzilgan', raw); } catch { /* orın joq */ } return empty();
 }
+// skladta esapta turǵan materiallardıń sanı {id: q} — panel dizimi hám «Керекли панель» ushın; bet hár sızılǵanda soraladı,
+// sonlıqtan saqlanǵan qatar ózgermese qayta oqılmaydı (obyekt te sol boladı)
+let seen = [null, {}];
+export function inStock() { let raw = null; try { raw = localStorage.getItem(KEY); } catch { /* jeke rejim */ } if (raw !== seen[0]) seen = [raw, Object.fromEntries(Object.entries(load().stock).map(([k, x]) => [k, x.q]))]; return seen[1]; }
 function change(f) {
   const d = load(), r = f(d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { bad('Сақланбады: браузерде орын жоқ ямаса жеке режим.'); }
   navigator.storage?.persist?.().catch(() => {}); return r;

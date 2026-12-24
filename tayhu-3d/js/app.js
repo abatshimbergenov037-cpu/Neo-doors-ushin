@@ -5,7 +5,7 @@ import * as Cut from './cut.js';
 import { NAGIS, wasteM, compose, source, worn, wear, readM, fmtM, tidy } from './nagis.js';
 import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
-import { kassa } from './kassa.js';
+import { kassa, inStock } from './kassa.js';
 import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI, abc, seat, dims, gap, host, lathWall } from './map.js';
 import * as Ost from './ost.js';
@@ -38,6 +38,7 @@ const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ'
 const PFL = [['foto', 'Фотодағыдай', ''], ['oak', 'Емен', '#b88f60', 'lam-oak'], ['walnut', 'Жаңғақ', '#7d5337', 'lam-walnut'], ['wenge', 'Венге', '#432f23', 'lam-walnut'], ['grey', 'Сур ағаш', '#a5a099', 'lam-grey'], ['white', 'Ақ ағаш', '#cbc2b3', 'lam-grey'], ['parket', 'Паркет', '#9c7447', 'lam-oak'], ['marble', 'Ақ плитка', '#cfcbc4', 'tile-white'], ['graphite', 'Қара плитка', '#4c4844', 'tile-grey'], ['beton', 'Бетон', '#a3a09b', 'tile-grey']];
 
 const S = { p: 'b-340', b: '', n: '', nb: '', m: '', mb: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', cut: '', pn: '', pa: 0, lay: '', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
+const HAVE = 9, pcs = q => String(+(+q).toFixed(3)).replace('.', ',');   // HAVE — «Складта бар» сүзгиши
 let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
 let sel = [0, 0];   // tańlanǵan diywal hám bólek
 let pick = null;    // tańlanǵan mebel ['i', n] yamasa esik-ayna ['o', n]
@@ -478,7 +479,8 @@ function ui() {
     const t = el('button', { type: 'button', onclick: () => { target = k; ui(); } }, el('img', { src: q.sw, alt: '' }), el('span', {}, el('small', {}, n), el('b', {}, q.code)));
     t.setAttribute('aria-pressed', target === k); return t;
   }));
-  $('fam').replaceChildren(...['Бәри', ...FAM, ...(PANELS[0].mine ? ['Меники'] : [])].map((n, i) => { const t = el('button', { type: 'button', onclick: () => { fam = i - 1; ui(); } }, n); t.setAttribute('aria-pressed', fam === i - 1); return t; }));
+  const st = inStock(), have = PANELS.some(x => st[x.id] > 0); if (fam === HAVE && !have) fam = -1;
+  $('fam').replaceChildren(...[[-1, 'Бәри'], ...FAM.map((n, i) => [i, n]), ...(PANELS[0].mine ? [[FAM.length, 'Меники']] : []), ...(have ? [[HAVE, 'Складта бар']] : [])].map(([k, n]) => { const t = el('button', { type: 'button', onclick: () => { fam = k; ui(); } }, n); t.setAttribute('aria-pressed', fam === k); return t; }));
   $('cutBox').hidden = !cutting; $('cutNote').hidden = !cutting;
   let zone = null; const cw = cutA;
   if (cutting) {
@@ -497,14 +499,15 @@ function ui() {
   $('edbar').hidden = !room3 || !pick; $('edit').hidden = !foto() || !!S.lay;
   const cur = zone ? zone.m : target === 'p' ? S.p : pn && target === 'c' ? pnm.col : pn && target === 'i' ? pnm.niche : b.id;
   choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (pn && 'ci'.includes(target)) { const o = Panno.parse(S.pn); S.pn = Panno.format(o.kind ? { ...o, c: id } : { ...o, c: pnm.col, i: pnm.niche, [target]: id }); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
-  if (shownFam !== fam) {
-    shownFam = fam;
-    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => fam < 0 || (fam === FAM.length ? x.mine : x.f === fam)).map(x => {
+  const famKey = fam === HAVE ? st : fam;   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
+  if (shownFam !== famKey) {
+    shownFam = famKey;
+    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam)).map(x => {
       if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => choosePanel(x.id) }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
       return cells.get(x.id);
     }));
   }
-  for (const [id, t] of cells) t.setAttribute('aria-pressed', id === cur);
+  for (const [id, t] of cells) { t.setAttribute('aria-pressed', id === cur); if (st[id] === undefined) delete t.dataset.q; else t.dataset.q = pcs(st[id]); }   // складтағы саны — сүўреттиң мүйешинде
   const mp = cat.get(cur); $('mybar').hidden = !mp?.mine; if (mp?.mine) { $('myname').textContent = mp.code; $('mychg').onclick = () => MY.edit(mp); }
   const f = foto();
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
@@ -584,7 +587,10 @@ const ostImgs = async d => { const m = new Map(); await Promise.all([...new Set(
 const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
 // neshe list kerek: kesiw kartasınan alınadı, sonlıqtan smeta hám karta birdey
 function items() { const p = cutPlan().plan; return { list: p.mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })), area: p.net }; }
-function count() { $('count').replaceChildren(...items().list.map(x => el('li', {}, el('span', {}, x.name), el('b', {}, x.n + ' дана')))); }
+function count() {
+  const st = inStock();   // складта есапта турған материалдың жанында саны; жетпесе — қызыл
+  $('count').replaceChildren(...items().list.map(x => { const q = st[x.id], name = el('span', {}, x.name); if (q !== undefined) name.append(el('small', { className: q < x.n ? 'lack' : '' }, q < x.n ? `складта ${pcs(q)}, жетпейди` : `складта ${pcs(q)}`)); return el('li', {}, name, el('b', {}, x.n + ' дана')); }));
+}
 
 let tt = 0;
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; if (t.showPopover) { t.popover = 'manual'; if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } clearTimeout(tt); tt = setTimeout(() => { if (t.hidePopover) t.hidePopover(); t.hidden = true; }, 4500); }
@@ -730,6 +736,7 @@ const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), l
   calc: a => plan(a.map((w, k) => ({ k, h: w.h, z: [{ m: w.id, x0: 0, x1: w.w }] })), stock, rates.cut).mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })),
   go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
 $('smord').onclick = () => { $('sm').close(); KS.order(); };
+$('kassa').addEventListener('close', () => ui());   // склад өзгерген болыўы мүмкин
 mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, show: p => { nums = true; hot = p.tag; numUI(); if (own()) return; const k = host(p.wall), x = (p.x + p.w / 2) / 1000 + (p.wall === 4 ? (S.w - Math.min(2.44, S.w - .3)) / 2 : 0); if (foto()) O.face(k, x, (p.y + p.h / 2) / 1000); else look(k); }, osts: k => cutPlan().osts.filter(o => o.k === k && o.d.put.length).map(o => ({ ...o, url: ostThumb(o) })), toast });
 /* ---------- bólek nomerleri diywaldıń ústinde ---------- */
 let nums = false, hot = '', nlast = '';
