@@ -843,7 +843,7 @@ const wipe = async () => {
    («Esabat» beti), kassalar hám kirim-shıǵım («Kassa» beti). iBox-qa hesh nárse jazılmaydı.
    Claude ishinde bet basqa saytqa jibere almaydı — onda sayttaǵı nusqaǵa silteme kórsetiledi. */
 const IBK = 'neo-sawda-esap-ibox', IBD = 'neo-sawda-esap-ibdebt';
-const VER = '23.12-7'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
+const VER = '23.12-8'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
 const IB_HOST = 'neodoors.ibox.io';
 const IB_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
 const IB_CAN = !IN_CLAUDE && !FRAMED && typeof fetch === 'function';
@@ -1671,7 +1671,7 @@ const vIbDay = tabs => {
       const cq = [IB.filial || '', a, b].join('|'), CM = MOV.get(cq) || null;
       if (IB.token && (!movFresh(CM, b) || !boxTypesFresh())) ibCash(a, b);
       const cbusy = !!(CR && CR.q === cq && CR.busy), C = CM ? shopCash(CM, D.shops.map(x => x.w)) : null;
-      const cc = (l, m, cls = '') => `<td class="r num ${cls}" data-l="${l}">${C ? (m ? curCell(m, '', '—') : '—') : cbusy ? '…' : '—'}</td>`;
+      const cc = (l, m, cls = '') => { const h = C ? (m ? curCell(m, '', '—') : '—') : cbusy ? '…' : '—'; return `<td class="r num ${cls}${h === '—' ? ' z' : ''}" data-l="${l}">${h}</td>`; };
       const cash = x => cc('Naq', x && x.naq, 'in') + cc('Plastik', x && x.pl, 'in') + (C && C.bank ? cc('Bank', x && x.bank, 'in') : '') + cc('Rasxod', x && x.exp, x && !zeroCur(x.exp) ? 'bad' : '');
       const boxes = x => (x && x.boxes.size ? `<small>kassa: ${esc([...x.boxes].join(', '))}</small>` : C ? '<small>kassa tabılmadı</small>' : '');
       const rest = T.rev - sum, list = D.shops.slice().sort((x, y) => y.s.rev - x.s.rev);
@@ -1686,7 +1686,7 @@ const vIbDay = tabs => {
         <table class="days ksh"><thead><tr><th>Dúkan</th><th class="r">Satıw</th><th class="r">Jalpı payda</th><th class="r">Naq</th><th class="r">Plastik</th>${C && C.bank ? '<th class="r">Bank</th>' : ''}<th class="r">Rasxod</th></tr></thead><tbody>
         ${list.map(x => `<tr class="click" data-act="kshop" data-v="${esc(x.w.id)}"><td data-l="Dúkan"><b>${esc(x.w.name)}</b><small>satıwdıń ${T.rev ? Math.round(x.s.rev / T.rev * 100) : 0}%</small>${boxes(C && C.by.get(String(x.w.id)))}</td><td class="r num" data-l="Satıw">${mnum(x.s.rev)}</td><td class="r num" data-l="Jalpı payda" style="color:${x.s.profit >= 0 ? 'var(--ok)' : 'var(--redink)'}">${mnum(x.s.profit)}</td>${cash(C && C.by.get(String(x.w.id)))}</tr>`).join('')}
         ${Math.abs(rest) >= 1 && D.T.ns === D.rows.length ? `<tr><td data-l="Dúkan"><b>Dúkansız</b><small>satıwdıń ${T.rev ? Math.round(rest / T.rev * 100) : 0}% · sklad kórsetilmegen satıw (xızmet hám t.b.)</small></td><td class="r num" data-l="Satıw">${mnum(rest)}</td><td class="r num" data-l="Jalpı payda">${mnum(T.profit - D.shops.reduce((m, x) => m + x.s.profit, 0))}</td>${cash(null)}</tr>` : ''}
-        ${restC.map(([k, x]) => `<tr><td data-l="Dúkan"><b>${esc(k)}</b><small>kassa · hesh bir dúkanǵa tiyisli emes</small></td><td class="r num" data-l="Satıw">—</td><td class="r num" data-l="Jalpı payda">—</td>${cash(x)}</tr>`).join('')}
+        ${restC.map(([k, x]) => `<tr><td data-l="Dúkan"><b>${esc(k)}</b><small>kassa · hesh bir dúkanǵa tiyisli emes</small></td><td class="r num" data-l="Satıw">—</td><td class="r num z" data-l="Jalpı payda">—</td>${cash(x)}</tr>`).join('')}
         </tbody><tfoot><tr><td data-l=""><b>Jámi</b></td><td class="r num" data-l="Satıw"><b>${mnum(T.rev)}</b></td><td class="r num" data-l="Jalpı payda"><b>${mnum(T.profit)}</b></td>${cash(C && C.all)}</tr></tfoot></table>
         ${CM && CM.partial ? `<p class="ferr tnote">Kassa tólemleri kóp — tek sońǵı ${fmtN(CM.ops.length)} tólem alındı, Naq / Plastik / Rasxod tolıq emes. Qısqaraq dáwir saylań.</p>` : ''}
         ${!C && !cbusy && IB.token ? `<p class="ferr tnote">Kassa maǵlıwmatı alınbadı${CR && CR.q === cq && CR.err ? ': ' + esc(CR.err) : ''}. <button type="button" class="btn line xs" data-act="kcash">Qaytadan</button></p>` : ''}</section>`;
@@ -2143,7 +2143,7 @@ const vIbCash = tabs => {
   const endL = live || !D.edge ? 'Házir bar' : 'Aqırında';
   const endOf = x => (live || !D.edge ? x.bal : x.close);
   const tot = f => { const o = {}; for (const x of D.list) for (const [c, n] of Object.entries(f(x) || {})) o[c] = (o[c] || 0) + n; return o; };
-  const cell = (l, html, cls = '') => `<td class="r num ${cls}" data-l="${l}">${html}</td>`;
+  const cell = (l, html, cls = '') => `<td class="r num ${cls}${html === '—' && !/fin/.test(cls) ? ' z' : ''}" data-l="${l}">${html}</td>`;
   const boxRow = (x, foot) => `<tr${foot ? '' : ` class="click${sel && sel.k === x.k ? ' sel' : ''}" data-act="cbox" data-v="${esc(sel && sel.k === x.k ? '' : x.k)}"`}><td data-l="Kassa"><b>${esc(x.name)}</b></td>
     ${hasOpen ? cell(a === b ? 'Kún basında' : 'Basında', x.open ? curCell(x.open) : '—') : ''}${cell('Kirdi', M ? curCell(x.inc, '+', '—') : '—', 'in')}${cell('Shıqtı', M ? curCell(x.out, '−', '—') : '—', 'out')}${hasTr ? cell('Ótkeriw', curCell(x.tr, '±', '—')) : ''}${cell(endL, endOf(x) ? curCell(endOf(x)) : '—', 'fin')}</tr>`;
   const boxCard = D.list.length ? `<section class="card tcard"><h2>Kassalar<span class="mob"> · ${esc(S.settings.cur || 'swm')}</span>${canFull ? `<button type="button" class="btn line xs more" data-act="cfull">${full ? 'Qısqa túri' : 'Tolıq esap'}</button>` : ''}</h2>
@@ -2604,7 +2604,12 @@ const ACT = {
   call: () => { S.call = !S.call; render(); },
   cbox: b => { S.cbox = b.dataset.v; S.call = false; render(); },
   cshop: b => { S.cshop = b.dataset.v; S.cbox = ''; S.call = false; render(); },
-  shx: b => { S.shx = S.shx === b.dataset.v ? '' : b.dataset.v; S.shall = false; render(); },
+  shx: b => {
+    S.shx = S.shx === b.dataset.v ? '' : b.dataset.v; S.shall = false; render();
+    /* ashılǵan ishi kózge túsiwi ushın (telefonda ol túymeniń astında, ekrannan tısta qaladı) */
+    const e = $('.shx'), phone = matchMedia('(max-width:600px)').matches;
+    if (e) e.scrollIntoView({ block: phone ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  },
   shall: () => { S.shall = !S.shall; render(); },
   cfull: () => { S.cfull = !S.cfull; render(); },
   ctab: b => { S.ctab = b.dataset.v === 'kassa' ? '' : b.dataset.v; if (location.hash !== '#kassa') location.hash = 'kassa'; else { render(); } },
