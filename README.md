@@ -98,7 +98,7 @@ Dúkannıń ishki programması: satıw (kassa), sklad, qarızlar (nasiya), rasxo
 - **Esabat** — búgin / keshe / 7 kún / ay / jıl yamasa qálegen dáwir: satıw, ózine túsiwi, jalpı hám taza payda, pul qalay túskeni, eń kóp satılǵan tovarlar, barlıq chekler; Excel ushın CSV
 - **Sazlawlar** — dúkan atı, telefon, mánzil (chekte kórinedi), nasiya shártleri, rezerv nusqa (JSON) alıw hám tiklew
 
-Fayllar: `esap/index.html`, `esap/esap.css`, `esap/esap.js`, `esap/katalog.js` (71 model, `js/items.js` faylınan). Claude'tan tısqarı ashılsa (mısalı `python3 -m http.server` → `http://localhost:8000/esap/`), maǵlıwmat sol brauzerdiń ózinde saqlanadı. `tools/pages.sh` hám `tools/deploy.py` bul papkanı dúkan saytına shıǵarmaydı.
+Fayllar: `esap/index.html`, `esap/esap.css`, `esap/esap.js`, `esap/katalog.js` (71 model, `js/items.js` faylınan). Telefonnıń bas ekranına programma sıyaqlı qoyıw ushın: `esap/manifest.webmanifest` hám belgiler (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) — olar da `gh-pages`-tegi `esap/` papkasına kóshiriledi. Claude'tan tısqarı ashılsa (mısalı `python3 -m http.server` → `http://localhost:8000/esap/`), maǵlıwmat sol brauzerdiń ózinde saqlanadı. `tools/pages.sh` hám `tools/deploy.py` bul papkanı dúkan saytına shıǵarmaydı.
 
 ## Islep shıǵarıw
 
