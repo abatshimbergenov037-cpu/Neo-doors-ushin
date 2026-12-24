@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 // Old links opened the flipbook at the site root (…/#bet-16): send them on to the catalog page.
-if (/^#bet-\d+$/.test(location.hash)) location.replace('katalog.html' + location.hash);
+var toBook = function () { if (/^#bet-\d+$/.test(location.hash)) location.replace('katalog.html' + location.hash); };
+toBook(); addEventListener('hashchange', toBook);
 document.documentElement.classList.add('js');
 </script>
 <title>Neo Doors — esikler dúkanı, Nókis</title>
