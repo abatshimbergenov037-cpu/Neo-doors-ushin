@@ -19,7 +19,7 @@ const PIV = {
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT,CT;uniform vec2 fk;uniform vec4 ck,cg,cr[48];uniform vec3 cc,cl;uniform float ct[48];uniform int cn;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
+uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT,CT;uniform vec2 fk;uniform vec4 ck,cg,cr[48],ct[12],lu,lr[3],lb[7];uniform vec3 cc,cl,lw[14];uniform int cn;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
 uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
@@ -72,6 +72,13 @@ vec3 skin(inout Hit h,out float line){
 `;
 const BG = HEAD + `
 vec3 around(vec3 p){vec3 c=vec3(0);for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){vec3 q=p+vec3(x,y,0)*.13;q.x=clamp(q.x,-2.25,2.36);c+=textureLod(Q,dir(q),1.).rgb;}return c/25.;}
+// lyustra: q — potolok ortasınan; x — qara bólekleri (sım, shashka), y — jaqtı bólekleri (saqıyna, shar). lu: saqıyna, shar, sım sanı, shashka radiusı
+vec2 lus(vec3 q){float d=9.,e=9.;
+ for(int i=0;i<3;i++){if(float(i)>=lu.x)break;vec3 v=q-lr[i].xyz;e=min(e,length(vec2(length(v.xy)-lr[i].w,v.z))-.017);}
+ for(int i=0;i<7;i++){if(float(i)>=lu.y)break;e=min(e,length(q-lb[i].xyz)-lb[i].w);}
+ for(int i=0;i<7;i++){if(float(i)>=lu.z)break;vec3 a=lw[2*i],b=lw[2*i+1]-a,v=q-a;d=min(d,length(v-b*clamp(dot(v,b)/max(dot(b,b),1e-6),0.,1.))-.003);}
+ vec2 w=vec2(length(q.xy)-lu.w,abs(q.z+.014)-.014);d=min(d,min(max(w.x,w.y),0.)+length(max(w,0.)));
+ return vec2(d,e);}
 void main(){
  vec3 d=ray();Hit h=hit(d);float ln;vec3 k=skin(h,ln);vec2 uv=dir(h.s);
  vec3 a=one(A,H,uv).rgb,m=one(M,HM,uv).rgb,l=pow(one(L,HL,uv).rgb,vec3(2.2))*lmax;
@@ -96,16 +103,29 @@ void main(){
    vec3 e=t*exp2(.5*(lo+hi));a=clamp(a+(tone(e*kc/.8)-tone(e))*smoothstep(0.,.012,dw),0.,1.);}
   // natyajnoy: cr — tuwrı múyeshler (ortası, yarım ólshemi), ct — 1 jaqtı, 2 qara trek, 3 spot; cl — sızıq reńi; cg — shetki jaqtı
   if(ck.x>2.5){vec2 cp=vec2(h.p.x,h.p.y+dim.y*.5);float pw=px*.7+1e-4,li=0.,bl=0.,dl=9.;
-   for(int i=0;i<48;i++){if(i>=cn)break;vec4 r=cr[i];float t=ct[i];
-    if(t>2.5){float e=length(cp-r.xy);bl=max(bl,1.-smoothstep(r.z*1.45-pw,r.z*1.45+pw,e));li=max(li,1.-smoothstep(r.z*.72-pw,r.z*.72+pw,e));dl=min(dl,e*1.6);}
+   for(int i=0;i<48;i++){if(i>=cn)break;vec4 r=cr[i];float t=ct[i>>2][i&3];
+    if(t>3.5){float sd;// iyilgen sızıq: 5 oval, 6 jumalaq ramka, 7/8 tolqın
+     if(t<5.5){vec2 v=cp-r.xy;float f=length(v/r.zw);sd=abs(f-1.)/max(length(v/(r.zw*r.zw))/max(f,1e-4),1e-4);}
+     else if(t<6.5){vec2 q=abs(cp)-r.xy+r.z;sd=abs(length(max(q,0.))+min(max(q.x,q.y),0.)-r.z);}
+     else{vec2 v=t>7.5?cp.yx:cp;float ph=(v.y+r.y)*r.w;sd=max(abs(v.x-r.x-r.z*sin(ph))/sqrt(1.+pow(r.z*r.w*cos(ph),2.)),abs(v.y)-r.y);}
+     sd-=.015;li=max(li,1.-smoothstep(-pw,pw,sd));dl=min(dl,max(sd,0.));}
+    else if(t>2.5){float e=length(cp-r.xy);bl=max(bl,1.-smoothstep(r.z*1.45-pw,r.z*1.45+pw,e));li=max(li,1.-smoothstep(r.z*.72-pw,r.z*.72+pw,e));dl=min(dl,e*1.6);}
     else{vec2 d=abs(cp-r.xy)-r.zw;float sd=max(d.x,d.y),c=1.-smoothstep(-pw,pw,sd);if(t>1.5)bl=max(bl,c);else{li=max(li,c);dl=min(dl,max(sd,0.));}}}
    a=mix(a,vec3(.035),bl);a+=(1.-a)*cl*exp(-dl/.085)*.34*ck.w*(1.-bl);a=mix(a,cl,li);
+   if(lu.w>0.)a+=(1.-a)*cl*exp(-dot(cp,cp)/.9)*.2*ck.w;// lyustranıń potolokqa túsken jaqtısı
    if(cg.w>0.)a+=(1.-a)*cg.rgb*(exp(-max(dw,0.)/.26)*.6*ck.w+(1.-smoothstep(.009,.016+pw,dw)));}}
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_>3)z+=m.b*(tone(l*k)-tone(l*ap));
  if(ck.x>2.5&&cg.w>0.&&h.f>=2&&h.f<=4)z+=(1.-z)*cg.rgb*exp(-max(dim.z-.18-h.p.z,0.)/.3)*.5*ck.w;// shetki jaqtı diywaldıń joqarısına da túsedi
  float on=h.f==5?max(m.r,m.g):mix_>3?m.b:0.;
  z=mix(z,tone(l*prof*.9),ln*on*seam);
+ // lyustra: nurdı figuraǵa shekem adımlaymız; jiyegi piksel enine qarap jumsartıladı
+ float pc=length(fwidth(d))*.6+1e-5;
+ if(ck.x>2.5&&lu.w>0.){vec3 c0=vec3(0,-dim.y*.5,dim.z-.18),oc=vec3(0,cy,1.4)-c0+vec3(0,0,.35);float b=dot(oc,d),ds=b*b-dot(oc,oc)+.81;
+  if(ds>0.){float t=max(-b-sqrt(ds),0.),te=-b+sqrt(ds),ad=0.,ae=0.,ge=9.,sh=1.;
+   for(int i=0;i<56;i++){if(t>te)break;vec2 s=lus(vec3(0,cy,1.4)+d*t-c0);float w=t*pc;ad=max(ad,1.-smoothstep(0.,1.,s.x/w));ae=max(ae,1.-smoothstep(0.,1.,s.y/w));ge=min(ge,s.y);
+    float m_=min(s.x,s.y);if(m_<w*.15){if(s.x<s.y)ae=0.;else{for(int j=0;j<3;j++)t+=lus(vec3(0,cy,1.4)+d*t-c0).y;vec3 q=vec3(0,cy,1.4)+d*t-c0;vec2 e=vec2(.004,0);vec3 n=normalize(vec3(lus(q+e.xyy).y,lus(q+e.yxy).y,lus(q+e.yyx).y)-lus(q).y);sh=.74+.26*pow(max(dot(n,-d),0.),.7);}break;}t+=max(m_,w*.4);}
+   z+=(1.-z)*cl*exp(-max(ge,0.)/.07)*.4*ck.w;z=mix(z,mix(cl,vec3(1),.35)*sh,ae);z=mix(z,vec3(.045,.04,.035),ad*(1.-ae));}}
  o=vec4(clamp(z,0.,1.),1);}`;
 // Q — bos bólmeniń juwırılǵan nusqası (poldıń jaqtısı ushın)
 const LW = `#version 300 es
