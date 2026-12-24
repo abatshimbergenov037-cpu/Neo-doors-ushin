@@ -147,7 +147,7 @@ export class Pano {
     // natyajnoy potolok: tuwrı múyeshler dizimi
     const st = o.stretch, lin = c => c.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), cr = new Float32Array(192), ct = new Float32Array(48);
     // lyustra: saqıynalar, sharlar, sımlar
-    const lu = st?.lust && Ceil.lustre(st.lust, o.size.h), lr = new Float32Array(12), lb = new Float32Array(28), lw = new Float32Array(42);
+    const lu = st?.lust && Ceil.lustre(st.lust, o.size.h, st.lsc), lr = new Float32Array(12), lb = new Float32Array(28), lw = new Float32Array(42);
     if (lu) { lu.rings.forEach((r, i) => lr.set(r, i * 4)); lu.balls.forEach((r, i) => lb.set(r, i * 4)); lu.wires.forEach((r, i) => lw.set(r, i * 6)); }
     st?.R.forEach((r, i) => { cr.set([r.x, r.y, r.hx, r.hy], i * 4); ct[i] = r.t; });
     this.cut = o.cut; this.big = big; this.set = u => {
@@ -157,7 +157,7 @@ export class Pano {
       if (u.ck) {
         gl.uniform4f(u.ck, st ? 3 : o.ceil ? o.ceil.slat ? 2 : 1 : 0, o.ceil?.dir ? 1 : 0, st && !st.white ? 1 : 0, o.id.endsWith('n') ? 1 : .62); gl.uniform3fv(u.cc, st ? lin(st.canvas) : SLAT[o.ceil?.id] || SLAT['sl-walnut']);
         gl.uniform1i(u.cn, st ? st.R.length : 0); if (st) { gl.uniform4fv(u.cr, cr); gl.uniform4fv(u.ct, ct); gl.uniform3fv(u.cl, st.line); }
-        if (u.lu) { gl.uniform4f(u.lu, lu ? lu.rings.length : 0, lu ? lu.balls.length : 0, lu ? lu.wires.length : 0, lu ? lu.cap : 0); if (lu) { gl.uniform4fv(u.lr, lr); gl.uniform4fv(u.lb, lb); gl.uniform3fv(u.lw, lw); } } gl.uniform4f(u.cg, ...(st?.glow || [0, 0, 0]), st?.glow ? 1 : 0);
+        if (u.lu) { gl.uniform4f(u.lu, lu ? lu.rings.length : 0, lu ? lu.balls.length : 0, lu ? lu.wires.length : 0, lu ? lu.cap : 0); if (lu) { gl.uniform4f(u.lp, st.lpos[0], st.lpos[1], lu.tube, lu.bound); gl.uniform4fv(u.lr, lr); gl.uniform4fv(u.lb, lb); gl.uniform3fv(u.lw, lw); } } gl.uniform4f(u.cg, ...(st?.glow || [0, 0, 0]), st?.glow ? 1 : 0);
       }
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };

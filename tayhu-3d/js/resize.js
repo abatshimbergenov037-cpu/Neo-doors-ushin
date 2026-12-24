@@ -19,7 +19,7 @@ const PIV = {
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT,CT;uniform vec2 fk;uniform vec4 ck,cg,cr[48],ct[12],lu,lr[3],lb[7];uniform vec3 cc,cl,lw[14];uniform int cn;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
+uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT,CT;uniform vec2 fk;uniform vec4 ck,cg,cr[48],ct[12],lu,lp,lr[3],lb[7];uniform vec3 cc,cl,lw[14];uniform int cn;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
 uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
@@ -72,9 +72,9 @@ vec3 skin(inout Hit h,out float line){
 `;
 const BG = HEAD + `
 vec3 around(vec3 p){vec3 c=vec3(0);for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){vec3 q=p+vec3(x,y,0)*.13;q.x=clamp(q.x,-2.25,2.36);c+=textureLod(Q,dir(q),1.).rgb;}return c/25.;}
-// lyustra: q — potolok ortasınan; x — qara bólekleri (sım, shashka), y — jaqtı bólekleri (saqıyna, shar). lu: saqıyna, shar, sım sanı, shashka radiusı
+// lyustra: q — potolok ortasınan; x — qara bólekleri (sım, shashka), y — jaqtı bólekleri (saqıyna, shar). lu: saqıyna, shar, sım sanı, shashka radiusı; lp: ortadan jılısıwı (x, y), saqıyna juwanlıǵı, qorshaw sharı
 vec2 lus(vec3 q){float d=9.,e=9.;
- for(int i=0;i<3;i++){if(float(i)>=lu.x)break;vec3 v=q-lr[i].xyz;e=min(e,length(vec2(length(v.xy)-lr[i].w,v.z))-.017);}
+ for(int i=0;i<3;i++){if(float(i)>=lu.x)break;vec3 v=q-lr[i].xyz;e=min(e,length(vec2(length(v.xy)-lr[i].w,v.z))-lp.z);}
  for(int i=0;i<7;i++){if(float(i)>=lu.y)break;e=min(e,length(q-lb[i].xyz)-lb[i].w);}
  for(int i=0;i<7;i++){if(float(i)>=lu.z)break;vec3 a=lw[2*i],b=lw[2*i+1]-a,v=q-a;d=min(d,length(v-b*clamp(dot(v,b)/max(dot(b,b),1e-6),0.,1.))-.003);}
  vec2 w=vec2(length(q.xy)-lu.w,abs(q.z+.014)-.014);d=min(d,min(max(w.x,w.y),0.)+length(max(w,0.)));
@@ -112,7 +112,7 @@ void main(){
     else if(t>2.5){float e=length(cp-r.xy);bl=max(bl,1.-smoothstep(r.z*1.45-pw,r.z*1.45+pw,e));li=max(li,1.-smoothstep(r.z*.72-pw,r.z*.72+pw,e));dl=min(dl,e*1.6);}
     else{vec2 d=abs(cp-r.xy)-r.zw;float sd=max(d.x,d.y),c=1.-smoothstep(-pw,pw,sd);if(t>1.5)bl=max(bl,c);else{li=max(li,c);dl=min(dl,max(sd,0.));}}}
    a=mix(a,vec3(.035),bl);a+=(1.-a)*cl*exp(-dl/.085)*.34*ck.w*(1.-bl);a=mix(a,cl,li);
-   if(lu.w>0.)a+=(1.-a)*cl*exp(-dot(cp,cp)/.9)*.2*ck.w;// lyustranıń potolokqa túsken jaqtısı
+   if(lu.w>0.){vec2 cq=cp-lp.xy;a+=(1.-a)*cl*exp(-dot(cq,cq)/.9)*.2*ck.w;}// lyustranıń potolokqa túsken jaqtısı
    if(cg.w>0.)a+=(1.-a)*cg.rgb*(exp(-max(dw,0.)/.26)*.6*ck.w+(1.-smoothstep(.009,.016+pw,dw)));}}
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_>3)z+=m.b*(tone(l*k)-tone(l*ap));
@@ -121,9 +121,9 @@ void main(){
  z=mix(z,tone(l*prof*.9),ln*on*seam);
  // lyustra: nurdı figuraǵa shekem adımlaymız; jiyegi piksel enine qarap jumsartıladı
  float pc=length(fwidth(d))*.6+1e-5;
- if(ck.x>2.5&&lu.w>0.){vec3 c0=vec3(0,-dim.y*.5,dim.z-.18),oc=vec3(0,cy,1.4)-c0+vec3(0,0,.35);float b=dot(oc,d),ds=b*b-dot(oc,oc)+.81;
+ if(ck.x>2.5&&lu.w>0.){vec3 c0=vec3(lp.x,-dim.y*.5+lp.y,dim.z-.18),oc=vec3(0,cy,1.4)-c0+vec3(0,0,.35);float b=dot(oc,d),ds=b*b-dot(oc,oc)+lp.w*lp.w;
   if(ds>0.){float t=max(-b-sqrt(ds),0.),te=-b+sqrt(ds),ad=0.,ae=0.,ge=9.,sh=1.;
-   for(int i=0;i<56;i++){if(t>te)break;vec2 s=lus(vec3(0,cy,1.4)+d*t-c0);float w=t*pc;ad=max(ad,1.-smoothstep(0.,1.,s.x/w));ae=max(ae,1.-smoothstep(0.,1.,s.y/w));ge=min(ge,s.y);
+   for(int i=0;i<72;i++){if(t>te)break;vec2 s=lus(vec3(0,cy,1.4)+d*t-c0);float w=t*pc;ad=max(ad,1.-smoothstep(0.,1.,s.x/w));ae=max(ae,1.-smoothstep(0.,1.,s.y/w));ge=min(ge,s.y);
     float m_=min(s.x,s.y);if(m_<w*.15){if(s.x<s.y)ae=0.;else{for(int j=0;j<3;j++)t+=lus(vec3(0,cy,1.4)+d*t-c0).y;vec3 q=vec3(0,cy,1.4)+d*t-c0;vec2 e=vec2(.004,0);vec3 n=normalize(vec3(lus(q+e.xyy).y,lus(q+e.yxy).y,lus(q+e.yyx).y)-lus(q).y);sh=.74+.26*pow(max(dot(n,-d),0.),.7);}break;}t+=max(m_,w*.4);}
    z+=(1.-z)*cl*exp(-max(ge,0.)/.07)*.4*ck.w;z=mix(z,mix(cl,vec3(1),.35)*sh,ae);z=mix(z,vec3(.045,.04,.035),ad*(1.-ae));}}
  o=vec4(clamp(z,0.,1.),1);}`;
