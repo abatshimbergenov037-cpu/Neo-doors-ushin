@@ -192,6 +192,15 @@ export class Showroom extends Room3D {
       const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
       if (g.kind === 'w') {
         const E = g.runs.filter(r => r.wave === 2); if (opt.led) E.forEach((r, i) => { for (const x of [r.x0 + .008, r.x1 - .008]) bx(.01, H - .02, .01, this.M.led, x, H / 2, .02, false); if (i % Math.ceil(E.length / 3) === 0) lamp((r.x0 + r.x1) / 2, H * .5, .5, .35, 2.4); });
+      } else if (g.gen) {
+        // gen túrleri: múyeshlerde metall profil, listler arasında tigis, hár tekshe túbinde LED sızıq hám jumsaq jarıq
+        if (opt.prof !== 'none') for (const c of g.corners) bx(.005, H, .005, pm, c.x, H / 2, c.d - .0015, false);
+        for (const c of g.seams) bx(.004, H, .003, pm, c.x, H / 2, c.d, false);
+        if (opt.led) { const step = Math.max(1, Math.ceil(g.leds.length / 4)); g.leds.forEach((l, i) => {
+          bx(.008, H - .02, .008, this.M.led, l.x + l.s * .006, H / 2, l.z + .005, false);
+          const o = new THREE.Mesh(new THREE.PlaneGeometry(l.w, H), this.glowMat()); o.position.set(l.x + l.s * l.w / 2, H / 2, l.z + .004); if (l.s < 0) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; G.add(o);
+          if (i % step === 0) lamp(l.x + l.s * .1, H * .5, .4, .3, 2.2);
+        }); }
       } else if (!g.kind) {
         for (const s of [-1, 1]) bx(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
         for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) bx(.004, H, .001, this.M.black, x, H / 2, g.D, false);
