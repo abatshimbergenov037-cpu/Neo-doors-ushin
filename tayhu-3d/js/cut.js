@@ -57,7 +57,10 @@ export function cutUI(ctx) {
     const opens = (ctx.lay?.open || []).map((o, n) => [o, n]).filter(([o]) => o.k === k), oBtn = (t, f) => el('button', { type: 'button', onclick: f }, t);
     const oRow = ctx.lay ? [el('div', { className: 'chips' }, ...opens.map(([o, n]) => oBtn(label(o), () => { ctx.pickO(n); ctx.look(k); })), oBtn('+ Терезе', () => ctx.addO('window', k)), oBtn('+ Есик', () => ctx.addO('door', k)))] : [];
     const card = el('div', { className: 'wall' + (on ? ' on' : '') }, el('div', { className: 'whead' }, el('button', { type: 'button', className: 'wname', onclick: () => { ctx.pick(k, 0); ctx.look(k); } }, el('b', {}, `${k + 1}-дийўал`), el('span', {}, `${NAME[k]} · ${ru(w.L)} × ${ru(H)} м`)), el('em', {}, ru(area) + ' м²')));
-    if (!w.z.length) { const put = el('button', { type: 'button', className: many ? 'go' : '', onclick: () => { s.z = [{ m: ctx.main, w: 1 }]; ctx.pick(k, 0); commit(); ctx.look(k); } }, 'Панель қойыў'); card.append(...(many ? [el('p', { className: 'hint' }, 'Бул дийўал ҳәзир бос. «Панель қойыў»ды басып, соң оны бөлеклерге бөлиң.')] : []), put, ...oRow); return card; }
+    if (!w.z.length) { const put = el('button', { type: 'button', className: many ? 'go' : '', onclick: () => { s.z = [{ m: ctx.main, w: 1 }]; ctx.pick(k, 0); commit(); ctx.look(k); } }, 'Панель қойыў'); // bos diywalǵa basqa diywaldıń bóleklewin kóshiriw: enleri saqlanadı, uzınlıq parqı `spread` qaǵıydası menen túsedi; keyin bólek ózgertiledi
+      const from = many ? f.map((x, j) => j).filter(j => j !== k && j < ctx.walls && f[j].z.some(q => q.m)) : [];
+      const copy = from.length ? [el('p', { className: 'hint' }, 'Ямаса таяр дийўалдан көширип, соң өзгертиң:'), el('div', { className: 'chips' }, ...from.map(j => el('button', { type: 'button', onclick: () => { a[k] = spread(a, j, ...ctx.dims())[k]; ctx.pick(k, 0); commit(); ctx.look(k); } }, `${j + 1}-дийўалдан көшириў`)))] : [];
+      card.append(...(many ? [el('p', { className: 'hint' }, 'Бул дийўал ҳәзир бос. «Панель қойыў»ды басып, соң оны бөлеклерге бөлиң.')] : []), put, ...copy, ...oRow); return card; }
     const draw = el('div', { className: 'wdraw' }); draw.style.aspectRatio = `${w.L} / ${H}`;
     w.z.forEach((q, i) => {
       const p = cat.get(q.m), d = q.x1 - q.x0, b = el('button', { type: 'button', title: p ? p.code || (p.type === 'ost' ? '' : 'Рейка ') + p.name : 'Панельсиз', onclick: () => { ctx.pick(k, i); ctx.look(k); } });
@@ -78,7 +81,9 @@ export function cutUI(ctx) {
     }));
     const add = el('button', { type: 'button', className: 'split', disabled: w.z.length >= MAXZ, onclick: () => { w.z.forEach((o, j) => { s.z[j].w = r2(o.x1 - o.x0); }); const i = on ? Math.min(ctx.sel[1], last) : last, q = s.z[i], half = r2(q.w / 2); if (half < MINZ * 2) return; s.z.splice(i, 1, { m: q.m, t: q.t, w: half }, { m: cat.get(q.m)?.type === 'slat' ? ctx.main : ctx.slat, w: r2(q.w - half) }); ctx.pick(k, i + 1); commit(); } }, 'Бөлекке бөлиў');
     if (on && ctx.walls > 1) { const c = el('button', { type: 'button', className: 'zmv', onclick: ctx.same }, ctx.copied ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалды да усындай қылыў'); card.append(c); }
-    card.append(el('label', { className: 'zh' }, el('span', {}, 'Панель бийиклиги, м'), el('input', { id: `zh${k}`, inputMode: 'decimal', placeholder: 'Төбеге шекем', value: s.h && s.h < H ? ru(s.h) : '', onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); s.h = v > 0 && v < H ? Math.max(.3, r2(v)) : 0; commit(); } })), add, ...oRow);
+    // diywaldı bir basıwda bosatıw (eki basqısh: tosınnan basılmawı ushın); basqa diywalda panel bar bolǵanda ǵana
+    const wipe = many && f.some((x, j) => j !== k && j < ctx.walls && x.z.some(q => q.m)) ? [el('button', { type: 'button', className: 'wipe', onclick: e => { const b = e.currentTarget; if (!b.on) { b.on = 1; b.textContent = `${k + 1}-дийўалды растан да босатайын ба?`; setTimeout(() => { b.on = 0; b.textContent = 'Бул дийўалды босатыў'; }, 4000); return; } s.z = []; s.h = 0; ctx.pick(k, 0); commit(); } }, 'Бул дийўалды босатыў')] : [];
+    card.append(el('label', { className: 'zh' }, el('span', {}, 'Панель бийиклиги, м'), el('input', { id: `zh${k}`, inputMode: 'decimal', placeholder: 'Төбеге шекем', value: s.h && s.h < H ? ru(s.h) : '', onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); s.h = v > 0 && v < H ? Math.max(.3, r2(v)) : 0; commit(); } })), add, ...oRow, ...wipe);
     return card;
   }).filter(Boolean));
   if (keep && /^z/.test(keep)) document.getElementById(keep)?.focus();
