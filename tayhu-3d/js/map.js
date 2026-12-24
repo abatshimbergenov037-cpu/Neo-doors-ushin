@@ -74,7 +74,10 @@ export function groups(bins, each) {   // each — kesiletuǵın hár list óz a
   return [...g.values()].map(a => ({ tiles: a[0][2].tiles || [], nos: a.map(x => x[0]), at: a[0][1], codes: a[0][1].map((_, j) => a.map(x => x[1][j].p)) }));
 }
 export const runs = a => { const s = [...a].sort((x, y) => x - y), o = []; for (const v of s) { const l = o[o.length - 1]; if (l && l[1] === v - 1) l[1] = v; else o.push([v, v]); } return o.map(([x, y]) => x === y ? `${x}` : `${x}–${y}`).join(', '); };
-const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${w === 4 ? 'портал' : w === 8 ? 'жайылған' : w > 8 ? (w === 9 ? 'сол' : 'оң') + ' қыя рейка' : w + 1 + '\u2011дийўал'}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
+// «diywal» nomerleri: 0…3 — ózi, 4 — portal; bir diywallı panno: 8 — jayılǵanı, 9/10 — qıya reyka; tórt diywallı panno: 20+k — k-diywaldıń jayılǵanı, 30+2k(+1) — qıya reykası
+export const host = w => w < 4 ? w : w >= 30 ? (w - 30) >> 1 : w >= 20 ? w - 20 : 0, lathWall = w => w === 9 || w === 10 || w >= 30;
+const wname = w => w === 4 ? 'портал' : w === 8 ? 'жайылған' : w === 9 || w === 10 ? (w === 9 ? 'сол' : 'оң') + ' қыя рейка' : w >= 30 ? `${host(w) + 1}\u2011дийўал, ${w % 2 ? 'оң' : 'сол'} қыя рейка` : w >= 20 ? `${host(w) + 1}\u2011дийўал, жайылған` : w + 1 + '\u2011дийўал';
+const names = ps => [...new Set(ps.map(p => p.wall))].map(w => `${wname(w)}: ${runs(ps.filter(p => p.wall === w).map(p => p.nn))}`).join('\n');
 
 const mt = v => (v / 1000).toFixed(2).replace('.', ',') + ' м';
 // nomer jazılatuǵın orın (bólektiń ishinde, mm): esik-ayna tesiginiń ústine túspeydi
@@ -89,7 +92,7 @@ export const gap = p => { const s = p.cut && seat(p); return s ? [2 * Math.min(s
 const tagged = (cls, tag, p, L) => { const r = gap(p), a = p.w / L * 340 * r[0], b = p.h / L * 340, s = dims(p), n = s.length * 6.2 + 12, t = tag.length * 7 + 6, m = a >= n && b >= 36 ? 'mm2' : a >= (cls ? n : n + t) && b >= (cls ? 6 : 14) ? 'mm1' : a >= 15 && b * r[1] >= n + t + 8 ? 'thin' : ''; return el('b', { className: `${cls} ${m || (a < 27 ? 'thin' : '')}`.trim() }, tag, ...(m ? [el('small', {}, s)] : [])); };
 const sit = (b, p) => { const s = seat(p); if (s) Object.assign(b.style, { position: 'absolute', left: pc(s[0] / p.w), bottom: pc(s[1] / p.h), transform: 'translate(-50%,50%)' }); return b; };
 // bólek diywaldıń qay jerinde
-export const place = (w, x, y, part) => part ? `1\u2011дийўал, ${part}${y > TOL ? ', полдан ' + mt(y) : ''}` : `${w === 4 ? 'портал' : w + 1 + '\u2011дийўал'}, ${x > TOL ? 'шептен ' + mt(x) : 'шеп шетинде'}${y > TOL ? ', полдан ' + mt(y) : ''}`;
+export const place = (w, x, y, part) => part ? `${host(w) + 1}\u2011дийўал, ${part}${y > TOL ? ', полдан ' + mt(y) : ''}` : `${w === 4 ? 'портал' : w + 1 + '\u2011дийўал'}, ${x > TOL ? 'шептен ' + mt(x) : 'шеп шетинде'}${y > TOL ? ', полдан ' + mt(y) : ''}`;
 
 /* ---------- kórinisi ---------- */
 const $ = id => document.getElementById(id);

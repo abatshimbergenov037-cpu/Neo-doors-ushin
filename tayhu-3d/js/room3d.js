@@ -710,8 +710,9 @@ export class Room3D {
     const A = L * W, q = Math.min(7, (A > 30 ? (A / 30) ** 0.8 : A < 14 ? (A / 14) ** 0.8 : 1) * (H > 3.2 ? H / 3.2 : 1));
     const cd = LIGHT.spot * q;
     this.r.toneMappingExposure = LIGHT.exp;
-    this.hemi.intensity = LIGHT.hemi * q;
-    this.top.intensity = LIGHT.top * q;
+    // the even light from all sides is the same in any room: only the lamps (and their stand-in from above) grow with it
+    this.hemi.intensity = LIGHT.hemi * Math.min(1, Math.max(0.65, q ** 0.35)); // a little less in a tiny room: its walls are close to every lamp
+    this.top.intensity = LIGHT.top * Math.min(q, 2.5);
     for (const [x, z] of spots) {
       const s = new THREE.SpotLight(LIGHT.lamp, cd, 0, 0.9, 0.9, 2);
       s.position.set(x, H - 0.03, z);
