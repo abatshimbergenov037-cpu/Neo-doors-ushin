@@ -141,7 +141,7 @@ export class Showroom extends Room3D {
     }
     for (const [x, y, u, v] of st.C) { const dx = u - x, dy = v - y, o = box((x + u) / 2, -(y + v) / 2, Math.hypot(dx, dy) / 2 + .008, .015, .016, lm); o.rotation.y = Math.atan2(dy, dx); }   // iyilgen sızıqtıń kesindileri
     // lyustra: saqıynalar hám sharlar jaqtı, sımları hám shashkası qara
-    const lu = st.lust && Ceil.lustre(st.lust, H, st.lsc);
+    const lu = st.lust && Ceil.lustre(st.lust, H, st.lsc, st.ld);
     if (lu) {
       const G = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, z, -y); G.add(o); return o; }; G.position.set(st.lpos[0], H, -st.lpos[1]);
       add(new THREE.CylinderGeometry(lu.cap, lu.cap, .028, 32), this.M.black, 0, 0, -.014);

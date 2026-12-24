@@ -147,7 +147,7 @@ export class Pano {
     // natyajnoy potolok: tuwrı múyeshler dizimi
     const st = o.stretch, lin = c => c.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), cr = new Float32Array(192), ct = new Float32Array(48);
     // lyustra: saqıynalar, sharlar, sımlar
-    const lu = st?.lust && Ceil.lustre(st.lust, o.size.h, st.lsc), lr = new Float32Array(12), lb = new Float32Array(28), lw = new Float32Array(42);
+    const lu = st?.lust && Ceil.lustre(st.lust, o.size.h, st.lsc, st.ld), lr = new Float32Array(12), lb = new Float32Array(28), lw = new Float32Array(42);
     if (lu) { lu.rings.forEach((r, i) => lr.set(r, i * 4)); lu.balls.forEach((r, i) => lb.set(r, i * 4)); lu.wires.forEach((r, i) => lw.set(r, i * 6)); }
     st?.R.forEach((r, i) => { cr.set([r.x, r.y, r.hx, r.hy], i * 4); ct[i] = r.t; });
     this.cut = o.cut; this.big = big; this.set = u => {
