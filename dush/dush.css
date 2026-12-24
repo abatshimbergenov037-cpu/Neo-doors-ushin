@@ -60,6 +60,19 @@ legend i{font-style:normal;display:grid;place-items:center;width:26px;height:26p
 .chk.mini{height:34px;font-size:13.5px;font-weight:600;color:var(--soft);gap:8px}
 .chk.mini input{width:18px;height:18px}
 .canvas svg.room{border-radius:9px}
+/* the 3D room: a WebGL canvas, the sizes drawn over it, and the finished photo on top of both */
+.canvas.g3{position:relative;display:block;padding:0;width:100%;aspect-ratio:4/3;max-height:min(72vh,660px);overflow:hidden;background:#ece8e1}
+.canvas.g3 canvas{display:block;width:100%;height:100%;cursor:grab;outline:0}
+.canvas.g3 canvas:active{cursor:grabbing}
+.canvas.g3 .ov{position:absolute;inset:0;width:100%;height:100%;max-height:none;pointer-events:none}
+.canvas.g3 .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.vbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.vbar[hidden],.prog[hidden]{display:none}
+.vhint{flex:1;min-width:0;font-size:12.5px;color:var(--mute)}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--soft)}
+.prog div{flex:1;height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
+.prog i{display:block;height:100%;width:0;border-radius:3px;background:var(--red);transition:width .25s}
+.prog button{border:0;background:none;padding:6px 2px;font-weight:700;font-size:13px;color:var(--ink);text-decoration:underline}
 .dq{opacity:.72}
 .cap{margin:0;font-size:13px;color:var(--soft);text-align:center}
 /* hairlines keep their width at any drawing size; hardware (bars, handles) scales with the drawing */
@@ -99,7 +112,7 @@ legend i{font-style:normal;display:grid;place-items:center;width:26px;height:26p
 .seg label{position:relative;display:flex}
 .seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .seg span,.seg button{display:grid;place-items:center;min-height:38px;padding:0 14px;border-radius:9px;font-weight:700;font-size:14px;color:var(--soft);border:0;background:transparent;white-space:nowrap}
-.seg input:checked + span,.seg button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(28,23,20,.14)}
+.seg input:checked + span,.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(28,23,20,.14)}
 .seg input:focus-visible + span{outline:2px solid var(--red);outline-offset:1px}
 .seg.sm{align-self:flex-start}
 .seg.sm button{min-height:34px;font-size:13.5px}
@@ -200,6 +213,9 @@ tfoot td{font-weight:800;border-top:1.5px solid var(--ink)}
 .btn.tg:hover{background:#1b8bc2}
 .btn.line{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
 .btn.line:hover{border-color:var(--ink)}
+.btn.sm{height:38px;padding:0 14px;border-radius:10px;font-size:14px}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn[hidden]{display:none}
 .txt{margin-top:12px}
 .txt summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--soft)}
 .txt textarea{width:100%;margin-top:8px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:13.5px/1.5 var(--sans);background:var(--bg2);resize:vertical}
@@ -259,11 +275,13 @@ dialog::backdrop{background:rgba(28,23,20,.5)}
 @media print{
   body{background:#fff;padding:0}
   .hdr{position:static;box-shadow:none}
-  .hlink,.form,.bbar,.foot .lnk,.dbar,.acts,.txt,#toast,.order .note{display:none !important}
+  .hlink,.form,.bbar,.foot .lnk,.dbar,.vbar,.prog,.acts,.txt,#toast,.order .note{display:none !important}
   .cols{display:block;padding:0}
   .view{position:static}
   .card,.tile{box-shadow:none;border:1px solid var(--line);break-inside:avoid;margin-bottom:10px}
   .canvas[hidden]{display:grid !important}
   .canvas svg{max-height:88mm}
+  .canvas.g3{max-height:none;width:150mm;margin:0 auto}
+  .canvas.g3 .ov{max-height:none}
   .intro p{display:none}
 }

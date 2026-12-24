@@ -127,7 +127,7 @@ Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `i
 Kalyonıy (shınıqtırılǵan) aynadan dush kabina esaplaytuǵın bet. Klient yamasa satıwshı kabina túrin saylaydı, ólshemin santimetr menen jazadı — bet ólshemleri jazılǵan sızılmanı sızadı hám esaplaydı.
 
 - **Úsh túr:** bir ayna (ekran, esiksiz), eki diywal arası (esik yamasa esik + qozǵalmaytuǵın ayna), múyeshli (aldı hám qaptalı ayna). Esik ashılatuǵın yamasa sırǵıma, shepte yamasa ońda.
-- **Sızılma:** interer hám ústinen kórinis, hár ólshem ústinde jazılǵan. Interer — vanna bólmesi tolıq: kabina múyeshte, qasında rakovina, jaqtılı ayna, unitaz, polkalar; «Interer ólshemleri» belgisi standart ólshemlerdi (ayna 60 × 100, rakovina 85, unitaz 40 sm) kórsetedi. Ayna túri (móldir, mat, bronza, grafit) hám furnitura reńi (xrom, qara, altın) sızılmada kórinedi.
+- **Kórinis:** 3D interer hám ústinen kórinis, hár ólshem ústinde jazılǵan. 3D interer — vanna bólmesi tolıq (three.js): kabina múyeshte, qasında rakovina, jaqtılı ayna, unitaz, polkalar; tıshqan yamasa barmaq penen aylandırıladı, «Bólme» / «Kabina» — eki tayar qaraw. «Real foto» túymesi nurlardı esaplap (path tracing) haqıyqıy fotoday súwret tayarlaydı, ólshemleri ústinde, saytta onı júklep alıwǵa boladı. «Interer ólshemleri» belgisi standart ólshemlerdi (ayna 60 × 100, rakovina 85, unitaz 40 sm) qosadı. WebGL joq brauzerde ornına sızılǵan interer kórsetiledi. Ayna túri (móldir, mat, bronza, grafit) hám furnitura reńi (xrom, qara, altın) kóriniste kórinedi.
 - **Esap:** hár ayna bólektiń kesiw ólshemi (mm, zazorlar alıp taslanǵan), maydanı (m²), awırlıǵı (kg), furnitura dizimi (petlya, tutqa, profil, shtanga, uplotnitel, sırǵıma sistema) hám baxası. Qáwipli ólshemlerde eskertiw shıǵadı (tar esik, juqa ayna, awır bólek).
 - **Buyırtpa:** «Telegram arqalı jiberiw» — dúkannıń Telegramı buyırtpa teksti tayın jazılǵan halda ashıladı. «Basıp shıǵarıw» — sızılma hám esap qaǵazǵa yamasa PDF ke.
 
@@ -137,6 +137,8 @@ Kalyonıy (shınıqtırılǵan) aynadan dush kabina esaplaytuǵın bet. Klient y
 
 - `dush/index.html`, `dush/dush.css` — bet hám dizayn
 - `dush/dush.js` — esap (`compute`, `price`) hám sızılma (`drawRoom`, `drawPlan`)
+- `dush/room3d.js` — 3D bólme hám «real foto» (úlgi: TAYHU 3D betindegi `tayhu-3d/js/room3d.js`)
+- `dush/vendor/` — three.js r187 hám three-gpu-pathtracer (MIT, licenziyaları qasında), TAYHU 3D betinen alınǵan
 - `dush/config.js` — baxalar, zazorlar, telefon, buyırtpa keletuǵın Telegram
 
 ## PDF katalog

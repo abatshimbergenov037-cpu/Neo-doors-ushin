@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dush kabina kalkulyatorı</title>
-<meta name="claude:search" content="Neo Doors dush kabina kalkulyatorı: kalyonıy (shınıqtırılǵan) aynadan dush kabina, dushevoy ograjdenie esaplaw. Kabina túrin, enin, biyikligin, esik enin, ayna qalıńlıǵın hám furnitura reńin saylaysız; bet vanna bólmesiniń intererin (rakovina, ayna, unitaz, polka) kabina menen birge, ólshemleri jazılǵan halda hám ústinen kóriniwdi sızadı, ayna bóleklerdiń kesiw ólshemin, maydanın, awırlıǵın, furnitura dizimin hám baxasın esaplaydı. Buyırtpa teksti Telegram arqalı jiberiledi. Ashıq reńli bet, qızıl túymeler, shep tárepte sızılma, oń tárepte forma.">
-<meta name="description" content="Neo Doors — kalyonıy aynadan dush kabina. Ólshemdi kiritiń: sızılma, ayna maydanı hám baxa birden esaplanadı.">
+<meta name="claude:search" content="Neo Doors dush kabina kalkulyatorı: kalyonıy (shınıqtırılǵan) aynadan dush kabina, dushevoy ograjdenie esaplaw. Kabina túrin, enin, biyikligin, esik enin, ayna qalıńlıǵın hám furnitura reńin saylaysız; bet vanna bólmesin 3D da kórsetedi (kabina, rakovina, ayna, unitaz, polka, ólshemleri ústinde), onı aylandırıwǵa boladı, «Real foto» túymesi haqıyqıy fotoday súwret tayarlaydı; ústinen kórinis te bar. Hár ayna bóleginiń kesiw ólshemin (mm), maydanın (m²), awırlıǵın (kg), kerekli furnituranı hám baxanı esaplaydı, buyırtpanı Telegramǵa jiberedi. Ashıq reńli bet, qızıl túymeler, shep tárepte 3D bólme, oń tárepte forma.">
+<meta name="description" content="Neo Doors — kalyonıy aynadan dush kabina. Ólshemdi kiritiń: 3D interer, real foto, ayna maydanı hám baxa birden esaplanadı.">
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +27,7 @@
 <main class="wrap">
   <div class="intro">
     <h1>Dush kabina kalkulyatorı</h1>
-    <p>Ólshemdi kiritiń: sızılma, ayna maydanı hám baxa birden esaplanadı. Kalyonıy (shınıqtırılǵan) ayna, 6–10 mm.</p>
+    <p>Ólshemdi kiritiń: 3D interer, ayna maydanı hám baxa birden esaplanadı. Kalyonıy (shınıqtırılǵan) ayna, 6–10 mm.</p>
   </div>
 
   <div class="cols">
@@ -35,12 +35,23 @@
       <div class="card draw">
         <div class="dbar">
           <div class="seg sm tabs" role="tablist" aria-label="Kórinis">
-            <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="v3d">Interer</button>
+            <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="v3d">3D interer</button>
             <button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="vPlan">Ústinen kórinis</button>
           </div>
           <label class="chk mini"><input type="checkbox" id="fDecor"><span>Interer ólshemleri</span></label>
         </div>
         <div class="canvas" id="v3d" role="tabpanel" aria-labelledby="tab3d"></div>
+        <div class="vbar" id="vbar" hidden>
+          <div class="seg sm" role="group" aria-label="Qay jerden qaraw">
+            <button type="button" id="bRoom" aria-pressed="true">Bólme</button>
+            <button type="button" id="bCabin" aria-pressed="false">Kabina</button>
+          </div>
+          <span class="vhint">Aylandırıw ushın súyreń</span>
+          <button class="btn red sm" id="bFoto" type="button">Real foto</button>
+          <button class="btn line sm" id="bBack" type="button" hidden>3D ge qaytıw</button>
+          <a class="btn red sm" id="bSave" download="dush-kabina.jpg" hidden>Júklep alıw</a>
+        </div>
+        <div class="prog" id="prog" hidden><span id="progT"></span><div><i id="progB"></i></div><button type="button" id="bStop">Toqtatıw</button></div>
         <div class="canvas" id="vPlan" role="tabpanel" aria-labelledby="tabPlan" hidden></div>
         <p class="cap" id="cap"></p>
       </div>

@@ -517,12 +517,51 @@
     return t.join('\n').trim();
   }
 
+  /* ---------- the 3D room (room3d.js, three.js): loaded when first needed. Where the browser has no WebGL,
+     or the scripts did not arrive, the drawn interior stays in its place ---------- */
+  let bath = null, bathState = 0; // 0 not asked for yet, 1 loading, 2 ready, -1 not available
+  function leavePhoto() {
+    const im = $('#v3d .shot'); if (im) im.remove();
+    $('#bBack').hidden = $('#bSave').hidden = true; $('#bFoto').hidden = false;
+  }
+  function show3d() {
+    if (bathState === 2) { if (bath.set(state, calc.L)) leavePhoto(); return; }
+    const host = $('#v3d');
+    host.innerHTML = drawRoom(state, calc);
+    if (bathState) return;
+    bathState = 1;
+    import('./room3d.js').then(m => {
+      host.classList.add('g3');
+      bath = new m.Bath3D(host, { sm, hinges: () => (calc.hw.find(h => h.k === 'hinge') || { q: 2 }).q, onMove: leavePhoto });
+      bathState = 2;
+      bath.set(state, calc.L);
+      $('#vbar').hidden = host.hidden;
+    }).catch(() => { bathState = -1; host.classList.remove('g3'); host.innerHTML = drawRoom(state, calc); });
+  }
+  function takePhoto() {
+    if (!bath || bath.photoing) return;
+    leavePhoto();
+    const bar = $('#progB'), txt = $('#progT');
+    bar.style.width = '0'; txt.textContent = 'Real foto tayarlanıp atır…';
+    $('#prog').hidden = false; $('#bFoto').disabled = true;
+    bath.photo((part, compiling) => { bar.style.width = Math.round(part * 100) + '%'; txt.textContent = compiling ? 'Real foto tayarlanıp atır…' : `Real foto: ${Math.round(part * 100)}%`; })
+      .then(url => {
+        if (!url) return;
+        const im = new Image(); im.className = 'shot'; im.alt = 'Dush kabinanıń real fotosı'; im.src = url;
+        $('#v3d').appendChild(im);
+        $('#bFoto').hidden = true; $('#bBack').hidden = false;
+        $('#bSave').href = url; $('#bSave').hidden = window.self !== window.top; // a framed page may not download
+      })
+      .catch(() => toast('Real foto shıqpadı. 3D kórinisten paydalanıń'))
+      .then(() => { $('#prog').hidden = true; $('#bFoto').disabled = false; });
+  }
+
   /* ---------- render ---------- */
   let calc, cost;
   function render() {
     const s = state;
     calc = compute(s); cost = price(s, calc);
-    $('#v3d').innerHTML = drawRoom(s, calc);
+    show3d();
     $('#vPlan').innerHTML = drawPlan(s, calc);
     $('#cap').textContent = `${TYPES[s.type].t} · ${sizeLine(s, calc)} · ${s.thick} mm ${GLASS[s.glass]} ayna`;
 
@@ -614,8 +653,20 @@
 
     $('#fDecor').addEventListener('change', e => set({ decor: e.target.checked }));
     if (PHONE.addEventListener) PHONE.addEventListener('change', render);
+    [['#bRoom', 'room'], ['#bCabin', 'cabin']].forEach(([b, v]) => $(b).addEventListener('click', () => {
+      if (!bath) return;
+      leavePhoto(); bath.frame(v);
+      $('#bRoom').setAttribute('aria-pressed', v === 'room'); $('#bCabin').setAttribute('aria-pressed', v === 'cabin');
+    }));
+    $('#bFoto').addEventListener('click', takePhoto);
+    $('#bStop').addEventListener('click', () => { if (bath && bath.stopPhoto) bath.stopPhoto(true); });
+    $('#bBack').addEventListener('click', leavePhoto);
     const tabs = [['#tab3d', '#v3d'], ['#tabPlan', '#vPlan']];
-    tabs.forEach(([b, v]) => $(b).addEventListener('click', () => tabs.forEach(([b2, v2]) => { $(b2).setAttribute('aria-selected', b2 === b); $(v2).hidden = v2 !== v; })));
+    tabs.forEach(([b, v]) => $(b).addEventListener('click', () => {
+      tabs.forEach(([b2, v2]) => { $(b2).setAttribute('aria-selected', b2 === b); $(v2).hidden = v2 !== v; });
+      if (v !== '#v3d' && bath && bath.stopPhoto) bath.stopPhoto(false);
+      $('#vbar').hidden = v !== '#v3d' || bathState !== 2; // the room's buttons belong to the 3D view
+    }));
 
     $('#fName').addEventListener('input', e => { state.name = e.target.value.slice(0, 80); renderOrder(); store.set(K.state, state); });
     $('#fNote').addEventListener('input', e => { state.note = e.target.value.slice(0, 400); renderOrder(); store.set(K.state, state); });
