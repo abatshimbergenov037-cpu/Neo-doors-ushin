@@ -413,3 +413,39 @@ button.hbar .t small{display:inline;margin-left:8px;color:var(--mute);font-weigh
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
 }
+/* ---- telefon: úlken basılatuǵın plitkalar, oqıwǵa ańsat qatarlar ---- */
+@media (max-width:600px){
+  /* dúkan túymeleri: hár san — óz aldına basılatuǵın plitka */
+  .shops{grid-template-columns:minmax(0,1fr);gap:12px}
+  .shop{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:12px}
+  .shop .nm{grid-column:1/-1;padding:2px 4px 6px;font-size:17px}
+  .shop .rw{grid-template-columns:minmax(0,1fr);gap:3px;align-content:start;min-height:62px;padding:9px 11px;background:var(--bg);border-radius:12px}
+  .shop .rw:disabled{background:none}
+  .shop .rw[data-v$="|sat"]{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:baseline;min-height:46px}
+  .shop .rw:nth-child(7){grid-column:1/-1;min-height:0}
+  .shop .l{font-size:13px}
+  .shop .rw:not(:disabled) .l::after{content:" ›";font-weight:700}
+  .shop .v{text-align:left;font-size:15.5px;font-weight:700;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+  .shop .rw[data-v$="|sat"] .v{text-align:right;font-weight:600}
+  .shop.on{background:var(--card)}
+  /* ashılǵan ishi: ataması hám «Jabıw» joqarıda jabısıp turadı */
+  .shx{padding:0 12px 10px;scroll-margin-top:66px}
+  .shx h3{position:sticky;top:60px;z-index:5;margin:0 -12px 6px;padding:12px 12px 8px;background:var(--card);border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}
+  .shx h3 span{flex:1 1 100%;padding-right:76px}
+  .shx h3 .btn{position:absolute;top:8px;right:10px;min-height:36px;padding:0 14px}
+  /* kesteler: atı — bir qatar, sanlar — «atı shepte, sanı ońda» qatarları */
+  .days tr,.days.kbx tr,.days.kdy tr{grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:12px 2px}
+  .days td:first-child{grid-column:1;font-size:15px}
+  .days td:nth-child(2){grid-column:2;font-size:15px}
+  .days td:nth-child(n+3),.days.kbx td:nth-child(2),.days.kdy td:nth-child(2),.days.kbx td.fin,.days.kdy td.fin{grid-column:1/-1;grid-row:auto;display:flow-root;text-align:end;font-size:14.5px;font-weight:600}
+  .days td:nth-child(n+3)::before,.days.kbx td:nth-child(2)::before,.days.kdy td:nth-child(2)::before,.days.kbx td.fin::before,.days.kdy td.fin::before{content:attr(data-l);display:inline;float:inline-start;color:var(--mute);font-size:13.5px;font-weight:400}
+  .days.kbx td:first-child,.days.kdy td:first-child{grid-column:1/-1}
+  .days.kbx td.fin,.days.kdy td.fin{font-size:15.5px;font-weight:800}
+  .days td.z{display:none}
+  .days td .cv{display:inline}
+  .days td .cv+.cv::before{content:" · ";color:var(--mute);font-weight:400}
+  .days td small{display:block;font-size:13px;line-height:1.35}
+  .hint{font-size:13.5px}
+  .chips{scroll-padding-inline:12px}
+}
+
