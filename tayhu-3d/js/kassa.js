@@ -180,7 +180,7 @@ export function kassa(ctx) {
       const me = vid; busy = go.disabled = true; go.textContent = 'Кирип атырман…'; err.hidden = true;
       try { await IB.login(name, pass); if (me === vid) ibox(); } catch (x) { if (me !== vid) return; busy = go.disabled = false; go.textContent = 'Кириў'; say({ say: 1, message: ibSay(x) }); }
     } }, el('div', { className: 'k2' }, l.e, p.e), el('div', { className: 'ktot' }, el('em'), go));
-    show(el('div', { className: 'kt' }, back(stock), el('h3', {}, 'iBox-қа кириў')), el('p', { className: 'hint' }, 'Бир рет кириң: «Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны усы жерге алынады. Парол сақланбайды. Программа iBox-қа ҳеш нәрсе жазбайды, тек оқыйды.'), f);
+    show(el('div', { className: 'kt' }, back(stock), el('h3', {}, 'iBox-қа кириў')), el('p', { className: 'hint' }, 'Бир рет кириң: «Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны усы жерге алынады. Парол сақланбайды. Программа iBox-қа ҳеш нәрсе жазбайды, тек оқыйды. Усы телефонда сайттағы «Склад», «Есап» ямаса «Ламинат» бетине кирген болсаңыз, парол соралмайды.'), f);
     if (msg) say({ say: 1, message: msg }); l.i.focus({ preventScroll: true });
   }
   async function ibox() {

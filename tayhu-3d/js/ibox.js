@@ -3,22 +3,24 @@
    Sorawlar sayttaǵı «Sklad» baǵdarlamasınıki menen birdey: core/directory (skladlar dizimi),
    report/days-in-stock/by-product (qaldıq, hár sklad bólek; filters — JSON qatar).
    Kiriw belgisi (token) usı brauzerde saqlanadı (`tayhu3d-ibox`), parol saqlanbaydı.
-   Usı brauzerde «Sklad» baǵdarlamasına kirilgen bolsa (`sklad.ibox`), qayta kiriw soralmaydı — sol kiriw qollanıladı. */
-const HOST = 'neodoors.ibox.io', HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/, KEY = 'tayhu3d-ibox', OWNER = 'sklad.ibox', REPORT = 'report/days-in-stock/by-product';
+   Usı brauzerde sayttaǵı «Sklad», «Esap» yamasa «Laminat / Esikler / Bahalar» betleriniń birine kirilgen bolsa (`OWNERS`),
+   qayta kiriw soralmaydı — sol kiriw qollanıladı (bir sayt, bir localStorage). */
+const HOST = 'neodoors.ibox.io', HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/, KEY = 'tayhu3d-ibox', OWNERS = ['sklad.ibox', 'neo-sawda-esap-ibox', 'satiw.ibox'], REPORT = 'report/days-in-stock/by-product';
 const READ = new Set(['user/info', 'user/logout', 'core/directory', REPORT]);
 const fail = (ib, status = 0) => Object.assign(new Error('iBox: ' + ib), { ib, status });
 const get = k => { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 const mine = () => get(KEY) || {}, put = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* jeke rejim */ } };
 const fils = a => (Array.isArray(a) ? a : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: String(f.name || f.id) }));
 
-// kiriw: ózimizdiki, bolmasa «Sklad» baǵdarlamasınıki (shared); dead — iBox qabıl etpegen yamasa paydalanıwshı shıqqan «Sklad» tokeni
+// kiriw: ózimizdiki, bolmasa sayttıń basqa baǵdarlamasınıki (shared); dead — iBox qabıl etpegen yamasa paydalanıwshı shıqqan sonday tokenler
 function ses() {
   const my = mine(), fil = f => my.fil !== undefined && my.fil !== null ? my.fil : f;
   if (typeof my.token === 'string' && my.token) return { host: HOST, token: my.token, filial: fil(my.filial), user: my.user || '', filials: fils(my.filials) };
-  const o = get(OWNER); if (!o || typeof o.token !== 'string' || !o.token || o.token === my.dead || !HOST_RE.test(o.host || HOST)) return null;
-  return { host: o.host || HOST, token: o.token, filial: fil(o.filial), user: String(o.user || o.login || ''), filials: fils(o.filials), shared: true };
+  const dead = Array.isArray(my.dead) ? my.dead : [];
+  for (const k of OWNERS) { const o = get(k); if (o && typeof o.token === 'string' && o.token && !dead.includes(o.token) && HOST_RE.test(o.host || HOST)) return { host: o.host || HOST, token: o.token, filial: fil(o.filial), user: String(o.user || o.login || ''), filials: fils(o.filials), shared: true }; }
+  return null;
 }
-function drop(s) { const my = mine(); if (s.shared) my.dead = s.token; else delete my.token; put(my); }
+function drop(s) { const my = mine(); if (s.shared) my.dead = [...(Array.isArray(my.dead) ? my.dead : []), s.token].slice(-8); else delete my.token; put(my); }
 
 async function api(path, s, o = {}) {
   const post = path === 'user/login'; if (!post && (o.body || !READ.has(path))) throw new Error('iBox: tek oqıw — ' + path);
