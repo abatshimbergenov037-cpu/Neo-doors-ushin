@@ -520,6 +520,25 @@
   /* ---------- the 3D room (room3d.js, three.js): loaded when first needed. Where the browser has no WebGL,
      or the scripts did not arrive, the drawn interior stays in its place ---------- */
   let bath = null, bathState = 0; // 0 not asked for yet, 1 loading, 2 ready, -1 not available
+  // Saving the photo: on the site a plain download link. A page framed inside Claude may not download by itself:
+  // there it asks for the «downloads» capability, and the button shows only once that has answered.
+  const FRAMED = window.self !== window.top;
+  let saver = null;
+  if (FRAMED && window.claude && window.claude.use) window.claude.use('downloads').then(d => { saver = d; if (d && $('#v3d .shot')) $('#bSave').hidden = false; }, () => {});
+  function savePhoto(e) {
+    if (!FRAMED) return; // the link does it
+    e.preventDefault();
+    const url = $('#bSave').getAttribute('href') || '';
+    if (!saver || url.indexOf('data:') !== 0) return;
+    const bin = atob(url.split(',')[1]), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    saver.save({ filename: 'dush-kabina.jpg', data: new Blob([buf], { type: 'image/jpeg' }) }).then(() => toast('Súwret saqlandı'), err => {
+      const c = err && err.code;
+      if (c === 'declined') return;
+      if (c !== 'rate_limited' && c !== 'too_large') $('#bSave').hidden = true;
+      toast(c === 'rate_limited' ? 'Biraz kútip, qayta basıń' : 'Bul jerde saqlap bolmadı');
+    });
+  }
   function leavePhoto() {
     const im = $('#v3d .shot'); if (im) im.remove();
     $('#bBack').hidden = $('#bSave').hidden = true; $('#bFoto').hidden = false;
@@ -550,7 +569,7 @@
         const im = new Image(); im.className = 'shot'; im.alt = 'Dush kabinanıń real fotosı'; im.src = url;
         $('#v3d').appendChild(im);
         $('#bFoto').hidden = true; $('#bBack').hidden = false;
-        $('#bSave').href = url; $('#bSave').hidden = window.self !== window.top; // a framed page may not download
+        $('#bSave').href = url; $('#bSave').hidden = FRAMED && !saver;
       })
       .catch(() => toast('Real foto shıqpadı. 3D kórinisten paydalanıń'))
       .then(() => { $('#prog').hidden = true; $('#bFoto').disabled = false; });
@@ -661,6 +680,7 @@
     $('#bFoto').addEventListener('click', takePhoto);
     $('#bStop').addEventListener('click', () => { if (bath && bath.stopPhoto) bath.stopPhoto(true); });
     $('#bBack').addEventListener('click', leavePhoto);
+    $('#bSave').addEventListener('click', savePhoto);
     const tabs = [['#tab3d', '#v3d'], ['#tabPlan', '#vPlan']];
     tabs.forEach(([b, v]) => $(b).addEventListener('click', () => {
       tabs.forEach(([b2, v2]) => { $(b2).setAttribute('aria-selected', b2 === b); $(v2).hidden = v2 !== v; });

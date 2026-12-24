@@ -21,7 +21,7 @@ const GLASS = { // face tint, edge colour, opacity where the device gets no see-
 // light strengths: downlight (candela), soft light from the open side, sky fill, the room's own reflection
 export const LIGHT = { spot: 14, top: 0.8, hemi: 0.6, env: 0.6, exp: 1 };
 // «Real foto»: picture width (computer / phone), samples, exposure, denoiser
-export const PHOTO = { w: 1600, wLite: 1100, samples: 220, samplesLite: 110, exp: 0.95, env: 0.6, soft: 2.1, sigma: 2.5, k: 2, t: 0.2 };
+export const PHOTO = { w: 1600, wLite: 1100, samples: 220, samplesLite: 110, exp: 0.92, env: 0.6, soft: 1.85, sigma: 2.5, k: 2, t: 0.2 };
 
 /* ---------- painted textures ---------- */
 const hash = (x, y, s) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -571,10 +571,10 @@ export class Bath3D {
       add(d.ni ? [W + pw + 0.04, 0, D + 0.14] : [W + 0.03, 0, D + 0.03], d.ni ? [W + pw + 0.04, H, D + 0.14] : [W + 0.03, H, D + 0.03], sm(L.H));
     }
     if (s.decor) {
-      add([xc - 0.3, 2.18, 0.05], [xc + 0.3, 2.18, 0.05], '60 sm', { q: 1 });
-      add([xc + 0.38, 1.1, 0.05], [xc + 0.38, 2.1, 0.05], '100 sm', { q: 1 });
-      add([x0v + VW + 0.07, 0, 0.47], [x0v + VW + 0.07, 0.85, 0.47], '85 sm', { q: 1 });
-      add([xt + 0.26, 0, 0.5], [xt + 0.26, 0.4, 0.5], '40 sm', { q: 1 });
+      add([xc - 0.3, 2.18, 0.05], [xc + 0.3, 2.18, 0.05], '60 sm', { soft: 1 });
+      add([xc + 0.38, 1.1, 0.05], [xc + 0.38, 2.1, 0.05], '100 sm', { soft: 1 });
+      add([x0v + VW + 0.07, 0, 0.47], [x0v + VW + 0.07, 0.85, 0.47], '85 sm', { soft: 1 });
+      add([xt + 0.26, 0, 0.5], [xt + 0.26, 0.4, 0.5], '40 sm', { soft: 1 });
     }
     this.marksList = a;
   }
@@ -588,7 +588,7 @@ export class Bath3D {
       return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h];
     };
     this.cam.updateMatrixWorld();
-    (this.marksList || []).forEach(m => { const a = pr(m.p), b = pr(m.q); if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) out.push({ a, b, t: m.t, q: m.q }); });
+    (this.marksList || []).forEach(m => { const a = pr(m.p), b = pr(m.q); if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 14) out.push({ a, b, t: m.t, q: m.soft }); });
     return out;
   }
   overlay() {
