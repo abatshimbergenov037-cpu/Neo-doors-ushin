@@ -32,12 +32,11 @@ export async function slices(imgs, load) {
   const m = new Map(); return Promise.all(imgs.map(async s => { const [u, q] = s.split('#'), [j, n] = q ? q.split('/').map(Number) : [0, 1]; if (!m.has(u)) m.set(u, load(u)); return { im: await m.get(u), j, n }; }));
 }
 // panel súwretlerin bir massiv tekstura etip jıynaw
-// lean — kúshsiz telefon: qabat kóp bolsa (panno tórt diywalda) hár biri kishireytiledi, jámi 8 tolıq qabattan aspaydı
-export function layers(gl, unit, old, ims, lean) {
+export function layers(gl, unit, old, ims) {
   if (old) gl.deleteTexture(old);
-  const n = Math.max(1, ims.length), f = lean && n > 8 ? Math.sqrt(8 / n) : 1, w = Math.round(610 * f), h = Math.round(1500 * f), t = gl.createTexture(), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h;
+  const w = 610, h = 1500, n = Math.max(1, ims.length), t = gl.createTexture(), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h;
   gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(h)) + 1, gl.RGBA8, w, h, n);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, w, h, n);
   ims.forEach(({ im, j, n }, i) => { const e = im.width / n; g.drawImage(im, e * j, 0, e, im.height, 0, 0, w, h); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); });
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);

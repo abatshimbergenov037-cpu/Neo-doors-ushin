@@ -13,7 +13,7 @@ export const base = k => ({ w: SIZE[k].w, d: SIZE[k].d, h: SIZE[k].h });
 const len = (k, W, D) => k % 2 ? D : W;
 // artı qaysı diywalǵa qaraydı
 const BACK = [0, 270, 180, 90], FLIP = { sofa: 180 }, turnOf = (k, w) => (BACK[w] + (FLIP[k] || 0)) % 360, wallOf = i => BACK.indexOf((i.r + (FLIP[i.k] || 0)) % 360);
-export const DEEP = { d: .125, all: false };   // aldıńǵı diywaldaǵı kólemli dizayn ushın bos orın; all — tórt diywalda da (panno barlıq diywalda)
+export const DEEP = { d: .125 };   // aldıńǵı diywaldaǵı kólemli dizayn ushın bos orın
 export const half = i => { const a = i.r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [(i.w * c + i.d * s) / 2, (i.w * s + i.d * c) / 2]; };
 
 export function parse(str) {
@@ -30,16 +30,15 @@ export const format = L => [`${cm(L.w)}.${cm(L.d)}`, L.items.map(i => [i.k, cm(i
 export function clampItem(i, W, D, H, mid = 0) {
   const b = base(i.k); i.w = cl(i.w, Math.max(.05, b.w * .4), Math.min(b.w * 2.5, i.r % 180 === 90 ? D - .04 : W - .04)); i.d = cl(i.d, i.k === 'art' ? b.d : b.d * .4, i.k === 'art' ? b.d : Math.min(b.d * 2.5, (i.r % 180 === 90 ? W : D) - .04)); i.h = cl(i.h, b.h * .4, Math.min(b.h * 2.5, H - CEIL - .02));
   let [hx, hy] = half(i); const f = Math.min(1, (W - .02) / (2 * hx), (D - .02) / (2 * hy)); if (f < 1) { i.w *= f; i.d *= f; hx *= f; hy *= f; }
-  const a = DEEP.all ? Math.max(0, Math.min(DEEP.d, W / 2 - hx - .005, (D - 2 * hy - .015) / 2)) : 0;
-  i.x = cl(i.x, -W / 2 + hx + .005 + a, W / 2 - hx - .005 - a); if (W < 2 * hx + .01) i.x = 0;
-  i.y = cl(i.y, hy + (mid && Math.abs(i.x) < mid / 2 + hx ? DEEP.d : .01 + a), D - hy - .005 - a);
+  i.x = cl(i.x, -W / 2 + hx + .005, W / 2 - hx - .005); if (W < 2 * hx + .01) i.x = 0;
+  i.y = cl(i.y, hy + (mid && Math.abs(i.x) < mid / 2 + hx ? DEEP.d : .01), D - hy - .005);
   if (i.k === 'art') { stick(i, W, D, mid); const [ax, ay] = half(i); i.x = cl(i.x, ax - W / 2, W / 2 - ax); i.y = cl(i.y, ay, D - ay); i.e = cl(i.e ?? 1.18, .02, H - CEIL - i.h - .02); }
   return i;
 }
 // artın eń jaqın diywalǵa jabıstırıw
 export function stick(i, W, D, mid = 0, near = 99) {
-  const [hx, hy] = half(i), a = DEEP.all ? DEEP.d : 0, m = mid && Math.abs(i.x) < mid / 2 + hx ? DEEP.d : .01 + a, q = [i.y - hy - m, W / 2 - i.x - hx - a, D - i.y - hy - a, W / 2 + i.x - hx - a], c = wallOf(i), lo = Math.min(...q), k = c >= 0 && q[c] <= lo + .03 ? c : q.indexOf(lo); if (q[k] > near) return false;
-  i.r = turnOf(i.k, k); const t = i.d / 2 + .005; if (k === 0) i.y = t + m - .005; if (k === 1) i.x = W / 2 - t - a; if (k === 2) i.y = D - t - a; if (k === 3) i.x = -W / 2 + t + a; return true;
+  const [hx, hy] = half(i), m = mid && Math.abs(i.x) < mid / 2 + hx ? DEEP.d : .01, q = [i.y - hy - m, W / 2 - i.x - hx, D - i.y - hy, W / 2 + i.x - hx], c = wallOf(i), lo = Math.min(...q), k = c >= 0 && q[c] <= lo + .03 ? c : q.indexOf(lo); if (q[k] > near) return false;
+  i.r = turnOf(i.k, k); const t = i.d / 2 + .005; if (k === 0) i.y = t + m - .005; if (k === 1) i.x = W / 2 - t; if (k === 2) i.y = D - t; if (k === 3) i.x = -W / 2 + t; return true;
 }
 export const snaps = i => SNAP.has(i.k);
 export function clampOpen(o, W, D, H) {

@@ -32,10 +32,7 @@ function ribTex() {
 export const PORTAL = 0.1;          // portal diywaldan qansha shıǵıp turadı (m)
 const WARM = '#ffe4c2';
 
-// the floors of the 360° photos (Poly Haven materials), one tile so many metres: [size, roughness, relief].
-// No lacquer layer of its own: the floor then shares its shader with the wall panels — one program less to wait for
-const FLOOR3 = { oak: [2, .42, .5], walnut: [2, .42, .5], wenge: [2, .38, .5], grey: [2, .48, .5], white: [2, .48, .5], parket: [1.5, .4, .6], marble: [1.6, .16, .25], graphite: [1.6, .18, .25], beton: [2.4, .7, .35] };
-export const floor3d = id => `floors/${id in FLOOR3 ? id : 'oak'}.jpg`;
+export const floor3d = id => `floors/3d-${id}.webp`;
 
 export class Showroom extends Room3D {
   constructor(host, hooks) {
@@ -66,20 +63,9 @@ export class Showroom extends Room3D {
   // keshirek kelgen modellerdi ornına qoyıw
   arrive() { this.late.clear(); if (!this.group) return; this.buildFurn(); this.r.shadowMap.needsUpdate = true; clearTimeout(this.bakeT); this.bakeT = setTimeout(() => this.bake(), 180); return this.settleIn(); }
 
-  // pol — 360° fotodaǵı materialdıń ózi (floors/<id>.jpg), hár pol ushın bir material
+  // pol súwreti tayar fayldan (floors/3d-<id>.webp): brauzerde sızıw telefonda yarım sekund alatuǵın edi
   floorMat(id) {
-    if (!(id in FLOOR3)) id = 'oak';
-    const k = 'floor' + id, [size, roughness, relief] = FLOOR3[id], { L, W } = this.dims;
-    let m = this.mats.get(k);
-    if (!m) {
-      const im = imgs.get(floor3d(id))?.img;
-      if (!im) return this.M.floor0 ||= new THREE.MeshStandardMaterial({ color: '#b99b78', roughness: .6 });   // súwret kelmedi
-      const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.r.capabilities.getMaxAnisotropy(); t.needsUpdate = true;
-      m = new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: relief, roughness });
-      this.mats.set(k, m);
-    }
-    m.map.repeat.set(L / size, W / size);   // bólme ólshemi ózgerse de súwret sol: tek qaytalanıwı ózgeredi
-    return m;
+    const im = imgs.get(floor3d(id))?.img; return super.floorMat(id, im);
   }
 
   mat(p) {
@@ -162,17 +148,16 @@ export class Showroom extends Room3D {
 
   buildWall(wg, w, wi, room, opt, pw) {
     super.buildWall(wg, w, wi, room, opt, pw);
-    const pn = opt.panno?.walls[wi] || [];
-    if (wi !== 0 && !pn.length) return;
-    const { width: W, H } = w, box = (sx, sy, sz, m, x, y, z, cast = true, to = wg) => {
+    if (wi !== 0) return;
+    const { width: W, H } = w, box = (sx, sy, sz, m, x, y, z, cast = true) => {
       const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m);
       o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true;
-      to.add(o); return o;
+      wg.add(o); return o;
     };
     const led = (x, y, z, i, d) => this.leds.push({ wg, p: new THREE.Vector3(x, y, z), i, d });
     const few = this.lite;
 
-    if (opt.led && wi === 0) {
+    if (opt.led) {
       // potoloktaǵı jasırın LED: gips qutı artında, jarıq diywal boylap túsedi
       box(W, .09, .1, this.M.ceil, W / 2, H - .045, .25);
       box(W - .04, .012, .012, this.M.led, W / 2, H - .02, .19, false);
@@ -180,41 +165,29 @@ export class Showroom extends Room3D {
       for (let i = 0; i < n; i++) led(W * (i + .5) / n, H - .06, .13, 1.1 * 5 / n * W / 4.88, 2.6);
     }
 
-    // panno: diywaldıń hár bos aralıǵına óz aldına (x0 — aralıqtıń bası). Haqıyqıy lampalar tek 1-diywalda: qalǵanında jarqıraǵan sızıq hám gradient ǵana
-    for (const { g, x0 } of pn) {
-      const { mat, rail } = opt.panno, G = new THREE.Group(), W = g.W, lamp = (x, y, z, i, d) => { if (wi === 0) led(x0 + x, y, z, i, d); }, bx = (...a) => box(...a, G);
-      G.position.x = x0; wg.add(G);
+    if (opt.panno) {
+      const { g, mat, rail } = opt.panno;
       for (const s of solid(g, H, LEN.panel)) {
         const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); q.setIndex(s.idx);
         const o = new THREE.Mesh(q, s.part === 'belt' ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : s.part === 'gap' ? g.kind ? this.profMat(opt.prof === 'none' ? 'gold' : opt.prof) : this.M.black : s.part === 'glow' ? this.glowMat() : s.part === 'dark' ? this.M.black : s.part === 'mirror' ? this.glass() : s.tone ? this.lathMat(rail, s.tone) : this.mat(mat[s.part]));
-        if (s.part === 'glow') { if (!opt.led) continue; o.userData.glow = true; o.renderOrder = 2; } else o.castShadow = o.receiveShadow = true; G.add(o);
+        if (s.part === 'glow') { if (!opt.led) continue; o.userData.glow = true; o.renderOrder = 2; } else o.castShadow = o.receiveShadow = true; wg.add(o);
       }
       const pm = opt.prof === 'none' ? this.M.black : this.profMat(opt.prof);
       if (g.kind === 'w') {
-        const E = g.runs.filter(r => r.wave === 2); if (opt.led) E.forEach((r, i) => { for (const x of [r.x0 + .008, r.x1 - .008]) bx(.01, H - .02, .01, this.M.led, x, H / 2, .02, false); if (i % Math.ceil(E.length / 3) === 0) lamp((r.x0 + r.x1) / 2, H * .5, .5, .35, 2.4); });
-      } else if (g.gen) {
-        // gen túrleri: múyeshlerde metall profil, listler arasında tigis, hár tekshe túbinde LED sızıq hám jumsaq jarıq
-        if (opt.prof !== 'none') for (const c of g.corners) bx(.005, H, .005, pm, c.x, H / 2, c.d - .0015, false);
-        for (const c of g.seams) bx(.004, H, .003, pm, c.x, H / 2, c.d, false);
-        if (opt.led) { const step = Math.max(1, Math.ceil(g.leds.length / 4)); g.leds.forEach((l, i) => {
-          bx(.008, H - .02, .008, this.M.led, l.x + l.s * .006, H / 2, l.z + .005, false);
-          const o = new THREE.Mesh(new THREE.PlaneGeometry(l.w, H), this.glowMat()); o.position.set(l.x + l.s * l.w / 2, H / 2, l.z + .004); if (l.s < 0) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; G.add(o);
-          if (i % step === 0) lamp(l.x + l.s * .1, H * .5, .4, .3, 2.2);
-        }); }
+        const E = g.runs.filter(r => r.wave === 2); if (opt.led) E.forEach((r, i) => { for (const x of [r.x0 + .008, r.x1 - .008]) box(.01, H - .02, .01, this.M.led, x, H / 2, .02, false); if (i % Math.ceil(E.length / 3) === 0) led((r.x0 + r.x1) / 2, H * .5, .5, .35, 2.4); });
       } else if (!g.kind) {
-        for (const s of [-1, 1]) bx(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
-        for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) bx(.004, H, .001, this.M.black, x, H / 2, g.D, false);
-        g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') bx(.004, H, .003, pm, r.x1, H / 2, r.d, false); });
-        if (opt.led) for (const s of [0, 1]) {
-          const at = x => s ? W - x : x; bx(.01, H - .02, .01, this.M.led, at(g.bw + .008), H / 2, .014, false); if (g.cw) bx(.005, H - .02, .005, this.M.led, at(g.a + .004), H / 2, .016, false);
-          // jarıq diywal boylap teń jayıladı: noqat lampalar daq beredi, sonlıqtan jumsaq gradient
-          const glow = (w, x, z, ry, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.glowMat()); o.position.set(x, H / 2, z); o.rotation.y = ry; if (s) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; G.add(o); return o; };
-          glow(g.nw, at(g.bw + g.nw / 2), .013, 0); lamp(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
-        }
+      for (const s of [-1, 1]) box(.004, H, .014, pm, W / 2 + s * .0085, H / 2, .012, false);
+      for (const e of [.13, .86]) for (const x of [g.bw * e, W - g.bw * e]) box(.004, H, .001, this.M.black, x, H / 2, g.D, false);
+      g.runs.forEach((r, i) => { if (r.part === 'mid' && g.runs[i + 1]?.part === 'mid') box(.004, H, .003, pm, r.x1, H / 2, r.d, false); });
+      if (opt.led) for (const s of [0, 1]) {
+        const at = x => s ? W - x : x; box(.01, H - .02, .01, this.M.led, at(g.bw + .008), H / 2, .014, false); if (g.cw) box(.005, H - .02, .005, this.M.led, at(g.a + .004), H / 2, .016, false);
+        // jarıq diywal boylap teń jayıladı: noqat lampalar daq beredi, sonlıqtan jumsaq gradient
+        const glow = (w, x, z, ry, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), this.glowMat()); o.position.set(x, H / 2, z); o.rotation.y = ry; if (s) o.scale.x = -1; o.userData.glow = true; o.renderOrder = 2; wg.add(o); return o; };
+        glow(g.nw, at(g.bw + g.nw / 2), .013, 0); led(at(g.bw + g.nw / 2), H * .5, .45, .35, 2.4);
+      }
       }
     }
 
-    if (wi !== 0) return;
     if (opt.portal) {
       const p = opt.portal, pw2 = Math.min(p.w * 2, W - .3), x0 = (W - pw2) / 2, y0 = .08, y1 = H - (opt.led ? .2 : .12), h = y1 - y0, D = PORTAL;
       // korob
@@ -248,17 +221,13 @@ export class Showroom extends Room3D {
     super.lights(L, W, H, spots);
     this.sun.castShadow = true;
     this.M.sky.emissiveIntensity = this.night ? .02 : 2.2;
-    this.M.sheer.emissiveIntensity = this.night ? 0 : .75;
     this.M.shade.emissiveIntensity = this.night ? 2.2 : .8;
     this.M.led.emissiveIntensity = this.night ? 9 : 6;
-    // túnde bólmeni tek shıraqlar jaqtırtadı: jıllı reń, fotodaǵıday
-    this.hemi.color.set(this.night ? '#ffe4c8' : '#fbfcff'); this.hemi.groundColor.set(this.night ? '#dcc7b0' : '#e9e6e0');
     if (!this.night) return;
     this.sun.intensity = 0;
     this.hemi.intensity *= .6; this.top.intensity *= .55;
     this.wfill.clear();
-    this.spots.children.forEach(s => { if (s.isSpotLight) { s.intensity *= .85; s.color.set('#ffd9b0'); } });
-    this.r.toneMappingExposure *= 1.2;
+    this.spots.children.forEach(s => { if (s.isSpotLight) s.intensity *= .5; });
   }
 
   async photo(on) {

@@ -275,44 +275,33 @@ export function texCanvas(tex, mw, mh, W = 512) {
 }
 
 /* the view behind a window: sky, clouds, far houses and trees */
-// the view behind a window, as a camera inside the room sees it: far, out of focus and much brighter than the room.
-// Drawn small and stretched, which is the blur (canvas filters are missing in Safari)
 export function skyCanvas() {
   if (cache.has('sky')) return cache.get('sky');
-  const w = 192, h = 120, hz = h * 0.6, sm = canvas(w, h), g = sm.getContext('2d'), r = rng(11);
+  const W = 1024, H = 640, hz = H * 0.62, cv = canvas(W, H), g = cv.getContext('2d'), r = rng(11);
   let gr = g.createLinearGradient(0, 0, 0, hz);
-  gr.addColorStop(0, '#a9c6e2'); gr.addColorStop(0.6, '#d5e3ee'); gr.addColorStop(1, '#f3f5f3');
-  g.fillStyle = gr; g.fillRect(0, 0, w, hz + 1);
-  for (let i = 0; i < 9; i++) {
-    const x = r() * w, y = r() * hz * 0.6, s = 10 + r() * 22, c = g.createRadialGradient(x, y, 0, x, y, s);
-    c.addColorStop(0, 'rgba(255,255,255,.75)'); c.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = c; g.beginPath(); g.ellipse(x, y, s, s * 0.4, 0, 0, Math.PI * 2); g.fill();
+  gr.addColorStop(0, '#78a9d8'); gr.addColorStop(0.65, '#b9d3e8'); gr.addColorStop(1, '#eef2f2');
+  g.fillStyle = gr; g.fillRect(0, 0, W, hz + 2);
+  for (let i = 0; i < 28; i++) {
+    const x = r() * W, y = r() * hz * 0.7, s = 30 + r() * 80, c = g.createRadialGradient(x, y, 0, x, y, s * 1.6);
+    c.addColorStop(0, 'rgba(255,255,255,.6)'); c.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = c; g.beginPath(); g.ellipse(x, y, s * 1.6, s * 0.55, 0, 0, Math.PI * 2); g.fill();
   }
-  // far houses in haze, then two rows of trees: the nearer one darker
-  for (let x = -4; x < w;) { const bw = 7 + r() * 16, bh = 5 + r() * 15, t = 196 + r() * 22 | 0; g.fillStyle = `rgb(${t},${t + 4},${t + 9})`; g.fillRect(x, hz - bh, bw, bh + 2); x += bw + r() * 10; }
-  gr = g.createLinearGradient(0, hz, 0, h);
-  gr.addColorStop(0, '#b4c2a2'); gr.addColorStop(1, '#c9c4b4');
-  g.fillStyle = gr; g.fillRect(0, hz, w, h - hz);
-  for (const [n, y0, s0, c0] of [[60, hz + 1, 5, [158, 174, 150]], [44, hz + 9, 8, [124, 146, 116]]]) for (let i = 0; i < n; i++) {
-    const x = r() * w, y = y0 - r() * 5, s = s0 + r() * s0, k = 0.9 + r() * 0.2;
-    g.fillStyle = `rgb(${c0.map(v => v * k | 0)})`;
-    g.beginPath(); g.ellipse(x, y, s, s * 1.1, 0, 0, Math.PI * 2); g.fill();
+  for (let x = -20; x < W;) {
+    const bw = 28 + r() * 70, bh = 18 + r() * 95, t = 150 + r() * 25 | 0;
+    g.fillStyle = `rgb(${t},${t + 12},${t + 24})`; g.fillRect(x, hz - bh, bw, bh + 6);
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    for (let wy = hz - bh + 6; wy < hz - 6; wy += 9) for (let wx = x + 4; wx < x + bw - 6; wx += 8) g.fillRect(wx, wy, 4, 4);
+    x += bw + r() * 12;
   }
-  const cv = canvas(768, 480), q = cv.getContext('2d');
-  q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.drawImage(sm, 0, 0, cv.width, cv.height);
+  gr = g.createLinearGradient(0, hz, 0, H);
+  gr.addColorStop(0, '#93a283'); gr.addColorStop(1, '#b3ab9b');
+  g.fillStyle = gr; g.fillRect(0, hz + 4, W, H - hz);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = hz + 14 - r() * 34, s = 18 + r() * 34;
+    g.fillStyle = `rgb(${62 + r() * 34 | 0},${92 + r() * 34 | 0},${58 + r() * 22 | 0})`;
+    g.beginPath(); g.ellipse(x, y, s, s * 1.2, 0, 0, Math.PI * 2); g.fill();
+  }
   cache.set('sky', cv);
-  return cv;
-}
-// a sheer curtain: soft folds, lighter and darker bands down its length
-export function sheerCanvas() {
-  if (cache.has('sheer')) return cache.get('sheer');
-  const W = 512, cv = canvas(W, 4), g = cv.getContext('2d'), d = g.createImageData(W, 4), n = noise(5);
-  for (let x = 0; x < W; x++) {
-    const u = x / W, f = Math.sin(u * Math.PI * 2 * 9 + 3 * n(u * 6, 1)), v = Math.round(255 * (0.86 + 0.1 * f + 0.04 * n(u * 40, 7)));
-    for (let y = 0; y < 4; y++) d.data.set([v, v, v, 255], (y * W + x) * 4);
-  }
-  g.putImageData(d, 0, 0);
-  cache.set('sheer', cv);
   return cv;
 }
 

@@ -5,14 +5,7 @@
 <title>TAYHU 3D — бамбук панель дизайны</title>
 <meta name="description" content="TAYHU бамбук панельлери 3D бөлмеде: панельди таңлаң, айландырып көриң, реал фото алың.">
 <meta name="theme-color" content="#1d1a16">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="TAYHU 3D">
-<link rel="stylesheet" href="style.css?v=c3fc555f">
+<link rel="stylesheet" href="style.css?v=f6ddb60e">
 </head>
 <body>
 <nav id="kbar" class="kn" aria-label="Дүкан иси"></nav>
@@ -24,48 +17,40 @@
   </div>
   <input type="file" id="ownfile" accept="image/*" hidden>
   <div id="nums" class="nums" hidden></div><header class="brand"><strong>TAYHU <span>3D</span></strong></header>
+  <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
   <div class="name"><b id="code"></b><span id="kind"></span></div>
-  <div class="kind"><button type="button" id="m360">360°<span> фото</span></button><button type="button" id="m3d">3D<span> көринис</span></button><button type="button" id="mown">Өз бөлмем</button></div>
-  <div id="owntools" class="tools" hidden><button type="button" id="ownpick">Басқа фото</button><button type="button" id="ownbrush">Мебельди ашыў</button><button type="button" id="ownundo">Кери</button></div>
-  <div id="edbar" class="edbar" hidden><b id="edname"></b><button type="button" data-a="rot">Бурыў</button><button type="button" data-a="small" aria-label="Киширейтиў">−</button><button type="button" data-a="big" aria-label="Үлкейтиў">+</button><button type="button" data-a="del">Өшириў</button><button type="button" data-a="ok" class="go">Болды</button></div>
-  <div id="shade" class="shade" hidden></div>
-  <!-- компьютерде бул түймелер сахнаның шетлеринде турады; телефонда «Меню» ашатуғын бир бетке жыйналады -->
-  <div id="sheet" class="sheet" role="group" aria-label="Қосымша түймелер">
-    <b>Көринис</b>
-    <div id="tools" class="tools">
+  <div id="tools" class="tools">
     <button type="button" data-v="in">Бөлме</button><button type="button" data-v="wall">Дийўал</button><button type="button" data-v="top" id="vtop">Жоқарыдан</button><button type="button" data-v="back" id="vback">Артқы жағы</button>
   </div>
-    <b>Жақтылық ҳәм экран</b>
-    <div class="mode"><button type="button" id="back" disabled>Артқа</button><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
-    <b>Қураллар</b>
-    <div class="act"><button type="button" id="num" aria-pressed="false" aria-label="Панель номерлери"><i>№</i><span>Номерлер</span></button><button type="button" id="zgo">Бөлеклеў</button><button type="button" id="edit">Мебельди өзгертиў</button><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="inst" hidden>Телефонға орнатыў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
-    <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
-  </div>
-  <div id="quick" class="quick"><button type="button" id="moreb" aria-expanded="false" aria-controls="sheet">Меню</button></div>
-  <div id="mvp" class="mvp" hidden><div id="zones" class="zones"></div><p id="mvt"></p><button type="button" id="zprev" class="zturn" hidden><b>‹</b><span></span></button><button type="button" id="znext" class="zturn r" hidden><b>›</b><span></span></button><div class="mvb"><button type="button" id="zput" class="go" hidden>Панель қойыў</button><button type="button" id="zput2" hidden>Панель + еки шетине рейка</button><div id="zps" class="zps" hidden></div><label id="zwl" class="zwl" hidden><span>Ени, м</span><input id="zw" autocomplete="off" aria-label="Бөлеклердиң ени, метр"></label><span id="zbar" hidden><button type="button" id="zback">Артқа</button><button type="button" id="zp">Панели</button><button type="button" id="zcut">Бөлиў</button><button type="button" id="zl" aria-label="Бөлекти солға өткериў">⇤</button><button type="button" id="zr" aria-label="Бөлекти оңға өткериў">⇥</button><button type="button" id="zdel">Алыў</button></span><button type="button" id="zall">Қалған 3 дийўалға да</button><button type="button" data-m="0,0,-15" aria-label="Солға бурыў">⟲ 15°</button><button type="button" data-m="0,0,15" aria-label="Оңға бурыў">⟳ 15°</button><button type="button" id="mvok" class="go">Болды</button></div></div>
+  <div class="kind"><button type="button" id="m360">360° фото</button><button type="button" id="m3d">3D көринис</button><button type="button" id="mown">Өз бөлмем</button></div>
+  <div id="owntools" class="tools" hidden><button type="button" id="ownpick">Басқа фото</button><button type="button" id="ownbrush">Мебельди ашыў</button><button type="button" id="ownundo">Кери</button></div>
+  <div class="mode"><button type="button" id="back" disabled>Артқа</button><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
+  <div id="edbar" class="edbar" hidden><b id="edname"></b><button type="button" data-a="rot">Бурыў</button><button type="button" data-a="small" aria-label="Киширейтиў">−</button><button type="button" data-a="big" aria-label="Үлкейтиў">+</button><button type="button" data-a="del">Өшириў</button><button type="button" data-a="ok" class="go">Болды</button></div>
+  <div class="act"><button type="button" id="num" aria-pressed="false" aria-label="Панель номерлери"><i>№</i><span>Номерлер</span></button><button type="button" id="zgo">Бөлеклеў</button><button type="button" id="edit">Мебельди өзгертиў</button><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
+  <div id="mvp" class="mvp" hidden><div id="zones" class="zones"></div><p id="mvt"></p><div class="mvb"><div id="zps" class="zps" hidden></div><label id="zwl" class="zwl" hidden><span>Ени, м</span><input id="zw" autocomplete="off" aria-label="Бөлеклердиң ени, метр"></label><span id="zbar" hidden><button type="button" id="zback">Артқа</button><button type="button" id="zp">Панели</button><button type="button" id="zcut">Бөлиў</button><button type="button" id="zl" aria-label="Бөлекти солға өткериў">⇤</button><button type="button" id="zr" aria-label="Бөлекти оңға өткериў">⇥</button><button type="button" id="zdel">Алыў</button></span><button type="button" id="zall">Қалған 3 дийўалға да</button><button type="button" data-m="0,0,-15" aria-label="Солға бурыў">⟲ 15°</button><button type="button" data-m="0,0,15" aria-label="Оңға бурыў">⟳ 15°</button><button type="button" id="mvok" class="go">Болды</button></div></div>
   <p id="busy" class="busy">Жүкленип атыр…</p>
   <p id="nogl" class="busy" hidden>Браузериңиз 3D көрсете алмайды. Chrome яки Safari'диң жаңасын ашың.</p>
   <div id="prog" class="prog" hidden><span id="pt"></span><div><i id="bar"></i></div><button type="button" id="stop">Тоқтатып алыў</button></div>
 </main>
 <aside class="side">
   <div class="jobs"><button type="button" id="smeta" class="go">Смета</button><button type="button" id="proj">Жойбарлар</button><button type="button" id="kesiw">Кесиў картасы</button><button type="button" id="ost">Қалдықтан дизайн</button></div>
-  <section id="sizeBox"><h2>Өлшем, метр</h2>
-    <div class="dims dtop"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
-    <p id="sizeNote" class="hint">Қәлеген өлшемди метр менен жазың: 0,1 ден 100 ге шекем.</p></section>
   <section><h2>Таяр дизайнлер</h2><div id="ready" class="ready"></div></section>
   <section id="nagisBox"><h2>Панель нағысы</h2><div id="nwho" class="chips nwho" hidden></div><button type="button" id="mvgo" class="mvgo"></button>
     <div id="mvbox" class="mvbox" hidden><label for="mvr">Айландырыў <b id="mva"></b></label><input type="range" id="mvr" min="-180" max="180" step="1">
       <div class="mvrow"><button type="button" data-m="-0.05,0,0" aria-label="Солға">←</button><button type="button" data-m="0.05,0,0" aria-label="Оңға">→</button><button type="button" data-m="0,-0.05,0" aria-label="Жоқарыға">↑</button><button type="button" data-m="0,0.05,0" aria-label="Төменге">↓</button><button type="button" id="mvz">Қайтарыў</button></div></div></section>
   <section><h2>Дизайн түри</h2><div id="mix" class="mix"></div></section>
-  <section id="pnBox" hidden><h2>Көлемли панно, см</h2><div id="pnkind" class="mix"></div><p id="pnallh" class="hint">Панно қайсы дийўалға қойылады:</p><div id="pnall" class="mix"></div><div id="pnf" class="dims"></div><div class="row pnr"><button type="button" id="pnled">LED жарық</button><button type="button" id="pndef">Дәслепкиге қайтарыў</button></div><p id="pnhint" class="hint"></p></section>
+  <section id="pnBox" hidden><h2>Көлемли панно, см</h2><div id="pnkind" class="mix"></div><div id="pnf" class="dims"></div><div class="row pnr"><button type="button" id="pnled">LED жарық</button><button type="button" id="pndef">Дәслепкиге қайтарыў</button></div><p id="pnhint" class="hint"></p></section>
   <section id="cutBox" hidden><h2>Дийўалды бөлеклеў</h2><div id="cut" class="cut"></div></section>
-  <section><h2>Панель</h2><p id="cutNote" class="hint" hidden></p><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="mybar" class="mybar" hidden><span id="myname"></span><button type="button" id="mychg">Атын өзгертиў, өшириў</button></div><div id="hidebar" class="hidebar" hidden><small id="hiden"></small><button type="button" id="hideno" hidden>Складта жоқларын өшириў</button><button type="button" id="hideall" hidden>Ҳәммесин қайтарыў</button><button type="button" id="hidesend" hidden>Басқа телефонға жибериў</button></div><div id="grid" class="grid"></div></section>
+  <section><h2>Панель</h2><p id="cutNote" class="hint" hidden></p><div id="target" class="target" hidden></div><div id="fam" class="chips"></div><div id="mybar" class="mybar" hidden><span id="myname"></span><button type="button" id="mychg">Атын өзгертиў, өшириў</button></div><div id="grid" class="grid"></div></section>
   <section id="slatBox" hidden><h2>Рейка</h2><div id="slat" class="chips"></div></section>
   <section id="sceneBox"><h2>Бөлме</h2><div id="scenes" class="chips"></div></section>
   <section id="layBox"><h2>Есик, терезе, мебель</h2><div id="lay" class="lay"></div></section>
   <section><h2>Профиль</h2><div id="prof" class="chips"></div></section>
   <section id="floorBox"><h2>Пол</h2><div id="floor" class="chips"></div></section>
-  <section><h2>Керекли панель</h2><ul id="count" class="count"></ul><p class="hint">Саны кесиў картасынан алынады: қалдық барлық дийўалға улыўма есапланған, есик ҳәм терезе орны шегерилген.</p></section>
+  <section><h2>Өлшем, метр</h2>
+    <div class="dims"><div class="dim"><label for="w">Ени</label><input type="range" id="wr" aria-label="Ени"><input id="w" inputmode="decimal"></div><div class="dim" id="dimd"><label for="d">Узынлығы</label><input type="range" id="dr" aria-label="Узынлығы"><input id="d" inputmode="decimal"></div><div class="dim"><label for="h">Бийиклиги</label><input type="range" id="hr" aria-label="Бийиклиги"><input id="h" inputmode="decimal"></div></div>
+    <p id="sizeNote" class="hint">Қәлеген өлшемди қутыға жазың: ени ҳәм узынлығы 1–30 м, бийиклиги 1,8–10 м.</p>
+    <h3>Керекли панель</h3><ul id="count" class="count"></ul><p class="hint">Саны кесиў картасынан алынады: қалдық барлық дийўалға улыўма есапланған, есик ҳәм терезе орны шегерилген.</p></section>
 </aside>
 <dialog id="photo"><img id="pic" alt="Реал фото"><div><button type="button" id="pclose">Жабыў</button><button type="button" id="psave" class="go">Жүклеп алыў</button></div></dialog>
 <dialog id="gal" class="gal" aria-label="Фото дизайнлер">
@@ -101,10 +86,10 @@
 <dialog id="pr" class="form" aria-labelledby="prt"><h2 id="prt">Жойбарлар</h2>
   <form id="prform" class="prform"><input id="prname" aria-label="Жойбар аты" maxlength="80" autocomplete="off"><button id="prsave" class="go">Сақлаў</button><button type="button" id="prnew" hidden>Жаңа қылып сақлаў</button></form>
   <ul id="prlist" class="prlist"></ul><p class="hint">Жойбарлар тек усы браузерде сақланады.</p><div class="foot"><button type="button" id="prclose">Жабыў</button></div></dialog>
-<dialog id="kassa" class="form"><header class="kh"><nav id="ktabs" class="kn"></nav><button type="button" id="ksx" aria-label="Жабыў">×</button></header><p id="kerr" role="alert" hidden></p><div id="kbox"></div></dialog>
+<dialog id="kassa" class="form"><header class="kh"><nav id="ktabs" class="kn"></nav><button type="button" id="ksx" aria-label="Жабыў">×</button></header><p id="kerr" role="alert" hidden></p><div id="kbox"></div><div id="ksyn" class="kt ksy"></div></dialog>
 <section id="paper" class="paper"></section>
 <p id="toast" class="toast" role="status" hidden></p>
-<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a4f88282","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=d13e1af2","./js/ibox.js":"./js/ibox.js?v=e659a8b9","./js/items.js":"./js/items.js?v=8a5176bd","./js/kassa.js":"./js/kassa.js?v=309ba5d5","./js/lay.js":"./js/lay.js?v=f5ec6194","./js/map.js":"./js/map.js?v=10175d56","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/panno.js":"./js/panno.js?v=47a62e97","./js/pano.js":"./js/pano.js?v=577c532e","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=f65dc981","./js/showroom.js":"./js/showroom.js?v=f582dbc0","./js/tex.js":"./js/tex.js?v=6fd435a8","./js/work.js":"./js/work.js?v=4278e035","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
-<script type="module" src="js/app.js?v=58b30212"></script>
+<script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=f16e6534","./js/items.js":"./js/items.js?v=8a5176bd","./js/kassa.js":"./js/kassa.js?v=7fbd6358","./js/lay.js":"./js/lay.js?v=bdd2c057","./js/map.js":"./js/map.js?v=2142e471","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/panno.js":"./js/panno.js?v=b4ed654f","./js/pano.js":"./js/pano.js?v=700a633a","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=e6d2b291","./js/showroom.js":"./js/showroom.js?v=b13ed7af","./js/sync.js":"./js/sync.js?v=b70ca4ba","./js/tex.js":"./js/tex.js?v=e86160bc","./js/work.js":"./js/work.js?v=4278e035","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
+<script type="module" src="js/app.js?v=75c28b6b"></script>
 </body>
 </html>
