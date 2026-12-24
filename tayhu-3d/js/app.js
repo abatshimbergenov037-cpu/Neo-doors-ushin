@@ -782,8 +782,10 @@ const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), l
 $('smord').onclick = () => { $('sm').close(); KS.order(); };
 $('kassa').addEventListener('close', () => ui());   // склад өзгерген болыўы мүмкин
 // телефонға орнатыў (бас экран белгиси): Android браузери усынса түйме шығады; iPhone-да — Safari «Бөлисиў → Бас экранға»
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); const b = $('inst'); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); await e.userChoice.catch(() => {}); }; });
-addEventListener('appinstalled', () => { $('inst').hidden = true; });
+// kompyuterde de usı túyme: Chrome/Edge programmanı bólek ayna qılıp ornatadı hám rabochiy stolǵa belgisin qoyadı
+const PC = !matchMedia('(pointer: coarse)').matches;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); const b = $('inst'); b.textContent = PC ? 'Компьютерге орнатыў' : 'Телефонға орнатыў'; b.title = PC ? 'Программа рабочий столда белги болып турады' : ''; b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === 'dismissed') b.hidden = false; }; });
+addEventListener('appinstalled', () => { $('inst').hidden = true; toast(PC ? 'Орнатылды. TAYHU 3D белгиси рабочий столда турады.' : 'Орнатылды. TAYHU 3D белгиси бас экранда турады.'); });
 // складтағы сан iBox-тан өзи алынады: бет ашылғанда, бетке қайтқанда ҳәм ашық турғанда ҳәр 5 минутта (iBox-қа кирилген болса)
 const ibSync = () => { if (!document.hidden) KS.sync().then(n => { if (n) ui(); }); };
 setTimeout(ibSync, 1500); setInterval(ibSync, 300000); document.addEventListener('visibilitychange', ibSync);
