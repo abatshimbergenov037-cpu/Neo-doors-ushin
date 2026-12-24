@@ -65,7 +65,7 @@ const LKEY = 'neo-sawda-esap-v1', CKEY = 'neo-sawda-esap-cart';
 const emptyCart = () => ({ lines: [], disc: '', method: 'naqd', paid: '', paidBy: 'naqd', cname: '', cphone: '', due: '', note: '' });
 const S = {
   mode: 'boot', loaded: false, ro: false, busy: false, ver: 0, settings: { ...DEF },
-  cart: emptyCart(), pq: '', pcat: '', tq: '', tcat: '', dq: '', dall: false, dtab: '', dside: 'c', dshop: '', dfrom: '', dto: '', asof: '', asofD: null, iq: '', ibdBusy: false, kshop: '', kall: false, rtab: '', cp: { k: 'bugin', from: '', to: '' }, cop: '', call: false, cbox: '', cshop: '', shx: '', shall: false, cq: '', cfull: false, ctab: '', sshop: '', sop: '', sq: '', sall: false, xg: '', xsel: '', xq: '', xall: false, xgall: false,
+  cart: emptyCart(), pq: '', pcat: '', tq: '', tcat: '', dq: '', dall: false, dtab: '', dside: 'c', dshop: '', dfrom: '', dto: '', asof: '', asofD: null, iq: '', ibdBusy: false, kshop: '', kall: false, rtab: '', cp: { k: 'bugin', from: '', to: '' }, cop: '', call: false, cbox: '', cshop: '', shx: '', shall: false, shf: '', cq: '', cfull: false, ctab: '', sshop: '', sop: '', sq: '', sall: false, xg: '', xsel: '', xq: '', xall: false, xgall: false,
   ef: { date: '', cat: ECATS[0], amt: '', note: '' }, em: '', rp: { k: 'ay', from: '', to: '' }, sf: {},
 };
 KINDS.forEach(k => { S[k] = new Map(); });
@@ -843,7 +843,7 @@ const wipe = async () => {
    («Esabat» beti), kassalar hám kirim-shıǵım («Kassa» beti). iBox-qa hesh nárse jazılmaydı.
    Claude ishinde bet basqa saytqa jibere almaydı — onda sayttaǵı nusqaǵa silteme kórsetiledi. */
 const IBK = 'neo-sawda-esap-ibox', IBD = 'neo-sawda-esap-ibdebt';
-const VER = '23.12-8'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
+const VER = '23.12-9'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
 const IB_HOST = 'neodoors.ibox.io';
 const IB_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
 const IB_CAN = !IN_CLAUDE && !FRAMED && typeof fetch === 'function';
@@ -2081,21 +2081,27 @@ const shopOpen = (D, x) => {
     return `<section class="shx">${head(m0(x.bal), `${fmtN(bx.length)} kassa`)}
       <ul class="ops nt">${bx.map(y => `<li class="op"><span class="tt"><b>${esc(y.name)}</b></span><span class="bx">${{ naq: 'Naq', pl: 'Plastik', bank: 'Bank' }[y.kind]}</span><b class="am num">${m0(y.bal)}</b></li>`).join('')}</ul></section>`;
   }
-  const f = D.ops.filter(o => { if (o.k || (!o.inc && !o.out)) return false; const y = boxes.get(boxKey(o.box || NOBOX)); return !!y && y.shop === x.id && (kind === 'exp' ? !!o.out : !!o.inc && y.kind === kind); });
+  const all = D.ops.filter(o => { if (o.k || (!o.inc && !o.out)) return false; const y = boxes.get(boxKey(o.box || NOBOX)); return !!y && y.shop === x.id && (kind === 'exp' ? !!o.out : !!o.inc && y.kind === kind); });
   const amt = o => (kind === 'exp' ? o.out : o.inc), sign = kind === 'exp' ? '−' : '+';
+  /* ne ushın (rasxod) / qayaqtan (kirim): túrleri boyınsha, bassa — tek sol túrdiń tólemleri */
+  const by = new Map();
+  for (const o of all) { const l = opLabel(o); let g = by.get(l); if (!g) by.set(l, g = { k: l, t: l, m: {}, n: 0 }); g.n++; addCur(g.m, o.c, amt(o)); }
+  const groups = [...by.values()].map(g => ({ ...g, v: sortVal(g.m), vh: curHtml(g.m) })).sort((p, q) => q.v - p.v);
+  const pick = by.has(S.shf) ? S.shf : '', f = pick ? all.filter(o => opLabel(o) === pick) : all;
   const shown = f.slice(0, S.shall ? 2000 : 40), multi = D.a !== D.b && shown.every(o => o.dd), dayTot = new Map();
   if (multi) for (const o of f) dayTot.set(o.dd, addCur(dayTot.get(o.dd) || {}, o.c, amt(o)));
-  /* ne ushın / qayaqtan: qısqa juwmaq */
-  const by = new Map();
-  for (const o of f) { const l = opLabel(o); by.set(l, addCur(by.get(l) || {}, o.c, amt(o))); }
-  const top = [...by].sort((p, q) => sortVal(q[1]) - sortVal(p[1])).slice(0, 6);
+  /* rasxod qatarı: kimge tólengeni hám anıq «Ne ushın» (túri + iBox-taǵı eskertpe) */
+  const xRow = o => { const lab = opLabel(o); return `<li class="op">${D.hasTm ? `<span class="tm num">${esc(o.tm || '')}</span>` : ''}<span class="tt"><b>${esc(o.who || lab)}</b><small>Ne ushın: <span class="wy">${esc(lab)}${o.note ? ' — ' + esc(o.note) : ''}</span>${o.resp && o.resp !== o.who ? ` · tóledi: ${esc(o.resp)}` : ''}</small></span><span class="bx">${esc(o.box || '—')}</span>${opAmt(o, D)}</li>`; };
   let html = '', day = null;
   for (const o of shown) {
     if (multi && o.dd !== day) { day = o.dd; html += `<li class="opday"><b>${dayLabel(day, D.t)}</b><span class="num">${curHtml(dayTot.get(day), sign)}</span></li>`; }
-    html += opRow(o, D);
+    html += kind === 'exp' ? xRow(o) : opRow(o, D);
   }
-  return `<section class="shx">${head(f.length ? curHtml(f.reduce((m, o) => addCur(m, o.c, amt(o)), {}), kind === 'exp' ? '−' : '') : '—', f.length ? `${fmtN(f.length)} tólem` : '')}
-    ${f.length ? `${top.length > 1 ? `<p class="found">${top.map(([l, m]) => `${esc(l)}: <b>${curHtml(m)}</b>`).join(' · ')}</p>` : ''}<ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 40 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="shall">${S.shall ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}` : empty('Bul dáwirde tólem joq', '')}</section>`;
+  const tot = l => curHtml(l.reduce((m, o) => addCur(m, o.c, amt(o)), {}), kind === 'exp' ? '−' : '');
+  return `<section class="shx">${head(all.length ? tot(all) : '—', all.length ? `${fmtN(all.length)} tólem` : '')}
+    ${all.length ? `<h4>${kind === 'exp' ? 'Ne ushın' : 'Qayaqtan keldi'}</h4>${hint(kind === 'exp' ? 'Rasxod ne ushın qılınǵanı. Birewin bassańız — tek sonıń tólemleri qaladı.' : 'Pul ne ushın tólengeni. Birewin bassańız — tek sonıń tólemleri qaladı.')}${pickBars(groups.slice(0, S.shall ? 60 : 8), 'shf', pick)}
+    <h4>Hár bir tólem</h4>${pick ? `<p class="found"><button type="button" class="tag red" data-act="shf" data-v="" title="Súzgini alıp taslaw">${esc(pick)} ✕</button> Jámi: <b>${tot(f)}</b> · ${fmtN(f.length)} tólem</p>` : ''}
+    <ul class="ops${D.hasTm ? '' : ' nt'}">${html}</ul>${f.length > 40 || groups.length > 8 ? `<div class="btnrow" style="margin:12px 0 4px"><button type="button" class="btn line sm" data-act="shall">${S.shall ? 'Azıraq kórsetiw' : `Hámmesin kórsetiw (${fmtN(f.length)})`}</button></div>` : ''}` : empty('Bul dáwirde tólem joq', '')}</section>`;
 };
 const m0 = (x, sign = '') => (x && !zeroCur(x) ? curHtml(x, sign) : '—');
 const shopBar = D => {
@@ -2605,12 +2611,13 @@ const ACT = {
   cbox: b => { S.cbox = b.dataset.v; S.call = false; render(); },
   cshop: b => { S.cshop = b.dataset.v; S.cbox = ''; S.call = false; render(); },
   shx: b => {
-    S.shx = S.shx === b.dataset.v ? '' : b.dataset.v; S.shall = false; render();
+    S.shx = S.shx === b.dataset.v ? '' : b.dataset.v; S.shall = false; S.shf = ''; render();
     /* ashılǵan ishi kózge túsiwi ushın (telefonda ol túymeniń astında, ekrannan tısta qaladı) */
     const e = $('.shx'), phone = matchMedia('(max-width:600px)').matches;
     if (e) e.scrollIntoView({ block: phone ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   },
   shall: () => { S.shall = !S.shall; render(); },
+  shf: b => { S.shf = b.dataset.v; S.shall = false; render(); },
   cfull: () => { S.cfull = !S.cfull; render(); },
   ctab: b => { S.ctab = b.dataset.v === 'kassa' ? '' : b.dataset.v; if (location.hash !== '#kassa') location.hash = 'kassa'; else { render(); } },
   sshop: b => { S.sshop = b.dataset.v; S.sall = false; render(); },

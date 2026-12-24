@@ -321,6 +321,9 @@ button.hbar .t small{display:inline;margin-left:8px;color:var(--mute);font-weigh
 .shx h3 b{font-weight:800}
 .shx h3 small{color:var(--mute);font-weight:400;font-size:13px}
 .shx h3 .btn{margin-left:auto}
+.shx h4{margin:14px 0 2px;font-size:15px;font-weight:800}
+.shx .hint{margin:0 0 4px}
+.op .tt small .wy{color:var(--ink);font-weight:600}
 .pin .db{grid-column:1/3;margin-top:3px;font-size:13.5px;color:var(--soft)}
 .pin .db b{font-weight:800}
 .pin .db b.in{color:var(--ok)}
