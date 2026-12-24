@@ -125,6 +125,7 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 .grid .plus{border-style:dashed;border-color:var(--go);color:var(--go);background:transparent;grid-template-rows:1fr auto;align-items:center;justify-items:center}.plus b{font-size:38px;font-weight:400;line-height:1}.zps .plus{display:grid;place-items:center;font-style:normal;font-size:26px;color:var(--go)}
 /* панельди тордан өшириў */
 .hidebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.hidebar small{flex:1 1 120px;color:var(--mute);font-size:13px;line-height:1.3}.hidebar button{flex:none}
+.hidebar[hidden]{display:none}.grid .minus{border-color:#a5301d;color:#a5301d}.grid .minus b{font-size:30px}.grid .minus[aria-pressed=true]{border-style:solid;background:#a5301d;border-color:#a5301d;color:#fff}
 .grid.hiding button:not(.plus){position:relative}
 .grid.hiding button:not(.plus)::before{content:'✕';position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#a5301d;color:#fff;font-size:13px;line-height:22px;text-align:center;font-weight:700;z-index:1}
 .grid.hiding button[data-off] img,.grid.hiding button[data-off] span{opacity:.3}.grid.hiding button[data-off]::before{content:'↺';background:var(--dark);font-size:15px}

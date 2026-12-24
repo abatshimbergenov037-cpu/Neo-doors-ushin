@@ -470,6 +470,8 @@ let choosePanel = null, shownFam = null, plusB = null; const cells = new Map();
 // панель торынан өширилгенлер: тек тордан жасырылады (усы браузерде), каталогтан, сақланған жойбардан ҳәм сметадан кетпейди
 const HIDE = 'tayhu3d-hide'; let hid = new Set(), hiding = false, hidKey = '';
 try { const a = JSON.parse(localStorage.getItem(HIDE) || '[]'); if (Array.isArray(a)) hid = new Set(a.filter(v => typeof v === 'string').slice(0, 2000)); } catch { /* jeke rejim */ }
+// «Өшириў» — тордың өзинде, «Қосыў»дың қасында: телефонда да көзге түседи
+const hideC = el('button', { type: 'button', id: 'hideb', className: 'plus minus', onclick: () => { hiding = !hiding; ui(); if (hiding) toast('Өширетуғын панельди басың. Питкенде «Таяр»ды басың.'); } }, el('b', {}, '✕'), el('span', {}, 'Өшириў'));
 const setHid = () => { try { localStorage.setItem(HIDE, JSON.stringify([...hid])); } catch { /* orın joq */ } chips = null; };
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
@@ -513,11 +515,11 @@ function ui() {
   choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (pn && 'ci'.includes(target)) { const o = Panno.parse(S.pn); S.pn = Panno.format(o.kind ? { ...o, c: id } : { ...o, c: pnm.col, i: pnm.niche, [target]: id }); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
   const famKey = fam === HAVE ? st : fam, hk = hiding ? 'h' : [...hid].join();   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
   for (const id of hid) if (!cat.has(id)) hid.delete(id);
-  $('hideb').textContent = hiding ? 'Таяр' : 'Өшириў'; $('hideb').classList.toggle('go', hiding); $('hideb').setAttribute('aria-pressed', hiding); $('grid').classList.toggle('hiding', hiding);
+  hideC.firstChild.textContent = hiding ? '✓' : '✕'; hideC.lastChild.textContent = hiding ? 'Таяр' : 'Өшириў'; hideC.title = hiding ? 'Өшириўди питкериў' : 'Керек емес панельлерди тордан өшириў'; hideC.setAttribute('aria-pressed', hiding); $('grid').classList.toggle('hiding', hiding); $('hidebar').hidden = !hiding && !hid.size;
   $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size; $('hideno').hidden = !hiding || !have || !PANELS.some(x => !hid.has(x.id) && !(st[x.id] > 0));
   if (shownFam !== famKey || hidKey !== hk) {
     shownFam = famKey; hidKey = hk;
-    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => (hiding || !hid.has(x.id)) && (fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam))).map(x => {
+    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), hideC, ...PANELS.filter(x => (hiding || !hid.has(x.id)) && (fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam))).map(x => {
       if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => { if (!hiding) return choosePanel(x.id); hid.has(x.id) ? hid.delete(x.id) : hid.add(x.id); setHid(); ui(); } }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
       return cells.get(x.id);
     }));
@@ -647,7 +649,6 @@ async function warm3d() {
 }
 
 // óz panelin qosıw, atın ózgertiw, óshiriw
-$('hideb').onclick = () => { hiding = !hiding; ui(); };
 $('hideno').onclick = () => { const st = inStock(), a = PANELS.filter(x => !hid.has(x.id) && !(st[x.id] > 0)); a.forEach(x => hid.add(x.id)); setHid(); ui(); toast(`Складта жоқ ${a.length} панель өширилди. Торда ${PANELS.length - hid.size} панель қалды.`); };
 $('hideall').onclick = () => { const n = hid.size; hid.clear(); setHid(); ui(); toast(`${n} панель қайтарылды.`); };
 const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
