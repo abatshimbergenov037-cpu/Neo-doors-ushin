@@ -843,7 +843,7 @@ const wipe = async () => {
    («Esabat» beti), kassalar hám kirim-shıǵım («Kassa» beti). iBox-qa hesh nárse jazılmaydı.
    Claude ishinde bet basqa saytqa jibere almaydı — onda sayttaǵı nusqaǵa silteme kórsetiledi. */
 const IBK = 'neo-sawda-esap-ibox', IBD = 'neo-sawda-esap-ibdebt';
-const VER = '23.12-9'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
+const VER = '23.12-10'; /* programma nusqası: skrinshottan qaysı nusqa ashılǵanın kóriw ushın */
 const IB_HOST = 'neodoors.ibox.io';
 const IB_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
 const IB_CAN = !IN_CLAUDE && !FRAMED && typeof fetch === 'function';
@@ -2334,7 +2334,7 @@ const NOWHO = 'Kim ekeni kórsetilmegen';
    Atında «рустик» bar kontragent ózi qoyıladı; basqaların «Rasxod → Kimge» bóliminen qoyıw / alıw múmkin (usı qurılmada saqlanadı). */
 const PINK = 'neo-sawda-esap-pins', PIN_DEF = /рустик/i;
 let PINS = { add: [], del: [] };
-try { const p = JSON.parse(localStorage.getItem(PINK) || 'null'); if (p && Array.isArray(p.add) && Array.isArray(p.del)) PINS = { add: p.add.filter(x => typeof x === 'string'), del: p.del.filter(x => typeof x === 'string') }; } catch (e) { /* jasırın rejim */ }
+try { const p = JSON.parse(localStorage.getItem(PINK) || 'null'); if (p && Array.isArray(p.add) && Array.isArray(p.del)) PINS = { add: p.add.filter(x => typeof x === 'string'), del: p.del.filter(x => typeof x === 'string'), seek: typeof p.seek === 'string' ? p.seek : '' }; } catch (e) { /* jasırın rejim */ }
 const isPinned = n => !!n && n !== NOWHO && (PINS.add.includes(n) || (PIN_DEF.test(n) && !PINS.del.includes(n)));
 const pinSave = () => { try { localStorage.setItem(PINK, JSON.stringify(PINS)); } catch (e) { /* */ } };
 const pinToggle = n => {
@@ -2344,9 +2344,25 @@ const pinToggle = n => {
   pinSave();
   toast(on ? 'Joqarıdan alındı' : 'Joqarıǵa qoyıldı');
 };
+/* Jańa telefonda (yamasa bas ekrannan ashqanda) at ele eslenbegen boladı: onı iBox qarızlar diziminen,
+   bolmasa sońǵı 90 kúnniń tólemlerinen tawıp alamız — túyme tólem joq kúnde de turıwı ushın. */
+let pinSeeking = false;
+const pinSeek = () => {
+  if (pinSeeking || !IB_CAN || !IB.token || PINS.seek === today() || PINS.add.length || PINS.del.some(n => PIN_DEF.test(n))) return;
+  pinSeeking = true;
+  (async () => {
+    try {
+      const m = await ibMoves(addDays(today(), -90), today());
+      for (const o of m.ops) if (!o.k && o.out && isPinned(o.who) && !PINS.add.includes(o.who)) PINS.add.push(o.who);
+      PINS.seek = today(); pinSave();
+    } catch (e) { if (e && e.ib === 'auth') ibFail(e, false); else console.warn('iBox: tez túyme', e); }
+    finally { pinSeeking = false; bump(); }
+  })();
+};
 const pinList = ops => {
-  const m = new Map(PINS.add.map(n => [n, { name: n, m: {}, n: 0 }]));
   let seen = false;
+  if (IBDebt && IBDebt.filial === IB.filial) for (const x of [...(IBDebt.c || []), ...(IBDebt.s || [])]) if (isPinned(x.party) && !PINS.add.includes(x.party)) { PINS.add.push(x.party); seen = true; }
+  const m = new Map(PINS.add.map(n => [n, { name: n, m: {}, n: 0 }]));
   for (const o of ops) {
     if (o.k || !o.out || !isPinned(o.who)) continue;
     let x = m.get(o.who);
@@ -2354,6 +2370,7 @@ const pinList = ops => {
     x.n++; addCur(x.m, o.c, o.out);
   }
   if (seen) pinSave();
+  if (!m.size) pinSeek();
   return [...m.values()].sort((x, y) => sortVal(y.m) - sortVal(x.m));
 };
 /* adamnıń iBox-taǵı qarızı: c — ol bizge qarız, s — biz oǵan qarızbız (beresimiz). Qarızlar alınbaǵan bolsa — null */
