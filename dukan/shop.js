@@ -598,7 +598,7 @@
     t: 'Katalog — Neo Doors',
     h: `<div class="wrap"><div class="phead"><h1>Katalog</h1><span class="muted">${IT.length} model</span></div>
       <div class="klist">${CATS.map(c => `<a class="krow ${c.parent ? 'sub' : ''}" href="#/c/${c.k}"><img src="${c.img}" alt="" loading="lazy"><span><b>${esc(c.t)}</b><small>${c.items.length} model</small></span>${IC.right}</a>`).join('')}</div>
-      <a class="krow flipk" href="../"><span><b>Flipbook katalog</b><small>Betleri aylanatuǵın katalog</small></span>${IC.right}</a></div>`
+      <a class="krow flipk" href="../katalog.html"><span><b>Flipbook katalog</b><small>Betleri aylanatuǵın katalog</small></span>${IC.right}</a></div>`
   });
 
   V.how = () => ({

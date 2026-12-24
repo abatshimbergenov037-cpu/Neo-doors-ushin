@@ -30,6 +30,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
   padding:0 max(14px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
   background:var(--band);border-bottom:1px solid var(--band-line);position:relative;z-index:30;
 }
+.top .home{display:flex;flex:none}
 .top .logo{height:38px;width:auto}
 .grow{flex:1}
 .hs{
