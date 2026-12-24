@@ -141,14 +141,14 @@ export class Showroom extends Room3D {
     }
     for (const [x, y, u, v] of st.C) { const dx = u - x, dy = v - y, o = box((x + u) / 2, -(y + v) / 2, Math.hypot(dx, dy) / 2 + .008, .015, .016, lm); o.rotation.y = Math.atan2(dy, dx); }   // iyilgen sızıqtıń kesindileri
     // lyustra: saqıynalar hám sharlar jaqtı, sımları hám shashkası qara
-    const lu = st.lust && Ceil.lustre(st.lust, H);
+    const lu = st.lust && Ceil.lustre(st.lust, H, st.lsc);
     if (lu) {
-      const G = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, z, -y); G.add(o); return o; }; G.position.y = H;
+      const G = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, z, -y); G.add(o); return o; }; G.position.set(st.lpos[0], H, -st.lpos[1]);
       add(new THREE.CylinderGeometry(lu.cap, lu.cap, .028, 32), this.M.black, 0, 0, -.014);
-      for (const [x, y, z, R] of lu.rings) add(new THREE.TorusGeometry(R, .017, 10, 64), lm, x, y, z).rotation.x = Math.PI / 2;
+      for (const [x, y, z, R] of lu.rings) add(new THREE.TorusGeometry(R, lu.tube, 10, 64), lm, x, y, z).rotation.x = Math.PI / 2;
       for (const [x, y, z, r] of lu.balls) add(new THREE.SphereGeometry(r, 20, 14), lm, x, y, z);
       for (const [x, y, z, u, v, w] of lu.wires) { const a = new THREE.Vector3(x, z, -y), b = new THREE.Vector3(u, w, -v), o = add(new THREE.CylinderGeometry(.003, .003, a.distanceTo(b), 6), this.M.black, (x + u) / 2, (y + v) / 2, (z + w) / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); }
-      g.add(G); const p = new THREE.PointLight(st.css.line, this.night ? 2.2 : .9, 7, 2); p.position.set(0, H - lu.drop, 0); lights.add(p);
+      g.add(G); const p = new THREE.PointLight(st.css.line, this.night ? 2.2 : .9, 7, 2); p.position.set(st.lpos[0], H - lu.drop, -st.lpos[1]); lights.add(p);
     }
     if (st.glow) {
       const gm = lit(st.css.glow), w = .007; box(0, W / 2 - w, L / 2, w, .004, gm); box(0, -W / 2 + w, L / 2, w, .004, gm); box(L / 2 - w, 0, w, W / 2, .004, gm); box(-L / 2 + w, 0, w, W / 2, .004, gm);

@@ -1,5 +1,5 @@
 /* TAYHU 3D — natyajnoy potolok: jaqtı sızıqlar, qara magnit trek (jaqtı bólekleri hám spotları menen), shetki «parящий» jaqtı.
-   Jazılıwı (S.ce): «n.<úlgi>.<a>.<b>.<n>.<sızıq reńi>.<shetki jaqtı>.<polotno>.<lyustra>», a — shetinen (sm), b — eki ramka arası / múyesh radiusı / tolqın biyikligi (sm), n — sızıqlar sanı.
+   Jazılıwı (S.ce): «n.<úlgi>.<a>.<b>.<n>.<sızıq reńi>.<shetki jaqtı>.<polotno>.<lyustra>.<lx>.<ly>.<ls>», lx/ly — lyustranıń ortadan jılısıwı (sm: +x ońǵa, +y aldıńǵı diywalǵa), ls — ólshemi (%); a — shetinen (sm), b — eki ramka arası / múyesh radiusı / tolqın biyikligi (sm), n — sızıqlar sanı.
    Iyilgen sızıqlar: dóńgelek, oval, jumalaq ramka, tolqın.
    shapes() — bir derek: 360° foto (shader, tuwrı múyeshler dizimi), 3D hám smeta usınnan aladı. Koordinata: potolok ortası (0,0), x — bólme eni, y — uzınlıǵı, metr. */
 export const PATS = [['0', 'Тегис', 'Тек полотно'], ['1', 'Жарық рамка', 'Бир жарық сызық'], ['2', 'Трек рамка', 'Қара трек, спотлар'], ['3', 'Трек ҳәм рамка', 'Трек, ишинде сызық'], ['4', 'Еки рамка', 'Еки жарық сызық'], ['5', 'Сызықлар', 'Қатар сызықлар'], ['6', 'Дөңгелек', 'Жарық сақыйна'], ['7', 'Овал', 'Овал жарық сызық'], ['8', 'Жумалақ рамка', 'Мүйеши ийилген'], ['9', 'Толқын', 'Ийилген сызықлар']];
@@ -10,26 +10,29 @@ export const TONES = [['w', 'Жыллы', '#ffdcae'], ['n', 'Нейтрал', '#
 export const GLOWS = [['0', 'Жоқ', ''], ['w', 'Жыллы', '#ffd9a3'], ['n', 'Ақ', '#fff1dc'], ['v', 'Фиолет', '#a77bff']];
 // polotno: [id, atı, ekrandaǵı reńi, jaqtını qaytarıwı (aq boyaw = .8)]
 export const CANVAS = [['white', 'Ақ', '#f4f3f0', .8], ['ivory', 'Сүт реңли', '#e6d9c0', .62], ['grey', 'Сур', '#9a9a9a', .3], ['black', 'Қара', '#1d1d1f', .035]];
-export const DEF = 'n.3.80.50.3.n.w.white.0';
+export const DEF = 'n.3.80.50.3.n.w.white.0.0.0.100';
 const LW = .03, TW = .036, SW = .022, SR = .032;   // sızıq, trek, trektegi jaqtı eni; spot radiusı (m)
 const int = (v, a, b, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; }, has = (L, v, d) => L.some(x => x[0] === v) ? v : d;
 export const is = v => typeof v === 'string' && v.startsWith('n.');
-export function parse(v) { const q = String(v || '').split('.'); return { pat: +has(PATS, q[1], '3'), a: int(q[2], 20, 400, 80), b: int(q[3], 20, 300, 50), n: int(q[4], 1, 8, 3), tone: has(TONES, q[5], 'n'), glow: has(GLOWS, q[6], '0'), col: has(CANVAS, q[7], 'white'), lust: has(LUST, q[8], '0') }; }
-export const format = o => ['n', o.pat, o.a, o.b, o.n, o.tone, o.glow, o.col, o.lust || '0'].join('.');
+export function parse(v) { const q = String(v || '').split('.'); return { pat: +has(PATS, q[1], '3'), a: int(q[2], 20, 400, 80), b: int(q[3], 20, 300, 50), n: int(q[4], 1, 8, 3), tone: has(TONES, q[5], 'n'), glow: has(GLOWS, q[6], '0'), col: has(CANVAS, q[7], 'white'), lust: has(LUST, q[8], '0'), lx: int(q[9], -5000, 5000, 0), ly: int(q[10], -5000, 5000, 0), ls: int(q[11], 50, 200, 100) }; }
+export const format = o => ['n', o.pat, o.a, o.b, o.n, o.tone, o.glow, o.col, o.lust || '0', o.lx || 0, o.ly || 0, o.ls || 100].join('.');
 // úlgige qaysı ólshemler kerek
 export const USES = { 0: '', 1: 'a', 2: 'a', 3: 'ab', 4: 'ab', 5: 'an', 6: 'a', 7: 'a', 8: 'ab', 9: 'abn' };
 // ólshemniń atı hám shegarası: [atı, eń az, eń kóp]
-export const field = (k, pat, W, D) => k === 'a' ? ['Дийўалдан, см', 20, Math.max(30, Math.round(Math.min(W, D) * 50 - 20))] : k === 'b' ? pat === 8 ? ['Мүйеш радиусы, см', 20, 150] : pat === 9 ? ['Толқын бийиклиги, см', 10, 80] : ['Еки рамка арасы, см', 20, 150] : ['Сызықлар саны', 1, pat === 9 ? 4 : 8];
+const lim = v => Math.max(0, Math.floor((v * 50 - 30) / 5) * 5);   // lyustra diywalǵa 30 sm den jaqın barmaydı
+export const field = (k, pat, W, D) => k === 'lx' ? ['Оңға-солға, см', -lim(W), lim(W)] : k === 'ly' ? ['Алға-артқа, см', -lim(D), lim(D)] : k === 'ls' ? ['Өлшеми, %', 50, 200] : k === 'a' ? ['Дийўалдан, см', 20, Math.max(30, Math.round(Math.min(W, D) * 50 - 20))] : k === 'b' ? pat === 8 ? ['Мүйеш радиусы, см', 20, 150] : pat === 9 ? ['Толқын бийиклиги, см', 10, 80] : ['Еки рамка арасы, см', 20, 150] : ['Сызықлар саны', 1, pat === 9 ? 4 : 8];
 export const MAX = 48;   // shader qabıllaytuǵın figuralar sanı
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 // lyustra: potoloktıń ortasına ilinedi. Koordinata: potolok ortası (0,0,0), z — tómenge teris. H — bólme biyikligi
-export function lustre(kind, H) {
+export function lustre(kind, H, sc = 1) {
   if (!kind || kind === '0') return null;
-  const drop = Math.min(.6, Math.max(.3, H - 2.45)), rings = [], balls = [], wires = [], cs = a => [Math.cos(a), Math.sin(a)]; let cap = .06;
-  if (kind === 'r') { rings.push([0, 0, -drop, .38]); for (let i = 0; i < 3; i++) { const [c, s] = cs(Math.PI / 2 + i * 2.0944); wires.push([0, 0, 0, .38 * c, .38 * s, -drop]); } }
-  else if (kind === 't') { cap = .07; [[0, 0, 0, .44], [.1, .04, .15, .31], [-.07, -.05, .3, .19]].forEach(([x, y, z, R], k) => { rings.push([x, y, z - drop, R]); for (const s of [0, 1]) { const [c, n] = cs(k * 1.05 + s * Math.PI); wires.push([0, 0, 0, x + R * c, y + R * n, z - drop]); } }); }
-  else { cap = .2; balls.push([0, 0, -drop, .075]); [.22, .08, .3, .14, .26, .04].forEach((z, i) => { const [c, s] = cs(i * Math.PI / 3); balls.push([.16 * c, .16 * s, z - drop, .06]); }); for (const b of balls) wires.push([b[0], b[1], 0, b[0], b[1], b[2] + b[3]]); }
-  return { drop, rings, balls, wires, cap };
+  const drop = Math.min(.6, Math.max(.3, H - 2.45)), rings = [], balls = [], wires = [], cs = a => [Math.cos(a), Math.sin(a)], tube = .017 * sc; let cap = .06 * sc;
+  if (kind === 'r') { const R = .38 * sc; rings.push([0, 0, -drop, R]); for (let i = 0; i < 3; i++) { const [c, s] = cs(Math.PI / 2 + i * 2.0944); wires.push([0, 0, 0, R * c, R * s, -drop]); } }
+  else if (kind === 't') { cap = .07 * sc; const dz = Math.min(sc, (drop - .08) / .3); [[0, 0, 0, .44], [.1, .04, .15, .31], [-.07, -.05, .3, .19]].forEach(([x, y, z, R], k) => { x *= sc; y *= sc; R *= sc; z = z * dz - drop; rings.push([x, y, z, R]); for (const s of [0, 1]) { const [c, n] = cs(k * 1.05 + s * Math.PI); wires.push([0, 0, 0, x + R * c, y + R * n, z]); } }); }
+  else { cap = .2 * sc; const r = .06 * sc, f = Math.min(1, Math.max(0, (drop - r - .04) / .3)); balls.push([0, 0, -drop, r * 1.25]); [.22, .08, .3, .14, .26, .04].forEach((z, i) => { const [c, s] = cs(i * Math.PI / 3); balls.push([.16 * sc * c, .16 * sc * s, z * f - drop, r]); }); for (const b of balls) wires.push([b[0], b[1], 0, b[0], b[1], b[2] + b[3]]); }
+  // bound — shaderdegi qorshaw sharınıń radiusı (ortası potoloktan .35 m tómen)
+  const far = Math.max(cap, ...rings.map(r => Math.hypot(r[0], r[1]) + r[3] + tube), ...balls.map(b => Math.hypot(b[0], b[1]) + b[3]));
+  return { drop, rings, balls, wires, cap, tube, bound: Math.hypot(far, .4) + .25 };
 }
 // W × D bólme; dir — sızıqlar eni boylap. Qaytaradı: R — [{x, y, hx, hy, t}] (t: 1 jaqtı, 2 qara, 3 spot — hx radius, 5 oval: ortası hám yarım kósherleri, 6 jumalaq ramka: yarım ólshemi hám radiusı, 7/8 tolqın: ortası, yarım uzınlıǵı, biyikligi, jiyiligi), C — iyilgen sızıqtıń kesindileri [x1, y1, x2, y2], m — ólshemler (metr, dana)
 export function shapes(o, W, D, dir) {
@@ -70,7 +73,8 @@ export function shapes(o, W, D, dir) {
   }
   if (o.lust && o.lust !== '0') m.lust = 1;
   const tone = TONES.find(x => x[0] === o.tone), glow = GLOWS.find(x => x[0] === o.glow), cv = CANVAS.find(x => x[0] === o.col);
-  return { R: R.slice(0, MAX), C, lust: o.lust && o.lust !== '0' ? o.lust : '', m, line: hex(tone[2]), glow: glow[2] ? hex(glow[2]) : null, canvas: hex(cv[2]), albedo: cv[3], white: o.col === 'white', css: { line: tone[2], glow: glow[2], canvas: cv[2] } };
+  const cl = (v, L) => Math.min(lim(L), Math.max(-lim(L), v || 0)) / 100;
+  return { R: R.slice(0, MAX), C, lust: o.lust && o.lust !== '0' ? o.lust : '', lpos: [cl(o.lx, W), cl(o.ly, D)], lsc: (o.ls || 100) / 100, m, line: hex(tone[2]), glow: glow[2] ? hex(glow[2]) : null, canvas: hex(cv[2]), albedo: cv[3], white: o.col === 'white', css: { line: tone[2], glow: glow[2], canvas: cv[2] } };
 }
 // smeta qatarları: [id, atı, ólshew birligi, sanı]
 const r1 = v => Math.round(v * 10) / 10;

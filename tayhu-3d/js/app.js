@@ -317,9 +317,13 @@ function ceilUI() {
   if (st) {
     const put = (k, v) => { const q = Ceil.parse(S.ce); q[k] = v; set(Ceil.format(q)); }, use = Ceil.USES[st.pat], F = ['a', 'b', 'n'].filter(k => use.includes(k)).map(k => [k, ...Ceil.field(k, st.pat, S.w, S.d)]);
     $('ceilPat').replaceChildren(...Ceil.PATS.map(([k, n, d]) => b([el('b', {}, n), el('small', {}, d)], +k === st.pat, () => put('pat', +k))));
-    const key = st.pat + '|' + F.map(f => f[1] + f[2] + f[3]);
-    if ($('ceilF').dataset.k !== key) $('ceilF').replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: 'ce' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'cr' + k, min: lo, max: hi, step: k === 'n' ? 1 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, v))); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'ce' + k }, n), r, i); }));
-    $('ceilF').dataset.k = key; for (const [k, , , hi] of F) { if (document.activeElement !== $('ce' + k)) $('ce' + k).value = Math.min(hi, st[k]); $('cr' + k).value = st[k]; }
+    // ólshem qatarları (súrgish + san): F — [[kilt, atı, eń az, eń kóp]]
+    const dims = (box, F, pre) => {
+      const key = st.pat + '|' + F.map(f => f[1] + f[2] + f[3]);
+      if (box.dataset.k !== key) box.replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: pre + 'e' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: pre + 'r' + k, min: lo, max: hi, step: k === 'n' ? 1 : k === 'ls' ? 10 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.').replace('−', '-')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, Math.round(v)))); }; return el('div', { className: 'dim' }, el('label', { htmlFor: pre + 'e' + k }, n), r, i); }));
+      box.dataset.k = key; for (const [k, , lo, hi] of F) { const v = Math.min(hi, Math.max(lo, st[k])); if (document.activeElement !== $(pre + 'e' + k)) $(pre + 'e' + k).value = v; $(pre + 'r' + k).value = v; }
+    };
+    dims($('ceilF'), F, 'c'); $('ceilLF').hidden = st.lust === '0'; if (st.lust !== '0') dims($('ceilLF'), ['lx', 'ly', 'ls'].map(k => [k, ...Ceil.field(k, st.pat, S.w, S.d)]), 'l');
     const row = (box, list, k) => box.replaceChildren(...list.map(x => b(x[2] ? [dot(x[2]), x[1]] : [x[1]], st[k] === x[0], () => put(k, x[0]))));
     $('ceilTone').hidden = $('ceilToneH').hidden = !st.pat && st.lust === '0'; row($('ceilTone'), Ceil.TONES, 'tone'); row($('ceilGlow'), Ceil.GLOWS, 'glow'); row($('ceilLust'), Ceil.LUST, 'lust'); row($('ceilCol'), Ceil.CANVAS, 'col');
     const m = stretchNow().m, none = st.pat && !m.line && !m.track;
