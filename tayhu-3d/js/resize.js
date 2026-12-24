@@ -19,7 +19,7 @@ const PIV = {
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT;uniform vec2 fk;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
+uniform sampler2D A,L,M,T,P,B,H,HL,HM,I,Q,FL,FT,CT;uniform vec2 fk;uniform vec4 ck,cg,cr[48];uniform vec3 cc,cl;uniform float ct[48];uniform int cn;uniform float seam;uniform vec2 res,rot;uniform float fov,lmax,ev,cy;uniform int mix_;uniform vec3 prof,slat,ap,dim;
 uniform vec4 kx;uniform vec2 ky[6],kr[6],kz[4];uniform float mid,yc;
 out vec4 o;const vec3 C=vec3(0,-3.55,1.4);const float PI=3.14159265;
 ${TONE}
@@ -84,8 +84,26 @@ void main(){
    vec2 b=dir(s);a=mix(a,clamp(around(h.s)*clamp(one(A,H,b).rgb/max(around(s),.02),.82,1.2),0.,1.),w);}}
  // tańlanǵan pol: FL — poldaǵı jaqtı, FT — material, I.b — pol maskası
  if(h.f==0&&fk.x>0.){vec2 t=h.p.xy/fk.x;vec3 e=pow(textureLod(FL,uv,0.).rgb,vec3(2.2))*fk.y,c=lin(textureGrad(FT,t,clamp(dFdx(t),-.1,.1),clamp(dFdy(t),-.1,.1)).rgb);a=mix(a,tone(e*(c+.012)),textureLod(I,uv,0.).b);}
+ // potolok (ck.x: 1 panel, 2 reyka, 3 natyajnoy; ck.y: 1 — eni boylap; ck.z: 1 — polotno reńli; ck.w — jaqtı kúshi): aq boyaw ornına material.
+ // Jaqtısı fotonıń ózinen alınadı: e — tone(e) ≈ a
+ if(h.f==1&&ck.x>0.){vec2 q=ck.y>.5?vec2(-h.p.y,h.p.x+dim.x*.5):vec2(h.p.x+dim.x*.5,-h.p.y);vec3 kc=cc;float px=max(fwidth(q.x),fwidth(q.y)),dw=min(min(dim.x*.5-abs(h.p.x),-.2-h.p.y),dim.y+h.p.y);
+  if(ck.x<1.5){float zz=mod(q.y,sl),e=mod(q.x,1.22);kc=tex(CT,q.x,zz)*mix(.5,1.,smoothstep(.0012,.0028+px,min(min(e,1.22-e),min(zz,sl-zz))));}
+  else if(ck.x<2.5){float u=fract(q.x/.0425),f=clamp(fwidth(q.x)/.0425,0.,1.);kc=cc*rj(q.y,1e3,fwidth(q.y)*.5+1e-4)*mix(mix(.13,1.,smoothstep(.0,.07,u)*(1.-smoothstep(.64,.71,u)))*(.86+.28*u),.68,smoothstep(.35,.9,f));}
+  // fotodaǵı potolok shıraqları (qara dóńgelekler) jasırıladı: átirapınıń ortasha reńi menen toltırıladı
+  if(ck.x>2.5){vec3 bq=textureLod(Q,uv,5.).rgb;float lb=dot(bq,vec3(.333));a=mix(a,bq*(1.+.5*max(0.,.92-lb)),smoothstep(.07,.2,1.-dot(a,vec3(.333))/max(lb,.05))*smoothstep(.05,.25,dw));}
+  if(ck.x<2.5||ck.z>.5){vec3 c=lin(a),t=c/max(max(c.r,max(c.g,c.b)),1e-4);float lo=-11.,hi=7.,y=dot(a,vec3(.3,.5,.2));
+   for(int i=0;i<9;i++){float v=.5*(lo+hi);if(dot(tone(t*exp2(v)),vec3(.3,.5,.2))<y)lo=v;else hi=v;}
+   vec3 e=t*exp2(.5*(lo+hi));a=clamp(a+(tone(e*kc/.8)-tone(e))*smoothstep(0.,.012,dw),0.,1.);}
+  // natyajnoy: cr — tuwrı múyeshler (ortası, yarım ólshemi), ct — 1 jaqtı, 2 qara trek, 3 spot; cl — sızıq reńi; cg — shetki jaqtı
+  if(ck.x>2.5){vec2 cp=vec2(h.p.x,h.p.y+dim.y*.5);float pw=px*.7+1e-4,li=0.,bl=0.,dl=9.;
+   for(int i=0;i<48;i++){if(i>=cn)break;vec4 r=cr[i];float t=ct[i];
+    if(t>2.5){float e=length(cp-r.xy);bl=max(bl,1.-smoothstep(r.z*1.45-pw,r.z*1.45+pw,e));li=max(li,1.-smoothstep(r.z*.72-pw,r.z*.72+pw,e));dl=min(dl,e*1.6);}
+    else{vec2 d=abs(cp-r.xy)-r.zw;float sd=max(d.x,d.y),c=1.-smoothstep(-pw,pw,sd);if(t>1.5)bl=max(bl,c);else{li=max(li,c);dl=min(dl,max(sd,0.));}}}
+   a=mix(a,vec3(.035),bl);a+=(1.-a)*cl*exp(-dl/.085)*.34*ck.w*(1.-bl);a=mix(a,cl,li);
+   if(cg.w>0.)a+=(1.-a)*cg.rgb*(exp(-max(dw,0.)/.26)*.6*ck.w+(1.-smoothstep(.009,.016+pw,dw)));}}
  vec3 z=a+m.r*(tone(l*k)-tone(l*.5))+m.g*(tone(l*prof)-tone(l*.8));
  if(mix_>3)z+=m.b*(tone(l*k)-tone(l*ap));
+ if(ck.x>2.5&&cg.w>0.&&h.f>=2&&h.f<=4)z+=(1.-z)*cg.rgb*exp(-max(dim.z-.18-h.p.z,0.)/.3)*.5*ck.w;// shetki jaqtı diywaldıń joqarısına da túsedi
  float on=h.f==5?max(m.r,m.g):mix_>3?m.b:0.;
  z=mix(z,tone(l*prof*.9),ln*on*seam);
  o=vec4(clamp(z,0.,1.),1);}`;

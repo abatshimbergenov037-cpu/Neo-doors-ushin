@@ -128,6 +128,38 @@ export class Showroom extends Room3D {
       const t = new THREE.CanvasTexture(c); this.gm = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); }
     this.gm.color.set(WARM).multiplyScalar(this.night ? .55 : .8); return this.gm;
   }
+  // natyajnoy potolok: polotno reńi, jaqtı sızıqlar, qara trek, spotlar, shetki jaqtı (st — ceil.js → shapes()). Koordinata: x — eni, y → −z
+  canvasMat(st) { if (st.white) return null; const m = this.M.canvas ||= new THREE.MeshStandardMaterial({ roughness: .85 }); m.color.set(st.css.canvas); return m; }
+  stretch(st, lights) {
+    const { L, W, H } = this.dims, g = this.ceil, K = this.stM ||= new Map(), lit = c => { const k = c + this.night; if (!K.has(k)) K.set(k, new THREE.MeshStandardMaterial({ color: '#000000', emissive: c, emissiveIntensity: this.night ? 3.2 : 2.4 })); return K.get(k); };
+    const lm = lit(st.css.line), box = (x, z, hx, hz, h, m) => { const o = new THREE.Mesh(this.unit || (this.unitB ||= new THREE.BoxGeometry(1, 1, 1)), m); o.userData.keepGeo = true; o.scale.set(2 * hx, h, 2 * hz); o.position.set(x, H - h / 2, z); g.add(o); return o; };
+    const cyl = this.spotG ||= new THREE.CylinderGeometry(.03, .03, .07, 20), disc = this.spotD ||= new THREE.CircleGeometry(.022, 20);
+    for (const r of st.R) {
+      if (r.t === 3) { const c = new THREE.Mesh(cyl, this.M.black), d = new THREE.Mesh(disc, lm); c.userData.keepGeo = d.userData.keepGeo = true; c.position.set(r.x, H - .035, -r.y); d.rotation.x = Math.PI / 2; d.position.set(r.x, H - .0705, -r.y); g.add(c, d); }
+      else box(r.x, -r.y, r.hx, r.hy, r.t === 2 ? .012 : .016, r.t === 2 ? this.M.black : lm);
+    }
+    if (st.glow) {
+      const gm = lit(st.css.glow), w = .007; box(0, W / 2 - w, L / 2, w, .004, gm); box(0, -W / 2 + w, L / 2, w, .004, gm); box(L / 2 - w, 0, w, W / 2, .004, gm); box(-L / 2 + w, 0, w, W / 2, .004, gm);
+      // jaqtınıń diywalǵa hám potolokqa jayılıwı: joqarıda jaqtı, tómen qaray sónedi
+      if (!this.haloT) { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64); this.haloT = new THREE.CanvasTexture(c); }
+      const hk = 'h' + st.css.glow + this.night; if (!K.has(hk)) K.set(hk, new THREE.MeshBasicMaterial({ color: st.css.glow, map: this.haloT, transparent: true, opacity: this.night ? .5 : .32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); const hm = K.get(hk);
+      const halo = (len, h, pos, rot) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(len, h), hm); o.position.set(...pos); o.rotation.set(...rot); o.userData.halo = true; o.renderOrder = 3; g.add(o); }, e = .006, a = .5, b = .42, q = Math.PI / 2;
+      halo(L, a, [0, H - a / 2, -W / 2 + e], [0, 0, 0]); halo(L, a, [0, H - a / 2, W / 2 - e], [0, Math.PI, 0]); halo(W, a, [L / 2 - e, H - a / 2, 0], [0, -q, 0]); halo(W, a, [-L / 2 + e, H - a / 2, 0], [0, q, 0]);
+      halo(L, b, [0, H - e, W / 2 - b / 2], [q, 0, 0]); halo(L, b, [0, H - e, -W / 2 + b / 2], [-q, 0, 0]); halo(W, b, [L / 2 - b / 2, H - e, 0], [q, q, 0, 'YXZ']); halo(W, b, [-L / 2 + b / 2, H - e, 0], [q, -q, 0, 'YXZ']);
+    }
+    // sızıqlardıń bólmege beretuǵın jaqtısı: bir lampa, sayasız
+    const n = st.m.line + st.m.track * .5 + st.m.glow * .25; if (n > 0) { const p = new THREE.PointLight(st.css.line, Math.min(4, n * .16) * (this.night ? 1.2 : .5), Math.max(L, W) * 1.5 + 2, 2); p.position.set(0, H - .35, 0); lights.add(p); }
+  }
+  // potolok: panel yamasa reyka. Potoloktıń uv-ı 0…1 (bólme boylap), sonlıqtan qaytalanıwı bólme ólsheminen; dir — listler eni boylap
+  ceilMat(c, P) {
+    const p = c.p, base = this.mat(p), k = 'ce' + JSON.stringify([p.id, c.dir, P.L, P.W]), old = this.ceilM; if (old?.k === k && old.base === base) return old.m;
+    if (old) { for (const t of old.tex) t.dispose(); old.m.dispose(); }
+    const m = base.clone(), tex = [], [across, along] = c.dir ? [P.W, P.L] : [P.L, P.W];
+    const put = (key, ru, rv) => { if (!base[key]) return null; const t = base[key].clone(); t.center.set(0, 0); t.rotation = c.dir ? Math.PI / 2 : 0; if (c.dir) t.repeat.set(along * rv, across * ru); else t.repeat.set(across * ru, along * rv); t.needsUpdate = true; tex.push(t); return m[key] = t; };
+    put('map', base.map.repeat.x, base.map.repeat.y); if (base.bumpMap) m.bumpMap = m.map;   // diywalda uv — metr: repeat — bir metrdegi qaytalanıw
+    if (base.normalMap) put('normalMap', base.normalMap.repeat.x, 0); if (base.aoMap) put('aoMap', base.aoMap.repeat.x, 0);
+    this.ceilM = { k, base, m, tex }; return m;
+  }
   forget(p) { const k = 'ty' + p.id, m = this.mats.get(k); if (m) { m.map?.dispose(); m.dispose(); this.mats.delete(k); } }
   update(room, lay, opt = {}) {
     this.leds = [];
@@ -141,6 +173,7 @@ export class Showroom extends Room3D {
       p.position.copy(l.wg.localToWorld(l.p));
       g.add(p);
     }
+    if (opt.stretch && this.ceil) this.stretch(opt.stretch, g);
     this.scene.add(g); this.even();
   }
 
