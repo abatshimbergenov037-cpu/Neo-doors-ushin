@@ -498,7 +498,7 @@ function ui() {
   if (cutting) {
     zone = cw[sel[0]].z[sel[1]] || null;
     const wide = [...cw.flatMap(w => w.z)].find(q => cat.get(q.m)?.code), rail = cw.flatMap(w => w.z).find(q => cat.get(q.m)?.type === 'slat');
-    skins = []; Cut.cutUI({ write: writeWall, copied: same.now === S.cut, same: copyWall, moving: mving, tools: MVB, skin: (b, k, i) => skins.push([b, k, i]), move: (k, i) => { const same = mving && sel[0] === k && sel[1] === i; sel = [k, i]; moveOn(!same); }, box: $('cut'), el, cat, panels: PANELS, slats: SLATS, fam: FAM, sel, walls: own() ? 1 : 4, lay: own() ? null : layout(), pickO: n => { pick = ['o', n]; choose(); $('layBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, addO: (t, k) => { const L = layout(); if (L.open.length >= Lay.MAX.open) return toast(`Ең көби ${Lay.MAX.open} есик-терезе.`); L.open.push(Lay.placeOpen(L, t, S.h, k)); pick = ['o', L.open.length - 1]; setLay(L); ui(); build(); if (foto()) O.look(k); }, main: wide?.m || S.p, slat: rail?.m || S.s, get: () => cw, dims: () => [S.w, S.d, S.h], set: a => { S.cut = Cut.format(a); ui(); build(); }, pick: (w, z) => { sel = [w, z]; ui(); }, look: k => { if (foto() && O.ready) O.look(k); else if (mving && S.view === '3d' && R) R.view('wall', k); } }); paintSkins();
+    skins = []; Cut.cutUI({ write: writeWall, copied: same.now === S.cut, same: copyWall, moving: mving, tools: MVB, skin: (b, k, i) => skins.push([b, k, i]), move: (k, i) => { const same = mving && sel[0] === k && sel[1] === i; sel = [k, i]; moveOn(!same); }, box: $('cut'), el, cat, panels: PANELS.filter(p => !hid.has(p.id) || cw.some(w => w.z.some(q => q.m === p.id))), slats: SLATS, fam: FAM, sel, walls: own() ? 1 : 4, lay: own() ? null : layout(), pickO: n => { pick = ['o', n]; choose(); $('layBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, addO: (t, k) => { const L = layout(); if (L.open.length >= Lay.MAX.open) return toast(`Ең көби ${Lay.MAX.open} есик-терезе.`); L.open.push(Lay.placeOpen(L, t, S.h, k)); pick = ['o', L.open.length - 1]; setLay(L); ui(); build(); if (foto()) O.look(k); }, main: wide?.m || S.p, slat: rail?.m || S.s, get: () => cw, dims: () => [S.w, S.d, S.h], set: a => { S.cut = Cut.format(a); ui(); build(); }, pick: (w, z) => { sel = [w, z]; ui(); }, look: k => { if (foto() && O.ready) O.look(k); else if (mving && S.view === '3d' && R) R.view('wall', k); } }); paintSkins();
     $('cutNote').textContent = zone ? `Төмендеги панель усы жерге қойылады: ${sel[0] + 1}-дийўал, ${sel[1] + 1}-бөлек.` : 'Алдын жоқарыдан бөлекти таңлаң.';
   }
   const room3 = !own(); $('layBox').hidden = !room3;
@@ -514,7 +514,7 @@ function ui() {
   const famKey = fam === HAVE ? st : fam, hk = hiding ? 'h' : [...hid].join();   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
   for (const id of hid) if (!cat.has(id)) hid.delete(id);
   $('hideb').textContent = hiding ? 'Таяр' : 'Өшириў'; $('hideb').classList.toggle('go', hiding); $('hideb').setAttribute('aria-pressed', hiding); $('grid').classList.toggle('hiding', hiding);
-  $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size;
+  $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size; $('hideno').hidden = !hiding || !have || !PANELS.some(x => !hid.has(x.id) && !(st[x.id] > 0));
   if (shownFam !== famKey || hidKey !== hk) {
     shownFam = famKey; hidKey = hk;
     $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => (hiding || !hid.has(x.id)) && (fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam))).map(x => {
@@ -648,6 +648,7 @@ async function warm3d() {
 
 // óz panelin qosıw, atın ózgertiw, óshiriw
 $('hideb').onclick = () => { hiding = !hiding; ui(); };
+$('hideno').onclick = () => { const st = inStock(), a = PANELS.filter(x => !hid.has(x.id) && !(st[x.id] > 0)); a.forEach(x => hid.add(x.id)); setHid(); ui(); toast(`Складта жоқ ${a.length} панель өширилди. Торда ${PANELS.length - hid.size} панель қалды.`); };
 $('hideall').onclick = () => { const n = hid.size; hid.clear(); setHid(); ui(); toast(`${n} панель қайтарылды.`); };
 const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
 const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine),
