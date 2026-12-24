@@ -737,6 +737,9 @@ const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), l
   go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
 $('smord').onclick = () => { $('sm').close(); KS.order(); };
 $('kassa').addEventListener('close', () => ui());   // склад өзгерген болыўы мүмкин
+// телефонға орнатыў (бас экран белгиси): Android браузери усынса түйме шығады; iPhone-да — Safari «Бөлисиў → Бас экранға»
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); const b = $('inst'); b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); await e.userChoice.catch(() => {}); }; });
+addEventListener('appinstalled', () => { $('inst').hidden = true; });
 // складтағы сан iBox-тан өзи алынады: бет ашылғанда, бетке қайтқанда ҳәм ашық турғанда ҳәр 5 минутта (iBox-қа кирилген болса)
 const ibSync = () => { if (!document.hidden) KS.sync().then(n => { if (n) ui(); }); };
 setTimeout(ibSync, 1500); setInterval(ibSync, 300000); document.addEventListener('visibilitychange', ibSync);
