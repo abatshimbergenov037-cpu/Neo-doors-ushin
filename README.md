@@ -8,6 +8,8 @@
 
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
+**Dush kabina kalkulyatorı (kalyonıy ayna):** https://neodoors-uz.github.io/dush/ — saytqa `bash tools/pages.sh` iske túsirilgennen keyin shıǵadı
+
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
@@ -119,6 +121,23 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
+
+## Dush kabina kalkulyatorı (`dush/`)
+
+Kalyonıy (shınıqtırılǵan) aynadan dush kabina esaplaytuǵın bet. Klient yamasa satıwshı kabina túrin saylaydı, ólshemin santimetr menen jazadı — bet ólshemleri jazılǵan sızılmanı sızadı hám esaplaydı.
+
+- **Úsh túr:** bir ayna (ekran, esiksiz), eki diywal arası (esik yamasa esik + qozǵalmaytuǵın ayna), múyeshli (aldı hám qaptalı ayna). Esik ashılatuǵın yamasa sırǵıma, shepte yamasa ońda.
+- **Sızılma:** 3D kórinis hám ústinen kórinis, hár ólshem ústinde jazılǵan. Ayna túri (móldir, mat, bronza, grafit) hám furnitura reńi (xrom, qara, altın) sızılmada kórinedi.
+- **Esap:** hár ayna bólektiń kesiw ólshemi (mm, zazorlar alıp taslanǵan), maydanı (m²), awırlıǵı (kg), furnitura dizimi (petlya, tutqa, profil, shtanga, uplotnitel, sırǵıma sistema) hám baxası. Qáwipli ólshemlerde eskertiw shıǵadı (tar esik, juqa ayna, awır bólek).
+- **Buyırtpa:** «Telegram arqalı jiberiw» — dúkannıń Telegramı buyırtpa teksti tayın jazılǵan halda ashıladı. «Basıp shıǵarıw» — sızılma hám esap qaǵazǵa yamasa PDF ke.
+
+**Baxalar.** `dush/config.js` ishindegi `prices` — 1 m² ayna (6, 8, 10 mm), mat / bronza / grafit ushın qosımsha, hár furnitura hám ornatıw baxası. Házir hámmesi `0`, sonlıqtan bet «soraw boyınsha» dep jazadı. Baxanı jazsańız, saytqa kirgen hámme adam kóredi. Bettiń tómenindegi «Baxalardı sazlaw» túymesi baxanı tek sol telefon yamasa kompyuterde saqlaydı (dúkanda klientke esaplap beriw ushın qolaylı).
+
+**Zazorlar.** `dush/config.js` ishindegi `gaps` (mm): ayna oyıqtan usınsha kishi kesiledi. Kalyonıy ayna keyin kesilmeydi, sonlıqtan aqırǵı ólshemdi ólshewshi tastıyıqlawı kerek — kalkulyator shama menen esaplaydı.
+
+- `dush/index.html`, `dush/dush.css` — bet hám dizayn
+- `dush/dush.js` — esap (`compute`, `price`) hám sızılma (`draw3d`, `drawPlan`)
+- `dush/config.js` — baxalar, zazorlar, telefon, buyırtpa keletuǵın Telegram
 
 ## PDF katalog
 
