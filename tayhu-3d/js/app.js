@@ -46,7 +46,12 @@ let W = null, client = blank();   // W — klienttiń óz fotosı
 const foto = () => S.view === 'foto' && !!O, own = () => S.view === 'own';
 
 // silteme: #p=b-342&mix=portal…
+// mark — ózimiz oqıǵan yamasa jazǵan aqırǵı mánzil. Mánzil onnan basqasha bolsa, sırttan silteme kelgen (hashchange ele islenbegen):
+// onı óz jaǵdayımız benen basıp ketpeymiz — hashchange ózi oqıydı.
+let mark = '';
+const putHash = () => { if (location.hash !== mark) return; history.replaceState(null, '', '#' + new URLSearchParams(S)); mark = location.hash; };
 function readHash() {
+  mark = location.hash;
   const q = new URLSearchParams(location.hash.slice(1));
   const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', n: v => NAGIS.some(x => x.id === v), nb: v => NAGIS.some(x => x.id === v), scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v), pol: v => v === 'foto' || v in FLOORS };
   for (const [k, v] of q) {
@@ -177,7 +182,7 @@ function room() {
 }
 
 let job = 0, ht = 0, bt = 0;
-const link = () => { clearTimeout(ht); ht = setTimeout(() => history.replaceState(null, '', '#' + new URLSearchParams(S)), 250); };
+const link = () => { clearTimeout(ht); ht = setTimeout(putHash, 250); };
 let working = false;
 const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() => { $('busy').hidden = false; }, 120); else $('busy').hidden = true; };
 const pol = () => laid() && S.pol === 'foto' ? POL[S.scene] : S.pol;
@@ -253,7 +258,7 @@ async function build() {
     $('busy').hidden = true; warm3d();
     if (!R.lite) fine(d.kinds).then(x => { if (x && S.view === '3d') R.draw(); });
   } catch (e) { console.warn(e); if (!off()) { $('busy').hidden = true; toast('Панель сүўрети жүкленбеди. Интернетти тексериң.'); } return; }
-  history.replaceState(null, '', '#' + new URLSearchParams(S));
+  putHash();
 }
 
 /* ---------- foto galereya: aldın ekrandaǵı ózińizdiń dizayn (házirgi kórinis), soń tayar fotolar photos/<nomer>.jpg — DESIGNS qatarı menen bir qıylı ---------- */
@@ -470,9 +475,19 @@ let choosePanel = null, shownFam = null, plusB = null; const cells = new Map();
 // панель торынан өширилгенлер: тек тордан жасырылады (усы браузерде), каталогтан, сақланған жойбардан ҳәм сметадан кетпейди
 const HIDE = 'tayhu3d-hide'; let hid = new Set(), hiding = false, hidKey = '';
 try { const a = JSON.parse(localStorage.getItem(HIDE) || '[]'); if (Array.isArray(a)) hid = new Set(a.filter(v => typeof v === 'string').slice(0, 2000)); } catch { /* jeke rejim */ }
+// Óshirilgenler dizimi hár brauzerde bólek saqlanadı, sonlıqtan basqa telefonǵa silteme menen ótkeriledi: #hid=342.263.286-1 («b-» sız, noqat penen).
+// Silteme ashılǵanda dizim tolıq almastırıladı (bos `hid=` — hámmesi qaytadı) hám silteme mánzilden alıp taslanadı; óz panelleri (b-my…) jiberilmeydi.
+const hidLink = () => location.origin + location.pathname + '#hid=' + [...hid].filter(id => id.startsWith('b-') && !id.startsWith('b-my')).map(id => id.slice(2)).join('.');
+function takeHid() {
+  const q = new URLSearchParams(location.hash.slice(1)); if (!q.has('hid')) return false;
+  const a = [...new Set(q.get('hid').split('.').filter(Boolean).slice(0, 2000).map(x => 'b-' + x))].filter(id => PANELS.some(p => p.id === id));
+  hid = new Set(a); setHid(); q.delete('hid'); const rest = q.toString(); history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+  setTimeout(() => toast(a.length ? `Басқа телефоннан алынды: ${a.length} панель өширилди, торда ${PANELS.length - a.length} панель қалды.` : 'Басқа телефоннан алынды: ҳәмме панель қайтарылды.'), 700); return true;
+}
 // «Өшириў» — тордың өзинде, «Қосыў»дың қасында: телефонда да көзге түседи
 const hideC = el('button', { type: 'button', id: 'hideb', className: 'plus minus', onclick: () => { hiding = !hiding; ui(); if (hiding) toast('Өширетуғын панельди басың. Питкенде «Таяр»ды басың.'); } }, el('b', {}, '✕'), el('span', {}, 'Өшириў'));
 const setHid = () => { try { localStorage.setItem(HIDE, JSON.stringify([...hid])); } catch { /* orın joq */ } chips = null; };
+takeHid();
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   arm();
@@ -516,7 +531,7 @@ function ui() {
   const famKey = fam === HAVE ? st : fam, hk = hiding ? 'h' : [...hid].join();   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
   for (const id of hid) if (!cat.has(id)) hid.delete(id);
   hideC.firstChild.textContent = hiding ? '✓' : '✕'; hideC.lastChild.textContent = hiding ? 'Таяр' : 'Өшириў'; hideC.title = hiding ? 'Өшириўди питкериў' : 'Керек емес панельлерди тордан өшириў'; hideC.setAttribute('aria-pressed', hiding); $('grid').classList.toggle('hiding', hiding); $('hidebar').hidden = !hiding && !hid.size;
-  $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size; $('hideno').hidden = !hiding || !have || !PANELS.some(x => !hid.has(x.id) && !(st[x.id] > 0));
+  $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size; $('hidesend').hidden = !hid.size; $('hideno').hidden = !hiding || !have || !PANELS.some(x => !hid.has(x.id) && !(st[x.id] > 0));
   if (shownFam !== famKey || hidKey !== hk) {
     shownFam = famKey; hidKey = hk;
     $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), hideC, ...PANELS.filter(x => (hiding || !hid.has(x.id)) && (fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam))).map(x => {
@@ -650,6 +665,11 @@ async function warm3d() {
 
 // óz panelin qosıw, atın ózgertiw, óshiriw
 $('hideno').onclick = () => { const st = inStock(), a = PANELS.filter(x => !hid.has(x.id) && !(st[x.id] > 0)); a.forEach(x => hid.add(x.id)); setHid(); ui(); toast(`Складта жоқ ${a.length} панель өширилди. Торда ${PANELS.length - hid.size} панель қалды.`); };
+$('hidesend').onclick = async () => {
+  const url = hidLink(), n = hid.size;
+  try { if (navigator.share) await navigator.share({ title: 'TAYHU 3D · панельлер дизими', text: `Усы силтемени басқа телефонда ашың: торда тек керекли панельлер қалады (${n} панель өширилген).`, url }); else { await navigator.clipboard.writeText(url); toast('Силтеме көширилди. Оны басқа телефонда ашың.'); } }
+  catch (e) { if (e.name !== 'AbortError') toast('Силтеме көширилмеди. Қайта басып көриң.'); }
+};
 $('hideall').onclick = () => { const n = hid.size; hid.clear(); setHid(); ui(); toast(`${n} панель қайтарылды.`); };
 const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
 const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine),
@@ -717,7 +737,7 @@ $('real').onclick = async () => {
 $('stop').onclick = () => R.stopPhoto && R.stopPhoto(true);
 $('psave').onclick = () => save($('pic').src);
 $('pclose').onclick = () => $('photo').close();
-addEventListener('hashchange', () => { readHash(); ui(); build(); });
+addEventListener('hashchange', () => { takeHid(); readHash(); ui(); build(); });
 
 /* ---------- óz bólmem ---------- */
 $('ownfirst').onclick = $('ownpick').onclick = () => $('ownfile').click();

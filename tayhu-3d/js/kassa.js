@@ -176,15 +176,15 @@ export function kassa(ctx) {
   /* --- iBox: «Декор» ҳәм «А-Базар» складларынан тек бамбук панельлер --- */
   const IBE = { login: 'Логин ямаса парол қәте.', auth: 'iBox-қа кириў мүддети питти. Қайта кириң.', net: 'iBox-қа жетип болмады. Интернетти тексериң.', timeout: 'iBox узақ жуўап бермеди. Кейинирек қайта көриң.', perm: 'Бул аккаунтқа iBox-та «Анализ остатков» есабатын көриў рухсаты берилмеген.', pay: 'iBox жазылыўы төленбеген.', shape: 'iBox жуўабы танылмады.' };
   const ibSay = e => e.ib ? IBE[e.ib] || `iBox қәтелик қайтарды${e.status ? ` (${e.status})` : ''}.` : (console.error(e), 'Қәте шықты. Бетти жаңалап көриң.');
-  function ibLogin(msg) {
+  function ibLogin(msg, ret) {
     const l = field('iBox логини', '', { text: 1, ph: 'E-mail ямаса телефон' }), p = field('Парол', '', { text: 1 }), go = el('button', { className: 'go' }, 'Кириў'); let busy = false;
     Object.assign(l.i, { maxLength: 120, autocomplete: 'username', autocapitalize: 'off', spellcheck: false, name: 'username' }); Object.assign(p.i, { maxLength: 200, type: 'password', autocomplete: 'current-password', name: 'password' });
     const f = el('form', { onsubmit: async e => {
       e.preventDefault(); if (busy) return; const name = l.i.value.trim(), pass = p.i.value; if (!name) return l.i.focus(); if (!pass) return p.i.focus();
       const me = vid; busy = go.disabled = true; go.textContent = 'Кирип атырман…'; err.hidden = true;
-      try { await IB.login(name, pass); go.textContent = 'iBox-тан алып атырман…'; const n = await sync(true); if (me !== vid) return; if (n === null) return ibox(); ctx.toast('iBox-қа жалғанды. Панельлердиң саны өзи алынып турады.'); only = true; stock(); } catch (x) { if (me !== vid) return; busy = go.disabled = false; go.textContent = 'Кириў'; say({ say: 1, message: ibSay(x) }); }
+      try { await IB.login(name, pass); go.textContent = 'iBox-тан алып атырман…'; const n = await sync(true); if (me !== vid) return; if (ret) return ret(); if (n === null) return ibox(); ctx.toast('iBox-қа жалғанды. Панельлердиң саны өзи алынып турады.'); only = true; stock(); } catch (x) { if (me !== vid) return; busy = go.disabled = false; go.textContent = 'Кириў'; say({ say: 1, message: ibSay(x) }); }
     } }, el('div', { className: 'k2' }, l.e, p.e), el('div', { className: 'ktot' }, el('em'), go));
-    show(el('div', { className: 'kt' }, back(stock), el('h3', {}, 'iBox-қа кириў')), el('p', { className: 'hint' }, 'Бир рет кириң: «Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны усы жерге алынады. Парол сақланбайды. Программа iBox-қа ҳеш нәрсе жазбайды, тек оқыйды. Усы телефонда сайттағы «Склад», «Есап» ямаса «Ламинат» бетине кирген болсаңыз, парол соралмайды.'), f);
+    show(el('div', { className: 'kt' }, back(ret ? prices : stock), el('h3', {}, 'iBox-қа кириў')), el('p', { className: 'hint' }, 'Бир рет кириң: «Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны усы жерге алынады. Парол сақланбайды. Программа iBox-қа ҳеш нәрсе жазбайды, тек оқыйды. Усы телефонда сайттағы «Склад», «Есап» ямаса «Ламинат» бетине кирген болсаңыз, парол соралмайды.'), f);
     if (msg) say({ say: 1, message: msg }); l.i.focus({ preventScroll: true });
   }
   const ibList = (r, names, m) => r.list.map(x => ({ id: x.id, name: x.known ? m.get(x.id).name : x.name, q: x.q, ib: names.length > 1 ? names.filter(n => x.by[n]).map(n => `${n} ${cnt(x.by[n])}`).join(' · ') || 'iBox' : names[0], x }));
@@ -226,6 +226,36 @@ export function kassa(ctx) {
     try { whs = await IB.warehouses(); if (me !== vid) return; on = IB.picked(whs); await draw(); } catch (e) { stop(e); }
   }
 
+  /* --- iBox: satıw bahaları. Ózi jazılmaydı — aldın dizimi kórsetiledi, «Баҳаларды жазыў» basılǵanda ǵana `rates.price` ózgeredi.
+     Baha = expected_income / quantity (tańlanǵan baha túri boyınsha), sonlıqtan tek skladta bar panellerdiń bahası shıǵadı. --- */
+  async function ibPrices() {
+    if (!IB.signed()) return ibLogin('', ibPrices);
+    const body = el('div', {}), m = mat(), wait = () => body.replaceChildren(el('div', { className: 'kno' }, el('b', {}, 'iBox-тан алып атырман…')));
+    show(el('div', { className: 'kt' }, back(prices), el('h3', {}, 'iBox-тан баҳалар'), el('em'), el('small', {}, IB.user())), body);
+    const me = vid, stop = e => { if (me !== vid) return; if (e.ib === 'auth') return IB.signed() ? ibPrices() : ibLogin(IBE.auth, ibPrices); body.replaceChildren(none(ibSay(e), '', btn('Қайта көриў', () => ibPrices()))); };
+    let T, use = [], pt = null, mode = 'new', turn = 0;
+    async function draw() {
+      const my = ++turn, per = [], types = T.list.length > 1 ? [el('p', { className: 'hint' }, 'iBox-тағы баҳа түри:'), chips(T.list.map(t => [String(t.id), t.name]), String(pt), k => { pt = T.list.find(t => String(t.id) === k).id; IB.pickType(pt); draw(); })] : [];
+      wait(); try { for (const w of use) { const r = await IB.priced(w.id, pt, T.cur); if (me !== vid || my !== turn) return; per.push({ wh: w.name, items: r.items, pt: r.pt }); } } catch (e) { return stop(e); }
+      const r = IB.merge(per, id => m.has(id)), known = r.list.filter(x => x.known), ok = c => c === 'UZS' || c === '', val = x => { const c = Object.keys(x.sale || {}).find(ok); return c === undefined ? 0 : Math.round(x.sale[c]); };
+      const list = known.map(x => ({ id: x.id, x, v: val(x), now: rates.price[x.id] || 0 })).filter(x => x.v > 0 && x.v < 1e10), other = known.filter(x => !val(x) && Object.keys(x.sale || {}).length).length, zero = known.filter(x => !Object.keys(x.sale || {}).length).length;
+      const nosale = per.some(p => p.pt === null), named = per.map(p => p.pt).find(p => p && typeof p === 'object' && p.name), blind = list.some(x => !('UZS' in x.x.sale));
+      if (nosale) return body.replaceChildren(...types, none('iBox сатыў баҳасын бермеди', 'iBox-та сатыў баҳа түри таңланбаған. iBox сазлаўларында сатыў баҳа түрин белгилең ямаса баҳаларды қолдан жазың.', btn('Қайта көриў', () => draw())));
+      if (!list.length) return body.replaceChildren(...types, none('Баҳа табылмады', other ? `${other} панельдиң баҳасы сумда емес — алынбады. Басқа баҳа түрин таңлап көриң.` : known.length ? 'Баҳа тек складта бар панельлер ушын шығады. Бул складларда ҳәзир бамбук панель жоқ.' : 'Бул складларда каталогтағы бамбук панель табылмады.', btn('Қайта көриў', () => draw())));
+      const todo = () => list.filter(x => mode === 'all' ? x.v !== x.now : !x.now), go = btn('', act(() => { const a = todo(); for (const x of a) rates.price[x.id] = x.v; keep(); ctx.toast(`${a.length} панельдиң баҳасы iBox-тан жазылды.`); q = ''; prices(); }), 'go'), rows = el('div', { className: 'kl' });
+      const modes = el('div', {}), pickMode = () => { modes.replaceChildren(chips([['new', 'Тек бос баҳаларды толтырыў'], ['all', 'Ҳәммесин iBox-тағыдай қылыў']], mode, k => { mode = k; pickMode(); })); fill(); };
+      const fill = () => { const n = todo().length; go.textContent = n ? `Баҳаларды жазыў (${n})` : 'Жазатуғын баҳа жоқ'; go.disabled = !n;
+        rows.replaceChildren(...list.map(({ id, x, v, now }) => el('div', { className: 'ko kiv' }, pic(m.get(id)), el('span', {}, el('b', {}, m.get(id).name), el('small', {}, x.src.join(' · '))), el('span', { className: 'kr' }, el('b', {}, sum(v)), el('small', {}, !now ? 'жаңа' : now === v ? 'өзгермеди' : mode === 'all' ? `ҳәзир ${money(now)} → өзгереди` : `ҳәзир ${money(now)} · қалады`))))); };
+      body.replaceChildren(...types, stats(['iBox-та баҳасы бар', `${list.length} панель`], ['Баҳасы бос', `${list.filter(x => !x.now).length} панель`, 'acc'], ['Баҳасы басқаша', `${list.filter(x => x.now && x.now !== x.v).length} панель`]),
+        el('p', { className: 'hint' }, `${named ? `Баҳа түри: ${named.name}. ` : ''}Склад: ${use.map(w => w.name).join(', ')}. Баҳа тек складта бар панельлер ушын шығады.${blind ? ' iBox валютаны көрсетпеди — баҳалар сумда деп алынды, жазбастан алдын тексерип алың.' : ''}${other ? ` ${other} панельдиң баҳасы сумда емес — алынбады.` : ''}${zero ? ` ${zero} панель складта жоқ — баҳасы шықпады.` : ''}`),
+        modes, rows, el('div', { className: 'ktot' }, el('em'), go)); pickMode();
+    }
+    wait();
+    try { const [t, w] = await Promise.all([IB.priceTypes(), IB.warehouses()]); if (me !== vid) return; T = t; const on = IB.picked(w); use = w.filter(x => on.includes(x.id));
+      if (!use.length) return body.replaceChildren(none('Склад таңланбаған', '«Склад» бөлиминде «Складларды таңлаў»ды басып, керекли складларды белгилең.'));
+      const has = id => id !== null && id !== undefined && id !== '' && (!T.list.length || T.list.some(x => String(x.id) === String(id))), saved = IB.pickedType(); pt = has(saved) ? saved : has(T.def) ? T.def : T.list[0]?.id ?? null; await draw(); } catch (e) { stop(e); }
+  }
+
   /* --- payda --- */
   function profit() {
     const now = new Date(), a = load().orders.filter(o => { if (o.st !== 'sold') return false; const t = new Date(o.sold); return per === 'all' || t.getFullYear() === now.getFullYear() && (per === 'year' || t.getMonth() === now.getMonth() && (per === 'month' || t.getDate() === now.getDate())); }).sort((x, y) => y.sold - x.sold), S = f => a.reduce((v, o) => v + f(o), 0), net = S(total) - S(spent);
@@ -242,7 +272,8 @@ export function kassa(ctx) {
         s.i.onchange = put(v => { if (v) rates.price[x.id] = v; else if (x.id === 'b-342') rates.price[x.id] = 0; else delete rates.price[x.id]; keep(); }, s.i); c.i.onchange = put(v => { change(z => { if (v === null) delete z.cost[x.id]; else z.cost[x.id] = v; }); if (v === null) delete d.cost[x.id]; else d.cost[x.id] = v; }, c.i); upd();
         return el('div', { className: 'kln kc4' }, pic(x), el('span', {}, el('b', {}, x.name), el('small', {}, x.note)), s.e, c.e, r); }) : [none('Материал табылмады')])); };
     const w = field('Жумыс баҳасы, 1 м²', rates.work); w.i.onchange = act(() => { const v = val(w.i); if (!n0(v)) bad('Баҳаны сан менен жазың.'); rates.work = v; keep(); });
-    show(el('div', { className: 'kt' }, search('Аты ямаса номери', draw), w.e), el('p', { className: 'hint' }, 'Баҳа 1 дана ушын, сум. Жазғаныңыз өзи сақланады, сметаға да усы сатыў баҳасы түседи.'), list); draw();
+    show(el('div', { className: 'kt kib' }, el('small', {}, 'Бамбук панельлердиң сатыў баҳасын iBox-тан алыўға болады. Алдын дизими көрсетиледи, өзи жазылмайды.'), btn('iBox-тан баҳаларды алыў', () => ibPrices())),
+      el('div', { className: 'kt' }, search('Аты ямаса номери', draw), w.e), el('p', { className: 'hint' }, 'Баҳа 1 дана ушын, сум. Жазғаныңыз өзи сақланады, сметаға да усы сатыў баҳасы түседи.'), list); draw();
   }
 
   /* --- tez esap: ólshem jazıladı, neshe list ketetuǵını shıǵadı --- */
