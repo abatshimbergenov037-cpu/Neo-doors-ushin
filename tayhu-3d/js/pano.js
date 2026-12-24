@@ -209,6 +209,8 @@ export class Pano {
     const { w, d } = this.big ? this.rs.s : BASE, m = this.big ? this.rs.F.cam : 3.55, [x, y] = [[t - w / 2, -m], [w / 2, t - m], [w / 2 - t, d - m], [-w / 2, d - t - m]][k], n = Math.PI * 2, a = Math.atan2(x, -y);
     this.vy = this.vp = 0; this.to = [a + Math.round((this.yaw - a) / n) * n, clamp(Math.atan2(z - 1.4, Math.hypot(x, y)) * .6, -.5, .5), 1]; this.draw();
   }
+  // potolokqa qaraw / bólmege qaytıw
+  up(on) { this.vy = this.vp = 0; this.to = [this.yaw, on ? .8 : 0, on ? .75 : 1]; this.draw(); }
   look(k) { const n = Math.PI * 2, t = [0, 1, 2, 3][k] * Math.PI / 2, y = t + Math.round((this.yaw - t) / n) * n; this.vy = this.vp = 0; this.to = [y, k ? -.03 : 0, k ? .75 : 1]; this.draw(); }
   view(v) {
     const n = Math.PI * 2, y = Math.round(this.yaw / n) * n;

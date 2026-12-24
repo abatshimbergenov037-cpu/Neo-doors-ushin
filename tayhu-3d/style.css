@@ -40,7 +40,7 @@ h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 4px}
 .grid [aria-pressed=true]{border-color:var(--go);background:var(--go)}
 .grid button[data-q]{position:relative}.grid button[data-q]::after{content:attr(data-q);position:absolute;top:4px;right:4px;min-width:20px;box-sizing:border-box;text-align:center;background:rgba(27,23,19,.82);color:#fff;font-size:11.5px;font-weight:600;line-height:1;border-radius:10px;padding:4px 6px}.grid button[data-q="0"]::after{background:#a5301d}
 .count small{color:var(--mute);font-size:12.5px;margin-left:8px;white-space:nowrap}.count small.lack{color:#a5301d;font-weight:600}
-.dims{display:grid;gap:6px}.dim{display:grid;grid-template-columns:84px 1fr 72px;align-items:center;gap:10px}.dim label{font-size:14px;color:var(--mute)}
+.dims{display:grid;gap:6px}.dim.st{grid-template-columns:40px minmax(0,1fr) 40px 72px;gap:2px 6px}.dim.st label{grid-column:1/-1;color:var(--ink)}.pm{height:40px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:22px;line-height:1;padding:0;cursor:pointer;touch-action:manipulation;user-select:none}.pm:active{background:var(--soft)}.dim input[type=range]{touch-action:pan-y}.jump,.gmore{display:none}.wideb{width:100%;height:42px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:14.5px;font-weight:600;cursor:pointer}.wideb[hidden]{display:none}.dim{display:grid;grid-template-columns:84px 1fr 72px;align-items:center;gap:10px}.dim label{font-size:14px;color:var(--mute)}
 .dim input[inputmode]{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 11px;background:#fff;color:var(--ink);font-size:16px}.dim input[type=range]{width:100%;height:42px;margin:0;accent-color:var(--dark);cursor:pointer}
 .count{list-style:none;margin:0;padding:0}.count li{display:flex;justify-content:space-between;padding:6px 0}.hint{margin:4px 0 0;color:var(--mute);font-size:13px}
 dialog{border:0;border-radius:13px;padding:12px;max-width:min(1300px,96vw);background:var(--dark)}dialog::backdrop{background:rgba(20,17,13,.75)}
@@ -72,7 +72,7 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 .form .foot{flex-wrap:wrap;margin-top:18px}.prform{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.prform input{flex:1 1 200px}
 .prlist{list-style:none;margin:14px 0 0;padding:0}.prlist li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}.prlist img{width:84px;height:56px;object-fit:cover;border-radius:7px}.form .prlist div{display:grid;justify-content:start;flex:1 1 150px;margin:0;gap:0;min-width:0;overflow-wrap:anywhere}.prlist small,.prlist .none{color:var(--mute)}
 .paper{display:none}
-@media(max-width:860px){.two{grid-template-columns:1fr}.form{padding:16px 14px}#owntools{left:10px;right:10px;top:auto;bottom:54px;flex-direction:row;justify-content:flex-end}.stage.mine{height:64dvh}.mine .photos,.mine .name{display:none}.mine .kind{max-width:none;flex-wrap:nowrap}.own{padding:56px 0 100px}}
+@media(max-width:860px){.two{grid-template-columns:1fr}.form{padding:16px 14px}#owntools{left:10px;right:10px;top:auto;bottom:54px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;transform:none}.stage.mine{height:64dvh}.mine .photos,.mine .name{display:none}.mine .kind{max-width:none;flex-wrap:nowrap}.own{padding:56px 0 100px}}
 @media print{@page{margin:14mm}body{display:block;height:auto;overflow:visible;background:#fff}body>*:not(.paper){display:none!important}.paper{display:block;border:0;padding:0;color:#000}.paper h1{font-size:22px;margin:0}.paper img{width:100%;max-height:105mm;object-fit:cover;border-radius:4px}.paper table{width:100%;border-collapse:collapse}.paper th,.paper td{text-align:right;padding:6px 4px;border-bottom:1px solid #ccc}.paper th:first-child,.paper td:first-child{text-align:left}.paper .sum{text-align:right;font-size:19px;font-weight:700}}
 .cut{display:grid;gap:10px}.wall .wipe{width:100%;font-size:14px;color:#a5301d;border-color:#e3c4bc;background:#fff}.wtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.wtabs button{display:grid;gap:1px;justify-items:center;align-content:center;padding:6px 2px;min-height:52px;line-height:1.15}.wtabs b{font-size:14px;white-space:nowrap}.wtabs span{font-size:12px;color:var(--mute)}.wtabs .has span{color:var(--go);font-weight:600}.wtabs [aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}.wtabs [aria-pressed=true] span{color:#e8d3b6}.wall{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px;display:grid;gap:10px}.wall.on{border-color:var(--go);box-shadow:0 0 0 2px rgba(154,90,36,.16)}
 .whead{display:flex;align-items:center;gap:8px}.whead .wname{flex:1;border:0;background:none;padding:0;text-align:left;display:grid;min-height:40px;align-content:center}.wname span{font-size:13px;color:var(--mute)}.whead em{font-style:normal;font-weight:600;font-size:13.5px;background:var(--soft);border-radius:8px;padding:4px 9px;white-space:nowrap}
@@ -145,7 +145,7 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 #pnkind b,#pnkind small{padding:0 11px}
 #pnkind [aria-pressed=true]{outline:2px solid var(--dark);outline-offset:1px}
 /* панно өлшемлери: аты үстинде толық жазылады, астында сызғыш ҳәм сан */
-#pnf{gap:10px}#pnf .dim{grid-template-columns:minmax(0,1fr) 78px;gap:2px 10px}#pnf .dim label{grid-column:1/-1;font-size:14px;color:var(--ink)}#pnf .dim input[type=range]{height:38px}
+#pnf{gap:10px}#pnf .dim{grid-template-columns:40px minmax(0,1fr) 40px 78px;gap:2px 6px}#pnf .dim label{grid-column:1/-1;font-size:14px;color:var(--ink)}#pnf .dim input[type=range]{height:38px}
 .pnr{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}#pnallh{margin:14px 0 7px;padding-top:12px;border-top:1px solid var(--line)}#pnall{margin-bottom:12px}
 /* dúkan isi: joqarıdaǵı 5 túyme hám ayna (js/kassa.js) */
 .kn{display:flex;gap:8px;background:var(--dark);min-width:0}#kbar{grid-column:1/-1;padding:9px 20px}.kn button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:11px;min-height:46px;padding:0 17px;background:#3a342b;color:#fff;font-weight:600;white-space:nowrap}.kn button:hover{background:#4b4338}.kn button[aria-pressed=true]{background:var(--go)}.kn svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}.kn .sh{display:none}
@@ -195,3 +195,24 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
 .dtop .dim input[type=range]{order:2;height:28px}
 #sizeBox{padding-top:12px}#sizeBox .hint{margin:2px 0 0;font-size:12px}
 
+
+/* telefon: bólimlerge tez ótiw qatarı fotonıń astında turadı; panel torı 3 qatar, qalǵanı «Ҳәммесин көрсетиў» menen ashıladı */
+@media(max-width:860px){
+ .side{overflow:visible}
+ .jump{display:flex;gap:6px;position:sticky;top:54dvh;z-index:2;margin:0 -14px;padding:8px 14px;overflow-x:auto;scrollbar-width:none;background:var(--paper);border-bottom:1px solid var(--line);touch-action:pan-x;overscroll-behavior-x:contain}
+ .jump::-webkit-scrollbar{display:none}
+ .jump button{flex:none;height:36px;padding:0 13px;border:1px solid var(--line);border-radius:18px;background:#fff;color:var(--ink);font-size:14px;white-space:nowrap}
+ .jump button[aria-current=true]{background:var(--dark);border-color:var(--dark);color:#fff}
+ .side section{scroll-margin-top:calc(54dvh + 58px)}
+ .grid.few{overflow:hidden}.grid.few>[aria-pressed=true]:not(.plus){order:-1}
+ .gmore:not([hidden]){display:block;width:100%;height:44px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:15px;font-weight:600}
+ .dtop .dim input[type=range]{height:36px}
+}
+/* barmaq penen: súrgishtiń tutqası úlken */
+@media(pointer:coarse){
+ .dim input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
+ .dim input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#d5ccbf}
+ .dim input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--dark);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+ .dim input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#d5ccbf}
+ .dim input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--dark);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+}
