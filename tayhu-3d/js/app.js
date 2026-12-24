@@ -139,13 +139,19 @@ function pnUI() {
   const on = S.mix === 'panno'; $('pnBox').hidden = !on; if (!on) return; const o = Panno.parse(S.pn), set = (k, v) => { const q = Panno.parse(S.pn); q[k] = v; S.pn = Panno.format(Panno.parse(Panno.format(q))); ui(); build(); };
   const F = Panno.fields(o), kd = o.kind || 'q';
   $('pnall').hidden = $('pnallh').hidden = own(); $('pnall').replaceChildren(...[[0, 'Бир дийўал', 'Тек алдыңғы дийўал'], [1, 'Барлық дийўал', '4 дийўалдың ҳәммеси']].map(([v, n, d]) => { const t = el('button', { type: 'button', onclick: () => { if (!S.pa === !v) return; S.pa = v; ui(); build(); } }, el('b', {}, n), el('small', {}, d)); t.setAttribute('aria-pressed', !S.pa === !v); return t; }));
-  $('pnkind').replaceChildren(...[['q', 'Қуты ҳәм ойық', 'LED, белбеў', Panno.START], ['w', 'Толқын', 'Ийилген панель, LED', Panno.WAVE], ['m', 'Рейка ҳәм айна', 'Қыя рейка, айна', Panno.MIRROR]].map(([k, n, d, v]) => { const t = el('button', { type: 'button', onclick: () => { if (k === kd) return; Object.assign(S, v); target = 'p'; ui(); build(); } }, el('b', {}, n), el('small', {}, d)); t.setAttribute('aria-pressed', k === kd); return t; }));
+  $('pnkind').replaceChildren(...[['q', 'LED, белбеў', Panno.START], ['w', 'Ийилген панель, LED', Panno.WAVE], ['m', 'Қыя рейка, айна', Panno.MIRROR], ['c', 'Шығыңқы бағана, LED', Panno.COLS], ['s', 'Текше-текше, LED', Panno.STEPS], ['t', 'Ортасы алға шыққан', Panno.CENTER]].map(([k, d, v]) => { const t = el('button', { type: 'button', onclick: () => { if (k === kd) return; Object.assign(S, v); target = 'p'; ui(); build(); } }, el('img', { src: `pn/${k}.webp`, alt: '', loading: 'lazy', width: 320, height: 197 }), el('b', {}, Panno.NAMES[k][0]), el('small', {}, d)); t.setAttribute('aria-pressed', k === kd); return t; }));
   if ($('pnf').dataset.kind !== kd) $('pnf').replaceChildren(...F.map(([k, n, a, b]) => { const i = el('input', { id: 'pn' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'pr' + k, min: a, max: b, step: 1 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => set(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Panno.parse(S.pn)[k]; if (v < a || v > b) toast(k === 'n' ? `${n}: ${a} ден ${b} ге шекем.` : `${n}: ${a} см ден ${b} см ге шекем.`); set(k, v); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'pn' + k }, n), r, i); }));
   $('pnf').dataset.kind = kd; for (const [k] of F) { if (document.activeElement !== $('pn' + k)) $('pn' + k).value = o[k]; $('pr' + k).value = o[k]; }
   const all = pall(), zs = pnPlan().flat().filter(q => q.g), g = (pnPlan()[0].filter(q => q.g).sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)[0] || zs[0])?.g || Panno.shape(o, S.w), door = !own() && !all && layout().open.some(q => q.k === 0); $('pnled').setAttribute('aria-pressed', !!S.led);
   const dr = all ? ' Жазылған сан ең кең панно ушын: ҳәр дийўалдағы панно өз енине қарай жыйналады. Есик-терезе тусына ҳәм 1,5 метрден тар жерге тегис панель қойылады.' : door ? ' 1-дийўалдағы есик-терезе панноның астында қалады.' : '', cm = v => Math.round(v * 100);
   $('pnled').hidden = o.kind === 'm';
   if (o.kind === 'm') { $('pnhint').textContent = `Ортасына ${String(+g.m.toFixed(2)).replace('.', ',')} м қалады: ${g.n} тик рейка, ҳәр бири ${(g.strip * 100).toFixed(1).replace('.', ',')} см, панельден кесиледи. Айна: ${all ? 2 * zs.length : 2} дана, ${(g.mw * 100).toFixed(1).replace('.', ',').replace(',0', '')} × ${cm(S.h)} см, сметаға кирмейди.` + (g.n !== o.n ? ' Рейка саны дийўалға сайланды.' : '') + (g.rw < o.rw / 100 - .001 ? ` Дийўал тар: қаптал бөлеклери ${cm(g.rw)}, ${cm(g.sn)}, ${cm(g.mw)} ҳәм ${cm(g.ww)} см ге қысылды.` : '') + dr; return; }
+  if (g.gen) {
+    const m2 = v => String(+v.toFixed(2)).replace('.', ','), led = S.led ? '' : ' LED жарықты қосыў ушын «LED жарық»ты басың.';
+    $('pnhint').textContent = (o.kind === 'c' ? `${g.n} бағана, ҳәр бири ${cm(g.cw)} см. Арасына ${m2(g.bay)} м панель қалады${g.nw > .001 ? `, еки шетинде ${cm(g.nw)} см ойық` : ''}.` + (g.n !== o.n ? ' Бағана саны дийўалға сайланды.' : '') + (g.cw < o.cw / 100 - .001 ? ' Дийўал тар: бағана ҳәм ойық қысылды.' : '')
+      : o.kind === 's' ? `Ҳәр жағында ${g.n} текше, ҳәр бири ${cm(g.sw)} см. Ең шетки текше ${cm(g.step * g.n)} см алға шығады. Ортасына ${m2(g.m)} м қалады.` + (g.sw < o.sw / 100 - .001 ? ' Дийўал тар: текшелер қысылды.' : '')
+      : `Орта қуты ${m2(g.bw)} м, ${g.n} листтен. Еки жағына ${m2(g.a)} м ден қалады.` + (g.bw < o.bw / 100 - .001 ? ' Дийўал тар: орта қуты қысылды.' : '')) + led + dr; return;
+  }
   if (o.kind) { const u = Math.max(...g.runs.filter(q => q.wave).map(q => q.u)); $('pnhint').textContent = `Ҳәр толқынның ени ${cm(g.sw)} см, ийилгени менен ${(u * 100).toFixed(1).replace('.', ',')} см панель кетеди${u <= .61 ? `, бир листтен ${Math.floor(1.22 / u + 1e-6)} дана шығады` : ''}. Сызықты алып таслаў ушын 0 жазың.` + (g.n !== o.n ? ` Дийўалға сай ${g.n} толқын қойылды.` : '') + (g.bw < o.bw / 100 - .001 ? ` Дийўал тар: ағаш панель ${cm(g.bw)} см ге қысылды.` : '') + dr; return; }
   $('pnhint').textContent = `Ортасына ${String(+g.m.toFixed(2)).replace(".", ",")} м қалады. Белбеўди алып таслаў ушын 0 жазың.` + (g.bw < o.bw / 100 - .001 ? ` Дийўал тар: қаптал бөлеклери ${Math.round(g.bw * 100)}, ${Math.round(g.nw * 100)} ҳәм ${Math.round(g.cw * 100)} см ге қысылды.` : '') + dr;
 }
@@ -463,7 +469,7 @@ function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   arm();
   const cutting = S.mix === 'cut', p = main(), b = second(), two = S.mix === 'duo' || S.mix === 'portal';
-  if (target === 'i' && Panno.parse(S.pn).kind || target === 'c' && S.pn[0] === 'm') target = 'p';
+  if (S.mix === 'panno' && 'ci'.includes(target) && !Panno.TARGETS[Panno.parse(S.pn).kind || 'q'].some(t => t[0] === target)) target = 'p';
   const pn = S.mix === 'panno', pnm = pn ? pnMat() : null; if (!two && !pn) target = 'p'; if (two && target !== 'b') target = 'p';
   designs();
   $('code').textContent = p.code; $('kind').textContent = FAM[p.f] + (p.note ? ' · ' + p.note : '');
@@ -475,7 +481,7 @@ function ui() {
   $('slatBox').hidden = S.mix !== 'slat' && !(pn && S.pn[0] === 'm');
   $('nagisBox').hidden = cutting || pn; pnUI(); if (MVB.parentNode !== $('nagisBox')) $('nagisBox').append(MVB);
   if (cutting && own()) sel[0] = 0; cutA = cutting ? Cut.parse(S.cut, cat) : null; nagis(two, p, b); moveUI(); $('target').hidden = !two && !pn;
-  $('target').replaceChildren(...(pn && S.pn[0] === 'm' ? [['p', 'Орта рейка', p], ['b', 'Тас панель', b]] : pn && Panno.parse(S.pn).kind ? [['p', 'Толқын', p], ['b', 'Ағаш', b], ['c', 'Жуп толқын', cat.get(pnm.col)]] : pn ? [['p', 'Ортасы', p], ['b', 'Қуты', b], ['c', 'Бағана', cat.get(pnm.col)], ['i', 'Ойық', cat.get(pnm.niche)]] : [['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]]).map(([k, n, q]) => {
+  $('target').replaceChildren(...(pn ? Panno.TARGETS[Panno.parse(S.pn).kind || 'q'].map(([k, n]) => [k, n, { p, b, c: cat.get(pnm.col), i: cat.get(pnm.niche) }[k]]) : [['p', S.mix === 'portal' ? 'Портал' : 'Ортасы', p], ['b', S.mix === 'portal' ? 'Арқа дийўал' : 'Еки жағы', b]]).map(([k, n, q]) => {
     const t = el('button', { type: 'button', onclick: () => { target = k; ui(); } }, el('img', { src: q.sw, alt: '' }), el('span', {}, el('small', {}, n), el('b', {}, q.code)));
     t.setAttribute('aria-pressed', target === k); return t;
   }));
@@ -547,12 +553,12 @@ function cutWalls(as) {   // as — basqa bóliniw (mısalı, qaldıq qoyılmaǵ
         q.tilt?.forEach((t, i) => { const a = tilt[i].reduce((e, v) => Math.max(e, v.x1), 0); tilt[i].push(...t.z.map(v => mv(v, a, 0, pre))); th = Math.max(th, t.H); });
       }
       out.push(wall(k, flat));
-      if (open.length) out.push({ ...wall(k, open), k: 20 + k, L: u - .1, name: `${k + 1}-дийўал: ${kind ? 'толқынлар' : 'қуты ҳәм бағана'}, жайылған`, open: [] });
+      if (open.length) out.push({ ...wall(k, open), k: 20 + k, L: u - .1, name: `${k + 1}-дийўал: ${Panno.NAMES[kind || 'q'][1].toLowerCase()}, жайылған`, open: [] });
       tilt.forEach((t, i) => { if (t.length) out.push({ ...wall(k, t, th), k: 30 + 2 * k + i, L: Math.max(...t.map(v => v.x1)), H: th, name: `${k + 1}-дийўал: қыя рейка, ${i ? 'оң' : 'сол'} жағы`, open: [] }); });
     });
     return out;
   }
-  if (mix === 'panno') { const q = Panno.parts(pnPlan()[0][0].g, pnMat(), S.h, S.s); if (q.tilt) return [{ ...wall(0, q.flat), open: [] }, ...q.tilt.map(t => ({ ...wall(0, t.z, t.H), ...t, open: [] }))]; return [{ ...wall(0, q.flat), open: [] }, { ...wall(0, q.open), k: 8, L: q.L, name: Panno.parse(S.pn).kind ? 'Толқынлар, жайылған' : 'Қуты ҳәм бағана, жайылған', open: [] }]; }
+  if (mix === 'panno') { const q = Panno.parts(pnPlan()[0][0].g, pnMat(), S.h, S.s); if (q.tilt) return [{ ...wall(0, q.flat), open: [] }, ...q.tilt.map(t => ({ ...wall(0, t.z, t.H), ...t, open: [] }))]; return [{ ...wall(0, q.flat), open: [] }, { ...wall(0, q.open), k: 8, L: q.L, name: Panno.NAMES[Panno.parse(S.pn).kind || 'q'][1] + ', жайылған', open: [] }]; }
   if (mix === 'all') return [0, 1, 2, 3].map(k => wall(k, [P(0, k % 2 ? S.d : S.w)]));
   if (mix === 'slat') return [wall(0, [R(0, a), P(a, a + mid), R(a + mid, S.w)])];
   if (mix === 'duo') return [wall(0, [B(0, a), P(a, a + mid), B(a + mid, S.w)])];
