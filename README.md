@@ -127,7 +127,7 @@ Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `i
 Kalyonıy (shınıqtırılǵan) aynadan dush kabina esaplaytuǵın bet. Klient yamasa satıwshı kabina túrin saylaydı, ólshemin santimetr menen jazadı — bet ólshemleri jazılǵan sızılmanı sızadı hám esaplaydı.
 
 - **Úsh túr:** bir ayna (ekran, esiksiz), eki diywal arası (esik yamasa esik + qozǵalmaytuǵın ayna), múyeshli (aldı hám qaptalı ayna). Esik ashılatuǵın yamasa sırǵıma, shepte yamasa ońda.
-- **Sızılma:** 3D kórinis hám ústinen kórinis, hár ólshem ústinde jazılǵan. Ayna túri (móldir, mat, bronza, grafit) hám furnitura reńi (xrom, qara, altın) sızılmada kórinedi.
+- **Sızılma:** interer hám ústinen kórinis, hár ólshem ústinde jazılǵan. Interer — vanna bólmesi tolıq: kabina múyeshte, qasında rakovina, jaqtılı ayna, unitaz, polkalar; «Interer ólshemleri» belgisi standart ólshemlerdi (ayna 60 × 100, rakovina 85, unitaz 40 sm) kórsetedi. Ayna túri (móldir, mat, bronza, grafit) hám furnitura reńi (xrom, qara, altın) sızılmada kórinedi.
 - **Esap:** hár ayna bólektiń kesiw ólshemi (mm, zazorlar alıp taslanǵan), maydanı (m²), awırlıǵı (kg), furnitura dizimi (petlya, tutqa, profil, shtanga, uplotnitel, sırǵıma sistema) hám baxası. Qáwipli ólshemlerde eskertiw shıǵadı (tar esik, juqa ayna, awır bólek).
 - **Buyırtpa:** «Telegram arqalı jiberiw» — dúkannıń Telegramı buyırtpa teksti tayın jazılǵan halda ashıladı. «Basıp shıǵarıw» — sızılma hám esap qaǵazǵa yamasa PDF ke.
 
@@ -136,7 +136,7 @@ Kalyonıy (shınıqtırılǵan) aynadan dush kabina esaplaytuǵın bet. Klient y
 **Zazorlar.** `dush/config.js` ishindegi `gaps` (mm): ayna oyıqtan usınsha kishi kesiledi. Kalyonıy ayna keyin kesilmeydi, sonlıqtan aqırǵı ólshemdi ólshewshi tastıyıqlawı kerek — kalkulyator shama menen esaplaydı.
 
 - `dush/index.html`, `dush/dush.css` — bet hám dizayn
-- `dush/dush.js` — esap (`compute`, `price`) hám sızılma (`draw3d`, `drawPlan`)
+- `dush/dush.js` — esap (`compute`, `price`) hám sızılma (`drawRoom`, `drawPlan`)
 - `dush/config.js` — baxalar, zazorlar, telefon, buyırtpa keletuǵın Telegram
 
 ## PDF katalog

@@ -1,6 +1,6 @@
 /* Neo Doors — dush kabina kalkulyatorı.
    State (type, sizes, glass, hardware) → compute() gives the glass panels and hardware,
-   price() the money, draw3d()/drawPlan() the dimensioned drawings. All lengths inside are mm. */
+   price() the money, drawRoom()/drawPlan() the dimensioned drawings. All lengths inside are mm. */
 (() => {
   'use strict';
   const C = window.NEO_DUSH || {};
@@ -42,7 +42,7 @@
     nisha: [[80, 80], [90, 90], [120, 80], [140, 90]],
     muyesh: [[80, 80], [90, 90], [100, 80], [120, 80], [120, 90]]
   };
-  const DEF = { type: 'muyesh', w: 100, d: 80, h: 200, door: 65, doorKind: 'hinge', flip: false, thick: 8, glass: 'clear', metal: 'black', install: true, qty: 1, name: '', phone: '', note: '' };
+  const DEF = { type: 'muyesh', w: 100, d: 80, h: 200, door: 65, doorKind: 'hinge', flip: false, thick: 8, glass: 'clear', metal: 'black', install: true, decor: true, qty: 1, name: '', phone: '', note: '' };
   const LIM = { w: [40, 300], d: [50, 250], h: [150, 250], door: [45, 110], qty: [1, 50] };
   const WMIN = { ekran: 40, nisha: 55, muyesh: 60 };
   const lim = (s, f) => f === 'w' ? [WMIN[s.type], LIM.w[1]] : f === 'door' ? [LIM.door[0], Math.max(LIM.door[0], Math.min(LIM.door[1], s.w))] : LIM[f];
@@ -57,7 +57,7 @@
     if (!METAL[s.metal]) s.metal = DEF.metal;
     s.doorKind = s.doorKind === 'slide' ? 'slide' : 'hinge';
     s.thick = [6, 8, 10].includes(+s.thick) ? +s.thick : DEF.thick;
-    s.flip = !!s.flip; s.install = !!s.install;
+    s.flip = !!s.flip; s.install = !!s.install; s.decor = s.decor !== false;
     ['w', 'd', 'h', 'door', 'qty'].forEach(f => { const v = +s[f]; s[f] = isFinite(v) && v > 0 ? v : DEF[f]; });
     ['w', 'd', 'h', 'door'].forEach(f => (s[f] = r1(clamp(s[f], lim(s, f)))));
     s.qty = Math.round(clamp(s.qty, LIM.qty));
@@ -143,6 +143,7 @@
   }
 
   /* ---------- drawing helpers ---------- */
+  const PHONE = window.matchMedia ? window.matchMedia('(max-width: 640px)') : { matches: false };
   const MET = { chrome: { f: '#b7bfc3', s: '#6c767b' }, black: { f: '#2a2421', s: '#0f0d0c' }, gold: { f: '#cfa64e', s: '#8d6c1f' } };
   const GL = { clear: { c: '#8fcbd8', a: .34, sh: .55 }, matte: { c: '#f1f5f5', a: .8, sh: 0 }, bronze: { c: '#a67747', a: .44, sh: .3 }, grey: { c: '#48525b', a: .48, sh: .25 } };
 
@@ -156,8 +157,9 @@
       poly(a, attr) { out.push(`<polygon points="${pts(a)}" ${attr}/>`); },
       line(p, q, attr) { ext(p[0], p[1]); ext(q[0], q[1]); out.push(`<line x1="${n(p[0])}" y1="${n(p[1])}" x2="${n(q[0])}" y2="${n(q[1])}" ${attr}/>`); },
       raw(s) { out.push(s); },
-      svg(pad, label, defs) {
-        return `<svg viewBox="${n(b[0] - pad)} ${n(b[1] - pad)} ${n(b[2] - b[0] + 2 * pad)} ${n(b[3] - b[1] + 2 * pad)}" role="img" aria-label="${esc(label)}">${defs || ''}${out.join('')}</svg>`;
+      svg(pad, label, defs, frame) { // frame: a fixed view box; without it the drawing is fitted to what was drawn
+        const v = frame || [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad];
+        return `<svg viewBox="${v.map(n).join(' ')}"${frame ? ' class="room"' : ''} role="img" aria-label="${esc(label)}">${defs || ''}${out.join('')}</svg>`;
       }
     };
   }
@@ -179,10 +181,10 @@
       const ux = dx / l, uy = dy / l;
       cv.line([e[0] + ux * .8 * u, e[1] + uy * .8 * u], [a[0] + ux * 1.2 * u, a[1] + uy * 1.2 * u], 'class="dx"');
     };
-    const dim = (a, b, t, e1, e2) => {
+    const dim = (a, b, t, e1, e2, f = .5) => { // f: where along the line the label sits
       if (e1) extl(e1, a); if (e2) extl(e2, b);
       cv.line(a, b, 'class="dm"'); head(a, b); head(b, a);
-      label((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, t);
+      label(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, t);
     };
     const badge = (p, t) => {
       const r = 2.6 * u;
@@ -191,113 +193,271 @@
     return { dim, label, badge, fs };
   }
 
-  /* ---------- 3D view: cabinet projection, the glass front drawn true to shape ---------- */
-  function draw3d(s, c) {
-    const { W, D, H, Wr } = c.L, F = 420, Hw = H + 320, T = s.thick;
-    const ang = 33 * Math.PI / 180, dx = Math.cos(ang) * .5, dy = Math.sin(ang) * .5, m = s.flip ? -1 : 1;
-    const P = (x, y, z) => [m * (x + z * dx), -y - z * dy];
-    const u = Math.max(Wr + D * dx + 900, (Hw + (D + F) * dy + 700) * .82) / 100;
-    const cv = canvas(), dm = dimmer(cv, u), n = cv.n;
+  /* ---------- interior view: the bathroom in one-point perspective, the cabin in its corner ---------- */
+  const hull = pts => { // convex hull (monotone chain) of 2D points
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = list => { const h = []; list.forEach(q => { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q); }); h.pop(); return h; };
+    return half(p).concat(half(p.slice().reverse()));
+  };
+
+  // Model: x along the back wall from the cabin's side wall, y up, z from the viewer (0) to the back wall (Rd).
+  // The cabin stands in the back corner; washbasin, mirror and toilet follow along the back wall.
+  function drawRoom(s, c) {
+    const L = c.L, { W, D, H } = L, T = s.thick, ek = s.type === 'ekran', ni = s.type === 'nisha';
+    const Sx = ek ? D : W, Sz = ek ? W : D, pw = ni ? 100 : 0; // cabin footprint along / out from the back wall; partition wall
+    const VW = 900, x0v = Sx + pw + 230, xc = x0v + VW / 2, xt = x0v + VW + 470;
+    const Rw = xt + 570, Rh = Math.max(2600, H + 330), Rd = Math.max(1800, Sz + 750), z0 = Rd - Sz;
+    const cx = Rw * .58, cy = 1320, cz = 4300, sx = s.flip ? Rw - cx : cx; // the eye stands a little to the open side, so the glass shows its face
+    const k = z => cz / (z + cz);
+    const P = (x, y, z) => [((s.flip ? Rw - x : x) - sx) * k(z), (cy - y) * k(z)];
+    const cv = canvas(), n = cv.n, u = Rw / (PHONE.matches ? 108 : 138), dm = dimmer(cv, u); // larger lettering on a narrow screen
     const met = MET[s.metal], gl = GL[s.glass];
-    const mst = w => `stroke="${met.f}" stroke-width="${n(w * u)}" stroke-linecap="round" fill="none"`;
-    const zoneW = s.type === 'ekran' ? Wr : W;
-    const idx = k => c.panels.findIndex(p => p.k === k) + 1;
+    const mf =`fill="${met.f}" stroke="${met.s}" stroke-width="${n(.1 * u)}"`;
+    const str = a => a.map(p => { const q = P(p[0], p[1], p[2]); return n(q[0]) + ',' + n(q[1]); }).join(' ');
+    const quad = (a, attr) => cv.raw(`<polygon points="${str(a)}" ${attr}/>`);
+    const ln = (a, b, w, col) => { const p = P(a[0], a[1], a[2]), q = P(b[0], b[1], b[2]); cv.raw(`<line x1="${n(p[0])}" y1="${n(p[1])}" x2="${n(q[0])}" y2="${n(q[1])}" stroke="${col}" stroke-width="${n(w * k((a[2] + b[2]) / 2))}" stroke-linecap="round"/>`); };
+    const frect = (xa, xb, ya, yb, z, attr, r) => { // a rectangle facing the viewer
+      const a = P(xa, yb, z), b = P(xb, ya, z);
+      cv.raw(`<rect x="${n(Math.min(a[0], b[0]))}" y="${n(a[1])}" width="${n(Math.abs(b[0] - a[0]))}" height="${n(b[1] - a[1])}"${r ? ` rx="${n(r * k(z))}"` : ''} ${attr}/>`);
+    };
+    const dot = (x, y, z, r, attr) => { const p = P(x, y, z); cv.raw(`<circle cx="${n(p[0])}" cy="${n(p[1])}" r="${n(r * k(z))}" ${attr}/>`); };
+    const disc = (x, y, z, r, attr) => { const a = []; for (let i = 0; i < 24; i++) a.push([x + r * Math.cos(i * Math.PI / 12), y, z + r * Math.sin(i * Math.PI / 12)]); quad(a, attr); };
+    const box = (xa, xb, ya, yb, za, zb, f) => { // the faces of a box the viewer can see
+      if (cx > xb) quad([[xb, ya, za], [xb, ya, zb], [xb, yb, zb], [xb, yb, za]], f.side);
+      else if (cx < xa) quad([[xa, ya, za], [xa, ya, zb], [xa, yb, zb], [xa, yb, za]], f.side);
+      if (cy > yb) quad([[xa, yb, za], [xb, yb, za], [xb, yb, zb], [xa, yb, zb]], f.top);
+      frect(xa, xb, ya, yb, za, f.front, f.r);
+    };
+    const wq = (x, za, zb, ya, yb, attr) => quad([[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]], attr); // a rectangle on a side wall
+    const WOOD = '#6f4c38', WOOD2 = '#573a2a', WOOD3 = '#8a6249';
 
-    // room: floor, shower zone, walls
-    cv.poly([P(0, 0, -F), P(Wr, 0, -F), P(Wr, 0, D), P(0, 0, D)], 'class="fl"');
-    cv.poly([P(0, 0, 0), P(zoneW, 0, 0), P(zoneW, 0, D), P(0, 0, D)], 'class="tr"');
-    cv.poly([P(zoneW * .28, 0, D - 170), P(zoneW * .72, 0, D - 170), P(zoneW * .72, 0, D - 110), P(zoneW * .28, 0, D - 110)], 'class="dr"');
-    cv.poly([P(0, 0, D), P(Wr, 0, D), P(Wr, Hw, D), P(0, Hw, D)], 'class="wb"');
-    cv.poly([P(0, 0, 0), P(0, 0, D), P(0, Hw, D), P(0, Hw, 0)], 'class="wl"');
+    // shell: ceiling, back wall, side walls, floor
+    quad([[0, Rh, 0], [Rw, Rh, 0], [Rw, Rh, Rd], [0, Rh, Rd]], 'fill="url(#rc)"');
+    frect(0, Rw, 0, Rh, Rd, 'fill="url(#rb)"');
+    wq(0, 0, Rd, 0, Rh, `fill="url(#${s.flip ? 'rr' : 'rl'})"`);
+    wq(Rw, 0, Rd, 0, Rh, `fill="url(#${s.flip ? 'rl' : 'rr'})"`);
+    quad([[0, 0, 0], [Rw, 0, 0], [Rw, 0, Rd], [0, 0, Rd]], 'fill="url(#rf)"');
     let tl = '';
-    const seg = (p, q) => { tl += `M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`; };
-    for (let y = 600; y < Hw; y += 600) { seg(P(0, y, D), P(Wr, y, D)); seg(P(0, y, 0), P(0, y, D)); }
-    for (let x = 600; x < Wr; x += 600) seg(P(x, 0, D), P(x, Hw, D));
-    for (let z = 600; z < D; z += 600) seg(P(0, 0, z), P(0, Hw, z));
+    const seg = (a, b) => { const p = P(a[0], a[1], a[2]), q = P(b[0], b[1], b[2]); tl += `M${n(p[0])} ${n(p[1])}L${n(q[0])} ${n(q[1])}`; };
+    for (let y = 1200; y < Rh; y += 1200) { seg([0, y, 0], [0, y, Rd]); seg([0, y, Rd], [Rw, y, Rd]); seg([Rw, y, Rd], [Rw, y, 0]); }
+    for (let x = 1200; x < Rw; x += 1200) seg([x, 0, Rd], [x, Rh, Rd]);
+    for (let z = Rd - 1200; z > 0; z -= 1200) { seg([0, 0, z], [0, Rh, z]); seg([Rw, 0, z], [Rw, Rh, z]); }
+    for (let x = 900; x < Rw; x += 900) seg([x, 0, 0], [x, 0, Rd]);
+    for (let z = Rd - 900; z > 0; z -= 900) seg([0, 0, z], [Rw, 0, z]);
     cv.raw(`<path class="tl" d="${tl}"/>`);
-    if (s.type === 'nisha') cv.poly([P(W, 0, 0), P(W, 0, D), P(W, Hw, D), P(W, Hw, 0)], 'class="wr"');
+    frect(0, Rw, Rh - 320, Rh, Rd, 'fill="url(#led)"'); // light from the ceiling cove
+    [[Rw * .27, Rd * .45], [Rw * .73, Rd * .45]].forEach(([x, z]) => { disc(x, Rh - 2, z, 280, 'fill="url(#glow)"'); disc(x, Rh - 2, z, 62, 'fill="#fffdf2" stroke="#cfc8bb" stroke-width="' + n(.12 * u) + '"'); });
 
-    // shower: riser, arm, head and mixer on the back wall
-    const sx = clamp(s.type === 'ekran' ? W * .45 : c.L.fixed ? (c.L.fixed[0] + W) / 2 : W * .6, [200, Math.max(200, W - 180)]);
-    const hy = Math.min(2080, Hw - 170), arm = Math.min(380, D * .45);
-    cv.line(P(sx, 1050, D), P(sx, hy, D), mst(.5));
-    cv.line(P(sx, hy, D), P(sx, hy, D - arm), mst(.5));
-    const hp = P(sx, hy - 30, D - arm);
-    cv.raw(`<ellipse cx="${n(hp[0])}" cy="${n(hp[1])}" rx="${n(125)}" ry="${n(42)}" fill="${met.f}" stroke="${met.s}" stroke-width="${n(.15 * u)}"/>`);
-    cv.poly([P(sx - 75, 990, D), P(sx + 75, 990, D), P(sx + 75, 1110, D), P(sx - 75, 1110, D)], `fill="${met.f}" stroke="${met.s}" stroke-width="${n(.15 * u)}"`);
+    // shower zone on the floor, drain, rug in front of the washbasin
+    quad([[0, 0, z0], [Sx, 0, z0], [Sx, 0, Rd], [0, 0, Rd]], 'class="tr"');
+    quad([[Sx * .25, 0, Rd - 170], [Sx * .75, 0, Rd - 170], [Sx * .75, 0, Rd - 110], [Sx * .25, 0, Rd - 110]], 'class="dr"');
+    quad([[x0v + 30, 0, Math.max(90, Rd - 1280)], [x0v + VW - 30, 0, Math.max(90, Rd - 1280)], [x0v + VW - 30, 0, Rd - 640], [x0v + 30, 0, Rd - 640]], `fill="#7d7872" stroke="#7d7872" stroke-width="${n(1.2 * u)}" stroke-linejoin="round"`);
 
-    // glass
-    const glass = a => cv.poly(a, 'class="gl" fill="url(#gg)"');
-    if (c.L.side) {
-      glass([P(W, GAP.floor, T), P(W, GAP.floor, D - GAP.wall), P(W, H, D - GAP.wall), P(W, H, T)]);
-      cv.line(P(W, 0, 0), P(W, 0, D), mst(.35));
-    }
-    if (c.L.bar === 'z') { const xb = s.type === 'ekran' ? W - 70 : c.L.fixed[0] + 70; cv.line(P(xb, H, 0), P(xb, H, D), mst(.55)); }
-    if (c.L.bar === 'x') cv.line(P(0, H - 15, 70), P(W, H - 15, 70), mst(.55));
-    if (c.L.fixed) {
-      const end = s.type === 'muyesh' ? GAP.glass : GAP.wall;
-      const x0 = c.L.fixed[0] + (s.type === 'ekran' ? GAP.wall : 0), x1 = c.L.fixed[1] - (s.type === 'ekran' ? 0 : end);
-      glass([P(x0, GAP.floor, 0), P(x1, GAP.floor, 0), P(x1, H, 0), P(x0, H, 0)]);
-      cv.line(P(x0, 0, 0), P(x1, 0, 0), mst(.35));
-      if (s.type === 'ekran') cv.line(P(0, 0, 0), P(0, H, 0), mst(.35));
-      if (s.type === 'nisha') cv.line(P(W, 0, 0), P(W, H, 0), mst(.35));
-    }
-    if (c.L.door) {
-      const dp = c.panels[0];
-      const x0 = c.L.slide ? GAP.latch : GAP.hinge, x1 = x0 + dp.w, y0 = GAP.doorBottom;
-      glass([P(x0, y0, 0), P(x1, y0, 0), P(x1, H, 0), P(x0, H, 0)]);
-      const hx = c.L.slide ? x0 + 90 : x1 - 90, hm = Math.min(1100, H * .55);
-      if (c.L.slide) {
-        cv.poly([P(0, H - 25, 0), P(W, H - 25, 0), P(W, H + 32, 0), P(0, H + 32, 0)], `fill="${met.f}" stroke="${met.s}" stroke-width="${n(.15 * u)}"`);
-        [x0 + 130, x1 - 130].forEach(x => { const p = P(x, H + 4, 0); cv.raw(`<circle cx="${n(p[0])}" cy="${n(p[1])}" r="${n(.95 * u)}" fill="${met.s}" stroke="#fff" stroke-width="${n(.2 * u)}"/>`); });
+    // ribbed panel behind the washbasin
+    const ph = Rh - 320;
+    frect(x0v - 130, x0v + VW + 130, 0, ph, Rd, 'fill="url(#rib)"');
+    frect(x0v - 130, x0v + VW + 130, 0, ph, Rd, 'fill="url(#ribl)"');
+
+    // a recess in a side wall, lit from above, with shelves
+    let nid = 0;
+    const niche = (xw, dir, za, zb, ya, yb, shelves, deco) => {
+      const xb = xw + dir * 170, id = 'nc' + nid++;
+      cv.raw(`<clipPath id="${id}"><polygon points="${str([[xw, ya, za], [xw, ya, zb], [xw, yb, zb], [xw, yb, za]])}"/></clipPath><g clip-path="url(#${id})">`);
+      wq(xb, za, zb, ya, yb, `fill="${WOOD}"`);
+      quad([[xw, ya, zb], [xb, ya, zb], [xb, yb, zb], [xw, yb, zb]], `fill="${WOOD2}"`);
+      const level = y => quad([[xw, y, za], [xw, y, zb], [xb, y, zb], [xb, y, za]], `fill="${cy > y ? WOOD3 : WOOD2}"`);
+      level(ya); level(yb);
+      [yb].concat(shelves).forEach(y => wq(xb, za, zb, y - 260, y - 30, 'fill="url(#led)" opacity=".8"'));
+      shelves.forEach(level);
+      deco(xw + dir * 90);
+      cv.raw('</g>');
+      shelves.forEach(y => wq(xw, za, zb, y - 30, y, `fill="${WOOD3}"`));
+      cv.raw(`<polygon points="${str([[xw, ya, za], [xw, ya, zb], [xw, yb, zb], [xw, yb, za]])}" fill="none" stroke="${WOOD3}" stroke-width="${n(.35 * u)}" stroke-linejoin="round"/>`);
+    };
+    const nza = Rd - Sz * .74, nzb = Rd - Sz * .24;
+    if (nzb - nza >= 320) niche(0, -1, nza, nzb, 980, 1480, [1240], x => {
+      const zm = (nza + nzb) / 2;
+      [[-150, '#3a2b20', 150], [-60, '#c9b79f', 120], [60, '#2c2622', 170]].forEach(([dz, col, h]) => wq(x, zm + dz - 28, zm + dz + 28, 980, 980 + h, `fill="${col}"`));
+      wq(x, zm - 120, zm - 40, 1240, 1340, 'fill="#d8d2c8"');
+    });
+    const ry1 = Math.min(2250, Rh - 330);
+    niche(Rw, 1, Rd - 1060, Rd - 440, 1000, ry1, [1420, 1830], x => {
+      const zm = Rd - 750;
+      [0, 1, 2].forEach(i => wq(x, zm - 190, zm + 190, 1004 + i * 78, 1072 + i * 78, 'fill="#f1ece4" stroke="#cfc8bc" stroke-width="' + n(.1 * u) + '"'));
+      [[-150, '#e9e4db', 150], [-70, '#c8b79e', 110], [90, '#3a322c', 180]].forEach(([dz, col, h]) => wq(x, zm + dz - 34, zm + dz + 34, 1420, 1420 + h, `fill="${col}"`));
+      wq(x, zm - 60, zm + 60, 1830, 1940, 'fill="#d9d3c9"');
+      [[-90, 2050, 110], [20, 2100, 130], [110, 2040, 100], [-20, 1990, 90]].forEach(([dz, y, r]) => { const p = P(x, y, zm + dz); cv.raw(`<ellipse cx="${n(p[0])}" cy="${n(p[1])}" rx="${n(r * .55 * k(zm))}" ry="${n(r * k(zm))}" fill="${dz % 40 ? '#6f8a5a' : '#88a472'}" transform="rotate(${dz / 3} ${n(p[0])} ${n(p[1])})"/>`); });
+    });
+
+    // shower: hand set on the back wall, rain head from the side wall
+    const xs = clamp(Sx * .6, [180, Math.max(180, Sx - 150)]), hy = Math.min(2120, Rh - 240), zc = Rd - Sz * .5;
+    ln([xs, 930, Rd - 45], [xs, 1880, Rd - 45], 22, met.f);
+    frect(xs - 95, xs + 95, 870, 1000, Rd - 12, mf, 12);
+    const h1 = P(xs + 25, 1720, Rd - 60), h2 = P(xs + 150, 1150, Rd - 60), h3 = P(xs + 40, 990, Rd - 60);
+    cv.raw(`<path d="M${n(h1[0])} ${n(h1[1])}Q${n(h2[0])} ${n(h2[1])} ${n(h3[0])} ${n(h3[1])}" fill="none" stroke="${met.f}" stroke-width="${n(12 * k(Rd))}" stroke-linecap="round"/>`);
+    dot(xs + 20, 1760, Rd - 70, 52, mf);
+    ln([0, hy, zc], [400, hy, zc], 26, met.f);
+    disc(400, hy - 40, zc, 140, mf);
+
+    if (ni) box(W, W + pw, 0, Rh, z0, Rd, { side: 'fill="#cfc6b9"', front: 'fill="#e2dacd"' });
+
+    // mirror with its halo, pendant lamp
+    const my0 = 1180, my1 = Math.min(2180, Rh - 420);
+    frect(xc - 335, xc + 335, my0 - 35, my1 + 35, Rd, 'fill="#ffe7b5" filter="url(#bl)"', 130);
+    frect(xc - 300, xc + 300, my0, my1, Rd - 15, 'fill="url(#mr)" stroke="#fff6dc" stroke-width="' + n(.35 * u) + '"', 115);
+    const lx = x0v + 10, lz = Rd - 230, ly = 1790;
+    ln([lx, Rh, lz], [lx, ly + 150, lz], 7, '#2a2421');
+    dot(lx, ly, lz, 330, 'fill="url(#glow)"');
+    frect(lx - 22, lx + 22, ly + 80, ly + 160, lz, 'fill="#2a2421"', 6);
+    dot(lx, ly, lz, 92, 'fill="#fff7df" stroke="#f1dcae" stroke-width="' + n(.1 * u) + '"');
+
+    // washbasin unit
+    frect(x0v + 20, x0v + VW - 20, 210, 470, Rd, 'fill="url(#shd)"');
+    box(x0v, x0v + VW, 470, 820, Rd - 480, Rd, { side: `fill="${WOOD2}"`, top: `fill="${WOOD3}"`, front: 'fill="url(#wd)"' });
+    ln([x0v + 6, 645, Rd - 480], [x0v + VW - 6, 645, Rd - 480], 7, '#3f2a1e');
+    box(x0v - 12, x0v + VW + 12, 820, 850, Rd - 500, Rd, { side: 'fill="#d6d1c8"', top: 'fill="#f7f4ef"', front: 'fill="#e8e4dc"' });
+    ln([xc, 850, Rd - 40], [xc, 1120, Rd - 40], 22, met.f);
+    box(xc - 270, xc + 270, 850, 980, Rd - 430, Rd - 75, { side: 'fill="#dedad3"', top: 'fill="#fcfbf9"', front: 'fill="url(#wt)"', r: 36 });
+    quad([[xc - 225, 981, Rd - 395], [xc + 225, 981, Rd - 395], [xc + 225, 981, Rd - 110], [xc - 225, 981, Rd - 110]], 'fill="#dcd8d1"');
+    ln([xc, 1120, Rd - 40], [xc, 1120, Rd - 190], 20, met.f);
+    frect(x0v + 75, x0v + 165, 850, 1010, Rd - 260, 'fill="#dbd5cb"', 32);
+    [[-60, 1160, 130], [10, 1230, 160], [70, 1150, 120], [-10, 1110, 100], [45, 1290, 90]].forEach(([dx, y, r], i) => { const p = P(x0v + 120 + dx, y, Rd - 260); cv.raw(`<ellipse cx="${n(p[0])}" cy="${n(p[1])}" rx="${n(r * .42 * k(Rd))}" ry="${n(r * k(Rd))}" fill="${i % 2 ? '#87a271' : '#6c8758'}" transform="rotate(${(s.flip ? -1 : 1) * dx / 2.5} ${n(p[0])} ${n(p[1])})"/>`); });
+    frect(x0v + 760, x0v + 800, 850, 1000, Rd - 250, 'fill="#5b4636"', 8);
+    frect(x0v + 815, x0v + 850, 850, 955, Rd - 250, 'fill="#2e2925"', 8);
+
+    // wall-hung toilet with its flush plate
+    const ty = 400, hw = 185, len = 540;
+    const ring = (y, f) => { const a = [[xt - hw * f, y, Rd], [xt + hw * f, y, Rd]], zr = Rd - (len - hw) * f; for (let i = 0; i <= 12; i++) a.push([xt + hw * f * Math.cos(i * Math.PI / 12), y, zr - hw * f * Math.sin(i * Math.PI / 12)]); return a; };
+    frect(xt - 130, xt + 130, 1000, 1170, Rd - 12, 'fill="#26211e"', 14);
+    dot(xt - 52, 1085, Rd - 14, 38, 'fill="none" stroke="#5b534d" stroke-width="' + n(.12 * u) + '"');
+    dot(xt + 52, 1085, Rd - 14, 38, 'fill="none" stroke="#5b534d" stroke-width="' + n(.12 * u) + '"');
+    disc(xt, 2, Rd - 230, 230, 'fill="rgba(40,30,22,.22)" filter="url(#bs)"');
+    const top = ring(ty, 1), low = ring(300, .97).concat(ring(210, .88), ring(150, .7));
+    cv.raw(`<polygon points="${hull(top.concat(low).map(p => P(p[0], p[1], p[2]))).map(p => n(p[0]) + ',' + n(p[1])).join(' ')}" fill="url(#wt)" stroke="#c9c4bb" stroke-width="${n(.1 * u)}"/>`);
+    quad(top, 'fill="#fdfcfa" stroke="#cdc8bf" stroke-width="' + n(.1 * u) + '"');
+    quad(top.map(p => [xt + (p[0] - xt) * .84, p[1], Rd - 250 + (p[2] - Rd + 250) * .84]), 'fill="none" stroke="#d9d4cc" stroke-width="' + n(.12 * u) + '"');
+    frect(xt + 270, xt + 380, 660, 770, Rd - 70, 'fill="#f6f3ee" stroke="#cfc9bf" stroke-width="' + n(.1 * u) + '"', 55);
+    dot(xt + 325, 715, Rd - 72, 16, `fill="${met.f}"`);
+
+    // the cabin: glass and hardware
+    const G = 'class="gl" fill="url(#gg)"';
+    const edge = (a, b) => ln(a, b, 9, 'rgba(255,255,255,.75)');
+    if (ek) {
+      const za = Rd - W, zb = Rd - GAP.wall;
+      ln([D, H, za + 70], [0, H, za + 70], 22, met.f);
+      quad([[D, GAP.floor, za], [D, GAP.floor, zb], [D, H, zb], [D, H, za]], G);
+      edge([D, GAP.floor, za], [D, H, za]);
+      ln([D, 0, za], [D, 0, Rd], 26, met.f); ln([D, 0, Rd - 8], [D, H, Rd - 8], 26, met.f);
+      dm.badge(P(D, H * .74, Rd - W / 2), 1);
+    } else {
+      const idx = key => c.panels.findIndex(p => p.k === key) + 1;
+      if (L.side) {
+        quad([[W, GAP.floor, z0 + T], [W, GAP.floor, Rd - GAP.wall], [W, H, Rd - GAP.wall], [W, H, z0 + T]], G);
+        ln([W, 0, z0], [W, 0, Rd], 26, met.f); ln([W, 0, Rd - 8], [W, H, Rd - 8], 26, met.f);
+      }
+      if (L.bar === 'z') ln([L.fixed[0] + 70, H, z0], [L.fixed[0] + 70, H, Rd], 22, met.f);
+      if (L.bar === 'x') ln([0, H - 15, z0 + 70], [W, H - 15, z0 + 70], 22, met.f);
+      if (L.fixed) {
+        const xb = L.fixed[1] - (ni ? GAP.wall : GAP.glass);
+        frect(L.fixed[0], xb, GAP.floor, H, z0, G);
+        ln([L.fixed[0], 0, z0], [xb, 0, z0], 26, met.f);
+        if (ni) ln([W, 0, z0], [W, H, z0], 26, met.f);
+      }
+      const dp = c.panels[0], xa = L.slide ? GAP.latch : GAP.hinge, xb = xa + dp.w, hm = Math.min(1100, H * .55);
+      frect(xa, xb, GAP.doorBottom, H, z0 - (L.slide ? 30 : 0), G);
+      edge([xb, GAP.doorBottom, z0], [xb, H, z0]);
+      if (L.slide) {
+        frect(0, W, H - 25, H + 34, z0 - 34, mf);
+        [xa + 130, xb - 130].forEach(x => dot(x, H + 4, z0 - 36, 20, `fill="${met.s}" stroke="#fff" stroke-width="${n(.15 * u)}"`));
       } else {
         const hq = c.hw.find(h => h.k === 'hinge').q;
-        (hq === 3 ? [230, H / 2, H - 230] : [230, H - 230]).forEach(y => cv.poly([P(-14, y - 55, 0), P(66, y - 55, 0), P(66, y + 55, 0), P(-14, y + 55, 0)], `fill="${met.f}" stroke="${met.s}" stroke-width="${n(.15 * u)}"`));
+        (hq === 3 ? [230, H / 2, H - 230] : [230, H - 230]).forEach(y => frect(-6, 72, y - 55, y + 55, z0 - 6, mf, 6));
       }
-      cv.line(P(hx, hm - 150, 0), P(hx, hm + 150, 0), mst(.85));
+      const hx = L.slide ? xa + 90 : xb - 90;
+      ln([hx, hm - 160, z0 - 45], [hx, hm + 160, z0 - 45], 24, met.f);
+      dm.badge(P(xa + dp.w / 2, H * .42, z0), idx('door'));
+      if (L.fixed) dm.badge(P((Math.max(L.fixed[0], xb) + W) / 2, H * .42, z0), idx('fixed'));
+      if (L.side) dm.badge(P(W, H * .42, (z0 + Rd) / 2), idx('side'));
     }
-    if (c.L.door) dm.badge(P(GAP.hinge + c.panels[0].w / 2, H * .4, 0), idx('door'));
-    if (c.L.fixed) dm.badge(P((c.L.fixed[0] + c.L.fixed[1]) / 2 + (c.L.slide ? GAP.overlap / 2 : 0), H * .4, 0), idx('fixed'));
-    if (c.L.side) dm.badge(P(W, H * .4, D / 2), idx('side'));
-    if (s.type === 'ekran') { const p = P((W + Wr) / 2, 0, -F * .45); cv.raw(`<text class="mt" x="${n(p[0])}" y="${n(p[1])}" text-anchor="middle" font-size="${n(dm.fs * .85)}">kiriw</text>`); }
+    cv.raw(`<rect x="${n(-sx)}" y="${n(cy - Rh)}" width="${n(Rw)}" height="${n(Rh)}" fill="url(#vg)" pointer-events="none"/>`);
 
-    // dimensions: widths under the front edge, height beside it, depth along the floor
-    const yb = F * dy, X = x => m * x;
-    const wdim = (x0, x1, row) => { const y = yb + (4.5 + row * 6) * u; dm.dim([X(x0), y], [X(x1), y], sm(x1 - x0), [X(x0), 0], [X(x1), 0]); };
-    if (c.L.door && c.L.fixed) { wdim(0, c.L.door, 0); wdim(c.L.door, W, 0); wdim(0, W, 1); } else wdim(0, W, 0);
-    const xh = X(-6 * u);
-    dm.dim([xh, 0], [xh, -H], sm(H), [0, 0], [0, -H]);
-    const xe = s.type === 'muyesh' ? W : Wr, xd = xe + 6.5 * u;
-    dm.dim(P(xd, 0, 0), P(xd, 0, D), sm(D), P(xe, 0, 0), P(xe, 0, D));
+    // dimensions, drawn in the planes they measure
+    const D3 = (a, b, t, e1, e2, f) => dm.dim(P(a[0], a[1], a[2]), P(b[0], b[1], b[2]), t, e1 && P(e1[0], e1[1], e1[2]), e2 && P(e2[0], e2[1], e2[2]), f);
+    if (s.decor) {
+      cv.raw('<g class="dq">');
+      D3([xc - 300, my1 + 125, Rd - 15], [xc + 300, my1 + 125, Rd - 15], '60 sm', [xc - 300, my1, Rd - 15], [xc + 300, my1, Rd - 15]);
+      D3([xc + 420, my0, Rd - 15], [xc + 420, my1, Rd - 15], sm(my1 - my0), [xc + 300, my0, Rd - 15], [xc + 300, my1, Rd - 15]);
+      D3([x0v + VW + 110, 0, Rd - 480], [x0v + VW + 110, 850, Rd - 480], '85 sm', null, [x0v + VW, 850, Rd - 480], .7);
+      D3([xt + 400, 0, Rd - 330], [xt + 400, ty, Rd - 330], '40 sm', null, [xt + hw, ty, Rd - 330]);
+      cv.raw('</g>');
+    }
+    if (ek) {
+      const za = Rd - W;
+      D3([D, H + 150, za], [D, H + 150, Rd], sm(W), [D, H, za], [D, H, Rd]);
+      D3([D, 0, za - 190], [D, H, za - 190], sm(H), [D, 0, za], [D, H, za]);
+      D3([0, 0, za - 330], [D, 0, za - 330], sm(D), [0, 0, za], [D, 0, za]);
+    } else {
+      const row = (xa, xb) => { const z = z0 - 210; D3([xa, 0, z], [xb, 0, z], sm(xb - xa), [xa, 0, z0], [xb, 0, z0]); };
+      // door and fixed glass are measured on the floor; their sum goes above the glass, clear of them
+      if (L.fixed) { row(0, L.door); row(L.door, W); D3([0, H + 150, z0], [W, H + 150, z0], sm(W), [0, H, z0], [W, H, z0], .4); } else row(0, W);
+      D3([0, 0, z0 - 240], [0, H, z0 - 240], sm(H), null, [0, H, z0]);
+      if (ni) D3([W + pw + 160, 0, z0], [W + pw + 160, 0, Rd], sm(D), [W + pw, 0, z0], [W + pw, 0, Rd]);
+      else D3([W, H + 150, z0], [W, H + 150, Rd], sm(D), [W, H, z0], [W, H, Rd]);
+    }
 
-    const st = (o, c2, a) => `<stop offset="${o}" stop-color="${c2}" stop-opacity="${n(a * 100) / 100}"/>`;
-    const defs = `<defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">${st(0, gl.c, gl.a)}${st(.36, gl.c, gl.a * .8)}${gl.sh ? st(.43, '#fff', gl.sh) + st(.5, '#fff', gl.sh) : ''}${st(.57, gl.c, gl.a * .75)}${st(1, gl.c, gl.a)}</linearGradient></defs>`;
-    return cv.svg(2.5 * u, 'Dush kabinanıń ólshemleri jazılǵan 3D sızılması', defs);
+    const st = (o, col, a) => `<stop offset="${o}" stop-color="${col}" stop-opacity="${Math.round(a * 100) / 100}"/>`;
+    const lg = (id, dir, stops) => `<linearGradient id="${id}" x1="0" y1="0" x2="${dir === 'h' ? 1 : dir === 'd' ? 1 : 0}" y2="${dir === 'h' ? 0 : 1}">${stops}</linearGradient>`;
+    const ga = gl.a * .62, rw = 46 * k(Rd);
+    const defs = '<defs>'
+      + lg('rc', 'v', st(0, '#e6e0d6', 1) + st(1, '#f6f3ed', 1))
+      + lg('rb', 'v', st(0, '#f1eadf', 1) + st(1, '#d6cdc0', 1))
+      + lg('rl', 'h', st(0, '#aaa194', 1) + st(1, '#d2c9bc', 1))
+      + lg('rr', 'h', st(0, '#d2c9bc', 1) + st(1, '#aaa194', 1))
+      + lg('rf', 'v', st(0, '#cdc4b7', 1) + st(1, '#ada394', 1))
+      + lg('led', 'v', st(0, '#fff0c6', .95) + st(1, '#fff0c6', 0))
+      + lg('ribl', 'v', st(0, '#fff3d0', .5) + st(.3, '#fff3d0', 0) + st(.75, '#000', 0) + st(1, '#000', .22))
+      + lg('shd', 'v', st(0, '#000', 0) + st(1, '#000', .3))
+      + lg('wd', 'v', st(0, '#7d5741', 1) + st(1, '#5f402f', 1))
+      + lg('wt', 'v', st(0, '#ffffff', 1) + st(1, '#d9d5cd', 1))
+      + lg('mr', 'd', st(0, '#b9bbb2', 1) + st(.45, '#d6d3c9', 1) + st(.55, '#a9ada5', 1) + st(1, '#8e938b', 1))
+      + lg('gg', 'd', st(0, gl.c, ga) + st(.36, gl.c, ga * .75) + (gl.sh ? st(.43, '#fff', gl.sh * .7) + st(.5, '#fff', gl.sh * .7) : '') + st(.57, gl.c, ga * .7) + st(1, gl.c, ga))
+      + `<radialGradient id="glow">${st(0, '#fff2cc', .95)}${st(.35, '#fff2cc', .4)}${st(1, '#fff2cc', 0)}</radialGradient>`
+      + `<radialGradient id="vg" cx=".5" cy=".5" r=".75">${st(.6, '#1c1410', 0)}${st(1, '#1c1410', .34)}</radialGradient>`
+      + `<filter id="bl" x="-40%" y="-25%" width="180%" height="150%"><feGaussianBlur stdDeviation="${n(42 * k(Rd))}"/></filter>`
+      + `<filter id="bs" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="${n(26 * k(Rd))}"/></filter>`
+      + `<pattern id="rib" width="${n(rw)}" height="${n(rw)}" patternUnits="userSpaceOnUse"><rect width="${n(rw)}" height="${n(rw)}" fill="#6c7366"/><rect width="${n(rw * .3)}" height="${n(rw)}" fill="#596054"/><rect x="${n(rw * .3)}" width="${n(rw * .16)}" height="${n(rw)}" fill="#7c8475"/></pattern>`
+      + '</defs>';
+    return cv.svg(0, 'Dush kabina turǵan vanna bólmesi: interer hám ólshemler', defs, [-sx, cy - Rh, Rw, Rh]);
   }
 
   /* ---------- plan: walls hatched, glass as thick lines, the door with its swing ---------- */
   function drawPlan(s, c) {
-    const { W, D, Wr } = c.L, m = s.flip ? -1 : 1, T = 110, nisha = s.type === 'nisha';
+    const { W, D } = c.L, m = s.flip ? -1 : 1, T = 110, ek = s.type === 'ekran', ni = s.type === 'nisha';
+    const Sx = ek ? D : W, Sz = ek ? W : D, Wr = ni ? W : Sx + 600; // footprint along / out from the back wall, floor drawn
     const Q = (x, y) => [m * x, y];
     const open = c.L.door && !c.L.slide ? c.L.door : 0;
-    const u = Math.max(Wr + 900, (D + open + 900) * .9) / 135; // the plan is a small drawing: finer lettering
+    const u = Math.max(Wr + 900, (Sz + open + 900) * .9) / 135; // the plan is a small drawing: finer lettering
     const cv = canvas(), dm = dimmer(cv, u), n = cv.n;
-    const zoneW = s.type === 'ekran' ? Wr : W;
     const rect = (x0, y0, x1, y1, attr) => cv.poly([Q(x0, y0), Q(x1, y0), Q(x1, y1), Q(x0, y1)], attr);
 
-    rect(0, 0, Wr, D + (nisha ? 0 : 330), 'class="fl"');
-    rect(0, 0, zoneW, D, 'class="tr"');
-    rect(zoneW * .28, 110, zoneW * .72, 170, 'class="dr"');
-    rect(-T, -T, Wr + (nisha ? T : 0), 0, 'class="pw"');
-    rect(-T, 0, 0, D + (nisha ? 0 : 330), 'class="pw"');
-    if (nisha) rect(W, 0, W + T, D, 'class="pw"');
-    const sx = clamp(s.type === 'ekran' ? W * .45 : c.L.fixed ? (c.L.fixed[0] + W) / 2 : W * .6, [200, Math.max(200, W - 180)]);
-    const hp = Q(sx, Math.min(380, D * .45));
-    cv.raw(`<circle class="sh" cx="${n(hp[0])}" cy="${n(hp[1])}" r="125"/>`);
+    rect(0, 0, Wr, Sz + (ni ? 0 : 330), 'class="fl"');
+    rect(0, 0, Sx, Sz, 'class="tr"');
+    rect(Sx * .25, 110, Sx * .75, 170, 'class="dr"');
+    rect(-T, -T, Wr + (ni ? T : 0), 0, 'class="pw"');
+    rect(-T, 0, 0, Sz + (ni ? 0 : 330), 'class="pw"');
+    if (ni) rect(W, 0, W + T, D, 'class="pw"');
+    const hp = Q(Math.min(400, Sx * .45), Sz * .5);
+    cv.raw(`<circle class="sh" cx="${n(hp[0])}" cy="${n(hp[1])}" r="140"/>`);
 
     const g = (p, q) => cv.line(p, q, `class="pg" stroke-width="${n(.9 * u)}"`);
+    if (ek) {
+      g(Q(D, 0), Q(D, W));
+      const p = Q(D * .5, W + 2.6 * u);
+      cv.raw(`<text class="mt" x="${n(p[0])}" y="${n(p[1])}" text-anchor="middle" font-size="${n(dm.fs * .85)}">kiriw</text>`);
+    }
     if (c.L.side) g(Q(W, 0), Q(W, D));
-    if (c.L.fixed) g(Q(c.L.fixed[0], D), Q(c.L.fixed[1], D));
+    if (!ek && c.L.fixed) g(Q(c.L.fixed[0], D), Q(c.L.fixed[1], D));
     if (c.L.door) {
       const d = c.L.door;
       if (c.L.slide) {
@@ -313,13 +473,12 @@
         dm.label(m * d * .4, D + d * .62, 'Esik ' + sm(d));
       }
     }
-    if (s.type === 'ekran') { const p = Q((W + Wr) / 2, D + 2 * u); cv.raw(`<text class="mt" x="${n(p[0])}" y="${n(p[1])}" text-anchor="middle" font-size="${n(dm.fs * .85)}">kiriw</text>`); }
 
     const yt = -T - 5 * u;
-    dm.dim(Q(0, yt), Q(W, yt), sm(W), Q(0, -T), Q(W, -T));
-    const xe = nisha ? W + T : s.type === 'muyesh' ? W : Wr, xd = xe + 6 * u;
-    dm.dim(Q(xd, 0), Q(xd, D), sm(D), Q(xe, 0), Q(xe, D));
-    if (c.L.fixed) { const yb = D + 5 * u, f = c.L.fixed; dm.dim(Q(f[0], yb), Q(f[1], yb), sm(f[1] - f[0]), Q(f[0], D), Q(f[1], D)); }
+    dm.dim(Q(0, yt), Q(Sx, yt), sm(Sx), Q(0, -T), Q(Sx, -T));
+    const xe = ni ? W + T : Sx, xd = xe + 6 * u;
+    dm.dim(Q(xd, 0), Q(xd, Sz), sm(Sz), Q(xe, 0), Q(xe, Sz));
+    if (!ek && c.L.fixed) { const yb = D + 5 * u, f = c.L.fixed; dm.dim(Q(f[0], yb), Q(f[1], yb), sm(f[1] - f[0]), Q(f[0], D), Q(f[1], D)); }
 
     const defs = '<defs><pattern id="hat" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(6)"><rect width="9" height="9" class="hb"/><line x1="0" y1="0" x2="0" y2="9" class="hl"/></pattern></defs>';
     return cv.svg(2.5 * u, 'Dush kabinanıń ústinen kórinisi', defs);
@@ -330,7 +489,7 @@
   const tgLink = txt => (/^\+?\d[\d\s-]{8,}$/.test(TG) ? 'https://t.me/+' + TG.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(TG)) + '?text=' + encodeURIComponent(txt);
   const sizeLine = (s, c) => {
     const L = c.L;
-    if (s.type === 'ekran') return `ayna eni ${sm(L.W)}, biyikligi ${sm(L.H)}, dush tereńligi ${sm(L.D)}`;
+    if (s.type === 'ekran') return `ayna eni ${sm(L.W)}, biyikligi ${sm(L.H)}, dush eni ${sm(L.D)}`;
     return `${s.type === 'muyesh' ? 'aldı' : 'oyıq eni'} ${sm(L.W)}, ${s.type === 'muyesh' ? 'qaptalı' : 'tereńligi'} ${sm(L.D)}, biyikligi ${sm(L.H)}, esik ${sm(L.door)}`;
   };
   const typeLine = (s, c) => {
@@ -363,7 +522,7 @@
   function render() {
     const s = state;
     calc = compute(s); cost = price(s, calc);
-    $('#v3d').innerHTML = draw3d(s, calc);
+    $('#v3d').innerHTML = drawRoom(s, calc);
     $('#vPlan').innerHTML = drawPlan(s, calc);
     $('#cap').textContent = `${TYPES[s.type].t} · ${sizeLine(s, calc)} · ${s.thick} mm ${GLASS[s.glass]} ayna`;
 
@@ -408,7 +567,7 @@
   /* ---------- form ---------- */
   const FIELDS = { w: '#fW', d: '#fD', h: '#fH', door: '#fDoor', qty: '#fQty' };
   const LABELS = {
-    ekran: { w: 'Ayna eni', hw: 'Ádette 90–140 sm', d: 'Dush tereńligi', hd: 'Aynadan diywalǵa shekem', flip: 'Ayna tárepi' },
+    ekran: { w: 'Ayna eni', hw: 'Ádette 90–140 sm', d: 'Dush eni', hd: 'Diywaldan aynaǵa shekem', flip: 'Ayna tárepi' },
     nisha: { w: 'Oyıq eni', hw: 'Diywaldan diywalǵa', d: 'Tereńligi', hd: 'Sızılma ushın', flip: 'Esik tárepi' },
     muyesh: { w: 'Aldı eni', hw: 'Esik turatuǵın tárep', d: 'Qaptal eni', hd: 'Qaptal ayna', flip: 'Esik tárepi' }
   };
@@ -419,7 +578,7 @@
       const v = r.name === 'flip' ? (s.flip ? '1' : '0') : String(s[r.name]);
       r.checked = r.value === v;
     });
-    $('#fInstall').checked = s.install;
+    $('#fInstall').checked = s.install; $('#fDecor').checked = s.decor;
     $('#lbW').textContent = lb.w; $('#hnW').textContent = lb.hw; $('#lbD').textContent = lb.d; $('#hnD').textContent = lb.hd; $('#lbFlip').textContent = lb.flip;
     $('#rowDoor').hidden = $('#rowKind').hidden = s.type === 'ekran';
     $('#presets').innerHTML = PRESETS[s.type].map(([w, d]) => `<button type="button" data-w="${w}" data-d="${d}" aria-pressed="${s.w === w && s.d === d}">${s.type === 'ekran' ? w : w + ' × ' + d}</button>`).join('');
@@ -453,6 +612,8 @@
       if (pre) set({ w: +pre.dataset.w, d: +pre.dataset.d });
     });
 
+    $('#fDecor').addEventListener('change', e => set({ decor: e.target.checked }));
+    if (PHONE.addEventListener) PHONE.addEventListener('change', render);
     const tabs = [['#tab3d', '#v3d'], ['#tabPlan', '#vPlan']];
     tabs.forEach(([b, v]) => $(b).addEventListener('click', () => tabs.forEach(([b2, v2]) => { $(b2).setAttribute('aria-selected', b2 === b); $(v2).hidden = v2 !== v; })));
 

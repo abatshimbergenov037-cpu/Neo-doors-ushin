@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dush kabina kalkulyatorı</title>
-<meta name="claude:search" content="Neo Doors dush kabina kalkulyatorı: kalyonıy (shınıqtırılǵan) aynadan dush kabina, dushevoy ograjdenie esaplaw. Kabina túrin, enin, biyikligin, esik enin, ayna qalıńlıǵın hám furnitura reńin saylaysız; bet ólshemleri jazılǵan 3D sızılmanı hám ústinen kóriniwdi sızadı, ayna bóleklerdiń kesiw ólshemin, maydanın, awırlıǵın, furnitura dizimin hám baxasın esaplaydı. Buyırtpa teksti Telegram arqalı jiberiledi. Ashıq reńli bet, qızıl túymeler, shep tárepte sızılma, oń tárepte forma.">
+<meta name="claude:search" content="Neo Doors dush kabina kalkulyatorı: kalyonıy (shınıqtırılǵan) aynadan dush kabina, dushevoy ograjdenie esaplaw. Kabina túrin, enin, biyikligin, esik enin, ayna qalıńlıǵın hám furnitura reńin saylaysız; bet vanna bólmesiniń intererin (rakovina, ayna, unitaz, polka) kabina menen birge, ólshemleri jazılǵan halda hám ústinen kóriniwdi sızadı, ayna bóleklerdiń kesiw ólshemin, maydanın, awırlıǵın, furnitura dizimin hám baxasın esaplaydı. Buyırtpa teksti Telegram arqalı jiberiledi. Ashıq reńli bet, qızıl túymeler, shep tárepte sızılma, oń tárepte forma.">
 <meta name="description" content="Neo Doors — kalyonıy aynadan dush kabina. Ólshemdi kiritiń: sızılma, ayna maydanı hám baxa birden esaplanadı.">
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,9 +33,12 @@
   <div class="cols">
     <section class="view" aria-label="Sızılma">
       <div class="card draw">
-        <div class="seg sm tabs" role="tablist" aria-label="Kórinis">
-          <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="v3d">3D kórinis</button>
-          <button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="vPlan">Ústinen kórinis</button>
+        <div class="dbar">
+          <div class="seg sm tabs" role="tablist" aria-label="Kórinis">
+            <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="v3d">Interer</button>
+            <button type="button" role="tab" id="tabPlan" aria-selected="false" aria-controls="vPlan">Ústinen kórinis</button>
+          </div>
+          <label class="chk mini"><input type="checkbox" id="fDecor"><span>Interer ólshemleri</span></label>
         </div>
         <div class="canvas" id="v3d" role="tabpanel" aria-labelledby="tab3d"></div>
         <div class="canvas" id="vPlan" role="tabpanel" aria-labelledby="tabPlan" hidden></div>

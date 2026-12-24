@@ -56,6 +56,11 @@ legend i{font-style:normal;display:grid;place-items:center;width:26px;height:26p
 .draw{padding:14px;display:flex;flex-direction:column;gap:10px}
 .canvas{background:linear-gradient(180deg,#FBF9F5,#F3EEE6);border-radius:12px;display:grid;place-items:center;padding:6px}
 .canvas svg{display:block;width:100%;height:auto;max-height:min(66vh,620px);font-family:var(--sans)}
+.dbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
+.chk.mini{height:34px;font-size:13.5px;font-weight:600;color:var(--soft);gap:8px}
+.chk.mini input{width:18px;height:18px}
+.canvas svg.room{border-radius:9px}
+.dq{opacity:.72}
 .cap{margin:0;font-size:13px;color:var(--soft);text-align:center}
 /* hairlines keep their width at any drawing size; hardware (bars, handles) scales with the drawing */
 .fl,.tr,.dr,.wb,.wl,.wr,.tl,.gl,.dm,.dx,.dl rect,.pw,.hl,.arc,.sh{vector-effect:non-scaling-stroke}
@@ -254,7 +259,7 @@ dialog::backdrop{background:rgba(28,23,20,.5)}
 @media print{
   body{background:#fff;padding:0}
   .hdr{position:static;box-shadow:none}
-  .hlink,.form,.bbar,.foot .lnk,.tabs,.acts,.txt,#toast,.order .note{display:none !important}
+  .hlink,.form,.bbar,.foot .lnk,.dbar,.acts,.txt,#toast,.order .note{display:none !important}
   .cols{display:block;padding:0}
   .view{position:static}
   .card,.tile{box-shadow:none;border:1px solid var(--line);break-inside:avoid;margin-bottom:10px}
