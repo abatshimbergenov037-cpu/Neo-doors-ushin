@@ -300,6 +300,18 @@ button.hbar .t small{display:inline;margin-left:8px;color:var(--mute);font-weigh
 .pin b{grid-column:2;grid-row:1/3;font-size:17px;font-weight:800;color:var(--redink);white-space:nowrap}
 .pin:hover,.pin.on{background:var(--tint)}
 .found .pinb{margin-left:8px}
+.shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.shop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;align-items:baseline;text-align:left;padding:14px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.shop .nm{grid-column:1/3;font-size:16px;font-weight:800;margin-bottom:4px}
+.shop .l{color:var(--mute);font-size:13px;white-space:nowrap}
+.shop .v{text-align:right;font-size:14.5px;font-weight:600}
+.shop .v.in{color:var(--ok)}
+.shop .v.out{color:var(--redink)}
+.shop .v.fin{font-weight:800}
+.shop:hover{border-color:var(--red)}
+.shop.on{border-color:var(--red);background:var(--tint)}
+.shop:disabled{cursor:default;opacity:.75}
+.shop:disabled:hover{border-color:var(--line)}
 @media (min-width:601px){
   .days.ksh td:first-child{min-width:210px}
   .days.ksh td small{display:block}
