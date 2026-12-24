@@ -21,10 +21,16 @@ export const SFIELDS = [['sw', 'Текше ени', 8, 60], ['n', 'Текше с
 //   «Orta qutı» — ortada alǵa shıqqan úlken panel, eki janında LED oyıq. p — orta qutı, b — eki jaǵı, c — oyıq
 export const TDEF = 't;220,18,12;;', CENTER = { p: 'b-227', b: 'b-286-1', pn: TDEF };
 export const TFIELDS = [['bw', 'Орта ени', 60, 400], ['nw', 'Ойық ени', 5, 60], ['d', 'Алға шығыўы', 4, 25]];
-const KIND = { w: [WFIELDS, WDEF], m: [MFIELDS, MDEF], c: [CFIELDS, CDEF], s: [SFIELDS, SDEF], t: [TFIELDS, TDEF] };
+//   «Ritm» — eki shetten ortaǵa qaray jińishkerip baratuǵın reykalar, arasında LED. b — reykalar, p — ortası, c — aralıq
+export const RDEF = 'r;34,5,4,5;;', RHYTHM = { p: 'b-227', b: 'b-286-1', pn: RDEF };
+export const RFIELDS = [['fw', 'Ең кең рейка', 12, 60], ['n', 'Рейка саны', 2, 8], ['d', 'Алға шығыўы', 2, 8], ['gw', 'Аралық', 2, 15]];
+//   «Qırlı» — ara tisi sıyaqlı qıya paneller: keń qırı bir panel, tar qırı ekinshi panel. Shepten hám ońnan hár túrli kórinedi. p — keń qırı, b — tar qırı
+export const ZDEF = 'z;28,9;;', ZIGZAG = { p: 'b-286-1', b: 'b-229', pn: ZDEF };
+export const ZFIELDS = [['tw', 'Қыр ени', 10, 60], ['d', 'Алға шығыўы', 3, 15]];
+const KIND = { w: [WFIELDS, WDEF], m: [MFIELDS, MDEF], c: [CFIELDS, CDEF], s: [SFIELDS, SDEF], t: [TFIELDS, TDEF], r: [RFIELDS, RDEF], z: [ZFIELDS, ZDEF] };
 // atları: túri, jayılǵan bólekleri (kesiw kartası), panel tańlaw túymeleri [maydan, atı]
-export const NAMES = { q: ['Қуты ҳәм ойық', 'Қуты ҳәм бағана'], w: ['Толқын', 'Толқынлар'], m: ['Рейка ҳәм айна', ''], c: ['Бағаналар', 'Бағаналар'], s: ['Баспалдақ', 'Текшелер'], t: ['Орта қуты', 'Орта қуты'] };
-export const TARGETS = { q: [['p', 'Ортасы'], ['b', 'Қуты'], ['c', 'Бағана'], ['i', 'Ойық']], w: [['p', 'Толқын'], ['b', 'Ағаш'], ['c', 'Жуп толқын']], m: [['p', 'Орта рейка'], ['b', 'Тас панель']], c: [['p', 'Панель'], ['b', 'Бағана'], ['c', 'Ойық']], s: [['p', 'Ортасы'], ['b', 'Текшелер']], t: [['p', 'Орта қуты'], ['b', 'Еки жағы'], ['c', 'Ойық']] };
+export const NAMES = { q: ['Қуты ҳәм ойық', 'Қуты ҳәм бағана'], w: ['Толқын', 'Толқынлар'], m: ['Рейка ҳәм айна', ''], c: ['Бағаналар', 'Бағаналар'], s: ['Баспалдақ', 'Текшелер'], t: ['Орта қуты', 'Орта қуты'], r: ['Ритм', 'Рейкалар'], z: ['Қырлы', 'Қырлар'] };
+export const TARGETS = { q: [['p', 'Ортасы'], ['b', 'Қуты'], ['c', 'Бағана'], ['i', 'Ойық']], w: [['p', 'Толқын'], ['b', 'Ағаш'], ['c', 'Жуп толқын']], m: [['p', 'Орта рейка'], ['b', 'Тас панель']], c: [['p', 'Панель'], ['b', 'Бағана'], ['c', 'Ойық']], s: [['p', 'Ортасы'], ['b', 'Текшелер']], t: [['p', 'Орта қуты'], ['b', 'Еки жағы'], ['c', 'Ойық']], r: [['p', 'Ортасы'], ['b', 'Рейкалар'], ['c', 'Аралық']], z: [['p', 'Кең қыры'], ['b', 'Тар қыры']] };
 export const fields = o => KIND[o.kind]?.[0] || FIELDS, start = o => KIND[o.kind]?.[1] || DEF;
 const pid = v => /^b-[\w-]+$/.test(v) ? v : '';
 export function parse(s) {
@@ -102,6 +108,19 @@ function center(o, W) {
   F.push({ part: 'col', x0: W - a - nw, x1: W - a, d: BASE, name: 'оң ойық' }); sheets(F, 'box', W - a, W, FACE, 'оң жағы');
   return flats('t', W, F, { bw, nw, a, n });
 }
+function rhythm(o, W) {
+  const n = o.n, Q = .76, sum = (1 - Q ** n) / (1 - Q) * o.fw / 100 + n * o.gw / 100, k = Math.min(1, W * .36 / sum), fw = o.fw / 100 * k, gw = o.gw / 100 * k, D = FACE + o.d / 100, L = [], R = []; let x = 0;
+  for (let j = 0; j < n; j++) { const w = fw * Q ** j; L.push({ part: 'box', x0: x, x1: x + w, d: D, name: `сол ${j + 1}-рейка` }, { part: 'col', x0: x + w, x1: x + w + gw, d: BASE, name: `сол ${j + 1}-аралық` }); R.unshift({ part: 'col', x0: W - x - w - gw, x1: W - x - w, d: BASE, name: `оң ${j + 1}-аралық` }, { part: 'box', x0: W - x - w, x1: W - x, d: D, name: `оң ${j + 1}-рейка` }); x += w + gw; }
+  const F = [...L]; sheets(F, 'mid', x, W - x, FACE, 'ортасы'); F.push(...R);
+  return flats('r', W, F, { n, fw, gw, a: x, m: W - 2 * x, last: fw * Q ** (n - 1) });
+}
+// «Qırlı»: hár tis — keń qırı (alǵa shıǵadı) hám tar qırı (qaytadı); ekewi de qıya, sonlıqtan kesiw kartasında jayılǵan eni menen
+const LONG = .72;
+function zigzag(o, W) {
+  const n = Math.max(2, Math.round(W / (o.tw / 100))), tw = W / n, D = Math.min(o.d / 100, tw * .45), runs = [], segs = [], corners = [];
+  for (let i = 0; i < n; i++) { const x = i * tw, m = x + tw * LONG; runs.push({ part: 'mid', slope: 1, fold: 1, cr: 1, name: `${i + 1}-қыр, кең жағы`, p: [[x, BASE], [m, BASE + D]] }, { part: 'box', slope: 1, fold: 1, name: `${i + 1}-қыр, тар жағы`, p: [[m, BASE + D], [x + tw, BASE]] }); corners.push({ x: m, d: BASE + D }); }
+  segments(runs, segs); return { kind: 'z', gen: 1, W, runs, segs, leds: [], corners, seams: [], belt: 0, D: BASE + D, n, tw, depth: D, wide: runs[0].u, thin: runs[1].u };
+}
 // qıya reyka: tórtmúyeshtiń 45° sızıqlar arasındaǵı bólegi [[x, z]…]; lx — shetki tárepten
 function slice(w, H, c0, c1) {
   let P = [[0, 0], [w, 0], [w, H], [0, H]]; const f = ([x, z]) => (x + z) * Math.SQRT1_2;
@@ -129,7 +148,7 @@ const bite = (r, e) => e >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - e) **
 // altın sızıqlar [biyikligi, qalıńlıǵı, tek taq tolqında]
 const lines = (g, H) => [[.06, .007], [H - .06, .007], ...(g.top > .09 && g.top < H - .2 ? [[H - g.top, .016, 1]] : [])];
 export function shape(o, W) {
-  if (o.kind === 'w') return wave(o, W); if (o.kind === 'm') return mirror(o, W); if (o.kind === 'c') return cols(o, W); if (o.kind === 's') return steps(o, W); if (o.kind === 't') return center(o, W);
+  if (o.kind === 'w') return wave(o, W); if (o.kind === 'm') return mirror(o, W); if (o.kind === 'c') return cols(o, W); if (o.kind === 's') return steps(o, W); if (o.kind === 't') return center(o, W); if (o.kind === 'r') return rhythm(o, W); if (o.kind === 'z') return zigzag(o, W);
   const sum = (o.bw + o.nw + o.cw) / 100, k = Math.min(1, W * .36 / sum), bw = o.bw / 100 * k, nw = o.nw / 100 * k, cw = o.cw / 100 * k, D = o.d / 100, Dc = cw ? Math.min(D * .6, cw * .5) : 0, half = [], arc = [];
   const r = Math.min(R, D * .4, bw * .2); for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; arc.push([bw - r + r * Math.sin(a), D - r + r * Math.cos(a)]); }
   half.push({ part: 'box', p: [[0, D], ...arc, [bw, 0]] }, { part: 'niche', p: [[bw, BASE], [bw + nw, BASE]] });
@@ -199,7 +218,8 @@ export function paint(g, H, ims, { prof, led, C, E, cx: cam, sl, k, rail, refl, 
     const R = g.runs[hit.no], uu = u / R.u;
     let edge = 0;
     if (g.gen) {
-      if (hit.nd < .5) { const lo = Math.min(hit.d0, hit.d1), hi = Math.max(hit.d0, hit.d1); f = .5; if (led) glow = .7 * (1 - (hit.d0 + (hit.d1 - hit.d0) * t - lo) / (hi - lo)); }
+      if (R.slope) { f = cl(.45 + .55 * (.85 * hit.nd - .2 * hit.nx), .72, 1); edge = prof !== 'none' && R.cr && R.x1 - x < .5 / k + .003; }
+      else if (hit.nd < .5) { const lo = Math.min(hit.d0, hit.d1), hi = Math.max(hit.d0, hit.d1); f = .5; if (led) glow = .7 * (1 - (hit.d0 + (hit.d1 - hit.d0) * t - lo) / (hi - lo)); }
       else {
         const a = x - R.f0, b = R.f1 - x, L = (R.gl ? Math.exp(-a / .1) : 0) + (R.gr ? Math.exp(-b / .1) : 0); f = .94;
         if (R.hl) f *= 1 - .42 * Math.exp(-a / (R.hl * .9 + .004)); if (R.hr) f *= 1 - .42 * Math.exp(-b / (R.hr * .9 + .004));

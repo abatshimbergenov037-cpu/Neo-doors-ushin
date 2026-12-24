@@ -139,17 +139,19 @@ function pnUI() {
   const on = S.mix === 'panno'; $('pnBox').hidden = !on; if (!on) return; const o = Panno.parse(S.pn), set = (k, v) => { const q = Panno.parse(S.pn); q[k] = v; S.pn = Panno.format(Panno.parse(Panno.format(q))); ui(); build(); };
   const F = Panno.fields(o), kd = o.kind || 'q';
   $('pnall').hidden = $('pnallh').hidden = own(); $('pnall').replaceChildren(...[[0, 'Бир дийўал', 'Тек алдыңғы дийўал'], [1, 'Барлық дийўал', '4 дийўалдың ҳәммеси']].map(([v, n, d]) => { const t = el('button', { type: 'button', onclick: () => { if (!S.pa === !v) return; S.pa = v; ui(); build(); } }, el('b', {}, n), el('small', {}, d)); t.setAttribute('aria-pressed', !S.pa === !v); return t; }));
-  $('pnkind').replaceChildren(...[['q', 'LED, белбеў', Panno.START], ['w', 'Ийилген панель, LED', Panno.WAVE], ['m', 'Қыя рейка, айна', Panno.MIRROR], ['c', 'Шығыңқы бағана, LED', Panno.COLS], ['s', 'Текше-текше, LED', Panno.STEPS], ['t', 'Ортасы алға шыққан', Panno.CENTER]].map(([k, d, v]) => { const t = el('button', { type: 'button', onclick: () => { if (k === kd) return; Object.assign(S, v); target = 'p'; ui(); build(); } }, el('img', { src: `pn/${k}.webp`, alt: '', loading: 'lazy', width: 320, height: 197 }), el('b', {}, Panno.NAMES[k][0]), el('small', {}, d)); t.setAttribute('aria-pressed', k === kd); return t; }));
+  $('pnkind').replaceChildren(...[['q', 'LED, белбеў', Panno.START], ['w', 'Ийилген панель, LED', Panno.WAVE], ['m', 'Қыя рейка, айна', Panno.MIRROR], ['c', 'Шығыңқы бағана, LED', Panno.COLS], ['s', 'Текше-текше, LED', Panno.STEPS], ['t', 'Ортасы алға шыққан', Panno.CENTER], ['r', 'Жиңишкерген рейка, LED', Panno.RHYTHM], ['z', 'Қыя панель, 3D көринис', Panno.ZIGZAG]].map(([k, d, v]) => { const t = el('button', { type: 'button', onclick: () => { if (k === kd) return; Object.assign(S, v); target = 'p'; ui(); build(); } }, el('img', { src: `pn/${k}.webp`, alt: '', loading: 'lazy', width: 320, height: 197 }), el('b', {}, Panno.NAMES[k][0]), el('small', {}, d)); t.setAttribute('aria-pressed', k === kd); return t; }));
   if ($('pnf').dataset.kind !== kd) $('pnf').replaceChildren(...F.map(([k, n, a, b]) => { const i = el('input', { id: 'pn' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'pr' + k, min: a, max: b, step: 1 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => set(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Panno.parse(S.pn)[k]; if (v < a || v > b) toast(k === 'n' ? `${n}: ${a} ден ${b} ге шекем.` : `${n}: ${a} см ден ${b} см ге шекем.`); set(k, v); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'pn' + k }, n), r, i); }));
   $('pnf').dataset.kind = kd; for (const [k] of F) { if (document.activeElement !== $('pn' + k)) $('pn' + k).value = o[k]; $('pr' + k).value = o[k]; }
   const all = pall(), zs = pnPlan().flat().filter(q => q.g), g = (pnPlan()[0].filter(q => q.g).sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)[0] || zs[0])?.g || Panno.shape(o, S.w), door = !own() && !all && layout().open.some(q => q.k === 0); $('pnled').setAttribute('aria-pressed', !!S.led);
   const dr = all ? ' Жазылған сан ең кең панно ушын: ҳәр дийўалдағы панно өз енине қарай жыйналады. Есик-терезе тусына ҳәм 1,5 метрден тар жерге тегис панель қойылады.' : door ? ' 1-дийўалдағы есик-терезе панноның астында қалады.' : '', cm = v => Math.round(v * 100);
-  $('pnled').hidden = o.kind === 'm';
+  $('pnled').hidden = o.kind === 'm' || o.kind === 'z';
   if (o.kind === 'm') { $('pnhint').textContent = `Ортасына ${String(+g.m.toFixed(2)).replace('.', ',')} м қалады: ${g.n} тик рейка, ҳәр бири ${(g.strip * 100).toFixed(1).replace('.', ',')} см, панельден кесиледи. Айна: ${all ? 2 * zs.length : 2} дана, ${(g.mw * 100).toFixed(1).replace('.', ',').replace(',0', '')} × ${cm(S.h)} см, сметаға кирмейди.` + (g.n !== o.n ? ' Рейка саны дийўалға сайланды.' : '') + (g.rw < o.rw / 100 - .001 ? ` Дийўал тар: қаптал бөлеклери ${cm(g.rw)}, ${cm(g.sn)}, ${cm(g.mw)} ҳәм ${cm(g.ww)} см ге қысылды.` : '') + dr; return; }
   if (g.gen) {
-    const m2 = v => String(+v.toFixed(2)).replace('.', ','), led = S.led ? '' : ' LED жарықты қосыў ушын «LED жарық»ты басың.';
+    const m2 = v => String(+v.toFixed(2)).replace('.', ','), c1 = v => (v * 100).toFixed(1).replace('.', ',').replace(',0', ''), led = S.led || o.kind === 'z' ? '' : ' LED жарықты қосыў ушын «LED жарық»ты басың.';
     $('pnhint').textContent = (o.kind === 'c' ? `${g.n} бағана, ҳәр бири ${cm(g.cw)} см. Арасына ${m2(g.bay)} м панель қалады${g.nw > .001 ? `, еки шетинде ${cm(g.nw)} см ойық` : ''}.` + (g.n !== o.n ? ' Бағана саны дийўалға сайланды.' : '') + (g.cw < o.cw / 100 - .001 ? ' Дийўал тар: бағана ҳәм ойық қысылды.' : '')
       : o.kind === 's' ? `Ҳәр жағында ${g.n} текше, ҳәр бири ${cm(g.sw)} см. Ең шетки текше ${cm(g.step * g.n)} см алға шығады. Ортасына ${m2(g.m)} м қалады.` + (g.sw < o.sw / 100 - .001 ? ' Дийўал тар: текшелер қысылды.' : '')
+      : o.kind === 'r' ? `Ҳәр жағында ${g.n} рейка: шетте ${c1(g.fw)} см, ортаға қарай ${c1(g.last)} см ге шекем жиңишкереди. Ортасына ${m2(g.m)} м қалады.` + (g.fw < o.fw / 100 - .001 ? ' Дийўал тар: рейкалар қысылды.' : '')
+      : o.kind === 'z' ? `${g.n} қыр, ҳәр бири ${c1(g.tw)} см. Кең жағына ${c1(g.wide)} см, тар жағына ${c1(g.thin)} см панель кетеди. Шептен ҳәм оңнан қарағанда ҳәр түрли панель көринеди.` + (g.depth < o.d / 100 - .001 ? ` Қыр тар: ${c1(g.depth)} см алға шығады.` : '')
       : `Орта қуты ${m2(g.bw)} м, ${g.n} листтен. Еки жағына ${m2(g.a)} м ден қалады.` + (g.bw < o.bw / 100 - .001 ? ' Дийўал тар: орта қуты қысылды.' : '')) + led + dr; return;
   }
   if (o.kind) { const u = Math.max(...g.runs.filter(q => q.wave).map(q => q.u)); $('pnhint').textContent = `Ҳәр толқынның ени ${cm(g.sw)} см, ийилгени менен ${(u * 100).toFixed(1).replace('.', ',')} см панель кетеди${u <= .61 ? `, бир листтен ${Math.floor(1.22 / u + 1e-6)} дана шығады` : ''}. Сызықты алып таслаў ушын 0 жазың.` + (g.n !== o.n ? ` Дийўалға сай ${g.n} толқын қойылды.` : '') + (g.bw < o.bw / 100 - .001 ? ` Дийўал тар: ағаш панель ${cm(g.bw)} см ге қысылды.` : '') + dr; return; }
@@ -441,7 +443,7 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey &
 let strip = false, chips = null;
 function panelStrip(on) {
   $('zps').hidden = !on || !strip; $('zp').setAttribute('aria-pressed', strip); if (on && strip) $('zwl').hidden = true; if (!on || !strip) return;
-  if (!chips) { const plus = el('button', { type: 'button', onclick: () => MY.open() }, el('i', { className: 'plus' }, '+'), el('span', {}, 'Қосыў')), mkb = (id, name, k) => [id, el('button', { type: 'button', onclick: () => { cutA[sel[0]].z[sel[1]].m = id; zsave(); } }, k, el('span', {}, name))]; chips = new Map([...SLATS.map(p => { const i = el('i'); i.style.background = `repeating-linear-gradient(90deg,${p.c} 0 5px,#2a1c12 5px 8px)`; return mkb(p.id, 'Рейка', i); }), mkb('', 'Жоқ', el('i')), ...PANELS.map(p => mkb(p.id, p.code, el('img', { src: p.sw, alt: '' })))]); $('zps').replaceChildren(plus, ...chips.values()); }
+  if (!chips) { const plus = el('button', { type: 'button', onclick: () => MY.open() }, el('i', { className: 'plus' }, '+'), el('span', {}, 'Қосыў')), mkb = (id, name, k) => [id, el('button', { type: 'button', onclick: () => { cutA[sel[0]].z[sel[1]].m = id; zsave(); } }, k, el('span', {}, name))]; chips = new Map([...SLATS.map(p => { const i = el('i'); i.style.background = `repeating-linear-gradient(90deg,${p.c} 0 5px,#2a1c12 5px 8px)`; return mkb(p.id, 'Рейка', i); }), mkb('', 'Жоқ', el('i')), ...PANELS.filter(p => !hid.has(p.id)).map(p => mkb(p.id, p.code, el('img', { src: p.sw, alt: '' })))]); $('zps').replaceChildren(plus, ...chips.values()); }
   const cur = cutA[sel[0]].z[sel[1]].m; for (const [id, b] of chips) { const o = id === cur; if (o && b.getAttribute('aria-pressed') !== 'true') { const s = $('zps'), r = b.getBoundingClientRect(), q = s.getBoundingClientRect(); if (r.left < q.left || r.right > q.right) s.scrollLeft += r.left - q.left - q.width / 2 + r.width / 2; } b.setAttribute('aria-pressed', o); }
 }
 $('zp').onclick = () => { strip = !strip; moveUI(); };
@@ -465,6 +467,10 @@ $('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 
 // panel torı bir ret jasaladı, keyin tek belgisi ózgeredi
 let choosePanel = null, shownFam = null, plusB = null; const cells = new Map();
+// панель торынан өширилгенлер: тек тордан жасырылады (усы браузерде), каталогтан, сақланған жойбардан ҳәм сметадан кетпейди
+const HIDE = 'tayhu3d-hide'; let hid = new Set(), hiding = false, hidKey = '';
+try { const a = JSON.parse(localStorage.getItem(HIDE) || '[]'); if (Array.isArray(a)) hid = new Set(a.filter(v => typeof v === 'string').slice(0, 2000)); } catch { /* jeke rejim */ }
+const setHid = () => { try { localStorage.setItem(HIDE, JSON.stringify([...hid])); } catch { /* orın joq */ } chips = null; };
 function ui() {
   if (S.mix === 'cut' && !S.cut) S.cut = seed('slat');
   arm();
@@ -505,15 +511,18 @@ function ui() {
   $('edbar').hidden = !room3 || !pick; $('edit').hidden = !foto() || !!S.lay;
   const cur = zone ? zone.m : target === 'p' ? S.p : pn && target === 'c' ? pnm.col : pn && target === 'i' ? pnm.niche : b.id;
   choosePanel = id => { if (cutting) { if (!zone) return toast('Алдын бөлекти таңлаң.'); zone.m = id; S.cut = Cut.format(cw); } else if (pn && 'ci'.includes(target)) { const o = Panno.parse(S.pn); S.pn = Panno.format(o.kind ? { ...o, c: id } : { ...o, c: pnm.col, i: pnm.niche, [target]: id }); } else if (target === 'b') S.b = id; else S.p = id; ui(); build(); };
-  const famKey = fam === HAVE ? st : fam;   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
-  if (shownFam !== famKey) {
-    shownFam = famKey;
-    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam)).map(x => {
-      if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => choosePanel(x.id) }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
+  const famKey = fam === HAVE ? st : fam, hk = hiding ? 'h' : [...hid].join();   // «Складта бар» дизими склад өзгерсе қайта дүзиледи
+  for (const id of hid) if (!cat.has(id)) hid.delete(id);
+  $('hideb').textContent = hiding ? 'Таяр' : 'Өшириў'; $('hideb').classList.toggle('go', hiding); $('hideb').setAttribute('aria-pressed', hiding); $('grid').classList.toggle('hiding', hiding);
+  $('hiden').textContent = hiding ? 'Өширетуғын панельди басың. Қайта бассаңыз қайтады.' : hid.size ? `Өширилген: ${hid.size}` : ''; $('hideall').hidden = !hid.size;
+  if (shownFam !== famKey || hidKey !== hk) {
+    shownFam = famKey; hidKey = hk;
+    $('grid').replaceChildren(plusB ||= el('button', { type: 'button', className: 'plus', title: 'Өз панелиңиздиң сүўретин қосыў', onclick: () => MY.open() }, el('b', {}, '+'), el('span', {}, 'Қосыў')), ...PANELS.filter(x => (hiding || !hid.has(x.id)) && (fam < 0 || (fam === HAVE ? st[x.id] > 0 : fam === FAM.length ? x.mine : x.f === fam))).map(x => {
+      if (!cells.has(x.id)) cells.set(x.id, el('button', { type: 'button', onpointerdown: () => { if (foto()) O.warm([], [x.img]); }, onclick: () => { if (!hiding) return choosePanel(x.id); hid.has(x.id) ? hid.delete(x.id) : hid.add(x.id); setHid(); ui(); } }, el('img', { src: x.sw, alt: '', loading: 'lazy' }), el('span', {}, x.code)));
       return cells.get(x.id);
     }));
   }
-  for (const [id, t] of cells) { t.setAttribute('aria-pressed', id === cur); if (st[id] === undefined) delete t.dataset.q; else t.dataset.q = pcs(st[id]); }   // складтағы саны — сүўреттиң мүйешинде
+  for (const [id, t] of cells) { t.setAttribute('aria-pressed', id === cur); t.toggleAttribute('data-off', hid.has(id)); if (st[id] === undefined) delete t.dataset.q; else t.dataset.q = pcs(st[id]); }   // складтағы саны — сүўреттиң мүйешинде
   const mp = cat.get(cur); $('mybar').hidden = !mp?.mine; if (mp?.mine) { $('myname').textContent = mp.code; $('mychg').onclick = () => MY.edit(mp); }
   const f = foto();
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
@@ -638,6 +647,8 @@ async function warm3d() {
 }
 
 // óz panelin qosıw, atın ózgertiw, óshiriw
+$('hideb').onclick = () => { hiding = !hiding; ui(); };
+$('hideall').onclick = () => { const n = hid.size; hid.clear(); setHid(); ui(); toast(`${n} панель қайтарылды.`); };
 const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
 const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine),
   add: p => { PANELS.unshift(p); cat.set(p.id, p); relist(p); if (fam >= 0 && fam < FAM.length && fam !== p.f) fam = -1; ui(); choosePanel(p.id); cells.get(p.id)?.scrollIntoView({ block: 'end' }); },
