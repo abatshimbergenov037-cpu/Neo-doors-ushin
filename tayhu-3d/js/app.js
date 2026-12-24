@@ -737,6 +737,9 @@ const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), l
   go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
 $('smord').onclick = () => { $('sm').close(); KS.order(); };
 $('kassa').addEventListener('close', () => ui());   // склад өзгерген болыўы мүмкин
+// складтағы сан iBox-тан өзи алынады: бет ашылғанда, бетке қайтқанда ҳәм ашық турғанда ҳәр 5 минутта (iBox-қа кирилген болса)
+const ibSync = () => { if (!document.hidden) KS.sync().then(n => { if (n) ui(); }); };
+setTimeout(ibSync, 1500); setInterval(ibSync, 300000); document.addEventListener('visibilitychange', ibSync);
 mapUI({ plan: cutPlan, set: rates.cut, save: () => { const old = JSON.stringify(LEN); lens(); keep(); ui(); if (old !== JSON.stringify(LEN)) build(); }, price: id => rates.price[id] || 0, money, cat, name: nameOf, title: () => `${title()} · ${MIX.find(x => x.id === S.mix).n} · ${own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`}`, show: p => { nums = true; hot = p.tag; numUI(); if (own()) return; const k = host(p.wall), x = (p.x + p.w / 2) / 1000 + (p.wall === 4 ? (S.w - Math.min(2.44, S.w - .3)) / 2 : 0); if (foto()) O.face(k, x, (p.y + p.h / 2) / 1000); else look(k); }, osts: k => cutPlan().osts.filter(o => o.k === k && o.d.put.length).map(o => ({ ...o, url: ostThumb(o) })), toast });
 /* ---------- bólek nomerleri diywaldıń ústinde ---------- */
 let nums = false, hot = '', nlast = '';
