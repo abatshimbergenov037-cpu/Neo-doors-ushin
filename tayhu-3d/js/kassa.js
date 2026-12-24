@@ -1,13 +1,16 @@
 /* TAYHU 3D — dúkan isi: buyırtpalar, sklad, payda, katalog hám bahalar, tez esap. Hámmesi tek usı brauzerde (localStorage `tayhu3d-kassa`);
+   bambuk panellerdiń sanı iBox-tan ózi alınıp turadı (`sync()`: bet ashılǵanda hám ashıq turǵanda; `ibox.js`, tek oqıydı; `stock[id].ib` — skladlar boyınsha sanı, `ib` — qashan hám qaysı skladlardan);
    satıw bahası — smetanıki menen birdey (`rates.price`). Hár ózgeris aldın eń jańa nusqanı oqıydı, sonlıqtan eki aynada ashıq tursa da joǵalmaydı. */
 import { rates, keep, num, money } from './work.js';
 import { engine, puterCloud, why } from './sync.js';
+import * as IB from './ibox.js';
 const $ = id => document.getElementById(id), KEY = 'tayhu3d-kassa';
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return e; };
 const bad = m => { throw Object.assign(new Error(m), { say: 1 }); };
 const int = s => { const v = String(s ?? '').replace(/[\s\u00a0]/g, ''); return /^\d{1,12}$/.test(v) ? +v : NaN; };
 const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 const sum = v => (v < 0 ? '−' : '') + money(Math.abs(v)) + ' сум', day = t => new Date(t).toLocaleDateString('ru-RU');
+const cnt = v => String(+(+v).toFixed(3)).replace('.', ','), stamp = t => day(t) + ' ' + new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
 /* ---------- maǵlıwmat ---------- */
 const empty = () => ({ v: 1, no: 0, orders: [], stock: {}, moves: [], cost: {} });
@@ -20,11 +23,12 @@ export function clean(x) {
     const lines = o.lines.filter(l => l && l.id && n0(l.n) && n0(l.price)).map(l => ({ id: t0(l.id), name: t0(l.name), n: l.n, price: l.price, ...(n0(l.cost) ? { cost: l.cost } : {}), ...(l.took ? { took: 1 } : {}) }));
     d.orders.push({ id: t0(o.id) || uid(), no: n0(o.no) ? o.no : 0, st: o.st, at: n0(o.at) ? o.at : 0, ...(n0(o.u) ? { u: o.u } : {}), ...(n0(o.sold) ? { sold: o.sold } : {}), client: t0(o.client), tel: t0(o.tel), title: t0(o.title), link: /^#/.test(o.link || '') ? String(o.link) : '', lines, serv: n0(o.serv) ? o.serv : 0, off: n0(o.off) ? o.off : 0, exp: n0(o.exp) ? o.exp : 0, pays: (Array.isArray(o.pays) ? o.pays : []).filter(p => p && n0(p.sum)).map(p => ({ at: n0(p.at) ? p.at : 0, sum: p.sum })) });
   }
-  for (const [k, s] of Object.entries(x.stock || {})) if (s && n0(s.q)) d.stock[k] = { name: t0(s.name), q: s.q };
+  for (const [k, s] of Object.entries(x.stock || {})) if (s && n0(s.q)) d.stock[k] = { name: t0(s.name), q: s.q, ...(s.ib ? { ib: t0(s.ib) } : {}) };
   for (const [k, v] of Object.entries(x.cost || {})) if (n0(v)) d.cost[k] = v;
   // k — hárekettiń óz belgisi, o — buyırtpa id (eski jazıwlarda joq: nomeri boyınsha tabıladı)
   const byNo = new Map(d.orders.map(o => [o.no, o.id]));
   d.moves = (Array.isArray(x.moves) ? x.moves : []).filter(m => m && m.id && Number.isFinite(m.d) && n0(m.q)).map(m => ({ id: t0(m.id), t: t0(m.t), d: m.d, q: m.q, at: n0(m.at) ? m.at : 0, k: m.k ? t0(m.k) : [m.id, m.at, m.t, m.d, m.no || ''].join('|'), ...(m.no ? { no: +m.no || 0 } : {}), ...(m.o ? { o: t0(m.o) } : byNo.has(+m.no) ? { o: byNo.get(+m.no) } : {}) }));
+  if (n0(x.cut) && x.cut) d.cut = x.cut; if (x.ib && n0(x.ib.at)) d.ib = { at: x.ib.at, wh: (Array.isArray(x.ib.wh) ? x.ib.wh : []).slice(0, 20).map(t0) };
   d.no = Math.max(n0(x.no) ? x.no : 0, ...d.orders.map(o => o.no)); return d;
 }
 function load() {
@@ -33,6 +37,10 @@ function load() {
   try { localStorage.setItem(KEY + '-buzilgan', raw); } catch { /* orın joq */ } return empty();
 }
 let hook = null;   // hár ózgeristen keyin: sinxronlaw
+// skladta esapta turǵan materiallardıń sanı {id: q} — panel dizimi hám «Керекли панель» ushın; bet hár sızılǵanda soraladı,
+// sonlıqtan saqlanǵan qatar ózgermese qayta oqılmaydı (obyekt te sol boladı)
+let seen = [null, {}];
+export function inStock() { let raw = null; try { raw = localStorage.getItem(KEY); } catch { /* jeke rejim */ } if (raw !== seen[0]) seen = [raw, Object.fromEntries(Object.entries(load().stock).map(([k, x]) => [k, x.q]))]; return seen[1]; }
 function change(f) {
   const d = load(), r = f(d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { bad('Сақланбады: браузерде орын жоқ ямаса жеке режим.'); }
   navigator.storage?.persist?.().catch(() => {}); hook?.(); return r;
@@ -60,16 +68,24 @@ const store = (p, t, n, cost) => change(d => {
   if (!n0(n) || n > 1e6 || (t !== 'set' && !n)) bad('Санын жазың.'); if (cost !== null && !n0(cost)) bad('Баҳаны сан менен жазың.');
   if (!d.stock[p.id] && t !== 'set') d.stock[p.id] = { name: p.name, q: 0 }; const s = d.stock[p.id] ||= { name: p.name, q: 0 }; s.name = p.name; take(d, p.id, t === 'in' ? n : t === 'out' ? -n : n - s.q, t); if (cost === null) delete d.cost[p.id]; else d.cost[p.id] = cost;
 });
+// iBox-taǵı san skladqa jazıladı: list — [{id, name, q, ib}]. Aldın iBox-tan alınıp, házir iBox-ta joq paneller 0 boladı;
+// qoldan jazılǵan basqa materiallarǵa tiymeydi
+const fromIbox = (list, whs) => change(d => {
+  const at = Date.now(), now = new Set(list.map(x => x.id)); let n = 0; const set = (id, s, q) => { if (s.q !== q) { n++; d.moves.push({ id, t: 'ibox', d: +(q - s.q).toFixed(3), q, at, k: uid() }); } s.q = q; };
+  for (const [id, s] of Object.entries(d.stock)) if (s.ib && !now.has(id)) { set(id, s, 0); s.ib = 'iBox-та жоқ'; }
+  for (const x of list) { const s = d.stock[x.id]; if (!s) { d.stock[x.id] = { name: x.name, q: x.q, ib: x.ib }; n++; if (x.q) d.moves.push({ id: x.id, t: 'ibox', d: x.q, q: x.q, at, k: uid() }); continue; } s.name = x.name; set(x.id, s, x.q); s.ib = x.ib; }
+  d.ib = { at, wh: whs }; if (d.moves.length > 4000) { d.cut = Math.max(d.cut || 0, d.moves.at(-3001).at); d.moves = d.moves.slice(-3000); } return n;
+});
 
 /* ---------- interfeys ----------
    ctx: {mats()→[{id,name,note,sw,c}], bill()→{items,serv,off,title,link,client,tel}, calc([{id,w,h}])→[{id,name,n,buy}], size()→[w,h], go(hash), toast} */
 const ICON = { orders: 'M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 2h8v4H8zM8 11h8M8 15h8M8 19h4', stock: 'M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10', profit: 'M3 20h18M6 16v-5m6 5V7m6 9V3', prices: 'M3 5h18M3 12h18M3 19h11m4-2 3 3-3 3', calc: 'M5 2v20l3-2 2 2 2-2 2 2 2-2 3 2V2l-3 2-2-2-2 2-2-2-2 2zM9 9h6M9 13h6' };
 const TABS = [['orders', 'Буйыртпалар'], ['stock', 'Склад'], ['profit', 'Пайда'], ['prices', 'Каталог ҳәм баҳалар', 'Баҳалар'], ['calc', 'Есап']];
-const STAT = { open: 'Ашық', sold: 'Сатылды', off: 'Бийкарланды' }, MOVE = { in: 'Кирис', out: 'Шығыс', set: 'Дүзетиў', sale: 'Сатылды', back: 'Қайтарылды' };
+const STAT = { open: 'Ашық', sold: 'Сатылды', off: 'Бийкарланды' }, MOVE = { in: 'Кирис', out: 'Шығыс', set: 'Дүзетиў', sale: 'Сатылды', back: 'Қайтарылды', ibox: 'iBox' };
 const icon = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[k]); s.append(p); return s; };
 
 export function kassa(ctx) {
-  const box = $('kassa'), host = $('kbox'), err = $('kerr'); let tab = 'orders', q = '', flt = '', per = 'month', rows = null;
+  const box = $('kassa'), host = $('kbox'), err = $('kerr'); let tab = 'orders', q = '', flt = '', per = 'month', rows = null, vid = 0;
   const btn = (t, f, c = '') => el('button', { type: 'button', className: c, onclick: f }, t);
   const say = e => { if (!e.say) console.error(e); err.textContent = e.say ? e.message : 'Қәте шықты. Бетти жаңалап көриң.'; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
   const act = f => () => { err.hidden = true; try { f(); } catch (e) { say(e); } };
@@ -86,7 +102,7 @@ export function kassa(ctx) {
   const pick = (id, skip = []) => { const s = el('select', {}, ...(id ? [] : [el('option', { value: '' }, '＋ Материал қосыў')]), ...ctx.mats().filter(m => !skip.includes(m.id)).map(m => el('option', { value: m.id }, `${m.name} · ${m.note}`))); if (id) s.value = id; s.setAttribute('aria-label', 'Материал'); return s; };
   const chips = (list, on, f) => el('div', { className: 'kch' }, ...list.map(([k, n]) => { const b = btn(n, () => f(k)); b.setAttribute('aria-pressed', k === on); return b; }));
   let live = '';   // ashıq turǵan dizim: basqa qurılmadan ózgeris kelse qayta sızıladı
-  const show = (...a) => { live = ''; err.hidden = true; host.replaceChildren(...a.filter(Boolean)); box.scrollTop = 0; };
+  const show = (...a) => { live = ''; vid++; err.hidden = true; host.replaceChildren(...a.filter(Boolean)); box.scrollTop = 0; };   // vid — kútip turǵan soraw eski betke jazbawı ushın
 
   /* --- buyırtpalar --- */
   function orders() {
@@ -146,18 +162,103 @@ export function kassa(ctx) {
   function stock() {
     const d = load(), S = Object.entries(d.stock), m = ctx.mats(), ids = new Set(m.map(x => x.id)), lost = S.filter(([k]) => !ids.has(k)).map(([id, s]) => ({ id, name: s.name, note: 'Каталогта жоқ' })), wait = {}, list = el('div', { className: 'kl' });
     for (const o of d.orders) if (o.st === 'open') for (const l of o.lines) wait[l.id] = (wait[l.id] || 0) + l.n; const nc = S.filter(([k, s]) => s.q && d.cost[k] === undefined).length;
-    const draw = () => { const a = [...m, ...lost].filter(x => (!only || d.stock[x.id]) && norm(x.name + x.note).includes(norm(q))).sort((x, y) => !!d.stock[y.id] - !!d.stock[x.id]); list.replaceChildren(...(a.length ? a.map(x => { const s = d.stock[x.id], w = wait[x.id]; return el('button', { type: 'button', className: 'ko', onclick: () => item(x) }, pic(x), el('span', {}, el('b', {}, x.name), el('small', {}, x.note)), w ? el('small', { className: s && s.q < w ? 'red' : '' }, `Буйыртпада: ${w}`) : el('span', {}), el('span', { className: 'kr' }, el('b', { className: s && !s.q ? 'red' : '' }, s ? `${s.q} дана` : '＋ Қосыў'), el('small', {}, d.cost[x.id] !== undefined ? sum(d.cost[x.id]) : ''))); }) : [none('Материал табылмады')])); };
+    const draw = () => { const a = [...m, ...lost].filter(x => (!only || d.stock[x.id]) && norm(x.name + x.note).includes(norm(q))).sort((x, y) => !!d.stock[y.id] - !!d.stock[x.id]); list.replaceChildren(...(a.length ? a.map(x => { const s = d.stock[x.id], w = wait[x.id]; return el('button', { type: 'button', className: 'ko', onclick: () => item(x) }, pic(x), el('span', {}, el('b', {}, x.name), el('small', {}, s?.ib ? `${x.note} · ${s.ib}` : x.note)), w ? el('small', { className: s && s.q < w ? 'red' : '' }, `Буйыртпада: ${w}`) : el('span', {}), el('span', { className: 'kr' }, el('b', { className: s && !s.q ? 'red' : '' }, s ? `${cnt(s.q)} дана` : '＋ Қосыў'), el('small', {}, d.cost[x.id] !== undefined ? sum(d.cost[x.id]) : ''))); }) : [none('Материал табылмады')])); };
     const c = el('input', { type: 'checkbox', checked: only }); c.onchange = () => { only = c.checked; draw(); };
-    show(stats(['Есаптағы түрлер', S.length], ['Складта', S.reduce((v, [, s]) => v + s.q, 0) + ' дана'], ['Сатып алыў қуны', sum(S.reduce((v, [k, s]) => v + s.q * (d.cost[k] || 0), 0)), 'acc']), nc ? el('p', { className: 'hint' }, `${nc} материалдың сатып алыў баҳасы жазылмаған, қунына кирмеди.`) : null, el('div', { className: 'kt' }, search('Аты ямаса номери', draw), el('label', { className: 'kc' }, c, 'Тек есаптағылар')), list); draw(); live = 'stock';
+    show(stats(['Есаптағы түрлер', S.length], ['Складта', cnt(S.reduce((v, [, s]) => v + s.q, 0)) + ' дана'], ['Сатып алыў қуны', sum(S.reduce((v, [k, s]) => v + s.q * (d.cost[k] || 0), 0)), 'acc']), nc ? el('p', { className: 'hint' }, `${nc} материалдың сатып алыў баҳасы жазылмаған, қунына кирмеди.`) : null,
+      el('div', { className: 'kt kib' }, el('small', {}, IB.signed() ? d.ib ? `Бамбук панельлердиң саны iBox-тан өзи алынып турады. Соңғы рет: ${stamp(d.ib.at)}${d.ib.wh.length ? ' · ' + d.ib.wh.join(', ') : ''}` : 'iBox-тан алып атырман… Сан шықпаса, «Складларды таңлаў»ды басың.' : d.ib ? `iBox-қа қайта кириў керек. Соңғы рет алынған: ${stamp(d.ib.at)}` : '«Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны iBox-тан өзи алынып турады. Буның ушын iBox-қа бир рет кириң.'), btn(IB.signed() ? 'Складларды таңлаў' : 'iBox-қа кириў', () => ibox(), IB.signed() ? '' : 'go')),
+      el('div', { className: 'kt' }, search('Аты ямаса номери', draw), el('label', { className: 'kc' }, c, 'Тек есаптағылар')), list); draw(); listVid = vid; sync(); live = 'stock';
   }
   function item(x) {
     const d = load(), s = d.stock[x.id]; let t = s ? 'in' : 'set'; const n = field('', 0, { zero: 0 }), c = field('Сатып алыў баҳасы, 1 дана, сум', d.cost[x.id], { zero: 1, ph: '—' }), ops = el('div', {}), out = el('output', {}), lab = n.e.firstChild;
     const upd = () => { const v = opt(n.i), r = t === 'in' ? (s?.q || 0) + v : t === 'out' ? s.q - v : v; out.textContent = v !== null && Number.isFinite(r) ? r < 0 ? 'Складта жетиспейди' : `Жаңа қалдық: ${r} дана` : ''; out.className = r < 0 ? 'red' : ''; };
     const set = k => { t = k; lab.textContent = (k === 'set' ? s ? 'Жаңа қалдық' : 'Складта ҳәзир бар' : MOVE[k]) + ', дана'; if (s) ops.replaceChildren(chips(['in', 'out', 'set'].map(k => [k, MOVE[k]]), t, set)); upd(); }; n.i.oninput = upd; set(t);
     const mv = d.moves.filter(m => m.id === x.id).reverse().slice(0, 60), ono = new Map(d.orders.map(o => [o.id, o.no])), no = m => ono.get(m.o) || m.no;
-    show(el('div', { className: 'kt' }, back(stock), pic(x), el('h3', {}, x.name), el('em'), el('b', {}, s ? `${s.q} дана` : 'Есапта жоқ')), ops, el('div', { className: 'k2' }, n.e, c.e), el('div', { className: 'ktot' }, out, btn('Сақлаў', act(() => { const v = opt(n.i); if (v === null) bad('Санын жазың.'); store(x, t, v, opt(c.i)); ctx.toast('Склад жаңаланды.'); stock(); }), 'go')),
+    show(el('div', { className: 'kt' }, back(stock), pic(x), el('h3', {}, x.name), el('em'), el('b', {}, s ? `${cnt(s.q)} дана` : 'Есапта жоқ')), ops, el('div', { className: 'k2' }, n.e, c.e), el('div', { className: 'ktot' }, out, btn('Сақлаў', act(() => { const v = opt(n.i); if (v === null) bad('Санын жазың.'); store(x, t, v, opt(c.i)); ctx.toast('Склад жаңаланды.'); stock(); }), 'go')),
       mv.length ? el('h3', {}, 'Склад ҳәрекетлери') : null, mv.length ? el('ul', { className: 'count' }, ...mv.map(m => el('li', {}, el('span', {}, `${day(m.at)} · ${MOVE[m.t] || ''}${no(m) ? ' №' + no(m) : ''}`), el('b', { className: m.d < 0 ? 'red' : '' }, `${m.d > 0 ? '+' : m.d < 0 ? '−' : ''}${Math.abs(m.d)} → ${m.q}`)))) : null);
     n.i.focus({ preventScroll: true });
+  }
+
+  /* --- iBox: «Декор» ҳәм «А-Базар» складларынан тек бамбук панельлер --- */
+  const IBE = { login: 'Логин ямаса парол қәте.', auth: 'iBox-қа кириў мүддети питти. Қайта кириң.', net: 'iBox-қа жетип болмады. Интернетти тексериң.', timeout: 'iBox узақ жуўап бермеди. Кейинирек қайта көриң.', perm: 'Бул аккаунтқа iBox-та «Анализ остатков» есабатын көриў рухсаты берилмеген.', pay: 'iBox жазылыўы төленбеген.', shape: 'iBox жуўабы танылмады.' };
+  const ibSay = e => e.ib ? IBE[e.ib] || `iBox қәтелик қайтарды${e.status ? ` (${e.status})` : ''}.` : (console.error(e), 'Қәте шықты. Бетти жаңалап көриң.');
+  function ibLogin(msg, ret) {
+    const l = field('iBox логини', '', { text: 1, ph: 'E-mail ямаса телефон' }), p = field('Парол', '', { text: 1 }), go = el('button', { className: 'go' }, 'Кириў'); let busy = false;
+    Object.assign(l.i, { maxLength: 120, autocomplete: 'username', autocapitalize: 'off', spellcheck: false, name: 'username' }); Object.assign(p.i, { maxLength: 200, type: 'password', autocomplete: 'current-password', name: 'password' });
+    const f = el('form', { onsubmit: async e => {
+      e.preventDefault(); if (busy) return; const name = l.i.value.trim(), pass = p.i.value; if (!name) return l.i.focus(); if (!pass) return p.i.focus();
+      const me = vid; busy = go.disabled = true; go.textContent = 'Кирип атырман…'; err.hidden = true;
+      try { await IB.login(name, pass); go.textContent = 'iBox-тан алып атырман…'; const n = await sync(true); if (me !== vid) return; if (ret) return ret(); if (n === null) return ibox(); ctx.toast('iBox-қа жалғанды. Панельлердиң саны өзи алынып турады.'); only = true; stock(); } catch (x) { if (me !== vid) return; busy = go.disabled = false; go.textContent = 'Кириў'; say({ say: 1, message: ibSay(x) }); }
+    } }, el('div', { className: 'k2' }, l.e, p.e), el('div', { className: 'ktot' }, el('em'), go));
+    show(el('div', { className: 'kt' }, back(ret ? prices : stock), el('h3', {}, 'iBox-қа кириў')), el('p', { className: 'hint' }, 'Бир рет кириң: «Декор» ҳәм «А-Базар» складындағы бамбук панельлердиң саны усы жерге алынады. Парол сақланбайды. Программа iBox-қа ҳеш нәрсе жазбайды, тек оқыйды. Усы телефонда сайттағы «Склад», «Есап» ямаса «Ламинат» бетине кирген болсаңыз, парол соралмайды.'), f);
+    if (msg) say({ say: 1, message: msg }); l.i.focus({ preventScroll: true });
+  }
+  const ibList = (r, names, m) => r.list.map(x => ({ id: x.id, name: x.known ? m.get(x.id).name : x.name, q: x.q, ib: names.length > 1 ? names.filter(n => x.by[n]).map(n => `${n} ${cnt(x.by[n])}`).join(' · ') || 'iBox' : names[0], x }));
+  // iBox-tan ózi alıw: bet ashılǵanda hám ashıq turǵanda (app.js shaqıradı), «Sklad» beti ashılǵanda. Kirilmegen bolsa hesh nárse sorap jibermeydi.
+  // Bos juwap skladtı nolge túsirmeydi. Qaytaradı: neshe materialdıń sanı ózgerdi (0 — ózgermedi, null — alınbadı)
+  let syncing = null, synced = 0, whs = null, listVid = -1;
+  async function pull() {
+    if (!whs || Date.now() - whs.at > 6 * 3600e3) whs = { at: Date.now(), list: await IB.warehouses() };
+    const on = IB.picked(whs.list), use = whs.list.filter(w => on.includes(w.id)), per = []; if (!use.length) return null;
+    for (const w of use) per.push({ wh: w.name, items: await IB.stock(w.id) });
+    const names = use.map(w => w.name), list = ibList(IB.merge(per, id => mat().has(id)), names, mat()); if (!list.length) return null;
+    const n = fromIbox(list.map(({ id, name, q, ib }) => ({ id, name, q, ib })), names); if (box.open && vid === listVid) stock(); return n;
+  }
+  function sync(force) {
+    if (!IB.signed()) return Promise.resolve(null); if (syncing) return syncing; if (!force && Date.now() - synced < 60000) return Promise.resolve(0);
+    return syncing = pull().catch(e => { whs = null; if (!e.ib) console.error(e); else if (e.ib === 'auth' && box.open && vid === listVid) stock(); return null; }).finally(() => { syncing = null; synced = Date.now(); });
+  }
+  async function ibox() {
+    if (!IB.signed()) return ibLogin();
+    const body = el('div', {}), m = mat(), cache = new Map(), wait = t => body.replaceChildren(el('div', { className: 'kno' }, el('b', {}, t)));
+    show(el('div', { className: 'kt' }, back(stock), el('h3', {}, 'iBox-тан алыў'), el('em'), el('small', {}, IB.user()), sure('Шығыў', 'iBox-тан шығайын ба?', () => { IB.logout(); ctx.toast('iBox-тан шықтыңыз.'); stock(); })), body);
+    const me = vid, stop = e => { if (me !== vid) return; if (e.ib === 'auth') return IB.signed() ? ibox() : ibLogin(IBE.auth); body.replaceChildren(none(ibSay(e), '', btn('Қайта көриў', () => ibox()))); };
+    let whs = [], on = [];   // bul bettiń óz dizimi (joqarıdaǵı whs — ózi alıwdıń yadı)
+    const fil = () => { const a = IB.filials(); return a.length > 1 ? chips(a.map(f => [String(f.id), f.name]), String(IB.filial()), k => { IB.setFilial(a.find(f => String(f.id) === k).id); ibox(); }) : null; };
+    async function draw() {
+      const use = whs.filter(w => on.includes(w.id)), tabs = el('div', { className: 'kch' }, ...whs.map(w => { const b = btn(w.name, () => { on = on.includes(w.id) ? on.filter(i => i !== w.id) : [...on, w.id]; IB.pick(whs.filter(x => on.includes(x.id)).map(x => x.name)); draw(); }); b.setAttribute('aria-pressed', on.includes(w.id)); return b; }));
+      const head = [fil(), el('p', { className: 'hint' }, 'Қайсы складлардан алынсын:'), tabs];
+      if (!use.length) return body.replaceChildren(...head.filter(Boolean), none(whs.length ? 'Складты таңлаң' : 'iBox-та склад табылмады', whs.length ? 'Атында «Декор» ямаса «Базар» бар склад табылмады. Жоқарыдан керекли складларды белгилең.' : ''));
+      if (use.some(w => !cache.has(w.id))) { body.replaceChildren(...head.filter(Boolean), el('div', { className: 'kno' }, el('b', {}, 'iBox-тан алып атырман…'))); try { for (const w of use) if (!cache.has(w.id)) { const a = await IB.stock(w.id); if (me !== vid) return; cache.set(w.id, a); } } catch (e) { return stop(e); } if (use.map(w => w.id).join() !== whs.filter(w => on.includes(w.id)).map(w => w.id).join()) return; }
+      const r = IB.merge(use.map(w => ({ wh: w.name, items: cache.get(w.id) })), id => m.has(id)), d = load(), names = use.map(w => w.name);
+      const list = ibList(r, names, m), gone = Object.entries(d.stock).filter(([id, s]) => s.ib && s.q && !list.some(x => x.id === id));
+      if (!list.length) return body.replaceChildren(...head.filter(Boolean), none('Бамбук панель табылмады', r.other ? `Бул складларда ${r.other} басқа товар бар${r.cats.length ? ': ' + r.cats.slice(0, 8).join(', ') : ''}. Панельдиң iBox-тағы категориясында ямаса атында «бамбук» сөзи болыўы керек.` : 'Бул складларда товар жоқ.'));
+      const row = ({ id, name, q, x }) => { const s = d.stock[id], c = m.get(id); return el('div', { className: 'ko kiv' }, pic(c), el('span', {}, el('b', {}, name), el('small', {}, [x.known ? x.src.join(' · ') : 'Каталогта жоқ', names.length > 1 ? names.filter(n => x.by[n]).map(n => `${n}: ${cnt(x.by[n])}`).join(' · ') : '', x.unit && !/^(шт|дана|pcs|sht|dona)\.?$/i.test(x.unit) ? `iBox бирлиги: ${x.unit}` : ''].filter(Boolean).join(' · '))), el('span', { className: 'kr' }, el('b', { className: q ? '' : 'red' }, `${cnt(q)} дана`), el('small', {}, s && s.q !== q ? `бурын ${cnt(s.q)}` : s ? 'өзгермеди' : 'жаңа'))); };
+      body.replaceChildren(...head.filter(Boolean), stats(['Бамбук панель', `${list.length} түр`], ['Жәми', cnt(list.reduce((v, x) => v + x.q, 0)) + ' дана'], ['Каталогтан табылды', `${list.filter(x => x.x.known).length} түр`, 'acc']),
+        el('p', { className: 'hint' }, `«Складқа жазыў» басылса, усы панельлердиң саны iBox-тағыдай болады. Қолдан жазылған басқа материалларға ҳәм сатып алыў баҳаларына тиймейди.${gone.length ? ` Алдын iBox-тан алынып, ҳәзир бул складларда жоқ ${gone.length} панель 0 болады.` : ''}${r.other ? ` Бамбук емес ${r.other} товар алынбайды.` : ''}`),
+        el('div', { className: 'kl' }, ...list.map(row)), el('div', { className: 'ktot' }, el('em'), btn('Складқа жазыў', act(() => { fromIbox(list.map(({ id, name, q, ib }) => ({ id, name, q, ib })), names); synced = Date.now(); ctx.toast(`iBox-тан ${list.length} панель алынды.`); only = true; q = ''; stock(); }), 'go')));
+    }
+    wait('iBox-тан алып атырман…');
+    try { whs = await IB.warehouses(); if (me !== vid) return; on = IB.picked(whs); await draw(); } catch (e) { stop(e); }
+  }
+
+  /* --- iBox: satıw bahaları. Ózi jazılmaydı — aldın dizimi kórsetiledi, «Баҳаларды жазыў» basılǵanda ǵana `rates.price` ózgeredi.
+     Baha = expected_income / quantity (tańlanǵan baha túri boyınsha), sonlıqtan tek skladta bar panellerdiń bahası shıǵadı. --- */
+  async function ibPrices() {
+    if (!IB.signed()) return ibLogin('', ibPrices);
+    const body = el('div', {}), m = mat(), wait = () => body.replaceChildren(el('div', { className: 'kno' }, el('b', {}, 'iBox-тан алып атырман…')));
+    show(el('div', { className: 'kt' }, back(prices), el('h3', {}, 'iBox-тан баҳалар'), el('em'), el('small', {}, IB.user())), body);
+    const me = vid, stop = e => { if (me !== vid) return; if (e.ib === 'auth') return IB.signed() ? ibPrices() : ibLogin(IBE.auth, ibPrices); body.replaceChildren(none(ibSay(e), '', btn('Қайта көриў', () => ibPrices()))); };
+    let T, use = [], pt = null, mode = 'new', turn = 0;
+    async function draw() {
+      const my = ++turn, per = [], types = T.list.length > 1 ? [el('p', { className: 'hint' }, 'iBox-тағы баҳа түри:'), chips(T.list.map(t => [String(t.id), t.name]), String(pt), k => { pt = T.list.find(t => String(t.id) === k).id; IB.pickType(pt); draw(); })] : [];
+      wait(); try { for (const w of use) { const r = await IB.priced(w.id, pt, T.cur); if (me !== vid || my !== turn) return; per.push({ wh: w.name, items: r.items, pt: r.pt }); } } catch (e) { return stop(e); }
+      const r = IB.merge(per, id => m.has(id)), known = r.list.filter(x => x.known), ok = c => c === 'UZS' || c === '', val = x => { const c = Object.keys(x.sale || {}).find(ok); return c === undefined ? 0 : Math.round(x.sale[c]); };
+      const list = known.map(x => ({ id: x.id, x, v: val(x), now: rates.price[x.id] || 0 })).filter(x => x.v > 0 && x.v < 1e10), other = known.filter(x => !val(x) && Object.keys(x.sale || {}).length).length, zero = known.filter(x => !Object.keys(x.sale || {}).length).length;
+      const nosale = per.some(p => p.pt === null), named = per.map(p => p.pt).find(p => p && typeof p === 'object' && p.name), blind = list.some(x => !('UZS' in x.x.sale));
+      if (nosale) return body.replaceChildren(...types, none('iBox сатыў баҳасын бермеди', 'iBox-та сатыў баҳа түри таңланбаған. iBox сазлаўларында сатыў баҳа түрин белгилең ямаса баҳаларды қолдан жазың.', btn('Қайта көриў', () => draw())));
+      if (!list.length) return body.replaceChildren(...types, none('Баҳа табылмады', other ? `${other} панельдиң баҳасы сумда емес — алынбады. Басқа баҳа түрин таңлап көриң.` : known.length ? 'Баҳа тек складта бар панельлер ушын шығады. Бул складларда ҳәзир бамбук панель жоқ.' : 'Бул складларда каталогтағы бамбук панель табылмады.', btn('Қайта көриў', () => draw())));
+      const todo = () => list.filter(x => mode === 'all' ? x.v !== x.now : !x.now), go = btn('', act(() => { const a = todo(); for (const x of a) rates.price[x.id] = x.v; keep(); SY.soon(); ctx.toast(`${a.length} панельдиң баҳасы iBox-тан жазылды.`); q = ''; prices(); }), 'go'), rows = el('div', { className: 'kl' });
+      const modes = el('div', {}), pickMode = () => { modes.replaceChildren(chips([['new', 'Тек бос баҳаларды толтырыў'], ['all', 'Ҳәммесин iBox-тағыдай қылыў']], mode, k => { mode = k; pickMode(); })); fill(); };
+      const fill = () => { const n = todo().length; go.textContent = n ? `Баҳаларды жазыў (${n})` : 'Жазатуғын баҳа жоқ'; go.disabled = !n;
+        rows.replaceChildren(...list.map(({ id, x, v, now }) => el('div', { className: 'ko kiv' }, pic(m.get(id)), el('span', {}, el('b', {}, m.get(id).name), el('small', {}, x.src.join(' · '))), el('span', { className: 'kr' }, el('b', {}, sum(v)), el('small', {}, !now ? 'жаңа' : now === v ? 'өзгермеди' : mode === 'all' ? `ҳәзир ${money(now)} → өзгереди` : `ҳәзир ${money(now)} · қалады`))))); };
+      body.replaceChildren(...types, stats(['iBox-та баҳасы бар', `${list.length} панель`], ['Баҳасы бос', `${list.filter(x => !x.now).length} панель`, 'acc'], ['Баҳасы басқаша', `${list.filter(x => x.now && x.now !== x.v).length} панель`]),
+        el('p', { className: 'hint' }, `${named ? `Баҳа түри: ${named.name}. ` : ''}Склад: ${use.map(w => w.name).join(', ')}. Баҳа тек складта бар панельлер ушын шығады.${blind ? ' iBox валютаны көрсетпеди — баҳалар сумда деп алынды, жазбастан алдын тексерип алың.' : ''}${other ? ` ${other} панельдиң баҳасы сумда емес — алынбады.` : ''}${zero ? ` ${zero} панель складта жоқ — баҳасы шықпады.` : ''}`),
+        modes, rows, el('div', { className: 'ktot' }, el('em'), go)); pickMode();
+    }
+    wait();
+    try { const [t, w] = await Promise.all([IB.priceTypes(), IB.warehouses()]); if (me !== vid) return; T = t; const on = IB.picked(w); use = w.filter(x => on.includes(x.id));
+      if (!use.length) return body.replaceChildren(none('Склад таңланбаған', '«Склад» бөлиминде «Складларды таңлаў»ды басып, керекли складларды белгилең.'));
+      const has = id => id !== null && id !== undefined && id !== '' && (!T.list.length || T.list.some(x => String(x.id) === String(id))), saved = IB.pickedType(); pt = has(saved) ? saved : has(T.def) ? T.def : T.list[0]?.id ?? null; await draw(); } catch (e) { stop(e); }
   }
 
   /* --- payda --- */
@@ -176,7 +277,8 @@ export function kassa(ctx) {
         s.i.onchange = put(v => { if (v) rates.price[x.id] = v; else if (x.id === 'b-342') rates.price[x.id] = 0; else delete rates.price[x.id]; keep(); SY.soon(); }, s.i); c.i.onchange = put(v => { change(z => { if (v === null) delete z.cost[x.id]; else z.cost[x.id] = v; }); if (v === null) delete d.cost[x.id]; else d.cost[x.id] = v; }, c.i); upd();
         return el('div', { className: 'kln kc4' }, pic(x), el('span', {}, el('b', {}, x.name), el('small', {}, x.note)), s.e, c.e, r); }) : [none('Материал табылмады')])); };
     const w = field('Жумыс баҳасы, 1 м²', rates.work); w.i.onchange = act(() => { const v = val(w.i); if (!n0(v)) bad('Баҳаны сан менен жазың.'); rates.work = v; keep(); SY.soon(); });
-    show(el('div', { className: 'kt' }, search('Аты ямаса номери', draw), w.e), el('p', { className: 'hint' }, 'Баҳа 1 дана ушын, сум. Жазғаныңыз өзи сақланады, сметаға да усы сатыў баҳасы түседи.'), list); draw(); live = 'prices';
+    show(el('div', { className: 'kt kib' }, el('small', {}, 'Бамбук панельлердиң сатыў баҳасын iBox-тан алыўға болады. Алдын дизими көрсетиледи, өзи жазылмайды.'), btn('iBox-тан баҳаларды алыў', () => ibPrices())),
+      el('div', { className: 'kt' }, search('Аты ямаса номери', draw), w.e), el('p', { className: 'hint' }, 'Баҳа 1 дана ушын, сум. Жазғаныңыз өзи сақланады, сметаға да усы сатыў баҳасы түседи.'), list); draw(); live = 'prices';
   }
 
   /* --- tez esap: ólshem jazıladı, neshe list ketetuǵını shıǵadı --- */
@@ -215,5 +317,5 @@ export function kassa(ctx) {
   const mark = () => { for (const b of $('ktabs').children) b.setAttribute('aria-pressed', b.dataset.k === tab); box.setAttribute('aria-label', TABS.find(t => t[0] === tab)[1]); };
   const open = k => { tab = k; q = ''; mark(); try { PAGE[k](); } catch (e) { say(e); } if (!box.open) { box.showModal(); box.scrollTop = 0; SY.soon(200); } };
   nav($('kbar'), open); nav($('ktabs'), open); $('ksx').onclick = () => box.close();
-  return { open, order: () => { open('orders'); fromBill(); } };
+  return { open, order: () => { open('orders'); fromBill(); }, sync };
 }

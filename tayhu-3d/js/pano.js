@@ -135,7 +135,7 @@ export class Pano {
     const ch = got.filter(([k, e]) => this.slot[k] !== e).map(([k, e]) => (this.bind(k, e), k)); this.trim();
     const m = meta[o.id];
     if (big) {
-      if (!this.zt || cz) { this.zt = layers(this.gl, TEXS.indexOf('Z'), this.zt, cz || []); this.zk = zk; }
+      if (!this.zt || cz) { this.zt = layers(this.gl, TEXS.indexOf('Z'), this.zt, cz || [], small); this.zk = zk; }
       this.rs ||= new Resizer(this);
       if (net) { this.rs.mesh(net); this.net = v; }
       if (ch.includes('A') || ch.includes('H')) this.rs.low();

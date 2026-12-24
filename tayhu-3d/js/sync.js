@@ -1,35 +1,47 @@
 /* TAYHU 3D — telefon hám kompyuterdegi dúkan maǵlıwmatın birdey qılıw (Puter.js: paydalanıwshınıń óz Puter akkauntındaǵı KV saqlawı).
-   merge() — taza esap: base (sońǵı ret birdey bolǵan halı), local hám server úshewinen jańa hal. Buyırtpa — id boyınsha, sklad — háreketler
-   (moves) dizimin qosıp qayta esaplaw, bahalar — gilt boyınsha. Serverde: `tayhu3d` = {rev, n, chain, epoch}, `tayhu3d.<rev>.<i>` = {s: bólek}. */
+   merge() — taza esap: base (sońǵı ret birdey bolǵan halı), local hám server úshewinen jańa hal. Buyırtpa — id boyınsha, sklad — serverdegi sanǵa
+   usı jerdegi jańa háreketler (moves) qosıladı, bahalar — gilt boyınsha. Serverde: `tayhu3d` = {rev, n, chain, epoch}, `tayhu3d.<rev>.<i>` = {s: bólek}. */
 const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
 export const same = (a, b) => canon(a) === canon(b);
 export const blank = () => ({ kassa: { v: 1, no: 0, orders: [], stock: {}, moves: [], cost: {} }, price: {}, work: 0 });
 // eki jaqta da ózgerse — serverdegisi qaladı
 const map3 = (b = {}, l = {}, s = {}) => { const out = { ...s }; for (const k of new Set([...Object.keys(b), ...Object.keys(l)])) if (!same(l[k], b[k]) && same(s[k], b[k])) { if (k in l) out[k] = l[k]; else delete out[k]; } return out; };
 
-export function merge(base, local, server) {
-  base ||= blank(); const B = base.kassa, L = local.kassa, S = server.kassa, map = a => new Map(a.map(o => [o.id, o])), bo = map(B.orders), lo = map(L.orders), so = map(S.orders), at = o => o.u || o.at || 0, orders = [];
+const r3 = v => +(+v).toFixed(3), SET = new Set(['set', 'ibox']), took = o => { const w = {}; if (o?.st === 'sold') for (const l of o.lines) if (l.took) w[l.id] = r3((w[l.id] || 0) - l.n); return w; };
+const group = (a, f) => { const m = new Map(); for (const x of a) { const k = f(x); if (k !== undefined) m.set(k, [...(m.get(k) || []), x]); } return m; };
+// join — usı qurılma birinshi ret qosılıp atır: serverde bar materialdıń sanı serverdegidey qaladı
+export function merge(base, local, server, join) {
+  const sure = !!base; base ||= blank(); const B = base.kassa, L = local.kassa, S = server.kassa, map = a => new Map(a.map(o => [o.id, o])), bo = map(B.orders), lo = map(L.orders), so = map(S.orders), at = o => o.u || o.at || 0, orders = [], clash = [];
   for (const s of S.orders) {
     const l = lo.get(s.id), b = bo.get(s.id); if (!l) { if (!(b && same(b, s))) orders.push(s); continue; }   // jergilikli óshirilgen
-    const lc = !b || !same(l, b), sc = !b || !same(s, b); orders.push(same(l, s) ? s : lc && !sc ? l : sc && !lc ? s : at(l) > at(s) ? l : s);
+    const lc = !b || !same(l, b), sc = !b || !same(s, b), o = same(l, s) ? s : lc && !sc ? l : sc && !lc ? s : at(l) > at(s) ? l : s; orders.push(o); if (lc && sc && !same(l, s)) clash.push([o, b]);
   }
   // jańa jergilikli buyırtpalar; nomeri bánt bolsa — jańa nomer
   const used = new Set(orders.map(o => o.no)); let top = Math.max(0, B.no, L.no, S.no, ...S.orders.map(o => o.no), ...L.orders.map(o => o.no));
   for (const l of [...L.orders].sort((a, b) => a.at - b.at)) if (!so.has(l.id) && !bo.has(l.id)) { const o = used.has(l.no) ? { ...l, no: ++top } : l; used.add(o.no); orders.push(o); }
   orders.sort((a, b) => a.no - b.no || a.at - b.at);
-  // háreketler: serverdegisi + usı jerde jańa qosılǵanları (nusqadan tiklengende alıp taslanǵanı qaytıp kelmeydi)
-  const seen = new Set([...S.moves, ...B.moves].map(m => m.k)), moves = [...S.moves, ...L.moves.filter(m => !seen.has(m.k))];
-  // buyırtpa halı menen skladtan alınǵanı sáykes bolıwı kerek (mısalı, bir jerde satılıp, ekinshisinde biykarlanǵan)
-  for (const o of orders) {
-    const want = {}, have = {}; if (o.st === 'sold') for (const l of o.lines) if (l.took) want[l.id] = (want[l.id] || 0) - l.n; for (const m of moves) if (m.o === o.id) have[m.id] = (have[m.id] || 0) + m.d;
-    for (const id of new Set([...Object.keys(want), ...Object.keys(have)])) { const d = (want[id] || 0) - (have[id] || 0); if (d) moves.push({ id, t: d > 0 ? 'back' : 'sale', d, q: 0, at: at(o), k: `fix|${o.id}|${id}|${at(o)}|${d}`, no: o.no, o: o.id }); }
+  // háreketler: serverdegisi + usı jerde jańa qosılǵanları. Eski háreketler kesip taslanadı (cut — sol waqıtqa shekemgisi joq bolıwı múmkin),
+  // sonlıqtan san tariyxtan qayta esaplanbaydı: serverdegi sanǵa tek jańa háreketler qosıladı
+  const sk = new Set(S.moves.map(m => m.k)), bk = new Set(B.moves.map(m => m.k)), cut = S.cut || 0, mine = L.moves.filter(m => !sk.has(m.k) && !bk.has(m.k) && m.at > cut), theirs = S.moves.filter(m => !bk.has(m.k));
+  // eki jaqta da ózgergen buyırtpa: tańlanǵan halı menen skladtan alınǵanı sáykes bolıwı kerek (mısalı, bir jerde satılıp, ekinshisinde biykarlanǵan)
+  for (const [o, b] of clash) {
+    const want = took(o), was = took(b), have = {}; for (const m of [...theirs, ...mine]) if (m.o === o.id) have[m.id] = r3((have[m.id] || 0) + m.d);
+    for (const id of new Set([...Object.keys(want), ...Object.keys(was), ...Object.keys(have)])) { const d = r3((want[id] || 0) - (was[id] || 0) - (have[id] || 0)); if (d) mine.push({ id, t: d > 0 ? 'back' : 'sale', d, q: 0, at: at(o), k: `fix|${o.id}|${id}|${at(o)}|${d}`, no: o.no, o: o.id }); }
   }
-  moves.sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
-  const stock = {}, name = id => L.stock[id]?.name || S.stock[id]?.name || '';
-  const out = moves.map(m => { const s = stock[m.id] ||= { name: name(m.id), q: 0 }; if (m.t === 'set') { const d = m.q - s.q; s.q = m.q; return { ...m, d }; } s.q = Math.max(0, s.q + m.d); return { ...m, q: s.q }; });
-  for (const [id, s] of Object.entries({ ...S.stock, ...L.stock })) stock[id] ||= { name: s.name, q: s.q };
-  return { kassa: { v: 1, no: top, orders, stock, moves: out, cost: map3(B.cost, L.cost, S.cost) }, price: map3(base.price, local.price, server.price), work: local.work !== base.work && server.work === base.work ? local.work : server.work };
+  const stock = {}, fresh = new Map(), last = Math.max(B.cut || 0, ...B.moves.slice(-1).map(m => m.at)), replay = sure && cut <= last, mm = group(mine, m => m.id), tm = group(theirs, m => m.id);
+  for (const [id, s] of Object.entries(S.stock)) stock[id] = { ...s };
+  for (const [id, l] of Object.entries(L.stock)) if (!stock[id] && (!B.stock[id] || mm.has(id))) stock[id] = { ...l };   // tek usı jerde bar material: sanı jergilikli
+  if (!join) for (const [id, my] of mm) {
+    if (!S.stock[id]) continue; const both = replay && tm.has(id), seq = [...(both ? tm.get(id) : []), ...my].sort((a, b) => a.at - b.at); let q = both ? B.stock[id]?.q || 0 : S.stock[id].q;
+    for (const m of seq) { if (SET.has(m.t)) { fresh.set(m.k, { ...m, d: r3(m.q - q) }); q = m.q; } else { q = r3(Math.max(0, q + m.d)); fresh.set(m.k, { ...m, q }); } }
+    stock[id] = { ...(seq.at(-1) === my.at(-1) && L.stock[id] || S.stock[id]), q };
+  }
+  let moves = [...S.moves, ...mine].map(m => fresh.get(m.k) || m).sort((a, b) => a.at - b.at), gone = Math.max(cut, L.cut || 0); if (moves.length > 4000) { gone = Math.max(gone, moves.at(-3001).at); moves = moves.slice(-3000); }
+  const ib = [S.ib, L.ib].filter(Boolean).sort((a, b) => b.at - a.at)[0];
+  return { kassa: { v: 1, no: top, orders, stock, moves, cost: map3(B.cost, L.cost, S.cost), ...(ib ? { ib } : {}), ...(gone ? { cut: gone } : {}) }, price: map3(base.price, local.price, server.price), work: local.work !== base.work && server.work === base.work ? local.work : server.work };
 }
+// iBox-tan alınǵan waqıt (ib.at) ǵana ózgerse, serverge qayta jazıwdıń keregi joq
+const core = d => ({ ...d, kassa: { ...d.kassa, ib: d.kassa.ib && { ...d.kassa.ib, at: 0 } } });
 
 /* ---------- Puter ---------- */
 export function puterCloud() {
@@ -77,8 +89,8 @@ export function engine(ctx) {
     if (m.force) { save({ ...info, rev: m.rev, base: m.base, epoch: m.epoch, force: 1 }); await push(local, uid()); if (!again) { const x = meta(); delete x.force; save(x); } return; }   // nusqadan tiklengen: serverdegisi almastırıladı
     // meniń sońǵı jazǵanım basqa qurılmanıki menen almasıp ketken bolsa, base isenimsiz: tek qosıp biriktiriledi.
     // Basqa qurılmada nusqadan tiklengen bolsa (epoch basqa): ol alıp taslaǵanı ketedi, usı jerde jańa qosılǵanı qaladı
-    const moved = rev && m.epoch && head.epoch !== m.epoch, out = merge(moved || !m.rev || head?.chain?.includes(m.rev) ? m.base : null, local, server); if (!same(out, local)) ctx.apply(out);
-    save({ ...info, rev, base: rev ? server : null, epoch: head?.epoch }); if (!rev || !same(out, server)) await push(out, head?.epoch || uid());
+    const moved = rev && m.epoch && head.epoch !== m.epoch, out = merge(moved || !m.rev || head?.chain?.includes(m.rev) ? m.base : null, local, server, !m.rev); if (!same(out, local)) ctx.apply(out);
+    save({ ...info, rev, base: rev ? server : null, epoch: head?.epoch }); if (!rev || !same(core(out), core(server))) await push(out, head?.epoch || uid());
   }
   async function run() {
     if (!meta().on) return; if (busy) { again = true; return; } busy = true; clearTimeout(timer); set({ busy: 1, err: '', need: 0 });
