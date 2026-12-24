@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 export const num = s => { const v = parseFloat(String(s ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
+const num1 = v => String(+(+v).toFixed(1)).replace('.', ',');
 export const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ' ');
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* jeke rejim */ } };
 
@@ -29,19 +30,19 @@ export function smeta(ctx) {
   function open() {
     info = ctx.info(); const c = ctx.client();
     $('smhead').textContent = `${info.title} · ${info.size}`;
-    $('smrows').replaceChildren(...info.items.map(x => field(`${x.name} · ${x.n} дана`, m(rates.price[x.id]), v => { rates.price[x.id] = v; })));
+    $('smrows').replaceChildren(...info.items.map(x => field(`${x.name} · ${num1(x.n)} ${x.unit || 'дана'}`, m(rates.price[x.id]), v => { rates.price[x.id] = v; })));
     $('smrest').replaceChildren(field(`Жумыс, 1 м² (${String(info.area.toFixed(1)).replace('.', ',')} м²)`, m(rates.work), v => { rates.work = v; }), field('Жеткизиў', m(c.ship), v => { c.ship = v; }), field('Профиль, LED, қосымша', m(c.extra), v => { c.extra = v; }), field('Жеңиллик, %', c.off || '', v => { c.off = Math.min(100, v); }, { pct: 1 }));
     $('smwho').replaceChildren(field('Клиент', c.name, v => { c.name = v; }, { text: 1 }), field('Телефон', c.tel, v => { c.tel = v; }, { text: 1, tel: 1 }));
     sums(); if (!$('sm').open) $('sm').showModal();
   }
-  const text = () => { const t = calc(), c = ctx.client(); return ['TAYHU · смета', c.name && 'Клиент: ' + c.name, info.title, info.size, '', ...t.rows.map(r => `${r.name}: ${r.n} дана` + (r.price ? ` × ${money(r.price)} = ${money(r.sum)}` : '')), t.work >= .5 && 'Жумыс: ' + money(t.work), c.ship && 'Жеткизиў: ' + money(c.ship), c.extra && 'Қосымша: ' + money(c.extra), t.off >= .5 && `Жеңиллик ${String(c.off).replace('.', ',')}%: −${money(t.off)}`, `Жәми: ${money(t.sum)} сум`, t.miss.length && 'Баҳасы жазылмаған: ' + t.miss.join(', '), info.link && '\n' + info.link].filter(x => x || x === '').join('\n'); };
+  const text = () => { const t = calc(), c = ctx.client(); return ['TAYHU · смета', c.name && 'Клиент: ' + c.name, info.title, info.size, '', ...t.rows.map(r => `${r.name}: ${num1(r.n)} ${r.unit || 'дана'}` + (r.price ? ` × ${money(r.price)} = ${money(r.sum)}` : '')), t.work >= .5 && 'Жумыс: ' + money(t.work), c.ship && 'Жеткизиў: ' + money(c.ship), c.extra && 'Қосымша: ' + money(c.extra), t.off >= .5 && `Жеңиллик ${String(c.off).replace('.', ',')}%: −${money(t.off)}`, `Жәми: ${money(t.sum)} сум`, t.miss.length && 'Баҳасы жазылмаған: ' + t.miss.join(', '), info.link && '\n' + info.link].filter(x => x || x === '').join('\n'); };
   $('smeta').onclick = open; $('smclose').onclick = () => $('sm').close();
   $('smsend').onclick = async () => { try { if (navigator.share) await navigator.share({ text: text() }); else { await navigator.clipboard.writeText(text()); ctx.toast('Смета тексти көширилди. Telegram ға қойып жибериң.'); } } catch (e) { if (e.name !== 'AbortError') ctx.toast('Жиберилмеди. «PDF / басып шығарыў» түймесин басың.'); } };
   $('smprint').onclick = async () => {
     const t = calc(), c = ctx.client(), im = el('img', { src: ctx.image(), alt: '' }), row = (...a) => el('tr', {}, ...a.map(x => el('td', {}, x)));
     const sum = (k, v) => row(k, '', '', v);
     $('paper').replaceChildren(el('h1', {}, 'TAYHU · смета'), el('p', {}, new Date().toLocaleDateString('ru-RU') + (c.name ? ' · Клиент: ' + c.name : '') + (c.tel ? ' · ' + c.tel : '')), im, el('p', {}, `${info.title} · ${info.size}`),
-      el('table', {}, el('thead', {}, el('tr', {}, ...['Аты', 'Саны', 'Баҳасы', 'Сумма'].map(x => el('th', {}, x)))), el('tbody', {}, ...t.rows.map(r => row(r.name, String(r.n), r.price ? money(r.price) : '—', r.price ? money(r.sum) : '—')), ...(t.work >= .5 ? [row('Жумыс, м²', info.area.toFixed(1).replace('.', ','), money(rates.work), money(t.work))] : []), ...(c.ship ? [sum('Жеткизиў', money(c.ship))] : []), ...(c.extra ? [sum('Профиль, LED, қосымша', money(c.extra))] : []), ...(t.off >= .5 ? [sum(`Жеңиллик ${String(c.off).replace('.', ',')}%`, '−' + money(t.off))] : []))),
+      el('table', {}, el('thead', {}, el('tr', {}, ...['Аты', 'Саны', 'Баҳасы', 'Сумма'].map(x => el('th', {}, x)))), el('tbody', {}, ...t.rows.map(r => row(r.name, r.unit && r.unit !== 'дана' ? `${num1(r.n)} ${r.unit}` : String(r.n), r.price ? money(r.price) : '—', r.price ? money(r.sum) : '—')), ...(t.work >= .5 ? [row('Жумыс, м²', info.area.toFixed(1).replace('.', ','), money(rates.work), money(t.work))] : []), ...(c.ship ? [sum('Жеткизиў', money(c.ship))] : []), ...(c.extra ? [sum('Профиль, LED, қосымша', money(c.extra))] : []), ...(t.off >= .5 ? [sum(`Жеңиллик ${String(c.off).replace('.', ',')}%`, '−' + money(t.off))] : []))),
       el('p', { className: 'sum' }, 'Жәми: ' + money(t.sum) + ' сум'), ...(t.miss.length ? [el('p', {}, 'Баҳасы жазылмаған: ' + t.miss.join(', '))] : []));
     await im.decode().catch(() => {}); print();
   };

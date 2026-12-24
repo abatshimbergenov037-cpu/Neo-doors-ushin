@@ -652,7 +652,7 @@ export class Room3D {
     // ceiling with its downlights
     const fr = innerRect(P), spots = this.spotsIn(P, fr);
     const cg = this.ceil = new THREE.Group();
-    const ce = new THREE.Mesh(outlineGeo(P, false), this.M.ceil);
+    const ce = new THREE.Mesh(outlineGeo(P, false), opt.ceil && this.ceilMat?.(opt.ceil, P) || opt.stretch && this.canvasMat?.(opt.stretch) || this.M.ceil);
     ce.rotation.x = Math.PI / 2; ce.position.y = H;
     ce.castShadow = true; // the sun comes in only through the windows
     cg.add(ce);
@@ -1293,7 +1293,7 @@ export class Room3D {
       if (!this.photoing) return null;
       this.walls.forEach((w, i) => { if (!vis[i]) hide(w); });
       if (!vis[this.walls.length]) hide(this.ceil);
-      this.group.traverse(o => { if (o.userData.sel) hide(o); });
+      this.group.traverse(o => { if (o.userData.sel || o.userData.halo) hide(o); });
       // stand-ins for bounced light and daylight: the tracer bounces light for real, the window view lights the room
       hide(this.top); hide(this.hemi); hide(this.wfill);
       this.M.light.emissiveIntensity = 2; // small bright discs only add speckles

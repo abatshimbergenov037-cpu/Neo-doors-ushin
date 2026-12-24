@@ -27,7 +27,9 @@ h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 4px}
 .mix button{text-align:left;padding:8px 12px;display:grid;min-height:54px;align-content:center}
 .mix small{color:var(--mute);font-size:12.5px}.mix [aria-pressed=true] small{color:#d8cfc3}
 .ready{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -20px;padding-inline:20px}.ready button{flex:none;width:158px;padding:0;border-width:2px;overflow:hidden;min-height:0;text-align:left}.ready img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}.ready span{display:block;font-size:12.5px;padding:5px 8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{display:inline-flex;align-items:center;gap:7px;padding:0 11px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.cems{display:flex;gap:6px;overflow-x:auto;padding:8px 0 7px;scrollbar-width:thin;overscroll-behavior-x:contain}.cems button{flex:0 0 auto;display:grid;justify-items:center;gap:3px;padding:4px 4px 3px;width:60px;min-height:0;height:auto}.cems img{width:50px;height:50px;object-fit:cover;border-radius:7px;display:block}.cems small{font-size:11px;line-height:1.2}.cems .dot{width:30px;height:30px;margin:10px 0}#ceilMore .hint{margin-top:8px}
+.chips button{display:inline-flex;align-items:center;gap:7px;padding:0 11px}
 .dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.2)}.dot.no{background:linear-gradient(135deg,transparent 46%,#b33 46% 54%,transparent 54%)}
 .target{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
 .target button{display:flex;gap:9px;align-items:center;padding:6px;text-align:left}.target img{width:38px;height:44px;object-fit:cover;border-radius:5px}

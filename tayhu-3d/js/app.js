@@ -15,6 +15,7 @@ import { mineUI, saved } from './mine.js';
 import { LEN } from './glsl.js';
 import { layRoom } from './calc.js';
 import { PANELS, SLATS, FAM, DESIGNS } from './panels.js';
+import * as Ceil from './ceil.js';
 
 const $ = id => document.getElementById(id);
 const MINE = await saved(); PANELS.unshift(...MINE);   // klienttiń óz panelleri dizimniń basında
@@ -37,7 +38,7 @@ const FLOOR = [['lam-oak', 'Емен', '#cdb08a'], ['lam-walnut', 'Жаңғақ'
 // 360° fotodaǵı pollar; tórtinshisi — 3D kórinistegi eń jaqın pol
 const PFL = [['foto', 'Фотодағыдай', ''], ['oak', 'Емен', '#b88f60', 'lam-oak'], ['walnut', 'Жаңғақ', '#7d5337', 'lam-walnut'], ['wenge', 'Венге', '#432f23', 'lam-walnut'], ['grey', 'Сур ағаш', '#a5a099', 'lam-grey'], ['white', 'Ақ ағаш', '#cbc2b3', 'lam-grey'], ['parket', 'Паркет', '#9c7447', 'lam-oak'], ['marble', 'Ақ плитка', '#cfcbc4', 'tile-white'], ['graphite', 'Қара плитка', '#4c4844', 'tile-grey'], ['beton', 'Бетон', '#a3a09b', 'tile-grey']];
 
-const S = { p: 'b-340', b: '', n: '', nb: '', m: '', mb: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', cut: '', pn: '', pa: 0, lay: '', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
+const S = { p: 'b-340', b: '', n: '', nb: '', m: '', mb: '', s: 'sl-walnut', scene: 'divan', mix: 'portal', prof: 'gold', floor: 'lam-oak', pol: 'foto', ce: '', cd: 0, cut: '', pn: '', pa: 0, lay: '', led: 1, night: 0, w: 4.88, d: 5.4, h: 3, view: 'foto' };
 const HAVE = 9, pcs = q => String(+(+q).toFixed(3)).replace('.', ',');   // HAVE — «Складта бар» сүзгиши
 let fam = -1, target = 'p', R = null, O = null;   // R — 3D dvigatel, O — 360° foto
 let sel = [0, 0];   // tańlanǵan diywal hám bólek
@@ -53,7 +54,7 @@ const putHash = () => { if (location.hash !== mark) return; history.replaceState
 function readHash() {
   mark = location.hash;
   const q = new URLSearchParams(location.hash.slice(1));
-  const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', n: v => NAGIS.some(x => x.id === v), nb: v => NAGIS.some(x => x.id === v), scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v), pol: v => v === 'foto' || v in FLOORS };
+  const ok = { p: v => cat.get(v)?.code, b: v => cat.get(v)?.code, s: v => cat.get(v)?.type === 'slat', n: v => NAGIS.some(x => x.id === v), nb: v => NAGIS.some(x => x.id === v), scene: v => SCENES.some(x => x.id === v), mix: v => MIX.some(x => x.id === v), prof: v => PROF.some(x => x[0] === v), floor: v => FLOOR.some(x => x[0] === v), pol: v => v === 'foto' || v in FLOORS, ce: v => !v || Ceil.is(v) || cat.get(v)?.code && !cat.get(v).ost || cat.get(v)?.type === 'slat' };
   for (const [k, v] of q) {
     if (k === 'm' || k === 'mb') { S[k] = fmtM(readM(v)); continue; }
     if (ok[k] && ok[k](v)) S[k] = v;
@@ -61,9 +62,10 @@ function readHash() {
     else if (k === 'pn') S.pn = v ? Panno.format(Panno.parse(v)) : '';
     else if (k === 'lay') { const L = Lay.parse(v); S.lay = L ? Lay.format(L) : ''; }
     else if (k === 'view') S.view = v === '3d' ? '3d' : 'foto';
-    else if (k === 'led' || k === 'night' || k === 'pa') S[k] = v === '1' ? 1 : 0;
+    else if (k === 'led' || k === 'night' || k === 'pa' || k === 'cd') S[k] = v === '1' ? 1 : 0;
     else if ('wdh'.includes(k) && k.length === 1) S[k] = lim(k, +v);
   }
+  if (Ceil.is(S.ce)) S.ce = Ceil.format(Ceil.parse(S.ce));
   // eski silteme: tek 3D polı jazılǵan
   if (!q.has('pol') && q.has('floor')) S.pol = { 'lam-walnut': 'walnut', 'lam-grey': 'grey', 'tile-white': 'marble', 'tile-grey': 'beton' }[S.floor] || 'foto';
 }
@@ -176,7 +178,7 @@ function room() {
   const L = layout(), holes = k => L.open.filter(o => o.k === k).map(o => ({ t: o.t, x: o.x, y: o.y, w: o.w, h: o.h, c: o.c }));
   const furn = L.items.map(i => ({ ...i, z: i.y - D / 2 }));
   return {
-    id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: pol3(), paint: '#efede8', shape: 'rect', furn: { t: sc.type, a: furn },
+    id: 'r', type: sc.type, L: S.w, W: S.d, H: S.h, floor: pol3(), ceil: !own() && S.ce ? [S.ce, S.cd] : null, paint: '#efede8', shape: 'rect', furn: { t: sc.type, a: furn },
     walls: [{ ...(cw ? cw[0] : { zones: pz ? pz[0] : front }), open: S.mix === 'panno' && !pall() ? [] : holes(0) }, wall(1, holes(1)), wall(2, holes(2)), wall(3, holes(3))]
   };
 }
@@ -186,13 +188,17 @@ const link = () => { clearTimeout(ht); ht = setTimeout(putHash, 250); };
 let working = false;
 const wait = on => { clearTimeout(bt); working = on; if (on) bt = setTimeout(() => { $('busy').hidden = false; }, 120); else $('busy').hidden = true; };
 const pol = () => laid() && S.pol === 'foto' ? POL[S.scene] : S.pol;
+// potolok: '' — aq boyaw, panel yamasa reyka (S.ce), S.cd = 1 — listler bólmeniń eni boylap
+const ceil = () => !own() && S.ce && !Ceil.is(S.ce) && cat.get(S.ce) || null;
+// natyajnoy potolok: jazılıwı hám sızılması (tuwrı múyeshler, metrler)
+const stretch = () => !own() && Ceil.is(S.ce) ? Ceil.parse(S.ce) : null, stretchNow = () => { const o = stretch(); return o && Ceil.shapes(o, S.w, S.d, S.cd); };
 // 3D kórinistegi pol: fotodaǵı materiallardıń ózi
 const pol3 = () => S.pol === 'foto' ? POL[S.scene] : S.pol;
 async function buildFoto() {
   const my = ++job, geo = { portal: 'portal', slat: 'slat' }[S.mix] || 'flat';
   wait(true);
   if (undressed()) { try { await dress(); } catch (e) { console.warn(e); } if (my !== job) return; }
-  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: smix(), mid: portal(), prof: S.prof, slat: S.s, floor: pol(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null };
+  const q = { id: `${S.scene}-${geo}-${S.night ? 'n' : 'd'}`, p: P1(), b: P2(), mix: smix(), mid: portal(), prof: S.prof, slat: S.s, floor: pol(), ceil: ceil() && { id: S.ce, img: ceil().img, slat: ceil().type === 'slat', dir: S.cd }, stretch: stretchNow(), cut: cutData(), size: { w: S.w, d: S.d, h: S.h }, lay: laid() ? layout() : null };
   if (q.lay && S.mix === 'panno' && !pall()) q.lay.open = q.lay.open.filter(o => o.k);
   try { await O.show(q); if (O.items) { O.items.sel = pick; O.items.mark(); O.draw(); } }
   catch (e) { console.warn(e); if (my === job) { wait(false); toast('Сүўрет жүкленбеди. Интернетти тексериң.'); } return; }
@@ -227,6 +233,7 @@ async function make3d(off) {
   if (S.mix === 'duo' || S.mix === 'portal') need.push(P2());
   if (S.mix === 'panno') need.push(...Object.values(pnMat()).map(id => cat.get(id)));
   if (S.mix === 'cut') need.push(...walls().flatMap(w => w.z.map(q => PZ(q))).filter(q => q?.code));
+  if (ceil()?.code) need.push(ceil());
   const kinds = [...new Set(layout().items.map(i => i.k))], mods = Promise.all(kinds.map(k => model(k).catch(e => console.warn(e))));
   // panel hám pol kerek; mebeldi kóp kútpeydi: keshikkeni kelgen waqıtta qoyıladı
   await Promise.all([...need.map(p => loadImg(p.img)), loadImg(floor3d(pol3())).catch(e => console.warn(e)), Promise.race([mods, new Promise(ok => setTimeout(ok, 250))])]);
@@ -237,7 +244,7 @@ async function make3d(off) {
     const lay = layRoom(r, 0, cat, { edgeTop: false, edgeBottom: false, len: { ...LEN } });
     if (S.prof === 'none') lay.walls.forEach(w => { w.prof = []; });
     R.late = new Set(late); R.key = null; R.night = !!S.night; R.fsel = fsel; R.roomId = 'r';
-    R.update(r, lay, { prof: S.prof, led: !!S.led, portal: S.mix === 'portal' ? P1() : null, panno: S.mix === 'panno' ? { walls: pnPlan().map(z => z.filter(q => q.g)), mat: Object.fromEntries(Object.entries(pnMat()).map(([k, id]) => [k, cat.get(id)])), rail: cat.get(S.s) } : null });
+    R.update(r, lay, { prof: S.prof, led: !!S.led, ceil: ceil() && { p: ceil(), dir: S.cd }, stretch: stretchNow(), portal: S.mix === 'portal' ? P1() : null, panno: S.mix === 'panno' ? { walls: pnPlan().map(z => z.filter(q => q.g)), mat: Object.fromEntries(Object.entries(pnMat()).map(([k, id]) => [k, cat.get(id)])), rail: cat.get(S.s) } : null });
     if (!await R.settleIn() || off()) return null;
     R.key = key; R.worn = suits().map(a => worn(...a)?.id);
   } else await new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 0)));
@@ -299,6 +306,32 @@ const seg = (box, list, key, view) => {
     return b;
   }));
 };
+// potolok: fotodaǵıday, natyajnoy (jaqtı sızıq, trek, shetki jaqtı), panel (kishi súwretler qatarınan tańlanadı) yamasa reyka
+let ceilK = '';
+function ceilUI() {
+  const c = ceil(), st = stretch(), kind = st ? 'n' : c ? c.type === 'slat' ? 'r' : 'p' : '', set = (id, more) => { S.ce = id; Object.assign(S, more); ui(); build(); }, cm2 = v => String(+v.toFixed(2)).replace('.', ',');
+  const b = (t, on, f) => { const x = el('button', { type: 'button', onclick: f }, ...t); x.setAttribute('aria-pressed', !!on); return x; };
+  $('ceil').replaceChildren(b(['Фотодағыдай'], !kind, () => set('')), b(['Натяжной'], kind === 'n', () => kind === 'n' || set(Ceil.DEF)), b(['Панель'], kind === 'p', () => kind === 'p' || set(cat.get(S.p)?.code && !cat.get(S.p).ost ? S.p : PANELS[0].id)), b(['Рейка'], kind === 'r', () => kind === 'r' || set(S.s)));
+  $('ceilN').hidden = kind !== 'n'; $('ceilMore').hidden = !c; $('ceilDir').hidden = !c && !(st && st.pat === 5); $('ceilHint').hidden = !kind;
+  $('ceilDir').replaceChildren(b(['Узынына'], !S.cd, () => set(S.ce, { cd: 0 })), b(['Көлденеңине'], !!S.cd, () => set(S.ce, { cd: 1 })));
+  if (st) {
+    const put = (k, v) => { const q = Ceil.parse(S.ce); q[k] = v; set(Ceil.format(q)); }, use = Ceil.USES[st.pat], F = [['a', 'Дийўалдан, см', 20, Math.max(30, Math.round(Math.min(S.w, S.d) * 50 - 20))], ['b', 'Еки рамка арасы, см', 20, 150], ['n', 'Сызықлар саны', 1, 8]].filter(f => use.includes(f[0]));
+    $('ceilPat').replaceChildren(...Ceil.PATS.map(([k, n, d]) => b([el('b', {}, n), el('small', {}, d)], +k === st.pat, () => put('pat', +k))));
+    const key = st.pat + '|' + F.map(f => f[3]);
+    if ($('ceilF').dataset.k !== key) $('ceilF').replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: 'ce' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'cr' + k, min: lo, max: hi, step: k === 'n' ? 1 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, v))); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'ce' + k }, n), r, i); }));
+    $('ceilF').dataset.k = key; for (const [k, , , hi] of F) { if (document.activeElement !== $('ce' + k)) $('ce' + k).value = Math.min(hi, st[k]); $('cr' + k).value = st[k]; }
+    const row = (box, list, k) => box.replaceChildren(...list.map(x => b(x[2] ? [dot(x[2]), x[1]] : [x[1]], st[k] === x[0], () => put(k, x[0]))));
+    $('ceilTone').hidden = $('ceilToneH').hidden = !st.pat; row($('ceilTone'), Ceil.TONES, 'tone'); row($('ceilGlow'), Ceil.GLOWS, 'glow'); row($('ceilCol'), Ceil.CANVAS, 'col');
+    const m = stretchNow().m, none = st.pat && !m.line && !m.track;
+    $('ceilHint').textContent = none ? 'Бөлме киши: бул өлшем менен сызық сыймайды. «Дийўалдан» санын азайтың.' : [`Полотно ${cm2(Math.round(m.area * 10) / 10)} м²`, m.line && `жарық сызық ${cm2(Math.round(m.line * 10) / 10)} м`, m.track && `трек ${cm2(Math.round(m.track * 10) / 10)} м, ${m.spot} спот`, m.glow && `шетки жарық ${cm2(Math.round(m.glow * 10) / 10)} м`].filter(Boolean).join(', ') + '. Ҳәммеси сметаға түседи: саны пүтин санға жоқарыға дөңгелекленеди.';
+    return;
+  }
+  if (!c) return;
+  const list = kind === 'p' ? PANELS.filter(p => !hid.has(p.id) || p.id === S.ce) : SLATS, k = kind + list.length;
+  if (k !== ceilK) { ceilK = k; $('ceilMat').replaceChildren(...list.map(p => { const x = el('button', { type: 'button', title: p.code || p.name, onclick: () => set(p.id) }, kind === 'p' ? el('img', { src: p.sw, alt: '', loading: 'lazy' }) : dot(p.c), el('small', {}, p.code || p.name)); x.dataset.id = p.id; return x; })); }
+  for (const x of $('ceilMat').children) x.setAttribute('aria-pressed', x.dataset.id === S.ce);
+  const [n, m] = [S.cd ? S.d : S.w, S.cd ? S.w : S.d]; $('ceilHint').textContent = kind === 'p' ? `Потолок ${cm2(S.w)} × ${cm2(S.d)} м: ${Math.ceil(n / 1.22 - .004)} қатар лист, ҳәр қатардың узынлығы ${cm2(m)} м. Саны «Керекли панель»де ҳәм кесиў картасында.` : `Потолок ${cm2(S.w)} × ${cm2(S.d)} м: рейка ${cm2(m)} м узынлықта қойылады. Саны «Керекли панель»де.`;
+}
 const dot = c => { const s = el('i', { className: 'dot' + (c ? '' : ' no') }); if (c) s.style.background = c; return s; };
 
 // eki panelli dizaynda qaysı paneldiń naǵısı jıljıtıladı
@@ -505,6 +538,7 @@ function ui() {
   seg($('mix'), MIX, 'mix', x => [el('b', {}, x.n), el('small', {}, x.d)]);
   seg($('prof'), PROF, 'prof', x => [dot(x[2]), x[1]]);
   seg($('floor'), PFL, 'pol', x => x[2] ? [dot(x[2]), x[1]] : [x[1]]);
+  ceilUI();
   seg($('slat'), SLATS, 's', x => [dot(x.c), x.name]);
   $('slatBox').hidden = S.mix !== 'slat' && !(pn && S.pn[0] === 'm');
   $('nagisBox').hidden = cutting || pn; pnUI(); if (MVB.parentNode !== $('nagisBox')) $('nagisBox').append(MVB);
@@ -548,7 +582,7 @@ function ui() {
   const mp = cat.get(cur); $('mybar').hidden = !mp?.mine; if (mp?.mine) { $('myname').textContent = mp.code; $('mychg').onclick = () => MY.edit(mp); }
   const f = foto();
   const mine = own(), ready = mine && !!W?.photo; $('stage').classList.toggle('mine', mine);
-  $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
+  $('mown').setAttribute('aria-pressed', mine); $('tools').hidden = $('night').hidden = $('sceneBox').hidden = $('floorBox').hidden = $('ceilBox').hidden = $('dimd').hidden = $('share').hidden = mine; $('owntools').hidden = !ready;
   $('cmp').hidden = mine ? !ready : !f; $('shot').hidden = mine && !ready; $('ownbrush').setAttribute('aria-pressed', !!W?.brush);
   $('led').hidden = $('real').hidden = f || mine;  $('sizeNote').textContent = mine ? 'Дийўалдың ҳақыйқый енин ҳәм бийиклигин жазың: панельлер соған қарап қойылады.' : 'Қәлеген өлшемди метр менен жазың: 0,1 ден 100 ге шекем.';
   $('vtop').hidden = f; $('vback').hidden = !f;
@@ -567,7 +601,10 @@ const live = () => { if (foto() && !lf) lf = requestAnimationFrame(() => { lf = 
 // kesiw: panel qoyılǵan diywallar, bólekleri hám esik-aynası (metr)
 const SIDE = ['алды', 'оң жақ', 'артқы', 'сол жақ'];
 const stock = id => { const p = cat.get(id); return p && p.type !== 'ost' && { w: p.type === 'slat' ? 160 : 1220, h: rates.cut[p.type === 'slat' ? 'rail' : 'panel'], pre: p.type === 'slat' ? 'Р' : '' }; };
-function cutWalls(as) {   // as — basqa bóliniw (mısalı, qaldıq qoyılmaǵan halı)
+// potolok — kesiw kartasında 7-«diywal»: eni — listler qatarı, biyikligi — listtiń uzınlıǵı boylap
+const CEIL = 7;
+function cutWalls(as) { const a = cutWalls0(as), c = ceil(); if (!c) return a; const [L, H] = S.cd ? [S.d, S.w] : [S.w, S.d]; return [...a, { k: CEIL, L, H, h: H, name: 'Потолок', z: [{ m: S.ce, x0: 0, x1: L, more: 0 }], open: [] }]; }
+function cutWalls0(as) {   // as — basqa bóliniw (mısalı, qaldıq qoyılmaǵan halı)
   const mix = as ? 'cut' : own() && S.mix === 'all' ? 'full' : S.mix, mid = Math.min(2.44, S.w - .64), a = (S.w - mid) / 2, b = second().id, hl = own() ? null : layout();
   const wall = (k, z, h = S.h) => { const L = k % 2 ? S.d : S.w; return { k, L, H: S.h, h, name: own() ? '1-дийўал' : `${k + 1}-дийўал, ${SIDE[k]}`, z: z.map(q => ({ ...q, more: cat.get(q.m)?.code ? wasteM(q.n || '', q.t || '') - 1 : 0 })), open: (hl?.open || []).filter(o => o.k === k) }; };
   const P = (x0, x1) => ({ m: S.p, n: S.n, t: S.m, x0, x1 }), B = (x0, x1) => ({ m: b, n: S.nb, t: S.mb, x0, x1 }), R = (x0, x1) => ({ m: S.s, x0, x1 });
@@ -621,12 +658,12 @@ async function dressOst() {
   for (const [k, p] of osts) { if (osts.size <= 5) break; if (A.some(o => o.key === k) || R?.worn?.includes(k)) continue; osts.delete(k); cat.delete(k); dropImg(p.img); R?.forget(p); URL.revokeObjectURL(p.img); }
 }
 const ostImgs = async d => { const m = new Map(); await Promise.all([...new Set(d.put.map(p => p.t.id))].filter(id => !rail(id)).map(async id => m.set(id, await source(cat.get(id), '')))); m.forEach((v, k) => shots.set(k, v)); return m; };
-const nameOf = id => { const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
+const nameOf = id => { if (Ceil.ITEMS[id]) return Ceil.ITEMS[id][0]; const x = cat.get(id); return x.code || 'Рейка ' + x.name + ' (16 см)'; };
 // neshe list kerek: kesiw kartasınan alınadı, sonlıqtan smeta hám karta birdey
-function items() { const p = cutPlan().plan; return { list: p.mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })), area: p.net }; }
+function items() { const p = cutPlan().plan, st = stretchNow(); return { list: [...p.mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })), ...(st ? Ceil.bill(st.m) : [])], area: p.net }; }
 function count() {
   const st = inStock();   // складта есапта турған материалдың жанында саны; жетпесе — қызыл
-  $('count').replaceChildren(...items().list.map(x => { const q = st[x.id], name = el('span', {}, x.name); if (q !== undefined) name.append(el('small', { className: q < x.n ? 'lack' : '' }, q < x.n ? `складта ${pcs(q)}, жетпейди` : `складта ${pcs(q)}`)); return el('li', {}, name, el('b', {}, x.n + ' дана')); }));
+  $('count').replaceChildren(...items().list.map(x => { const q = st[x.id], name = el('span', {}, x.name); if (q !== undefined) name.append(el('small', { className: q < x.n ? 'lack' : '' }, q < x.n ? `складта ${pcs(q)}, жетпейди` : `складта ${pcs(q)}`)); return el('li', {}, name, el('b', {}, `${pcs(x.n)} ${x.unit || 'дана'}`)); }));
 }
 
 let tt = 0;
@@ -775,8 +812,8 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
-const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => ({ ...SM.bill(), link: own() ? '' : location.hash }),
-  mats: () => [...PANELS.map(p => ({ id: p.id, name: p.code, note: FAM[p.f], sw: p.sw || p.img })), ...SLATS.map(s => ({ id: s.id, name: nameOf(s.id), note: 'Рейка', c: s.c }))],
+const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => { const b = SM.bill(); return { ...b, items: b.items.map(x => x.unit && x.unit !== 'дана' ? { ...x, name: `${x.name}, ${x.unit}` } : x), link: own() ? '' : location.hash }; },
+  mats: () => [...PANELS.map(p => ({ id: p.id, name: p.code, note: FAM[p.f], sw: p.sw || p.img })), ...SLATS.map(s => ({ id: s.id, name: nameOf(s.id), note: 'Рейка', c: s.c })), ...Object.entries(Ceil.ITEMS).map(([id, [name, unit]]) => ({ id, name: `${name}, 1 ${unit}`, note: 'Натяжной потолок', c: '#f1efe9', serv: 1 }))],
   calc: a => plan(a.map((w, k) => ({ k, h: w.h, z: [{ m: w.id, x0: 0, x1: w.w }] })), stock, rates.cut).mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })),
   go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
 $('smord').onclick = () => { $('sm').close(); KS.order(); };
@@ -796,7 +833,7 @@ function numUI() { $('num').setAttribute('aria-pressed', nums); $('nums').hidden
 $('num').onclick = () => { nums = !nums; hot = ''; numUI(); };
 function numList() {
   const c = cutPlan(), x4 = (S.w - Math.min(2.44, S.w - .3)) / 2, port = c.walls.some(w => w.k === 4), L = [];
-  for (const p of c.plan.all) { if (lathWall(p.wall)) continue; const q = { k: host(p.wall), x: p.x / 1000, y: p.y / 1000, w: p.w / 1000, h: p.h / 1000, tag: p.tag, size: dims(p), room: gap(p), dep: p.real?.[4] || 0, kus: p.kus, rail: rail(p.id), at: seat(p) }; if (p.real) { const [a, b, X, Y] = p.real, f = v => X + (v - a) / (b - a) * (Y - X), e = q.x + q.w; q.x = f(q.x); q.w = f(e) - q.x; if (q.w < .02) continue; } else if (p.wall === 4) { q.x += x4; q.y += .08; } else if (port && !p.wall && q.x + q.w > x4 + .05 && q.x < S.w - x4 - .05) { if (q.x < x4) q.w = x4 - q.x; else { const e = q.x + q.w; q.x = S.w - x4; q.w = e - q.x; if (q.w < .05) continue; } } L.push(q); }
+  for (const p of c.plan.all) { if (lathWall(p.wall) || p.wall === CEIL) continue; const q = { k: host(p.wall), x: p.x / 1000, y: p.y / 1000, w: p.w / 1000, h: p.h / 1000, tag: p.tag, size: dims(p), room: gap(p), dep: p.real?.[4] || 0, kus: p.kus, rail: rail(p.id), at: seat(p) }; if (p.real) { const [a, b, X, Y] = p.real, f = v => X + (v - a) / (b - a) * (Y - X), e = q.x + q.w; q.x = f(q.x); q.w = f(e) - q.x; if (q.w < .02) continue; } else if (p.wall === 4) { q.x += x4; q.y += .08; } else if (port && !p.wall && q.x + q.w > x4 + .05 && q.x < S.w - x4 - .05) { if (q.x < x4) q.w = x4 - q.x; else { const e = q.x + q.w; q.x = S.w - x4; q.w = e - q.x; if (q.w < .05) continue; } } L.push(q); }
   for (const o of c.osts) for (const p of o.d.put) L.push({ k: o.k, x: o.x + p.x, y: p.y, w: p.w, h: p.h, tag: p.t.tag, size: dims({ w: p.w * 1000, h: p.h * 1000 }), kus: true });
   return L;
 }

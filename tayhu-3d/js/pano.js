@@ -33,9 +33,9 @@ export const PROF = { gold: [.78, .53, .26], silver: [.8, .81, .83], black: [.03
 export const FLOORS = { oak: 2, walnut: 2, wenge: 2, grey: 2, white: 2, parket: 1.5, marble: 1.6, graphite: 1.6, beton: 2.4 };
 const SLAT = { 'sl-walnut': [.165, .078, .04], 'sl-oak': [.95, .66, .38], 'sl-black': [.03, .03, .033], 'sl-white': [1.45, 1.4, 1.3] };
 const MIX = { full: 0, portal: 1, slat: 2, duo: 3, all: 4, cut: 5 };
-const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT', 'Z'];
+const TEXS = ['A', 'L', 'M', 'T', 'P', 'B', 'H', 'HL', 'HM', 'I', 'Q', 'tmp', 'FL', 'FT', 'Z', 'CT'];   // CT — potolok paneli
 // tekstura túri: k — sheti kesilgen, r — eni qaytalanadı, p — panel, f — pol
-const KIND = { T: 'k', P: 'p', B: 'p', FT: 'f' }, SPARE = 15;
+const KIND = { T: 'k', P: 'p', B: 'p', FT: 'f', CT: 'p' }, SPARE = 16;
 const small = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4, ROOM = (small ? 230 : 700) * 1e6;   // teksturalar ushın orın, bayt
 const tick = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -119,9 +119,10 @@ export class Pano {
     if (!meta[o.id] && meta[o.id.replace(/n$/, 'd')]) { o.id = o.id.replace(/n$/, 'd'); o.day = true; }
     const at = `pano/${o.id}`, want = { T: 'pano/lut.png', P: o.p.img, B: o.b.img };
     // basqa ólshem: mebelsiz qabat hám tereńlik toru da kerek
-    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || LEN.panel < (sz?.h || 3) - .005 || o.mix === 'slat' && LEN.rail < (sz?.h || 3) - .18 || !!fl || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
+    const fl = FLOORS[o.floor], sz = o.size, big = !!lay || LEN.panel < (sz?.h || 3) - .005 || o.mix === 'slat' && LEN.rail < (sz?.h || 3) - .18 || !!fl || !!o.ceil || !!o.stretch || !!o.cut || !!sz && Object.keys(BASE).some(k => Math.abs(sz[k] - BASE[k]) > .005), sc = o.id.split('-')[0], v = o.id.startsWith('tv-portal') ? 'tvp' : sc;
     if (big) Object.assign(want, { H: `pano/${o.id}-h.jpg`, HL: `pano/${o.id}-hl.jpg`, HM: `pano/${o.id}-hm.png`, I: `pano/${v}-i.png` });
     if (lay) want.H = want.HL = want.HM = 'pano/lut.png';
+    if (big) want.CT = o.ceil?.img || o.p.img;   // potolok aq bolsa da orın bos turmaydı
     if (fl) Object.assign(want, { FL: `pano/${sc}-${o.id.slice(-1)}-f.jpg`, FT: `floors/${o.floor}.jpg` });
     return { full: { A: at + '.webp', L: at + '-l.webp', M: at + '-m.webp' }, fast: { A: at + '-s.webp', L: at + '-ls.webp', M: at + '-ms.webp' }, rest: want, meta, lay, fl, sz, big, sc, v };
   }
@@ -142,10 +143,17 @@ export class Pano {
       this.rs.size(sc, sz);
     }
     this.lay = lay; if (this.items) this.items.cv.style.display = lay ? '' : 'none'; if (lay) this.items.show(lay, { light, ev: m.ev, night: o.id.endsWith('n'), H: o.size.h, mid: o.mid || 0 });
+    // natyajnoy potolok: tuwrı múyeshler dizimi
+    const st = o.stretch, lin = c => c.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), cr = new Float32Array(192), ct = new Float32Array(48);
+    st?.R.forEach((r, i) => { cr.set([r.x, r.y, r.hx, r.hy], i * 4); ct[i] = r.t; });
     this.cut = o.cut; this.big = big; this.set = u => {
       const gl = this.gl; gl.uniform1f(u.lmax, m.lmax); gl.uniform1f(u.sl, LEN.panel); gl.uniform1f(u.rl, LEN.rail); gl.uniform1f(u.ev, 2 ** m.ev); gl.uniform1i(u.mix_, MIX[o.mix]); gl.uniform3fv(u.prof, PROF[o.prof]); gl.uniform3fv(u.slat, SLAT[o.slat]); gl.uniform3f(u.ap, .8148, .7758, .7011);
       if (u.seam) gl.uniform1f(u.seam, o.prof === 'bare' ? 0 : 1);
       setCut(gl, u, o.cut);
+      if (u.ck) {
+        gl.uniform4f(u.ck, st ? 3 : o.ceil ? o.ceil.slat ? 2 : 1 : 0, o.ceil?.dir ? 1 : 0, st && !st.white ? 1 : 0, o.id.endsWith('n') ? 1 : .62); gl.uniform3fv(u.cc, st ? lin(st.canvas) : SLAT[o.ceil?.id] || SLAT['sl-walnut']);
+        gl.uniform1i(u.cn, st ? st.R.length : 0); if (st) { gl.uniform4fv(u.cr, cr); gl.uniform1fv(u.ct, ct); gl.uniform3fv(u.cl, st.line); } gl.uniform4f(u.cg, ...(st?.glow || [0, 0, 0]), st?.glow ? 1 : 0);
+      }
       if (u.fk) gl.uniform2f(u.fk, fl || 0, fl ? meta[`${sc}-${o.id.slice(-1)}-f`] : 0);
     };
     if (lay) { this.extra = fine(this.items.kinds(lay)).then(x => { if (x) this.draw(); }); } else this.extra = null;
