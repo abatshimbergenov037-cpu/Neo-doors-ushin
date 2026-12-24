@@ -323,11 +323,11 @@ function paintSkins() {
 let mving = false, mf = 0, mt = 0;
 function moveUI() {
   if (own() && !W?.photo) mving = false;
-  const cz = S.mix === 'cut', q = cz ? zoneNow() : null, z = cz ? cutA?.[sel[0]]?.z : null; if (cz && !z?.[sel[1]]) mving = false;
-  $('zbar').hidden = !cz; $('zall').hidden = !cz || own(); $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
-  $('zwl').hidden = !cz; if (cz && mving && document.activeElement !== $('zw')) $('zw').value = Cut.written(walls()[sel[0]].z);
-  if (cz && mving) { panelStrip(true); $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zall').textContent = same.now === S.cut ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалға да'; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
-  $('mvt').textContent = cz ? `${sel[1] + 1}-бөлек${q ? ' · ' + cat.get(q.m).code : ''}. ${q ? 'Шегарасын ямаса нағысын' : 'Шегарасын'} сүйреңиз.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
+  const cz = S.mix === 'cut', q = cz ? zoneNow() : null, z = cz ? cutA?.[sel[0]]?.z : null, bare = cz && !own() && !!z && !z.length; if (cz && !bare && !z?.[sel[1]]) mving = false;
+  $('zbar').hidden = !cz || bare; $('zall').hidden = !cz || own() || bare; for (const i of ['zprev', 'znext']) { const k = (sel[0] + (i === 'znext' ? 1 : 3)) % 4; $(i).hidden = !cz || own(); $(i).lastChild.textContent = `${k + 1}-дийўал`; } $('zput').hidden = $('zput2').hidden = !bare; $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
+  $('zwl').hidden = !cz || bare; if (cz && mving && document.activeElement !== $('zw')) $('zw').value = Cut.written(walls()[sel[0]].z);
+  if (bare) panelStrip(false); else if (cz && mving) { panelStrip(true); $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zall').textContent = same.now === S.cut ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалға да'; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
+  $('mvt').textContent = bare ? `${sel[0] + 1}-дийўал бос. Панель қойып, соң бөлиң.` : cz ? `${own() ? '' : sel[0] + 1 + '-дийўал · '}${sel[1] + 1}-бөлек${q ? ' · ' + cat.get(q.m).code : ''}. ${q ? 'Шегарасын ямаса нағысын' : 'Шегарасын'} сүйреңиз.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
   $('stage').classList.toggle('mv', mving); $('mvp').hidden = !mving; $('mvbox').hidden = !mving;
   $('mvgo').textContent = mving ? 'Болды' : 'Жылжытыў ҳәм айландырыў'; $('mvgo').setAttribute('aria-pressed', mving);
   const a = readM(getM())[2]; $('mvr').value = a; $('mva').textContent = a + '°'; $('mvz').disabled = !getM() && !S[target === 'b' ? 'nb' : 'n'];
@@ -383,7 +383,7 @@ function border(i, t, snap = .05) {
 let grips = [], zlast = '', held = -1;
 function zdraw() {
   const box = $('zones'); if (!zoning()) { if (grips.length) { box.replaceChildren(); grips = []; zlast = ''; } return; }
-  requestAnimationFrame(zdraw); const k = sel[0], w = walls()[k], ok = own() ? W?.photo : foto() ? O.ready && O.rs?.s : R?.shown && R.dims; if (!ok || !w.z.length) return;
+  requestAnimationFrame(zdraw); const k = sel[0], w = walls()[k], ok = own() ? W?.photo : foto() ? O.ready && O.rs?.s : R?.shown && R.dims; if (!w.z.length && grips.length + box.childElementCount) { box.replaceChildren(); grips = []; zlast = ''; } if (!ok || !w.z.length) return;
   const top = foto() && k ? Math.min(w.h, S.h - .18) : w.h, P = w.z.map(q => [[q.x0, 0], [q.x1, 0], [q.x1, top], [q.x0, top]].map(([t, z]) => spot(k, t, z))), key = JSON.stringify([P, sel, w.z]); if (key === zlast) return; zlast = key;
   const n = w.z.length - 1; if (grips.length !== n || !box.firstChild) {
     grips = Array.from({ length: n }, (_, i) => {
@@ -401,10 +401,15 @@ function zdraw() {
 }
 $('zgo').onclick = () => {
   if (S.mix !== 'cut') { S.cut ||= seed(S.mix); S.mix = 'cut'; sel = [0, 0]; }
-  const a = Cut.parse(S.cut, cat), k = foto() ? ((Math.round(O.yaw / (Math.PI / 2)) % 4) + 4) % 4 : 0;
-  if (a[k].z.length && k !== sel[0] && !own()) sel = [k, 0]; if (!a[sel[0]].z[sel[1]]) sel = [0, 0]; if (!a[0].z.length && !sel[0]) { a[0].z = [{ m: S.p, w: 1 }]; S.cut = Cut.format(a); }
+  const a = Cut.parse(S.cut, cat), k = own() ? 0 : foto() ? ((Math.round(O.yaw / (Math.PI / 2)) % 4) + 4) % 4 : sel[0];
+  if (k !== sel[0]) sel = [k, 0]; if (!a[sel[0]].z[sel[1]]) sel = [own() ? 0 : sel[0], 0]; if (!a[0].z.length && !sel[0]) { a[0].z = [{ m: S.p, w: 1 }]; S.cut = Cut.format(a); }
   moveOn(true); build();
 };
+// bóleklew rejiminde basqa diywalǵa burılıw: súwret te, oń jaqtaǵı kartochka da sol diywalǵa ótedi
+const zturn = d => { const k = (sel[0] + d + 4) % 4; sel = [k, 0]; ui(); if (foto()) { if (O.ready) O.look(k); } else if (S.view === '3d' && R?.shown) R.view('wall', k); };
+$('zprev').onclick = () => zturn(-1); $('znext').onclick = () => zturn(1);
+const zfill = both => { const k = sel[0], w = walls()[k], rw = walls().map((x, j) => j !== k && x.z.length > 1 && [x.z[0], x.z[x.z.length - 1]].find(q => cat.get(q.m)?.type === 'slat')).find(Boolean), m = main()?.id || S.p; cutA[k].z = both ? Cut.sides(cutA[k], { L: w.L, z: [] }, cat, m, S.s, rw ? Math.round((rw.x1 - rw.x0) * 100) / 100 : 0).z : [{ m, w: 1 }]; sel = [k, both ? 1 : 0]; zsave(); };
+$('zput').onclick = () => zfill(false); $('zput2').onclick = () => zfill(true);
 $('zcut').onclick = () => { zfix(); const z = cutA[sel[0]].z, q = z[sel[1]]; if (z.length >= Cut.MAXZ) return toast(`Ең көби ${Cut.MAXZ} бөлек.`); if (q.w < Cut.MINZ * 2) return; const h = q.w > 1.23 ? Math.ceil(Math.round(q.w / 1.22) / 2) * 1.22 : q.w / 2, a = Math.round((h < q.w - .05 ? h : q.w / 2) * 100) / 100; z.splice(sel[1], 1, { ...q, w: a }, { ...q, w: Math.round((q.w - a) * 100) / 100 }); sel = [sel[0], sel[1] + 1]; zsave(); };
 $('zdel').onclick = () => { zfix(); const z = cutA[sel[0]].z; if (z.length < 2) return; const [q] = z.splice(sel[1], 1), j = Math.max(0, sel[1] - 1); z[j].w += q.w; sel = [sel[0], j]; zsave(); };
 const swap = d => { zfix(); const z = cutA[sel[0]].z, i = sel[1], j = i + d; if (!z[j]) return; [z[i], z[j]] = [z[j], z[i]]; sel = [sel[0], j]; zsave(); };
@@ -455,7 +460,7 @@ $('zp').onclick = () => { strip = !strip; moveUI(); };
 $('zl').onclick = () => swap(-1); $('zr').onclick = () => swap(1);
 {
   const m = $('mvp'); let raw = null;
-  m.onpointerdown = e => { if (e.target.closest('.mvb,button')) return; document.activeElement?.blur?.(); m.setPointerCapture(e.pointerId); if (S.mix === 'cut' && !drags.size) zoneAt(e.clientX); drags.set(e.pointerId, [e.clientX, e.clientY]); raw = readM(getM()); };
+  m.onpointerdown = e => { if (e.target.closest('.mvb,button')) return; if (S.mix === 'cut' && !cutA?.[sel[0]]?.z.length) return; document.activeElement?.blur?.(); m.setPointerCapture(e.pointerId); if (S.mix === 'cut' && !drags.size) zoneAt(e.clientX); drags.set(e.pointerId, [e.clientX, e.clientY]); raw = readM(getM()); };
   m.onpointermove = e => {
     const q = drags.get(e.pointerId); if (!q) return; const [kx, ky] = mscale(), i = 1 / drags.size, dir = () => { const [a, b] = [...drags.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, a0 = drags.size === 2 ? dir() : 0;
     raw[0] += (e.clientX - q[0]) * kx * i; raw[1] += (e.clientY - q[1]) * ky * i; q[0] = e.clientX; q[1] = e.clientY;
