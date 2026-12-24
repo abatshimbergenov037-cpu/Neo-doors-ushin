@@ -29,7 +29,7 @@
   if (twa) {
     document.documentElement.classList.add('in-tg');
     try { twa.ready(); twa.expand(); } catch (e) { /* old Telegram */ }
-    try { twa.setHeaderColor('#ffffff'); twa.setBackgroundColor('#ffffff'); } catch (e) { /* old Telegram */ }
+    try { twa.setHeaderColor('#161412'); twa.setBackgroundColor('#FBF9F4'); } catch (e) { /* old Telegram */ }
   }
   const tgUser = () => { const u = twa && twa.initDataUnsafe && twa.initDataUnsafe.user; return u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : ''; };
   const openTg = url => { // t.me links: Telegram opens them itself, the Mini App stays
@@ -329,7 +329,7 @@
           </div>
           <div class="pinfo">
             <a class="pser" href="#/c/${c.k}">${esc(c.t)}</a>
-            <h1>${esc(i.name)}</h1>
+            <h1>${esc(i.name).replace(' — ', '&nbsp;— ')}</h1>
             <p class="pdesc">${esc(descOf(i))}</p>
             <dl class="ptab">
               <div><dt>Model</dt><dd>№ ${pad(i.n)}</dd></div>
@@ -598,7 +598,8 @@
     t: 'Katalog — Neo Doors',
     h: `<div class="wrap"><div class="phead"><h1>Katalog</h1><span class="muted">${IT.length} model</span></div>
       <div class="klist">${CATS.map(c => `<a class="krow ${c.parent ? 'sub' : ''}" href="#/c/${c.k}"><img src="${c.img}" alt="" loading="lazy"><span><b>${esc(c.t)}</b><small>${c.items.length} model</small></span>${IC.right}</a>`).join('')}</div>
-      <a class="krow flipk" href="../katalog.html"><span><b>Flipbook katalog</b><small>Betleri aylanatuǵın katalog</small></span>${IC.right}</a></div>`
+      <a class="krow flipk" href="../katalog.html"><span><b>Flipbook katalog</b><small>Betleri aylanatuǵın katalog</small></span>${IC.right}</a>
+      <a class="krow flipk" href="../"><span><b>Neo Doors saytı</b><small>Dúkan haqqında, nasiya hám baylanıs</small></span>${IC.right}</a></div>`
   });
 
   V.how = () => ({
