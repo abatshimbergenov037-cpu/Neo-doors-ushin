@@ -5,7 +5,7 @@
    Shınlıq ushın: aynadan túsken kún nurı hám onıń sayası, potoloktaǵı spot shıraqlar, bólmeniń ózinen
    alınǵan shaǵılısıw (cube camera → PMREM, eki ret — jaqtılıq diywallardan qaytadı), kompyuterde GTAO. */
 import * as THREE from '../vendor/three.min.js';
-import { productCanvas, texSize, fluteCanvas, fluteAO, floorCanvas, FLOORS, texCanvas, skyCanvas } from './tex.js';
+import { productCanvas, texSize, fluteCanvas, fluteAO, floorCanvas, FLOORS, texCanvas, skyCanvas, sheerCanvas } from './tex.js';
 import { subtract, EPS, planOf, wallAt, toPlan } from './calc.js';
 
 export const PROFILE = {
@@ -28,8 +28,10 @@ const PT = 0.008, ST = 0.018; // panel / slat thickness in the scene
   if (b !== a && b.includes('return surf_norm;\n\t\tvec3 vGrad')) C[k] = b;
 }
 
-// light strengths: downlight (candela), sun, light from above, window daylight (per m²), sky fill, bounced light
-export const LIGHT = { spot: 10, sun: 4.5, top: 0.4, fill: 5, hemi: 0.2, env: 0.9, exp: 1.05 };
+// light strengths: downlight (candela), sun, light from above, window daylight (per m²), sky fill, bounced light.
+// Balanced against the 360° photos: white walls stay white (the even light from all sides carries the room, the room's
+// own reflection only adds to it — a warm floor would otherwise tint every wall), the sun comes through a sheer
+export const LIGHT = { spot: 8, sun: 0.7, top: 0.4, fill: 6, hemi: 0.9, env: 0.5, exp: 0.98, lamp: '#fff0de', day: '#fff8ee', sky: '#eaf1ff' };
 // "Real photo": samples (computer / phone), exposure (light bounces for real, so the room is brighter), denoiser
 export const PHOTO = { samples: 200, samplesLite: 100, exp: 0.8, sigma: 2.5, k: 2, t: 0.2 };
 
@@ -246,6 +248,7 @@ export class Room3D {
     const R = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     R.debug.checkShaderErrors = false; // asking for the errors makes the page wait for every shader
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lite ? 1.75 : 2));
+    this.full = R.getPixelRatio(); this.k = this.kMove = 1; // sharpness: at rest and while the camera moves (see pace)
     R.outputColorSpace = THREE.SRGBColorSpace;
     R.toneMapping = THREE.NeutralToneMapping;
     R.toneMappingExposure = 1;
@@ -270,7 +273,7 @@ export class Room3D {
       l.shadow.camera.layers.enable(1);
       return l;
     };
-    this.hemi = new THREE.HemisphereLight('#fffdf8', '#b9ab93', LIGHT.hemi);
+    this.hemi = new THREE.HemisphereLight('#fbfcff', '#e9e6e0', LIGHT.hemi);
     this.sun = shadowed(new THREE.DirectionalLight('#fff0d8', 0), this.lite ? 1024 : 2048, 2);
     this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.015;
     this.top = shadowed(new THREE.DirectionalLight('#fff8ee', LIGHT.top), 512, 4);
@@ -302,7 +305,9 @@ export class Room3D {
       fabric2: fabric('#c79f4a', 0.8),
       linen: fabric('#f2efe9', 0.3),
       blanket: fabric('#5f7080', 0.7),
-      curtain: new THREE.MeshPhysicalMaterial({ color: '#efe9df', map: weave, roughness: 1, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }),
+      curtain: new THREE.MeshPhysicalMaterial({ color: '#a8957f', map: weave, roughness: 1, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }),
+      // the sheer over the window glows with the daylight behind it and hides most of the view
+      sheer: (() => { const t = canvasTex(sheerCanvas(), [1, 1]); t.wrapS = THREE.MirroredRepeatWrapping; return std({ color: '#ffffff', map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.75, roughness: 1, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }); })(),
       get rug() { return once(this, 'rug', std({ color: '#ffffff', map: canvasTex(texCanvas({ k: 'fabric', c: ['#d8cfc1', '#b9ad9b'], seed: 21 }, 1, 1, 512), [2, 2]), roughness: 1 })); },
       get wood() { return once(this, 'wood', new THREE.MeshPhysicalMaterial({ map: wood(), roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 })); },
       get stone() { return once(this, 'stone', new THREE.MeshPhysicalMaterial({ map: marble(), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 })); },
@@ -349,7 +354,8 @@ export class Room3D {
     C.zoomSpeed = 0.8;
     C.maxPolarAngle = Math.PI * 0.62;
     C.addEventListener('change', () => this.draw());
-    C.addEventListener('start', () => { if (this.stopPhoto) this.stopPhoto(false); });
+    C.addEventListener('start', () => { if (this.stopPhoto) this.stopPhoto(false); this.move(true); });
+    C.addEventListener('end', () => this.move(false));
     // a tap (not a drag) on a piece of furniture chooses it, on a wall selects the wall
     let down = null;
     R.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -414,7 +420,39 @@ export class Room3D {
 
   draw() {
     if (this.raf) return;
+    this.asked = performance.now();
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });
+  }
+
+  /* While the camera moves the picture may get coarser, so that it keeps up with the finger: a phone that draws
+     the room at full sharpness a few times a second feels stuck. Once the camera rests it is drawn sharp again.
+     The coarseness found once is kept for the next move (kMove) and eased back when the frames come quickly. */
+  move(on) {
+    clearTimeout(this.calm);
+    if (on) { this.moving = true; this.last = 0; this.mean = 0; this.quick = 0; this.ratio(this.kMove); }
+    else if (this.moving) this.calm = setTimeout(() => this.still(), 140);
+  }
+  still() {
+    clearTimeout(this.calm);
+    const was = this.k !== 1; this.moving = false; this.ratio(1);
+    if (was) this.draw();
+  }
+  ratio(k) {
+    if (k === this.k) return;
+    this.k = k;
+    const p = this.full * k, w = this.host.clientWidth, h = this.host.clientHeight;
+    this.r.setPixelRatio(p);
+    if (this.fx) { this.fx.setPixelRatio(p); this.fx.setSize(w, h); }
+  }
+  pace() {
+    const now = performance.now(), d = now - this.last, live = this.last && this.asked - this.done < 34; // asked again straight away: the gap is the frame's cost
+    this.last = now;
+    if (!live || d > 1500) return;
+    this.mean = this.mean ? this.mean * 0.7 + d * 0.3 : d;
+    const low = Math.min(1, 0.7 / this.full);
+    if (this.mean > 30 && this.kMove > low) { this.kMove = Math.max(low, this.kMove * (this.mean > 60 ? 0.62 : 0.8)); this.mean = 0; this.quick = 0; this.ratio(this.kMove); }
+    else if (this.mean < 13 && this.kMove < 1) { if (++this.quick > 45) { this.kMove = Math.min(1, this.kMove / 0.8); this.quick = 0; this.mean = 0; this.ratio(this.kMove); } }
+    else this.quick = 0;
   }
 
   // which walls the camera sees (null — all of them, for the reflections)
@@ -454,12 +492,14 @@ export class Room3D {
 
   render() {
     if (!this.dims || this.photoing) return;
+    if (this.moving) this.pace();
     const c = this.cam.position;
     if (c.y < 0.15) { c.y = 0.15; }
     const vis = this.visOf(c);
     this.cut(vis);
     this.clear(c);
     if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
+    this.done = performance.now();
     if (this.hooks.onLabels) {
       const r = this.r.domElement, v = new THREE.Vector3();
       this.hooks.onLabels(this.walls.map((w, i) => {
@@ -471,9 +511,12 @@ export class Room3D {
 
   /* reflections and bounced light: the room photographs itself from its middle, twice —
      the second time already lit by the first, so light comes back from the walls */
-  bake() {
-    clearTimeout(this.bakeT); this.bakeT = 0;
+  bake() { this.bakeStep(0); }
+  // one of the two passes; the second comes a frame later, so that a tap in between is not kept waiting
+  bakeStep(i) {
+    clearTimeout(this.bakeT); this.bakeT = 0; cancelAnimationFrame(this.bakeR); this.bakeR = 0;
     if (!this.group) return;
+    if (this.moving || this.photoing || this.hold) { if (!this.photoing) this.bakeT = setTimeout(() => this.bake(), 250); return; }
     const R = this.r, S = this.scene;
     if (!this.cube) {
       this.cubeRT = new THREE.WebGLCubeRenderTarget(this.lite ? 128 : 256, { type: THREE.HalfFloatType });
@@ -486,18 +529,15 @@ export class Room3D {
     const fr = this.dims.fr || { x: 0, z: 0 };
     this.cube.position.set(fr.x, Math.min(1.4, this.dims.H * 0.5), fr.z);
     this.cube.updateMatrixWorld();
-    R.shadowMap.needsUpdate = true;
-    S.environment = this.envBase; // first pass: almost only the direct light
-    S.environmentIntensity = 0.15;
-    for (let i = 0; i < 2; i++) {
-      this.cube.update(R, S);
-      this.envRT[i] = this.pm.fromCubemap(this.cubeRT.texture, this.envRT[i]);
-      S.environment = this.envRT[i].texture;
-      S.environmentIntensity = LIGHT.env;
-    }
+    const shown = [S.environment, S.environmentIntensity];
+    if (i) { S.environment = this.envRT[0].texture; S.environmentIntensity = LIGHT.env; }
+    else { R.shadowMap.needsUpdate = true; S.environment = this.envBase; S.environmentIntensity = 0.15; } // first pass: almost only the direct light
+    this.cube.update(R, S);
+    this.envRT[i] = this.pm.fromCubemap(this.cubeRT.texture, this.envRT[i]);
     sel.forEach(o => { o.visible = true; });
     this.cutKey = null;
-    this.draw();
+    if (i) { S.environment = this.envRT[1].texture; S.environmentIntensity = LIGHT.env; this.draw(); }
+    else { [S.environment, S.environmentIntensity] = shown; this.bakeR = requestAnimationFrame(() => this.bakeStep(1)); } // till then the room is shown as it was
   }
 
   // material of a product, cached by everything that changes its look
@@ -616,9 +656,9 @@ export class Room3D {
     ce.rotation.x = Math.PI / 2; ce.position.y = H;
     ce.castShadow = true; // the sun comes in only through the windows
     cg.add(ce);
-    const disc = new THREE.CircleGeometry(0.035, 24), ring = new THREE.RingGeometry(0.035, 0.05, 24);
+    const disc = new THREE.CircleGeometry(0.03, 24), ring = new THREE.RingGeometry(0.03, 0.052, 24);
     for (const [x, z] of spots) {
-      const d = new THREE.Mesh(disc, this.M.light), r = new THREE.Mesh(ring, this.M.chrome);
+      const d = new THREE.Mesh(disc, this.M.light), r = new THREE.Mesh(ring, this.M.black);
       d.rotation.x = r.rotation.x = Math.PI / 2;
       d.position.set(x, H - 0.003, z); r.position.set(x, H - 0.002, z);
       cg.add(d, r);
@@ -670,10 +710,11 @@ export class Room3D {
     const A = L * W, q = Math.min(7, (A > 30 ? (A / 30) ** 0.8 : A < 14 ? (A / 14) ** 0.8 : 1) * (H > 3.2 ? H / 3.2 : 1));
     const cd = LIGHT.spot * q;
     this.r.toneMappingExposure = LIGHT.exp;
-    this.hemi.intensity = LIGHT.hemi * q;
-    this.top.intensity = LIGHT.top * q;
+    // the even light from all sides is the same in any room: only the lamps (and their stand-in from above) grow with it
+    this.hemi.intensity = LIGHT.hemi * Math.min(1, Math.max(0.65, q ** 0.35)); // a little less in a tiny room: its walls are close to every lamp
+    this.top.intensity = LIGHT.top * Math.min(q, 2.5);
     for (const [x, z] of spots) {
-      const s = new THREE.SpotLight('#ffe7c8', cd, 0, 0.9, 0.9, 2);
+      const s = new THREE.SpotLight(LIGHT.lamp, cd, 0, 0.9, 0.9, 2);
       s.position.set(x, H - 0.03, z);
       s.target.position.set(x, 0, z);
       this.spots.add(s, s.target);
@@ -685,7 +726,7 @@ export class Room3D {
     wins.forEach(({ wg, pt, nl, tl, area }, i) => {
       const c = wg.localToWorld(pt.clone());
       const n = nl.clone().transformDirection(wg.matrixWorld);
-      const s = new THREE.SpotLight('#eaf1ff', LIGHT.fill * area, 0, 1.2, 1, 2);
+      const s = new THREE.SpotLight(LIGHT.sky, LIGHT.fill * area, 0, 1.2, 1, 2);
       s.position.copy(c).addScaledVector(n, 0.05);
       s.target.position.copy(c).addScaledVector(n, 2.5).addScaledVector(up, -1.3);
       this.wfill.add(s, s.target);
@@ -695,7 +736,7 @@ export class Room3D {
       this.sun.target.position.set(0, H * 0.3, 0);
       this.sun.position.copy(this.sun.target.position).addScaledVector(dir, -14);
     });
-    this.sun.intensity = wins.length ? LIGHT.sun : 0;
+    this.sun.intensity = wins.length ? LIGHT.sun : 0; this.sun.color.set(LIGHT.day);
     this.sun.castShadow = wins.length > 0;
     const sc = this.sun.shadow.camera, e = Math.hypot(L, W, H) / 2 + 0.3;
     sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 14 - e - 1; sc.far = 14 + e + 1;
@@ -864,6 +905,14 @@ export class Room3D {
         const rl = right - left + cwid + 0.16, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, rl, 12, this.seg(rl)), this.M.black);
         rod.rotation.z = Math.PI / 2; rod.position.set((left + right) / 2, top + 0.02, 0.17);
         wg.add(rod);
+        // the sheer between them, from the rod to the floor
+        const sw = right - left + cwid - 0.08, sh = top - 0.015, folds = Math.max(6, Math.round(sw / 0.09));
+        const sg = new THREE.PlaneGeometry(sw, sh, Math.min(240, folds * 6), 1), sp = sg.attributes.position, su = sg.attributes.uv;
+        for (let i = 0; i < sp.count; i++) { const u = sp.getX(i) / sw + 0.5; sp.setZ(i, Math.sin(u * folds * Math.PI * 2) * 0.012); su.setX(i, u * sw / 2.6); }
+        sg.computeVertexNormals();
+        const sm = new THREE.Mesh(sg, this.M.sheer);
+        sm.position.set((left + right) / 2, 0.015 + sh / 2, 0.105); sm.renderOrder = 1;
+        wg.add(sm);
       }
     }
   }
@@ -1211,8 +1260,9 @@ export class Room3D {
       this.cam.position.lerpVectors(p0, pos, e);
       this.ctl.target.lerpVectors(t0, tgt, e);
       this.ctl.update();
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) requestAnimationFrame(step); else this.move(false);
     };
+    this.move(true);
     step();
   }
 
@@ -1221,17 +1271,18 @@ export class Room3D {
      with the picture so far, stopPhoto(false) (moving the camera, a change) cancels it with null. */
   async photo(onStep) {
     if (this.photoing || !this.group) return null;
+    this.still(); cancelAnimationFrame(this.bakeR); this.bakeR = 0;
     this.photoing = true;
     const R = this.r, S = this.scene, vis = this.visOf(this.cam.position);
     // the tracer does not know layers: what the camera must not see leaves the scene for a while
     const off = [], hide = o => { if (o.visible) { o.visible = false; off.push(o); } };
-    const keep = [S.environment, S.environmentIntensity, R.toneMappingExposure, this.M.light.emissiveIntensity];
+    const keep = [S.environment, S.environmentIntensity, R.toneMappingExposure, this.M.light.emissiveIntensity, this.M.sheer.emissiveIntensity];
     const sided = [];
     const restore = () => {
       sided.forEach(m => { m.side = THREE.FrontSide; });
       off.forEach(o => { o.visible = true; });
       S.environment = keep[0]; S.environmentIntensity = keep[1];
-      R.toneMappingExposure = keep[2]; this.M.light.emissiveIntensity = keep[3];
+      R.toneMappingExposure = keep[2]; this.M.light.emissiveIntensity = keep[3]; this.M.sheer.emissiveIntensity = keep[4];
       this.photoing = false; this.stopPhoto = null; this.cutKey = null;
       this.draw();
     };
@@ -1246,6 +1297,7 @@ export class Room3D {
       // stand-ins for bounced light and daylight: the tracer bounces light for real, the window view lights the room
       hide(this.top); hide(this.hemi); hide(this.wfill);
       this.M.light.emissiveIntensity = 2; // small bright discs only add speckles
+      if (keep[4]) this.M.sheer.emissiveIntensity = 2; // the daylight now comes through the sheer: it is the window's lamp
       // the tracer lets light through the back of one-sided surfaces: the sun would shine through the ceiling
       S.traverse(o => { if (o.isMesh && o.material.side === THREE.FrontSide && !sided.includes(o.material)) { o.material.side = THREE.DoubleSide; sided.push(o.material); } });
       R.toneMappingExposure = PHOTO.exp;
@@ -1325,6 +1377,7 @@ export class Room3D {
 
   // picture of the current view, without the selection frame; min: drawn finer for a while, to be at least so wide
   shot(min = 0) {
+    this.still();
     const sel = [];
     this.group.traverse(o => { if (o.userData.sel && o.visible) { o.visible = false; sel.push(o); } });
     const pr = this.r.getPixelRatio(), w = this.host.clientWidth, h = this.host.clientHeight;
