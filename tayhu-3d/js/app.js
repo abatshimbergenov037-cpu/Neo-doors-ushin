@@ -312,18 +312,18 @@ function ceilUI() {
   const c = ceil(), st = stretch(), kind = st ? 'n' : c ? c.type === 'slat' ? 'r' : 'p' : '', set = (id, more) => { S.ce = id; Object.assign(S, more); ui(); build(); }, cm2 = v => String(+v.toFixed(2)).replace('.', ',');
   const b = (t, on, f) => { const x = el('button', { type: 'button', onclick: f }, ...t); x.setAttribute('aria-pressed', !!on); return x; };
   $('ceil').replaceChildren(b(['Фотодағыдай'], !kind, () => set('')), b(['Натяжной'], kind === 'n', () => kind === 'n' || set(Ceil.DEF)), b(['Панель'], kind === 'p', () => kind === 'p' || set(cat.get(S.p)?.code && !cat.get(S.p).ost ? S.p : PANELS[0].id)), b(['Рейка'], kind === 'r', () => kind === 'r' || set(S.s)));
-  $('ceilN').hidden = kind !== 'n'; $('ceilMore').hidden = !c; $('ceilDir').hidden = !c && !(st && st.pat === 5); $('ceilHint').hidden = !kind;
+  $('ceilN').hidden = kind !== 'n'; $('ceilMore').hidden = !c; $('ceilDir').hidden = !c && !(st && (st.pat === 5 || st.pat === 9)); $('ceilHint').hidden = !kind;
   $('ceilDir').replaceChildren(b(['Узынына'], !S.cd, () => set(S.ce, { cd: 0 })), b(['Көлденеңине'], !!S.cd, () => set(S.ce, { cd: 1 })));
   if (st) {
-    const put = (k, v) => { const q = Ceil.parse(S.ce); q[k] = v; set(Ceil.format(q)); }, use = Ceil.USES[st.pat], F = [['a', 'Дийўалдан, см', 20, Math.max(30, Math.round(Math.min(S.w, S.d) * 50 - 20))], ['b', 'Еки рамка арасы, см', 20, 150], ['n', 'Сызықлар саны', 1, 8]].filter(f => use.includes(f[0]));
+    const put = (k, v) => { const q = Ceil.parse(S.ce); q[k] = v; set(Ceil.format(q)); }, use = Ceil.USES[st.pat], F = ['a', 'b', 'n'].filter(k => use.includes(k)).map(k => [k, ...Ceil.field(k, st.pat, S.w, S.d)]);
     $('ceilPat').replaceChildren(...Ceil.PATS.map(([k, n, d]) => b([el('b', {}, n), el('small', {}, d)], +k === st.pat, () => put('pat', +k))));
-    const key = st.pat + '|' + F.map(f => f[3]);
+    const key = st.pat + '|' + F.map(f => f[1] + f[2] + f[3]);
     if ($('ceilF').dataset.k !== key) $('ceilF').replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: 'ce' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'cr' + k, min: lo, max: hi, step: k === 'n' ? 1 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, v))); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'ce' + k }, n), r, i); }));
     $('ceilF').dataset.k = key; for (const [k, , , hi] of F) { if (document.activeElement !== $('ce' + k)) $('ce' + k).value = Math.min(hi, st[k]); $('cr' + k).value = st[k]; }
     const row = (box, list, k) => box.replaceChildren(...list.map(x => b(x[2] ? [dot(x[2]), x[1]] : [x[1]], st[k] === x[0], () => put(k, x[0]))));
-    $('ceilTone').hidden = $('ceilToneH').hidden = !st.pat; row($('ceilTone'), Ceil.TONES, 'tone'); row($('ceilGlow'), Ceil.GLOWS, 'glow'); row($('ceilCol'), Ceil.CANVAS, 'col');
+    $('ceilTone').hidden = $('ceilToneH').hidden = !st.pat && st.lust === '0'; row($('ceilTone'), Ceil.TONES, 'tone'); row($('ceilGlow'), Ceil.GLOWS, 'glow'); row($('ceilLust'), Ceil.LUST, 'lust'); row($('ceilCol'), Ceil.CANVAS, 'col');
     const m = stretchNow().m, none = st.pat && !m.line && !m.track;
-    $('ceilHint').textContent = none ? 'Бөлме киши: бул өлшем менен сызық сыймайды. «Дийўалдан» санын азайтың.' : [`Полотно ${cm2(Math.round(m.area * 10) / 10)} м²`, m.line && `жарық сызық ${cm2(Math.round(m.line * 10) / 10)} м`, m.track && `трек ${cm2(Math.round(m.track * 10) / 10)} м, ${m.spot} спот`, m.glow && `шетки жарық ${cm2(Math.round(m.glow * 10) / 10)} м`].filter(Boolean).join(', ') + '. Ҳәммеси сметаға түседи: саны пүтин санға жоқарыға дөңгелекленеди.';
+    $('ceilHint').textContent = none ? 'Бөлме киши: бул өлшем менен сызық сыймайды. «Дийўалдан» санын азайтың.' : [`Полотно ${cm2(Math.round(m.area * 10) / 10)} м²`, m.line && `жарық сызық ${cm2(Math.round(m.line * 10) / 10)} м`, m.track && `трек ${cm2(Math.round(m.track * 10) / 10)} м, ${m.spot} спот`, m.glow && `шетки жарық ${cm2(Math.round(m.glow * 10) / 10)} м`, m.lust && 'люстра'].filter(Boolean).join(', ') + '. Ҳәммеси сметаға түседи: саны пүтин санға жоқарыға дөңгелекленеди.';
     return;
   }
   if (!c) return;
