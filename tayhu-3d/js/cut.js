@@ -46,12 +46,18 @@ export function cutUI(ctx) {
   const { el, cat } = ctx, a = ctx.get(), f = fit(a, ...ctx.dims()), H = ctx.dims()[2], keep = document.activeElement?.id;
   const opt = (v, t, cur) => el('option', { value: v, selected: v === cur }, t);
   const commit = () => ctx.set(a);
-  ctx.box.replaceChildren(...f.slice(0, ctx.walls).map((w, k) => {
+  // Tórt diywal bolsa — joqarıda diywal tańlaw túymeleri, tómende tek tańlanǵan diywaldıń kartochkası:
+  // burın 2–4-diywallar 1-diywaldıń uzın diziminiń astında qalıp, kózge túspeytuǵın edi.
+  const many = ctx.walls > 1, tabs = many ? [el('div', { className: 'wtabs' }, ...f.slice(0, ctx.walls).map((w, k) => {
+    const full = w.z.some(q => q.m), b = el('button', { type: 'button', className: full ? 'has' : '', onclick: () => { ctx.pick(k, 0); ctx.turn(k); } }, el('b', {}, `${k + 1}-дийўал`), el('span', {}, full ? `${w.z.length} бөлек` : 'бос'));
+    b.setAttribute('aria-pressed', ctx.sel[0] === k); b.title = `${NAME[k]} · ${ru(w.L)} × ${ru(H)} м`; return b; }))] : [];
+  ctx.box.replaceChildren(...tabs, ...f.slice(0, ctx.walls).map((w, k) => {
+    if (many && ctx.sel[0] !== k) return '';
     const s = a[k], on = ctx.sel[0] === k, last = w.z.length - 1, area = w.z.reduce((v, q) => v + (q.m ? (q.x1 - q.x0) * w.h - holes(ctx.lay, k, q.x0, q.x1, w.h) : 0), 0);
     const opens = (ctx.lay?.open || []).map((o, n) => [o, n]).filter(([o]) => o.k === k), oBtn = (t, f) => el('button', { type: 'button', onclick: f }, t);
     const oRow = ctx.lay ? [el('div', { className: 'chips' }, ...opens.map(([o, n]) => oBtn(label(o), () => { ctx.pickO(n); ctx.look(k); })), oBtn('+ Терезе', () => ctx.addO('window', k)), oBtn('+ Есик', () => ctx.addO('door', k)))] : [];
     const card = el('div', { className: 'wall' + (on ? ' on' : '') }, el('div', { className: 'whead' }, el('button', { type: 'button', className: 'wname', onclick: () => { ctx.pick(k, 0); ctx.look(k); } }, el('b', {}, `${k + 1}-дийўал`), el('span', {}, `${NAME[k]} · ${ru(w.L)} × ${ru(H)} м`)), el('em', {}, ru(area) + ' м²')));
-    if (!w.z.length) { card.append(el('button', { type: 'button', onclick: () => { s.z = [{ m: ctx.main, w: 1 }]; ctx.pick(k, 0); commit(); ctx.look(k); } }, 'Панель қойыў'), ...oRow); return card; }
+    if (!w.z.length) { const put = el('button', { type: 'button', className: many ? 'go' : '', onclick: () => { s.z = [{ m: ctx.main, w: 1 }]; ctx.pick(k, 0); commit(); ctx.look(k); } }, 'Панель қойыў'); card.append(...(many ? [el('p', { className: 'hint' }, 'Бул дийўал ҳәзир бос. «Панель қойыў»ды басып, соң оны бөлеклерге бөлиң.')] : []), put, ...oRow); return card; }
     const draw = el('div', { className: 'wdraw' }); draw.style.aspectRatio = `${w.L} / ${H}`;
     w.z.forEach((q, i) => {
       const p = cat.get(q.m), d = q.x1 - q.x0, b = el('button', { type: 'button', title: p ? p.code || (p.type === 'ost' ? '' : 'Рейка ') + p.name : 'Панельсиз', onclick: () => { ctx.pick(k, i); ctx.look(k); } });
@@ -74,6 +80,6 @@ export function cutUI(ctx) {
     if (on && ctx.walls > 1) { const c = el('button', { type: 'button', className: 'zmv', onclick: ctx.same }, ctx.copied ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалды да усындай қылыў'); card.append(c); }
     card.append(el('label', { className: 'zh' }, el('span', {}, 'Панель бийиклиги, м'), el('input', { id: `zh${k}`, inputMode: 'decimal', placeholder: 'Төбеге шекем', value: s.h && s.h < H ? ru(s.h) : '', onchange: e => { const v = parseFloat(e.target.value.replace(',', '.')); s.h = v > 0 && v < H ? Math.max(.3, r2(v)) : 0; commit(); } })), add, ...oRow);
     return card;
-  }));
+  }).filter(Boolean));
   if (keep && /^z/.test(keep)) document.getElementById(keep)?.focus();
 }
