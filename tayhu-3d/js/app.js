@@ -147,7 +147,7 @@ function pnUI() {
   const F = Panno.fields(o), kd = o.kind || 'q';
   $('pnall').hidden = $('pnallh').hidden = own(); $('pnall').replaceChildren(...[[0, 'Бир дийўал', 'Тек алдыңғы дийўал'], [1, 'Барлық дийўал', '4 дийўалдың ҳәммеси']].map(([v, n, d]) => { const t = el('button', { type: 'button', onclick: () => { if (!S.pa === !v) return; S.pa = v; ui(); build(); } }, el('b', {}, n), el('small', {}, d)); t.setAttribute('aria-pressed', !S.pa === !v); return t; }));
   $('pnkind').replaceChildren(...[['q', 'LED, белбеў', Panno.START], ['w', 'Ийилген панель, LED', Panno.WAVE], ['m', 'Қыя рейка, айна', Panno.MIRROR], ['c', 'Шығыңқы бағана, LED', Panno.COLS], ['s', 'Текше-текше, LED', Panno.STEPS], ['t', 'Ортасы алға шыққан', Panno.CENTER], ['r', 'Жиңишкерген рейка, LED', Panno.RHYTHM], ['z', 'Қыя панель, 3D көринис', Panno.ZIGZAG]].map(([k, d, v]) => { const t = el('button', { type: 'button', onclick: () => { if (k === kd) return; Object.assign(S, v); target = 'p'; ui(); build(); } }, el('img', { src: `pn/${k}.webp`, alt: '', loading: 'lazy', width: 320, height: 197 }), el('b', {}, Panno.NAMES[k][0]), el('small', {}, d)); t.setAttribute('aria-pressed', k === kd); return t; }));
-  if ($('pnf').dataset.kind !== kd) $('pnf').replaceChildren(...F.map(([k, n, a, b]) => { const i = el('input', { id: 'pn' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'pr' + k, min: a, max: b, step: 1 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => set(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Panno.parse(S.pn)[k]; if (v < a || v > b) toast(k === 'n' ? `${n}: ${a} ден ${b} ге шекем.` : `${n}: ${a} см ден ${b} см ге шекем.`); set(k, v); }; return el('div', { className: 'dim' }, el('label', { htmlFor: 'pn' + k }, n), r, i); }));
+  if ($('pnf').dataset.kind !== kd) $('pnf').replaceChildren(...F.map(([k, n, a, b]) => { const i = el('input', { id: 'pn' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: 'pr' + k, min: a, max: b, step: 1 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => set(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.')); if (!Number.isFinite(v)) v = Panno.parse(S.pn)[k]; if (v < a || v > b) toast(k === 'n' ? `${n}: ${a} ден ${b} ге шекем.` : `${n}: ${a} см ден ${b} см ге шекем.`); set(k, v); }; const [m_, p_] = pm(r); return el('div', { className: 'dim st' }, el('label', { htmlFor: 'pn' + k }, n), m_, r, p_, i); }));
   $('pnf').dataset.kind = kd; for (const [k] of F) { if (document.activeElement !== $('pn' + k)) $('pn' + k).value = o[k]; $('pr' + k).value = o[k]; }
   const all = pall(), zs = pnPlan().flat().filter(q => q.g), g = (pnPlan()[0].filter(q => q.g).sort((a, b) => b.x1 - b.x0 - a.x1 + a.x0)[0] || zs[0])?.g || Panno.shape(o, S.w), door = !own() && !all && layout().open.some(q => q.k === 0); $('pnled').setAttribute('aria-pressed', !!S.led);
   const dr = all ? ' Жазылған сан ең кең панно ушын: ҳәр дийўалдағы панно өз енине қарай жыйналады. Есик-терезе тусына ҳәм 1,5 метрден тар жерге тегис панель қойылады.' : door ? ' 1-дийўалдағы есик-терезе панноның астында қалады.' : '', cm = v => Math.round(v * 100);
@@ -299,6 +299,29 @@ function designs() {
   DESIGNS.forEach((x, i) => dz[i].setAttribute('aria-pressed', Object.keys(x).every(k => S[k] === x[k]) && !!S.night === !!x.night && !!S.led && !S.pa && !S.lay && !S.n && !S.nb && !S.m && !S.mb));
 }
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+// «−» hám «+»: súrgishti bir adımǵa jılıstıradı (telefonda sandı terip otırmaw ushın, teris sandı da)
+const pm = r => [-1, 1].map(s => el('button', { type: 'button', className: 'pm', ariaLabel: s < 0 ? 'Азайтыў' : 'Көбейтиў', onclick: () => { const v = r.value; if (s < 0) r.stepDown(); else r.stepUp(); if (r.value !== v) { r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); } } }, s < 0 ? '−' : '+'));
+// telefon: bólimlerge tez ótiw qatarı (fotonıń astında turadı) hám panel torın qısqartıw
+const PHONE = matchMedia('(max-width:860px)'); let jumpK = '', jumpT = 0, jumpLast = null, gridFew = true;
+function jumpUI() {
+  const J = $('jump'), secs = [...document.querySelectorAll('.side>section[data-nav]')].filter(s => !s.hidden), k = secs.map(s => s.dataset.nav).join();
+  if (k !== jumpK) { jumpK = k; jumpLast = null; J.replaceChildren(...secs.map(s => { const b = el('button', { type: 'button', onclick: () => s.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, s.dataset.nav); b.sec = s; return b; })); }
+  jumpOn();
+}
+function jumpOn() {
+  const J = $('jump'); if (!PHONE.matches || !J.firstChild) return; const y = J.getBoundingClientRect().bottom + 30; let on = J.firstChild;
+  for (const b of J.children) if (b.sec.getBoundingClientRect().top <= y) on = b;
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = J.lastChild;
+  for (const b of J.children) b.setAttribute('aria-current', b === on);
+  if (on !== jumpLast) { jumpLast = on; J.scrollTo({ left: on.offsetLeft - (J.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
+}
+addEventListener('scroll', () => { cancelAnimationFrame(jumpT); jumpT = requestAnimationFrame(jumpOn); }, { passive: true });
+function gridUI() {
+  const g = $('grid'), m = $('gridMore'), n = g.querySelectorAll('button:not(.plus)').length, on = PHONE.matches && g.children.length > 12; m.hidden = !on; g.classList.toggle('few', on && gridFew);
+  g.style.maxHeight = on && gridFew ? 3 * g.firstChild.offsetHeight + 16 + 'px' : ''; m.textContent = gridFew ? `Ҳәммесин көрсетиў (${n})` : 'Жыйнаў';
+}
+PHONE.addEventListener('change', () => { gridUI(); jumpOn(); });
+$('gridMore').onclick = () => { gridFew = !gridFew; gridUI(); if (gridFew) $('grid').closest('section').scrollIntoView({ block: 'start' }); };
 const seg = (box, list, key, view) => {
   box.replaceChildren(...list.map(x => {
     const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { if (id === 'cut' && !S.cut) { S.cut = seed(S.mix); sel = [0, 0]; } if (id === 'panno' && !S.pn) Object.assign(S, Panno.START); if (key === 'scene' && S.lay && id !== S.scene) { const L = layout(); S.scene = id; L.items = Lay.defaults(id, S.w, S.d, S.h, portal()).items; setLay(L); pick = null; } S[key] = id; if (key === 'pol' && x[3]) S.floor = x[3]; ui(); build(); } }, ...view(x));
@@ -312,6 +335,7 @@ function ceilUI() {
   const c = ceil(), st = stretch(), kind = st ? 'n' : c ? c.type === 'slat' ? 'r' : 'p' : '', set = (id, more) => { S.ce = id; Object.assign(S, more); ui(); build(); }, cm2 = v => String(+v.toFixed(2)).replace('.', ',');
   const b = (t, on, f) => { const x = el('button', { type: 'button', onclick: f }, ...t); x.setAttribute('aria-pressed', !!on); return x; };
   $('ceil').replaceChildren(b(['Фотодағыдай'], !kind, () => set('')), b(['Натяжной'], kind === 'n', () => kind === 'n' || set(Ceil.DEF)), b(['Панель'], kind === 'p', () => kind === 'p' || set(cat.get(S.p)?.code && !cat.get(S.p).ost ? S.p : PANELS[0].id)), b(['Рейка'], kind === 'r', () => kind === 'r' || set(S.s)));
+  $('ceilLook').hidden = !foto(); $('ceilLook').onclick = () => { if (!foto()) return; const up = (O.to ? O.to[1] : O.pitch) < .4; O.up(up); $('ceilLook').textContent = up ? 'Бөлмеге қайтыў' : 'Потолокқа қараў'; };
   $('ceilN').hidden = kind !== 'n'; $('ceilMore').hidden = !c; $('ceilDir').hidden = !c && !(st && (st.pat === 5 || st.pat === 9)); $('ceilHint').hidden = !kind;
   $('ceilDir').replaceChildren(b(['Узынына'], !S.cd, () => set(S.ce, { cd: 0 })), b(['Көлденеңине'], !!S.cd, () => set(S.ce, { cd: 1 })));
   if (st) {
@@ -320,7 +344,7 @@ function ceilUI() {
     // ólshem qatarları (súrgish + san): F — [[kilt, atı, eń az, eń kóp]]
     const dims = (box, F, pre) => {
       const key = st.pat + '|' + F.map(f => f[1] + f[2] + f[3]);
-      if (box.dataset.k !== key) box.replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: pre + 'e' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: pre + 'r' + k, min: lo, max: hi, step: k === 'n' ? 1 : k === 'ls' ? 10 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.').replace('−', '-')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, Math.round(v)))); }; return el('div', { className: 'dim' }, el('label', { htmlFor: pre + 'e' + k }, n), r, i); }));
+      if (box.dataset.k !== key) box.replaceChildren(...F.map(([k, n, lo, hi]) => { const i = el('input', { id: pre + 'e' + k, inputMode: 'decimal' }), r = el('input', { type: 'range', id: pre + 'r' + k, min: lo, max: hi, step: k === 'n' ? 1 : k === 'ls' ? 10 : 5 }); r.setAttribute('aria-label', n); r.oninput = () => { i.value = r.value; }; r.onchange = () => put(k, +r.value); i.onchange = () => { let v = parseFloat(i.value.replace(',', '.').replace('−', '-')); if (!Number.isFinite(v)) v = Ceil.parse(S.ce)[k]; put(k, Math.min(hi, Math.max(lo, Math.round(v)))); }; const [m_, p_] = pm(r); return el('div', { className: 'dim st' }, el('label', { htmlFor: pre + 'e' + k }, n), m_, r, p_, i); }));
       box.dataset.k = key; for (const [k, , lo, hi] of F) { const v = Math.min(hi, Math.max(lo, k === 'ld' && !st.ld ? Ceil.autoDrop(S.h) : st[k])); if (document.activeElement !== $(pre + 'e' + k)) $(pre + 'e' + k).value = v; $(pre + 'r' + k).value = v; }
     };
     dims($('ceilF'), F, 'c'); $('ceilLF').hidden = st.lust === '0'; if (st.lust !== '0') dims($('ceilLF'), ['lx', 'ly', 'ld', 'ls'].map(k => [k, ...Ceil.field(k, st.pat, S.w, S.d, S.h)]), 'l');
@@ -595,7 +619,7 @@ function ui() {
   for (const k of ['w', 'd', 'h']) if (document.activeElement !== $(k)) $(k).value = String(S[k]).replace('.', ',');
   for (const k of ['w', 'd', 'h']) $(k + 'r').value = S[k];
   if (W) for (const k of ['w', 'h']) if (document.activeElement !== $('own' + k)) $('own' + k).value = m1(S[k]);
-  count();
+  count(); jumpUI(); gridUI();
 }
 
 // tańlaw ózgergende: foto yamasa 3D da da kórsetiw
