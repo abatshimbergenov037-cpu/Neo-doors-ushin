@@ -205,7 +205,7 @@ footer{text-align:center;color:#8f8780;font-size:12px;padding:28px 12px 40px}
 .back{position:absolute;left:12px;top:12px;color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:#2a2827;border-radius:20px;padding:7px 13px}
 @media (max-width:520px){header{padding-top:52px}}
 </style></head><body>
-<a class="back" href="../">← Katalog</a>
+<a class="back" href="../katalog.html">← Katalog</a>
 <header><img src="../img/logo.webp" alt="Neo Doors"><h1>Hár bir esiktiń videosı</h1>
 <p>${items.length} video · 1080×1920 · 16 sekund · muzıka menen. Reels hám Stories ushın: hár esik 5 rakursta — tolıq, qaptaldan, dekorı, tutqası jaqınnan, interyerde; aqırında telefon hám katalog.</p>
 <p>Júklew: «Júklep alıw» túymesin basıń (betti Chrome yamasa Safari'de ashıń). iPhone'da: «Файлы» → videonı ashıp → «Сохранить видео».</p></header>
@@ -215,7 +215,7 @@ ${groups(items).map(([k, t, list]) => `<h2 id="${k}">${esc(t)} · ${list.length}
 <div class="v"><video src="neo-doors-${pad(i.n)}.mp4" poster="p/${pad(i.n)}.jpg" preload="none" controls playsinline loop></video>
 <b>${esc(i.code)}</b><small>№ ${pad(i.n)} · ${esc(typeT(i))}</small>
 <a href="neo-doors-${pad(i.n)}.mp4" download>Júklep alıw</a></div>`).join('')}</div>`).join('\n')}
-<footer>Neo Doors · ${PHONE} · <a href="../" style="color:#c9c1b7">Katalog</a></footer>
+<footer>Neo Doors · ${PHONE} · <a href="../katalog.html" style="color:#c9c1b7">Katalog</a> · <a href="../" style="color:#c9c1b7">Bas bet</a></footer>
 </body></html>`;
 
 // videolar/index.html: the whole-catalog video and the PDF first (when they exist), then every door

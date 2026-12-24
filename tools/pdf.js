@@ -20,7 +20,7 @@ const OUT = path.join(ROOT, 'neo-doors-katalog.pdf');
   const errors = [];
   let building = true; // after the viewer's body is replaced its handlers may fail; that is expected
   p.on('pageerror', e => { if (building) errors.push(e.message); });
-  await p.goto('file://' + path.join(ROOT, 'index.html'), { waitUntil: 'networkidle' });
+  await p.goto('file://' + path.join(ROOT, 'katalog.html'), { waitUntil: 'networkidle' });
   await p.waitForFunction(() => document.querySelectorAll('#book .page').length > 80);
   await p.evaluate(() => document.fonts.ready);
 

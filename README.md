@@ -1,6 +1,8 @@
-# Neo Doors — esikler katalogı (flipbook)
+# Neo Doors — sayt: bas bet, flipbook katalog hám onlayn dúkan
 
-**Onlayn katalog:** https://neodoors-uz.github.io/
+**Sayt (bas bet):** https://neodoors-uz.github.io/
+
+**Flipbook katalog:** https://neodoors-uz.github.io/katalog.html
 
 **Esik videoları (Reels / Stories):** https://neodoors-uz.github.io/videolar/
 
@@ -9,6 +11,22 @@
 **PDF katalog:** https://neodoors-uz.github.io/neo-doors-katalog.pdf
 
 Sayt GitHub Pages'te turadı: [neodoors-uz/neodoors-uz.github.io](https://github.com/neodoors-uz/neodoors-uz.github.io) repozitoriyi, `main` tarmaǵı. Burınǵı mánziller — https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/ hám https://neodoors-katalog.netlify.app.
+
+## Bas bet (`index.html`)
+
+Sayttıń birinshi beti — dúkannıń ózi haqqında: klient kirgende ne satılatuǵının, qalay buyırtpa beriletuǵının hám qay jerde ekenimizdi birden kóredi. Bet úyge kirgendey dúzilgen: joqarısı qarańǵı (kóshe tárepi — sirtqi esikler), jaqtı esik ornınan ótkennen keyin ashıq reńli (bólmeler — ishki esikler).
+
+- **Bas bólim** — «Úy esikten baslanadı», úsh tańlawlı esik (tıshqan ústine barǵanda esik ashıladı), «Esik saylaw» hám «Katalogtı ashıw» túymeleri, model sanları, xızmetler (ólshew, jetkizip beriw, ornatıw, nasiya)
+- **Sirtqi esikler** — 20 modeldiń jılısatuǵın qatarı, hár biri dúkandaǵı óz betine aparadı
+- **Ishki esikler** — seriyalar boyınsha túymeler (Hámmesi, Rossiya krashenye, Eko shpon, …)
+- **Qalay buyırtpa beriledi** — 4 qádem
+- **Nasiya** — shártleri `dukan/config.js` ishindegi `nasiya` tekstinen alınadı; tekstte «30% … 6 ay» sıyaqlı sanlar bolsa, súwreti de sızıladı
+- **Úyden shıqpay saylań** — flipbook katalog, videolar, PDF, Dizayn studiya hám 3D Studio siltemeleri
+- **Baylanıs** — telefon, Telegram, mánzil, jumıs waqtı, Instagram; telefonda tómende «Qońırau · Telegram · Dúkan» paneli turadı
+
+Telefon, mánzil, jumıs waqtı, jetkizip beriw hám nasiya `dukan/config.js` faylınan, modeller `js/items.js` faylınan alınadı — bir jerde ózgertseńiz, bas bette de, dúkanda da ózgeredi. Joqarıdaǵı úsh esikti ózgertiw ushın `index.html` ishindegi `data-leaf="5"` sanların (model nomeri) hám súwret atın ózgertiń.
+
+## Flipbook katalog (`katalog.html`)
 
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
@@ -27,7 +45,7 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Esikti basqanda úlken súwret hám baylanıs telefonları
 - Hár esik betinde «▶ Video» túymesi: sol esiktiń 16 sekundlıq videosı ashıladı (esik 5 rakursta)
 - Joqarıdaǵı «Videolar» hám «PDF júklep alıw» túymeleri
-- Hár bettiń óz siltemesi bar: `index.html#bet-16`
+- Hár bettiń óz siltemesi bar: `katalog.html#bet-16` (burınǵı `…/#bet-16` siltemeleri ózi katalogqa ótedi)
 
 ## Onlayn dúkan (`dukan/`)
 
@@ -104,10 +122,11 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 
 ## Fayllar
 
-- `index.html` — kóriwshi (toolbar, panel, súwret aynası); joqarıdaǵı «Onlayn buyırtpa» túymesi dúkanǵa aparadı
-- `css/catalog.css` — dizayn
+- `index.html`, `css/home.css`, `js/home.js` — bas bet
+- `katalog.html` — flipbook kóriwshi (toolbar, panel, súwret aynası); logotip bas betke, «Onlayn dúkan» túymesi dúkanǵa aparadı
+- `css/catalog.css` — flipbook dizaynı
 - `js/items.js` — modeller dizimi (atı, sıpatlaması, súwreti)
-- `js/catalog.js` — betlerdi jasaw hám kitap basqarıwı
+- `js/catalog.js` — flipbook betlerin jasaw hám kitap basqarıwı
 - `js/vendor/page-flip.browser.js` — [StPageFlip](https://github.com/Nodlik/StPageFlip) 2.0.7, MIT litsenziyası
 - `js/vendor/qrcode.js` — [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, MIT litsenziyası
 - `instagram/` — Instagram ushın storis hám post súwretleri, jazıw teksti (saytqa kirmeydi)
@@ -116,7 +135,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)
 - `tools/deploy.py` — saytqa shıǵarıw (Netlify)
-- `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip
+- `img/doors/` — esik súwretleri, `img/thumbs/` — olardıń kishi núsqaları, `img/logo.webp` — logotip, `img/favicon.svg` — brauzer belgishesi
 
 Jańa model qosıw ushın súwretti `img/doors/` papkasına (kishi núsqasın `img/thumbs/` papkasına) salıp, `js/items.js` faylına bir qatar qosıń — betler avtomat túrde qayta dúziledi.
 
