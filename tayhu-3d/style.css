@@ -169,7 +169,7 @@ dialog img{display:block;max-width:100%;max-height:80dvh;border-radius:7px}dialo
  .sheet .tools,.sheet .mode,.sheet .act{position:static;transform:none;max-width:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .stage .sheet button{min-height:42px;padding:0 6px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .sheet .photos{position:static;margin-top:6px}
- .sheet #edit,.sheet #real{grid-column:span 2}
+ .sheet #edit,.sheet #real,.sheet #inst{grid-column:span 2}
 }
 @media(max-width:340px){.name{display:none}}
 /* ---------- ólshem: eń joqarıda, úsh qutı bir qatarda (aldın paneldiń eń tómeninde edi) ---------- */

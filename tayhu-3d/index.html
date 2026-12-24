@@ -5,7 +5,14 @@
 <title>TAYHU 3D — бамбук панель дизайны</title>
 <meta name="description" content="TAYHU бамбук панельлери 3D бөлмеде: панельди таңлаң, айландырып көриң, реал фото алың.">
 <meta name="theme-color" content="#1d1a16">
-<link rel="stylesheet" href="style.css?v=b3123a8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="TAYHU 3D">
+<link rel="stylesheet" href="style.css?v=51ea7b31">
 </head>
 <body>
 <nav id="kbar" class="kn" aria-label="Дүкан иси"></nav>
@@ -31,7 +38,7 @@
     <b>Жақтылық ҳәм экран</b>
     <div class="mode"><button type="button" id="back" disabled>Артқа</button><button type="button" id="led">LED</button><button type="button" id="night">Түн</button><button type="button" id="full">Толық экран</button></div>
     <b>Қураллар</b>
-    <div class="act"><button type="button" id="num" aria-pressed="false" aria-label="Панель номерлери"><i>№</i><span>Номерлер</span></button><button type="button" id="zgo">Бөлеклеў</button><button type="button" id="edit">Мебельди өзгертиў</button><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
+    <div class="act"><button type="button" id="num" aria-pressed="false" aria-label="Панель номерлери"><i>№</i><span>Номерлер</span></button><button type="button" id="zgo">Бөлеклеў</button><button type="button" id="edit">Мебельди өзгертиў</button><button type="button" id="cmp">Салыстырыў</button><button type="button" id="share">Жибериў</button><button type="button" id="inst" hidden>Телефонға орнатыў</button><button type="button" id="shot">Сүўрет</button><button type="button" id="real" class="go">Реал фото</button></div>
     <button type="button" id="photos" class="go photos">Фото дизайнлер</button>
   </div>
   <div id="quick" class="quick"><button type="button" id="moreb" aria-expanded="false" aria-controls="sheet">Меню</button></div>
@@ -98,6 +105,6 @@
 <section id="paper" class="paper"></section>
 <p id="toast" class="toast" role="status" hidden></p>
 <script type="importmap">{"imports":{"./js/calc.js":"./js/calc.js?v=a9a41004","./js/cut.js":"./js/cut.js?v=a706a060","./js/decode.js":"./js/decode.js?v=3ba51b47","./js/glsl.js":"./js/glsl.js?v=d13e1af2","./js/ibox.js":"./js/ibox.js?v=3cddfad3","./js/items.js":"./js/items.js?v=8a5176bd","./js/kassa.js":"./js/kassa.js?v=ede6fbaf","./js/lay.js":"./js/lay.js?v=f5ec6194","./js/map.js":"./js/map.js?v=10175d56","./js/mebel.js":"./js/mebel.js?v=8478c442","./js/mine.js":"./js/mine.js?v=4508c592","./js/nagis.js":"./js/nagis.js?v=c1b9af00","./js/ost.js":"./js/ost.js?v=49414338","./js/ostui.js":"./js/ostui.js?v=b1932b2b","./js/own.js":"./js/own.js?v=9b69069c","./js/panels.js":"./js/panels.js?v=a068afb2","./js/panno.js":"./js/panno.js?v=beae7aa5","./js/pano.js":"./js/pano.js?v=577c532e","./js/resize.js":"./js/resize.js?v=69c8fb11","./js/room3d.js":"./js/room3d.js?v=f65dc981","./js/showroom.js":"./js/showroom.js?v=7464fff3","./js/tex.js":"./js/tex.js?v=6fd435a8","./js/work.js":"./js/work.js?v=4278e035","./vendor/pathtracer.min.js":"./vendor/pathtracer.min.js?v=2cc8d269","./vendor/three.min.js":"./vendor/three.min.js?v=77c4188c"}}</script>
-<script type="module" src="js/app.js?v=1dffc19b"></script>
+<script type="module" src="js/app.js?v=f73ed6db"></script>
 </body>
 </html>
