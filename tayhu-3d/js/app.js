@@ -305,7 +305,7 @@ const pm = r => [-1, 1].map(s => el('button', { type: 'button', className: 'pm',
 const PHONE = matchMedia('(max-width:860px)'), TABS = [['design', 'Дизайн'], ['panel', 'Панель'], ['room', 'Бөлме'], ['floor', 'Пол'], ['ceil', 'Потолок'], ['bill', 'Смета']];
 let tab = 'design', jumpK = '', wasCut = false, gridFew = true;
 function jumpUI() {
-  const J = $('jump'), side = J.parentNode, on = PHONE.matches, secs = [...side.querySelectorAll(':scope>section[data-tab]')], cut = !$('cutBox').hidden;
+  const J = $('jump'), side = J.closest('.side'), on = PHONE.matches, secs = [...side.querySelectorAll(':scope>section[data-tab]')], cut = !$('cutBox').hidden;
   if (cut && !wasCut) tab = 'panel'; wasCut = cut;   // bóleklew qosıldı: onıń sazlawları «Панель»de
   const have = TABS.filter(([k]) => secs.some(s => s.dataset.tab === k && !s.hidden)), k = have.map(t => t[0]).join();
   if (!have.some(t => t[0] === tab)) tab = have[0][0];
@@ -384,15 +384,17 @@ function paintSkins() {
   for (const [b, k, i] of skins) { const w = f[k], q = w?.z[i], o = q && Ost.read(q.m) && PZ(q); if (o?.ost) { b.style.backgroundImage = `url("${o.img}")`; b.style.backgroundSize = `${o.span * 122 / (q.x1 - q.x0)}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; } if (!q || !q.t && !b.skin) continue; const n = spanZ(q), p = cat.get(q.m); if (p?.type === 'ost') continue; const key = [q.m, S.n, S.prof, q.t, n].join(); if (b.skin === key) continue; b.skin = key;
     source(p, S.n).then(im => { if (b.skin !== key) return; b.style.backgroundImage = `url(${compose(im, S.n, S.prof, 60, q.t || '0,0,0', n).toDataURL('image/jpeg', .85)})`; b.style.backgroundSize = `${n * 122 / (q.x1 - q.x0)}% ${300 / w.h}%`; b.style.backgroundPosition = 'left bottom'; }).catch(() => { b.skin = ''; }); }
 }
-let mving = false, mf = 0, mt = 0;
+let mving = false, mf = 0, mt = 0; const MVBAR = document.querySelector('.mvb');
 function moveUI() {
   if (own() && !W?.photo) mving = false;
   const cz = S.mix === 'cut', q = cz ? zoneNow() : null, z = cz ? cutA?.[sel[0]]?.z : null, bare = cz && !own() && !!z && !z.length; if (cz && !bare && !z?.[sel[1]]) mving = false;
-  $('zbar').hidden = !cz || bare; $('zall').hidden = !cz || own() || bare; for (const i of ['zprev', 'znext']) { const k = (sel[0] + (i === 'znext' ? 1 : 3)) % 4; $(i).hidden = !cz || own(); $(i).lastChild.textContent = `${k + 1}-дийўал`; } $('zput').hidden = $('zput2').hidden = !bare; $('zgo').hidden = own() && !W?.photo; for (const b of $('mvp').querySelectorAll('[data-m]')) b.hidden = cz && !q;
+  $('zbar').hidden = !cz || bare; $('zall').hidden = !cz || own() || bare; for (const i of ['zprev', 'znext']) { const k = (sel[0] + (i === 'znext' ? 1 : 3)) % 4; $(i).hidden = !cz || own(); $(i).lastChild.textContent = `${k + 1}-дийўал`; } $('zput').hidden = $('zput2').hidden = !bare; $('zgo').hidden = own() && !W?.photo; for (const b of MVBAR.querySelectorAll('[data-m]')) b.hidden = cz && !q;
   $('zwl').hidden = !cz || bare; if (cz && mving && document.activeElement !== $('zw')) $('zw').value = Cut.written(walls()[sel[0]].z);
   if (bare) panelStrip(false); else if (cz && mving) { panelStrip(true); $('zcut').disabled = z.length >= Cut.MAXZ; $('zdel').disabled = z.length < 2; $('zall').textContent = same.now === S.cut ? 'Көшириўди қайтарыў' : 'Қалған 3 дийўалға да'; $('zl').disabled = !sel[1]; $('zr').disabled = sel[1] >= z.length - 1; if (!zlast) requestAnimationFrame(zdraw); }
   $('mvt').textContent = bare ? `${sel[0] + 1}-дийўал бос. Панель қойып, соң бөлиң.` : cz ? `${own() ? '' : sel[0] + 1 + '-дийўал · '}${sel[1] + 1}-бөлек${q ? ' · ' + cat.get(q.m).code : ''}. ${q ? 'Шегарасын ямаса нағысын' : 'Шегарасын'} сүйреңиз.` : 'Нағысты бармақ пенен сүйрең. Еки бармақ пенен бурылады.';
   $('stage').classList.toggle('mv', mving); $('mvp').hidden = !mving; $('mvbox').hidden = !mving;
+  // telefonda túymeler diywaldı jappawı ushın fotonıń astına kóshedi
+  const dock = mving && PHONE.matches, home = dock ? $('mvdock') : $('mvp'); if (MVBAR.parentNode !== home) home.append(MVBAR); $('mvdock').hidden = !dock; MVBAR.classList.toggle('few', !cz || bare);
   $('mvgo').textContent = mving ? 'Болды' : 'Жылжытыў ҳәм айландырыў'; $('mvgo').setAttribute('aria-pressed', mving);
   const a = readM(getM())[2]; $('mvr').value = a; $('mva').textContent = a + '°'; $('mvz').disabled = !getM() && !S[target === 'b' ? 'nb' : 'n'];
 }
@@ -516,7 +518,7 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey &
 // bólektiń panelin diywaldıń ózinde tańlaw
 let strip = false, chips = null;
 function panelStrip(on) {
-  $('zps').hidden = !on || !strip; $('zp').setAttribute('aria-pressed', strip); if (on && strip) $('zwl').hidden = true; if (!on || !strip) return;
+  $('zps').hidden = !on || !strip; $('zp').setAttribute('aria-pressed', strip); if (on && strip && !PHONE.matches) $('zwl').hidden = true;   // telefonda orın bar: en jazıwı qaladı if (!on || !strip) return;
   if (!chips) { const plus = el('button', { type: 'button', onclick: () => MY.open() }, el('i', { className: 'plus' }, '+'), el('span', {}, 'Қосыў')), mkb = (id, name, k) => [id, el('button', { type: 'button', onclick: () => { cutA[sel[0]].z[sel[1]].m = id; zsave(); } }, k, el('span', {}, name))]; chips = new Map([...SLATS.map(p => { const i = el('i'); i.style.background = `repeating-linear-gradient(90deg,${p.c} 0 5px,#2a1c12 5px 8px)`; return mkb(p.id, 'Рейка', i); }), mkb('', 'Жоқ', el('i')), ...PANELS.filter(p => !hid.has(p.id)).map(p => mkb(p.id, p.code, el('img', { src: p.sw, alt: '' })))]); $('zps').replaceChildren(plus, ...chips.values()); }
   const cur = cutA[sel[0]].z[sel[1]].m; for (const [id, b] of chips) { const o = id === cur; if (o && b.getAttribute('aria-pressed') !== 'true') { const s = $('zps'), r = b.getBoundingClientRect(), q = s.getBoundingClientRect(); if (r.left < q.left || r.right > q.right) s.scrollLeft += r.left - q.left - q.width / 2 + r.width / 2; } b.setAttribute('aria-pressed', o); }
 }
