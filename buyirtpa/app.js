@@ -733,7 +733,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1158,8 +1158,115 @@ const debtActDlg = v => {
   if ((d.cid ?? d.id) == null) return toast('iBox бул клиенттиң номерин бермеди — есап-кесапты ашып болмайды.');
   CACT = { d, busy: false, err: '', parts: [] };
   openDlg(`<div class="dform">${dhead(d.name)}<p class="hint">iBox-тағы есап-кесап: не алды, қанша төледи ҳәм қалдық.${d.phone ? ` · <a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : ''}</p><div id="act-body"></div>
-    <div class="dbar"><button type="button" class="btn line" data-act="close">Жабыў</button><button type="button" class="btn red" data-act="debtmsg" data-v="${esc(v)}">Еслетпе жазыў</button></div></div>`, null, 'wide');
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Жабыў</button><button type="button" class="btn line" data-act="debtmsg" data-v="${esc(v)}">Еслетпе жазыў</button><button type="button" class="btn red" data-act="paydlg" data-v="${esc(v)}">Төлем қабыллаў</button></div></div>`, null, 'wide');
   actRun();
+};
+/* ---------- клиенттен төлем қабыллаў: iBox-қа «Приход» болып жазылады ---------- */
+const IP_ST = [[73, 'Өткерилди — қарыз азаяды'], [71, 'Қаралама — тексериў ушын, қарыз өзгермейди']];
+let IPY = null;
+const ipOpt = () => ({ host: IB.host, token: IB.token, filial: IPY.fil });
+const ipNum = v => { const n = parseFloat(String(v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+const ipFill = () => { const e = $('#pay', dlg); if (e && IPY) e.innerHTML = ipBody(); };
+const ipDlg = v => {
+  const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d || !ibOn()) return;
+  const cur = curList(d.bal)[0] || bcur();
+  IPY = { d, fil: debtFil(), load: true, err: '', fail: '', busy: false, done: null, cl: [], pick: '', boxes: [], box: '', cur, amt: d.bal[cur] ? String(d.bal[cur]) : '', st: 73, note: '', inf: null, rate: null, needRate: false, inv: null };
+  openDlg(`<form method="dialog" class="dform">${dhead('Төлем қабыллаў')}<div id="pay" class="snd"></div></form>`, ipGo, 'wide');
+  ipPrep();
+};
+const ipPrep = async () => {
+  const p = IPY, d = p.d;
+  p.load = true; p.err = ''; p.fail = ''; ipFill();
+  try {
+    const opt = ipOpt(), wh = whObj(p.fil), [inf, boxes] = await Promise.all([IBX.info(opt), IBX.dir(opt, 'finance_cashbox')]);
+    if (IPY !== p) return;
+    p.inf = inf; p.boxes = boxes;
+    const saved = (IB.pbox || {})[p.fil], byName = wh ? boxes.find(b => norm(b.name).includes(norm(wh.name))) : null;
+    p.box = String((boxes.find(b => String(b.id) === String(saved)) || byName || boxes.find(b => String(b.id) === String(inf.cfg.cashbox)) || (boxes.length === 1 ? boxes[0] : {})).id ?? '');
+    if ([71, 73].includes(+inf.cfg.payDef)) p.st = +inf.cfg.payDef;
+    /* клиент: iBox-тағы номери бойынша, табылмаса телефоны ямаса аты бойынша */
+    const ph = digits(d.phone).slice(-9), found = new Map();
+    for (const q of [ph.length === 9 ? ph : '', d.name]) { if (!q) continue; for (const c of await IBX.clients(opt, q)) found.set(String(c.id), c); if (found.has(String(d.cid ?? d.id))) break; }
+    if (IPY !== p) return;
+    const me = found.get(String(d.cid ?? d.id)), same = [...found.values()].filter(c => norm(c.name) === norm(d.name));
+    p.cl = me ? [me] : same.length ? same.slice(0, 8) : [...found.values()].slice(0, 8);
+    p.pick = p.cl.length === 1 ? String(p.cl[0].id) : '';
+    await ipCur();
+  } catch (e) {
+    if (IPY !== p) return;
+    if (e.ib === 'auth') { IPY = null; closeDlg(); return ibFail(e); }
+    p.err = ibMsg(e);
+  }
+  if (IPY !== p) return;
+  p.load = false; ipFill();
+};
+/* валюта ямаса клиент өзгергенде: курс ҳәм төленбеген сатыўлар қайта алынады */
+const ipCur = async () => {
+  const p = IPY, opt = ipOpt(), ci = (IB.curs || {})[p.cur];
+  p.rate = null; p.inv = null; p.needRate = p.cur !== (p.inf.base || IB.base || 'UZS');
+  if (!ci || ci.id == null) return;
+  if (p.needRate) p.rate = await IBX.rateNear(opt, ci.id);
+  if (p.pick && p.inf.cfg.alloc !== 1) { try { p.inv = await IBX.payInvoices(opt, p.pick, ci.id); } catch (e) { if (e.ib === 'auth') throw e; p.inv = null; } }
+};
+const ipRead = () => { const p = IPY, g = id => $('#' + id, dlg); if (!p) return; if (g('pay-amt')) p.amt = g('pay-amt').value; if (g('pay-note')) p.note = g('pay-note').value; if (g('pay-box')) p.box = g('pay-box').value; if (g('pay-st')) p.st = +g('pay-st').value || 73; };
+const ipSum = () => {
+  const p = IPY, d = p.d, amt = ipNum(p.amt), debt = d.bal[p.cur] || 0, boxN = (p.boxes.find(b => String(b.id) === p.box) || {}).name || '', cl = p.cl.find(c => String(c.id) === p.pick);
+  return `${amt > 0 && debt && amt > debt + 0.005 ? `<p class="hint">Сумма қарыздан ${esc(moneyT(amt - debt, p.cur))} көп — артығы клиенттиң алдын ала төлеми болып қалады.</p>` : ''}
+    <div class="card note"><p><b>iBox-қа жазылады:</b> ${cl ? esc(cl.name) : 'клиент таңланбаған'} — ${amt > 0 ? esc(moneyT(amt, p.cur)) : 'сумма жоқ'}${boxN ? ', «' + esc(boxN) + '» кассасына' : ''}.</p><p class="hint">${p.st === 71 ? 'Қаралама болып сақланады: iBox-та көринеди, бирақ касса ҳәм қарыз өзгермейди.' : 'Касса көбейеди, клиенттиң қарызы азаяды. Қәте жазылса, оны iBox-тағы «Приход» дизиминен өширесиз.'}</p></div>`;
+};
+const ipBody = () => {
+  const p = IPY, d = p.d, close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (p.done) return `<p><b>Төлем iBox-қа жазылды${p.done.number ? ' — № ' + esc(p.done.number) : ''}.</b></p><p class="hint">${esc(p.done.txt)}</p><div class="dbar">${close}</div>`;
+  if (p.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
+  if (p.err) return `<p class="bad">${esc(p.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="payretry">Қайта урыныў</button></div>`;
+  const curs = CURS.filter(c => (IB.curs || {})[c] && IB.curs[c].id != null), amt = ipNum(p.amt), debt = d.bal[p.cur] || 0;
+  const noPerm = p.inf.access && !p.inf.admin && !p.inf.access['document.payment-received.create'];
+  const badRate = p.needRate && !p.rate, can = !badRate && !p.busy;
+  const opts = (list, sel, ph) => (ph ? `<option value="">${ph}</option>` : '') + list.map(x => `<option value="${esc(x.id)}"${String(x.id) === String(sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  if (!p.cl.length) return `<p class="bad">«${esc(d.name)}» iBox клиентлери арасынан табылмады.</p><p class="hint">Төлемди iBox-тың өзинде киргизиң.</p><div class="dbar">${close}</div>`;
+  if (!p.boxes.length) return `<p class="bad">iBox касса дизимин бермеди.</p><p class="hint">Бул логинге кассаларды көриў рухсаты керек.</p><div class="dbar">${close}</div>`;
+  return `${noPerm ? '<p class="bad">Бул логинге iBox-та төлем («Приход») жаратыўға рухсат берилмеген болыўы мүмкин. Жазып көриң; болмаса, iBox-та рольге сол рухсатты қосың.</p>' : ''}
+    <fieldset class="sndc"${p.busy ? ' disabled' : ''}><legend>Клиент</legend>
+      ${p.cl.map(c => `<label><input type="radio" name="paycl" value="${esc(c.id)}"${String(c.id) === p.pick ? ' checked' : ''}><span><b>${esc(c.name)}</b><small>${esc([c.phone, c.addr].filter(Boolean).join(' · ') || 'iBox клиенти')}</small></span></label>`).join('')}
+      ${p.cl.length > 1 ? '<p class="hint">iBox-та усындай бир неше клиент бар — дурысын таңлаң.</p>' : ''}
+    </fieldset>
+    <div class="grid">
+      <label class="f"><span>Сумма${debt ? ' (қарызы ' + esc(moneyT(debt, p.cur)) + ')' : ''}</span><input type="text" inputmode="decimal" id="pay-amt" value="${esc(p.amt)}" autocomplete="off"${p.busy ? ' disabled' : ''}></label>
+      <label class="f"><span>Валюта</span><select id="pay-cur"${p.busy || curs.length < 2 ? ' disabled' : ''}>${curs.map(c => `<option value="${c}"${c === p.cur ? ' selected' : ''}>${CUR[c]}</option>`).join('')}</select></label>
+      <label class="f"><span>Қайсы кассаға</span><select id="pay-box"${p.busy ? ' disabled' : ''}>${opts(p.boxes, p.box, p.boxes.length === 1 ? '' : 'таңлаң')}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="pay-st"${p.busy ? ' disabled' : ''}>${IP_ST.map(([v, t]) => `<option value="${v}"${v === p.st ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f wide"><span>Пикир (шәрт емес)</span><input type="text" id="pay-note" value="${esc(p.note)}" maxlength="200" autocomplete="off"${p.busy ? ' disabled' : ''}></label>
+    </div>
+    ${p.rate ? `<p class="hint">iBox курсы: ${p.rate.type === -1 ? '1 ' + esc(CUR[p.inf.base || IB.base] || '') + ' = ' + esc(String(p.rate.rate)) + ' ' + CUR[p.cur] : '1 ' + CUR[p.cur] + ' = ' + fmtN(p.rate.rate) + ' ' + esc(CUR[p.inf.base || IB.base] || '')}</p>` : ''}
+    ${badRate ? '<p class="bad">iBox-та бул валютаның бүгинги курсы табылмады. Курсты iBox-та киргизиң.</p>' : ''}
+    <div id="pay-sum">${ipSum()}</div>
+    ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${p.busy ? ' disabled' : ''}>Бийкарлаў</button><button type="submit" class="btn red"${can ? '' : ' disabled'}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
+};
+const ipGo = async () => {
+  const p = IPY; if (!p || p.busy || p.load || p.err || p.done) return;
+  ipRead();
+  const amt = ipNum(p.amt), ci = (IB.curs || {})[p.cur], box = p.boxes.find(b => String(b.id) === p.box), cl = p.cl.find(c => String(c.id) === p.pick);
+  if (!cl) return toast('Клиентти таңлаң');
+  if (!(amt > 0)) return toast('Сумманы жазың');
+  if (!box) return toast('Кассаны таңлаң');
+  if (!ci || ci.id == null || (p.needRate && !p.rate)) return;
+  p.busy = true; p.fail = ''; ipFill();
+  try {
+    const r = await IBX.createPayment(ipOpt(), { outletId: cl.id, currencyId: ci.id, currencyCode: p.cur, cashboxId: box.id, cashboxName: box.name, amount: amt, status: p.st, comment: p.note, userId: p.inf.userId, rate: p.rate, comp: p.inf.cfg.alloc !== 1 ? IBX.payAlloc(p.inv, amt) : [] });
+    if (IPY !== p) return;
+    IB.pbox = { ...(IB.pbox || {}), [p.fil]: box.id }; saveIb();
+    p.busy = false; p.done = { number: r.number, txt: cl.name + ' — ' + moneyT(amt, p.cur) + ', «' + box.name + '» кассасына' + (p.st === 71 ? ' (қаралама)' : '') + '.' };
+    KR.clear(); TD = null; ipFill();
+    if (p.st !== 71) ibDebts();
+  } catch (e) {
+    if (IPY !== p) return;
+    p.busy = false;
+    if (e.ib === 'auth') { IPY = null; closeDlg(); return ibFail(e); }
+    /* жуўап келмесе, төлем жазылған болыўы мүмкин: еки рет жазылмаўы ушын алдын тексериў керек */
+    p.fail = e.ib === 'net' || e.ib === 'timeout' ? 'iBox-тан жуўап келмеди. Төлем жазылған болыўы мүмкин — қайта жазбастан бурын iBox-тағы «Приход» дизимин тексериң.' : 'Төлем жазылмады. ' + ibMsg(e);
+    ipFill();
+  }
 };
 const debtMsg = v => {
   const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
@@ -1517,7 +1624,7 @@ const sendBody = () => {
       <li class="tot"><span>Жәми</span><b class="num">${money(goods, cu)}</b></li></ul>
     ${s.rate ? `<p class="hint">iBox курсы: ${s.rate.type === -1 ? '1 ' + esc(CUR[s.inf.base || IB.base] || '') + ' = ' + esc(String(s.rate.rate)) + ' ' + CUR[cu] : '1 ' + CUR[cu] + ' = ' + fmtN(s.rate.rate) + ' ' + esc(CUR[s.inf.base || IB.base] || '')}</p>` : ''}
     ${badRate ? '<p class="bad">iBox-та бул валютаның бүгинги курсы табылмады. Курсты iBox-та киргизиң.</p>' : ''}
-    <p class="hint">${extra ? 'Жеткизип бериў, орнатыў ҳақы ҳәм шегирме iBox-қа товар қатары болып жиберилмейди — олар заказдың пикирине жазылады. ' : ''}Төлемлер iBox-қа жиберилмейди: оларды iBox-тың өзинде киргизиң.</p>
+    <p class="hint">${extra ? 'Жеткизип бериў, орнатыў ҳақы ҳәм шегирме iBox-қа товар қатары болып жиберилмейди — олар заказдың пикирине жазылады. ' : ''}Төлемлер буйыртпа менен бирге жиберилмейди: клиенттен төлемди «Қарыз» бетинде оның атын басып қабыллайсыз.</p>
     ${s.fail ? `<p class="bad">${esc(s.fail)}</p>` : ''}
     <div class="dbar"><button type="button" class="btn line" data-act="close"${s.busy ? ' disabled' : ''}>Бийкарлаў</button><button type="submit" class="btn red"${can ? '' : ' disabled'}>${s.busy ? 'Жиберилип атыр…' : 'iBox-қа жибериў'}</button></div>`;
 };
@@ -1711,6 +1818,8 @@ const ACT = {
   dgprobe: () => dgProbe(),
   debtmsg: b => debtMsg(b.dataset.v),
   debtact: b => debtActDlg(b.dataset.v),
+  paydlg: b => ipDlg(b.dataset.v),
+  payretry: () => ipPrep(),
   actretry: () => actRun(),
   iblogin: () => ibLoginDlg(),
   ibsync: () => ibSync(false),
@@ -1740,6 +1849,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('mny')) fmtMoneyInput(t);
   if (t.id === 'd-sum' || t.id === 'd-rate') payHint();
+  if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
   if (t.id === 'shareTxt') { const a = $('#shareTg'); if (a) a.href = tgUrl(t.value, a.dataset.phone); return; }
   if (t.dataset.q) { S[t.dataset.q] = t.value; const l = $('#vlist'), R = route(); if (l && LIST[R.r]) l.innerHTML = LIST[R.r](R); return; }
@@ -1755,6 +1865,17 @@ document.addEventListener('change', e => {
   if (t.id === 'd-pcur') return void payHint();
   if (t.dataset && t.dataset.kbox !== undefined) { const d = KR.get(kKey()); if (d) { IB.kbox = { ...(IB.kbox || {}), [d.kb]: { ...((IB.kbox || {})[d.kb] || {}), [t.dataset.kbox]: t.checked ? 1 : 0 } }; saveIb(); } mounted = ''; return void refresh(); }
   if (t.dataset && t.dataset.xdir !== undefined) { IB.xdir = { ...(IB.xdir || {}), [t.dataset.xdir]: t.checked ? 1 : 0 }; saveIb(); mounted = ''; return void refresh(); }
+  if (IPY && t.closest('#pay')) {
+    ipRead();
+    if (t.id === 'pay-cur' || t.name === 'paycl') {
+      const p = IPY;
+      if (t.id === 'pay-cur') { p.cur = t.value; p.amt = p.d.bal[t.value] ? String(p.d.bal[t.value]) : ''; } else p.pick = t.value;
+      p.load = true; ipFill();
+      return void ipCur().catch(e => { if (IPY !== p) return; if (e.ib === 'auth') { IPY = null; closeDlg(); return ibFail(e); } p.err = ibMsg(e); }).then(() => { if (IPY === p) { p.load = false; ipFill(); } });
+    }
+    const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum();
+    return;
+  }
   if (SND && t.closest('#snd')) {
     if (t.id === 'snd-fil') { const f = (IB.filials || []).find(x => String(x.id) === t.value); SND.fil = f ? f.id : IB.fil; return void sendPrep(); }
     if (t.id === 'snd-wh') SND.wh = t.value; else if (t.id === 'snd-st') SND.st = +t.value; else if (t.name === 'sndcl') SND.pick = t.value;
