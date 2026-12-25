@@ -6,6 +6,7 @@ import { NAGIS, wasteM, compose, source, worn, wear, readM, fmtM, tidy } from '.
 import * as Lay from './lay.js';
 import { model, ready, files, fine } from './items.js';
 import { kassa, inStock } from './kassa.js';
+import { shelf } from './sync.js';
 import { smeta, projects, blank, rates, money, keep } from './work.js';
 import { plan, mapUI, abc, seat, dims, gap, host, lathWall } from './map.js';
 import * as Ost from './ost.js';
@@ -747,7 +748,8 @@ $('hidesend').onclick = async () => {
 };
 $('hideall').onclick = () => { const n = hid.size; hid.clear(); setHid(); ui(); toast(`${n} панель қайтарылды.`); };
 const relist = p => { cells.delete(p.id); chips = null; shownFam = null; };
-const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine),
+const MY = mineUI({ el, toast, list: () => PANELS.filter(p => p.mine), changed: () => KS.soon(),
+  arrive: p => { PANELS.unshift(p); cat.set(p.id, p); relist(p); ui(); },   // basqa qurılmadan keldi: tańlanbaydı
   add: p => { PANELS.unshift(p); cat.set(p.id, p); relist(p); if (fam >= 0 && fam < FAM.length && fam !== p.f) fam = -1; ui(); choosePanel(p.id); cells.get(p.id)?.scrollIntoView({ block: 'end' }); },
   change: p => { relist(p); R?.forget(p); ui(); build(); },
   // óshken panel turǵan jerlerge ápiwayı panel qoyıladı; «Артқа» onı qaytara almaydı
@@ -845,7 +847,7 @@ if (rates.price['b-342'] === undefined) rates.price['b-342'] = 240000;   // dúk
 const still = w => own() ? (W?.photo ? W.shot() : '') : foto() ? (O.ready ? O.shot(w) : '') : R ? R.shot(w) : '';
 const title = () => main().code + ' · ' + (own() ? 'Өз бөлмем' : SCENES.find(x => x.id === S.scene).n), m1 = v => String(v).replace('.', ',');
 const SM = smeta({ toast, client: () => client, image: () => still(1600) || main().sw, info: () => { const i = items(); return { items: i.list, area: i.area, title: title() + ' · ' + MIX.find(x => x.id === S.mix).n, size: own() ? `дийўал ${m1(S.w)} × ${m1(S.h)} м` : `бөлме ${m1(S.w)} × ${m1(S.d)} × ${m1(S.h)} м`, link: own() ? '' : location.href }; } });
-const KS = kassa({ toast, size: () => [S.w, S.h], bill: () => { const b = SM.bill(); return { ...b, items: b.items.map(x => x.unit && x.unit !== 'дана' ? { ...x, name: `${x.name}, ${x.unit}` } : x), link: own() ? '' : location.hash }; },
+const KS = kassa({ toast, more: async c => { await shelf(c, PROJ.shelf); await shelf(c, MY.shelf); }, size: () => [S.w, S.h], bill: () => { const b = SM.bill(); return { ...b, items: b.items.map(x => x.unit && x.unit !== 'дана' ? { ...x, name: `${x.name}, ${x.unit}` } : x), link: own() ? '' : location.hash }; },
   mats: () => [...PANELS.map(p => ({ id: p.id, name: p.code, note: FAM[p.f], sw: p.sw || p.img })), ...SLATS.map(s => ({ id: s.id, name: nameOf(s.id), note: 'Рейка', c: s.c })), ...Object.entries(Ceil.ITEMS).map(([id, [name, unit]]) => ({ id, name: `${name}, 1 ${unit}`, note: 'Натяжной потолок', c: '#f1efe9', serv: 1 }))],
   calc: a => plan(a.map((w, k) => ({ k, h: w.h, z: [{ m: w.id, x0: 0, x1: w.w }] })), stock, rates.cut).mats.map(m => ({ id: m.id, name: nameOf(m.id), n: m.n })),
   go: h => { if (own()) $('m360').click(); if (location.hash !== h) location.hash = h; } });
@@ -923,8 +925,8 @@ ostUI({ el, cat, toast, money, find: ostFind, prof: () => S.prof,
   drop: () => { S.cut = Cut.format(whole()); sel = [sel[0], 0]; if (!Cut.parse(S.cut, cat)[sel[0]].z.length) sel = [0, 0]; ui(); build(); } });
 function look(k) { if (foto() && O.ready) O.look(k); else if (S.view === '3d' && R?.shown) R.view('wall', k); }
 const small = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 240; c.height = 160; const k = Math.max(240 / i.width, 160 / i.height); c.getContext('2d').drawImage(i, 120 - i.width * k / 2, 80 - i.height * k / 2, i.width * k, i.height * k); return c.toDataURL('image/jpeg', .8); };
-projects({
-  toast, name: () => client.name || title(),
+const PROJ = projects({
+  toast, changed: () => KS.soon(), cloud: () => KS.on(), cloudOn: () => KS.link(), name: () => client.name || title(),
   pack: async () => ({ S: { ...S }, own: own() ? W?.data() : null, client: { ...client }, sum: SM.total(), thumb: await small(still(720) || main().sw) }),
   open: async p => { Object.assign(S, { cut: '', pn: '', lay: '', n: '', nb: '', m: '', mb: '' }, p.S); fixS(); if (S.cut) S.cut = Cut.format(Cut.parse(S.cut, cat)); past.length = 0; cur = null; sel = [0, 0]; pick = null; if (S.view === 'foto' && !O) S.view = '3d'; client = { ...blank(), ...p.client }; if (p.own) { W ||= new Own($('own'), null, wallSize); $('own').hidden = false; await W.load(p.own.photo, p.own.q, p.own.strokes); W.brush = false; W.box.classList.remove('brush'); } ui(); await build(); past.length = 0; cur = snap(); backs(); }
 });

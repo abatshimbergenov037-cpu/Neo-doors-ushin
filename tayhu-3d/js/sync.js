@@ -65,6 +65,33 @@ export function why(e) {
 const META = 'tayhu3d-sync', HEAD = 'tayhu3d', CH = 150000;
 const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 const ascii = s => s.replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+/* ---------- jıynaqlar: joybarlar hám óz paneller ----------
+   Hár zat óz giltinde: `tayhu3d-<name>` = {e: {id: [t, n, x]}} (t — sońǵı ózgergen waqtı, n — bólek sanı, x = 1 — óshirilgen),
+   denesi `tayhu3d-<name>.<id>.<t>.<i>` = {s}. Eki qurılmada da ózgerse — keyin ózgergeni qaladı; óshirilgeni basqa qurılmada da óshedi.
+   src: {name, list()→[{id, t}], text(id)→string, put(id, string, t)→bool, drop(id), dead()→{id: t}, bury({id: t})} */
+export async function shelf(c, src) {
+  const K = `${HEAD}-${src.name}`, ent = x => x && typeof x === 'object' && x.e && typeof x.e === 'object' ? Object.fromEntries(Object.entries(x.e).filter(([id, e]) => /^[\w-]{1,64}$/.test(id) && Array.isArray(e) && e[0] > 0 && e[1] >= 0 && e[1] < 200)) : {};
+  const E = ent(await c.get(K)), old = [], local = new Map((await src.list()).map(p => [p.id, p.t])), dead = { ...src.dead() }; let dirty = 0, got = 0;
+  const wipe = (id, r) => { for (let i = 0; i < r[1]; i++) old.push(`${K}.${id}.${r[0]}.${i}`); };
+  // jazıwdan aldın qayta oqıladı: usı arada basqa qurılma qosqanı joǵalmaydı
+  const flush = async () => { if (!dirty) return; const F = ent(await c.get(K)), now = Date.now(); for (const [id, f] of Object.entries(F)) if (!E[id] || f[0] > E[id][0]) E[id] = f; for (const [id, e] of Object.entries(E)) if (e[2] && now - e[0] > 2e10) delete E[id]; await c.set(K, { e: E }); dirty = 0; for (const k of old.splice(0)) c.del(k).catch(() => {}); };
+  for (const id of new Set([...Object.keys(E), ...local.keys(), ...Object.keys(dead)])) {
+    if (!/^[\w-]{1,64}$/.test(id)) continue; const r = E[id], lt = local.get(id), dt = dead[id] || 0; if (lt !== undefined) delete dead[id];
+    if (r?.[2] && (lt === undefined || lt <= r[0])) { if (lt !== undefined) { await src.drop(id); got++; } delete dead[id]; continue; }   // basqa qurılmada óshirilgen
+    if (lt === undefined && dt && (!r || dt >= r[0])) { if (r) wipe(id, r); E[id] = [dt, 0, 1]; dirty++; delete dead[id]; continue; }   // usı jerde óshirilgen
+    if (r && !r[2] && (lt === undefined || lt < r[0])) {   // serverdegisi jańaraq
+      const parts = await Promise.all(Array.from({ length: r[1] }, (_, i) => c.get(`${K}.${id}.${r[0]}.${i}`))); if (parts.some(p => !p || typeof p.s !== 'string')) continue;
+      let ok = false; try { ok = await src.put(id, parts.map(p => p.s).join(''), r[0]); } catch (e) { console.warn('sync', id, e); } if (ok) got++; delete dead[id]; continue;
+    }
+    if (lt !== undefined && (!r || lt > r[0])) {   // usı jerdegisi jańaraq
+      const text = ascii(await src.text(id)), n = Math.max(1, Math.ceil(text.length / CH)); if (n >= 200) continue;
+      for (let i = 0; i < n; i++) await c.set(`${K}.${id}.${lt}.${i}`, { s: text.slice(i * CH, (i + 1) * CH) });
+      if (r) wipe(id, r); E[id] = [lt, n]; if (++dirty >= 4) await flush();
+    }
+  }
+  await flush(); src.bury(dead); return got;
+}
 // ctx: {cloud, doc()→{kassa,price,work}, apply(doc), valid(x)→doc|null, show(state)}
 export function engine(ctx) {
   const meta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch { return {}; } }, save = m => { try { localStorage.setItem(META, JSON.stringify(m)); } catch { throw Object.assign(new Error('full'), { full: 1 }); } };
@@ -94,7 +121,7 @@ export function engine(ctx) {
   }
   async function run() {
     if (!meta().on) return; if (busy) { again = true; return; } busy = true; clearTimeout(timer); set({ busy: 1, err: '', need: 0 });
-    try { let n = 0; do { again = false; await once(); } while (again && ++n < 4); set({ busy: 0 }); } catch (e) { console.warn('sync', e?.raw || e); set({ busy: 0, err: e.full ? 'Браузерде орын жоқ.' : why(e), need: /401|unauthor|token/i.test(JSON.stringify(e?.raw || '')) ? 1 : state.need }); } finally { busy = false; }
+    try { let n = 0; do { again = false; await once(); } while (again && ++n < 4); if (meta().on && !state.need) await ctx.more?.(c); set({ busy: 0 }); } catch (e) { console.warn('sync', e?.raw || e); set({ busy: 0, err: e.full ? 'Браузерде орын жоқ.' : why(e), need: /401|unauthor|token/i.test(JSON.stringify(e?.raw || '')) ? 1 : state.need }); } finally { busy = false; }
   }
   const soon = (ms = 1500) => { if (!meta().on) return; clearTimeout(timer); timer = setTimeout(run, ms); };
   return { run, soon, meta, state: () => state, on: () => { save({ ...meta(), on: 1 }); return run(); }, off: () => { clearTimeout(timer); save({}); state = {}; }, force: () => { const m = meta(); if (m.on) { save({ ...m, force: 1 }); soon(100); } } };

@@ -53,21 +53,35 @@ export function smeta(ctx) {
 let db;
 const base = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('tayhu3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; });
 const run = async (mode, f) => { const d = await base(); return new Promise((ok, no) => { const t = d.transaction('p', mode), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
-// ctx: {pack()→{S,own,client,thumb,sum}, open(p), name(), toast}
+// basqa qurılmadan kelgen joybar: tek belgili maydanlar alınadı
+const DEAD = 'tayhu3d-prdel', str = (v, n) => typeof v === 'string' && v.length <= n, flat = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([k, v]) => /^\w{1,16}$/.test(k) && (str(v, 60000) || typeof v === 'boolean' || Number.isFinite(v)))) : {};
+const jpg = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+function guest(p, id, t) {
+  if (!p || typeof p !== 'object' || p.id !== id || !str(p.name, 200) || !jpg(p.thumb)) return null; const o = p.own;
+  const own = o && jpg(o.photo) && Array.isArray(o.q) && Array.isArray(o.strokes) && JSON.stringify([o.q, o.strokes]).length < 4e5 ? { photo: o.photo, q: o.q, strokes: o.strokes } : null;
+  return { id, name: p.name, t, S: flat(p.S), own, client: flat(p.client), sum: Number.isFinite(p.sum) ? p.sum : 0, thumb: p.thumb };
+}
+// ctx: {pack()→{S,own,client,thumb,sum}, open(p), name(), toast, changed()}
 export function projects(ctx) {
   let cur = null;
   async function list() {
     const a = (await run('readonly', s => s.getAll())).sort((x, y) => y.t - x.t);
     $('prlist').replaceChildren(...(a.length ? a.map(p => {
-      const del = el('button', { type: 'button', onclick: async () => { if (!del.sure) { del.sure = 1; del.textContent = 'Анық өширейин бе?'; setTimeout(() => { del.sure = 0; del.textContent = 'Өшириў'; }, 4000); return; } try { await run('readwrite', s => s.delete(p.id)); if (cur === p.id) cur = null; await list(); } catch { ctx.toast('Өшпеди. Қайта басып көриң.'); } } }, 'Өшириў');
+      const del = el('button', { type: 'button', onclick: async () => { if (!del.sure) { del.sure = 1; del.textContent = 'Анық өширейин бе?'; setTimeout(() => { del.sure = 0; del.textContent = 'Өшириў'; }, 4000); return; } try { await run('readwrite', s => s.delete(p.id)); put(DEAD, { ...get(DEAD, {}), [p.id]: Date.now() }); if (cur === p.id) cur = null; await list(); ctx.changed?.(); } catch { ctx.toast('Өшпеди. Қайта басып көриң.'); } } }, 'Өшириў');
       return el('li', {}, el('img', { src: p.thumb, alt: '' }), el('div', {}, el('b', {}, p.name), el('small', {}, new Date(p.t).toLocaleDateString('ru-RU') + (p.sum ? ' · ' + money(p.sum) + ' сум' : ''))), el('button', { type: 'button', className: 'go', onclick: async () => { try { await ctx.open(p); cur = p.id; $('pr').close(); } catch { ctx.toast('Жойбар ашылмады.'); } } }, 'Ашыў'), del);
     }) : [el('li', { className: 'none' }, 'Еле жойбар жоқ. Дизайнды таңлап, аты менен сақлаң.')]));
+    const on = ctx.cloud?.(); $('prsy').replaceChildren(on ? '☁ Синхронлаў қосылған: жойбарлар телефон менен компьютерде бирдей болады.' : 'Жойбарлар ҳәзир тек усы қурылмада сақланады. Телефон менен компьютерде бирдей болыўы ушын синхронлаўды қосың.', ...(on ? [] : [el('button', { type: 'button', onclick: () => { $('pr').close(); ctx.cloudOn(); } }, 'Синхронлаўды қосыў')]));
     const c = a.find(p => p.id === cur); $('prsave').textContent = c ? 'Жаңалап сақлаў' : 'Сақлаў'; $('prnew').hidden = !c; return c;
   }
   async function save(id) {
-    try { const p = { id: id || crypto.randomUUID?.() || String(Date.now()), name: $('prname').value.trim() || ctx.name(), t: Date.now(), ...await ctx.pack() }; await run('readwrite', s => s.put(p)); cur = p.id; await list(); ctx.toast('Жойбар сақланды: ' + p.name); }
+    try { const p = { id: id || crypto.randomUUID?.() || String(Date.now()), name: $('prname').value.trim() || ctx.name(), t: Date.now(), ...await ctx.pack() }; await run('readwrite', s => s.put(p)); cur = p.id; await list(); ctx.toast('Жойбар сақланды: ' + p.name); ctx.changed?.(); }
     catch (e) { console.warn(e); ctx.toast('Сақланбады: браузерде орын жоқ ямаса жеке режим.'); }
   }
   $('proj').onclick = async () => { try { const c = await list(); $('prname').value = c ? c.name : ctx.name(); $('pr').showModal(); } catch { ctx.toast('Бул браузерде жойбар сақлаў ислемейди (жеке режим болыўы мүмкин).'); } };
   $('prform').onsubmit = e => { e.preventDefault(); save(cur); }; $('prnew').onclick = () => save(null); $('prclose').onclick = () => $('pr').close();
+  const fresh = () => { if ($('pr').open) list().catch(() => {}); };
+  // sinxronlaw ushın (sync.js shelf)
+  return { shelf: { name: 'pr', list: async () => (await run('readonly', s => s.getAll())).map(p => ({ id: p.id, t: p.t })), text: async id => JSON.stringify(await run('readonly', s => s.get(id))),
+    put: async (id, text, t) => { const p = guest(JSON.parse(text), id, t); if (!p) return false; await run('readwrite', s => s.put(p)); fresh(); return true; },
+    drop: async id => { await run('readwrite', s => s.delete(id)); if (cur === id) cur = null; fresh(); }, dead: () => get(DEAD, {}), bury: m => put(DEAD, m) } };
 }

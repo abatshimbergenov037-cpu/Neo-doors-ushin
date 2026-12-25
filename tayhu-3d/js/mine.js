@@ -28,8 +28,12 @@ export function sheet(src, q, w, h, k) {
   g.putImageData(out, 0, 0); return c;
 }
 const blob = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/jpeg', q));
+// sinxronlaw: súwret tekst bolıp jiberiledi hám qaytadan súwretke aylanadı
+const DEAD = 'tayhu3d-mydel', b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+const unb64 = u => { const m = typeof u === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(u); if (!m) return null; const s = atob(m[1]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); };
+const dead = () => { try { const o = JSON.parse(localStorage.getItem(DEAD)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }, bury = m => { try { localStorage.setItem(DEAD, JSON.stringify(m)); } catch { /* jeke rejim */ } };
 
-// ctx: {el, toast, list()→óz panelleri, add(panel), change(panel), drop(panel)}
+// ctx: {el, toast, list()→óz panelleri, add(panel), change(panel), drop(panel), arrive(panel) — basqa qurılmadan keldi, changed()}
 export function mineUI(ctx) {
   const { el } = ctx, pins = [], FULL = [[0, 0], [1, 0], [1, 1], [0, 1]];
   let im = null, q = FULL, small = null, dim = null, f = 0, queue = [], all = 0, edit = null, raf = 0, busy = false;
@@ -71,18 +75,26 @@ export function mineUI(ctx) {
     e.preventDefault(); if (busy) return; const code = $('myn').value.trim() || $('myn').placeholder;
     busy = true; $('myok').disabled = true;
     try {
-      if (edit) { const o = await run('readonly', s => s.get(edit.id)); if (!o) throw new Error('joq'); Object.assign(o, { code, f }); await run('readwrite', s => s.put(o)); Object.assign(edit, { code, f }, look(f)); ctx.change(edit); $('my').close(); return; }
+      if (edit) { const o = await run('readonly', s => s.get(edit.id)); if (!o) throw new Error('joq'); Object.assign(o, { code, f, u: Date.now() }); await run('readwrite', s => s.put(o)); Object.assign(edit, { code, f }, look(f)); ctx.change(edit); $('my').close(); ctx.changed?.(); return; }
       const big = sheet(pixels(im, im.width, im.height), q, dim.w, dim.h, 800), t = document.createElement('canvas'), g = t.getContext('2d'); t.width = 168; t.height = 224; g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, big.width, big.width * 4 / 3, 0, 0, 168, 224);
       const o = { id: 'b-my' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), code, f, t: Date.now(), img: await blob(big, .9), sw: await blob(t, .88) }; let ok = true;
       try { await run('readwrite', s => s.put(o)); navigator.storage?.persist?.().catch(() => {}); } catch (x) { console.warn(x); ok = false; }
-      ctx.add(panel(o)); ctx.toast(ok ? `${code} дизимге қосылды.` : `${code} қосылды, бирақ сақланбады: бетти жапсаңыз жоғалады. Браузерде орын жоқ ямаса жеке режим.`); await next();
+      ctx.add(panel(o)); ctx.changed?.(); ctx.toast(ok ? `${code} дизимге қосылды.` : `${code} қосылды, бирақ сақланбады: бетти жапсаңыз жоғалады. Браузерде орын жоқ ямаса жеке режим.`); await next();
     } catch (x) { console.warn(x); ctx.toast('Болмады. Қайта басып көриң.'); } finally { busy = false; $('myok').disabled = false; }
   };
   for (const k of ['w', 'h']) $('my' + k).onchange = e => { let v = num(e.target.value); if (v > 900) v /= 1000; else if (v > 6) v /= 100; if (v < .05 || v > 6) { ctx.toast('Метр менен жазың, 0,05 тен 6 ға шекем. Мысалы: 1,22'); e.target.value = ru(dim[k]); return; } if (k === 'h' && dim.own === 'w' || k === 'w' && dim.own === 'h') dim.own = 'wh'; else if (dim.own !== 'wh') dim.own = k; dim[k] = v; guess(); e.target.value = ru(v); redraw(); };
   $('myrot').onclick = () => { if (!im) return; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = im.height; c.height = im.width; g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0); set(c); };
-  $('mydel').onclick = async () => { const b = $('mydel'); if (!b.sure) { b.sure = 1; b.textContent = 'Анық өширейин бе?'; return; } try { await run('readwrite', s => s.delete(edit.id)); const o = edit; $('my').close(); ctx.drop(o); ctx.toast(o.code + ' өширилди.'); } catch (e) { console.warn(e); ctx.toast('Өшпеди. Қайта басып көриң.'); } };
+  $('mydel').onclick = async () => { const b = $('mydel'); if (!b.sure) { b.sure = 1; b.textContent = 'Анық өширейин бе?'; return; } try { await run('readwrite', s => s.delete(edit.id)); bury({ ...dead(), [edit.id]: Date.now() }); const o = edit; $('my').close(); ctx.drop(o); ctx.changed?.(); ctx.toast(o.code + ' өширилди.'); } catch (e) { console.warn(e); ctx.toast('Өшпеди. Қайта басып көриң.'); } };
   $('myclose').onclick = () => { queue = []; $('my').close(); };
   $('my').addEventListener('close', () => { if (!busy) queue = []; });
   $('myfile').onchange = e => { queue = [...e.target.files]; all = queue.length; e.target.value = ''; f = 0; if (all) next(); };
-  return { open: () => $('myfile').click(), edit: p => { all = 0; queue = []; f = p.f; $('myn').value = p.code; $('myn').placeholder = p.code; show(p); } };
+  const shelf = { name: 'my', list: async () => (await run('readonly', s => s.getAll())).map(o => ({ id: o.id, t: o.u || o.t })),
+    text: async id => { const o = await run('readonly', s => s.get(id)); return JSON.stringify({ id, code: o.code, f: o.f, t: o.t, img: await b64(o.img), sw: await b64(o.sw) }); },
+    put: async (id, text, u) => {
+      const p = JSON.parse(text), img = unb64(p?.img), sw = unb64(p?.sw); if (!p || p.id !== id || !/^b-my[a-z0-9]{1,24}$/.test(id) || typeof p.code !== 'string' || !p.code || p.code.length > 80 || !LOOK[p.f] || !img || !sw) return false;
+      const o = { id, code: p.code, f: p.f, t: p.t > 0 ? p.t : u, u, img, sw }, had = ctx.list().find(x => x.id === id); await run('readwrite', s => s.put(o));
+      if (had) { Object.assign(had, { code: o.code, f: o.f }, look(o.f)); ctx.change(had); } else ctx.arrive(panel(o)); return true;
+    },
+    drop: async id => { await run('readwrite', s => s.delete(id)); const p = ctx.list().find(x => x.id === id); if (p) { if (edit === p) $('my').close(); ctx.drop(p); } }, dead, bury };
+  return { shelf, open: () => $('myfile').click(), edit: p => { all = 0; queue = []; f = p.f; $('myn').value = p.code; $('myn').placeholder = p.code; show(p); } };
 }
