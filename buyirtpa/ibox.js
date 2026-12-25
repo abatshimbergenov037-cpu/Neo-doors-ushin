@@ -286,11 +286,26 @@
     for (const d of Array.isArray(r.shipment_details) ? r.shipment_details : []) if (d && typeof d === 'object') add(d.warehouse && typeof d.warehouse === 'object' ? d.warehouse.id : d.warehouse_id);
     return out;
   }
-  function shipRows(rows, cur, by, ids, whId) {
+  // сатыўды ким ислегени: майдан аты iBox нусқасына қарап ҳәр қыйлы
+  function shipWho(r) {
+    for (const k of ['sales_user', 'seller', 'employee', 'user', 'created_by', 'creator', 'author']) {
+      const v = fld(r, k);
+      if (v && typeof v === 'object') { const n = userName(v); if (n) return str(n); }
+      else if (typeof v === 'string' && v && !/^\d+$/.test(v)) return str(v);
+    }
+    return str(fld(r, 'sales_user_name') || fld(r, 'user_name') || fld(r, 'created_by_name') || '');
+  }
+  function shipRows(rows, cur, by, ids, whId, stat) {
     for (const r of rows || []) {
       if (!r || typeof r !== 'object') continue;
+      if (stat) {
+        stat.rows++;
+        if (!stat.keys) stat.keys = Object.keys(r).slice(0, 70);
+        const ws0 = shipWhs(r); if (ws0.size) stat.withWh++;
+        const who0 = shipWho(r); if (who0) stat.who[who0] = (stat.who[who0] || 0) + 1;
+      }
       // iBox сүзгини елестирмесе: сатыўда басқа склад көрсетилген болса — алмаймыз
-      if (whId != null && whId !== '') { const ws = shipWhs(r); if (ws.size && !ws.has(String(whId))) continue; }
+      if (whId != null && whId !== '') { const ws = shipWhs(r); if (ws.size && !ws.has(String(whId))) { if (stat) stat.skip++; continue; } }
       if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
       const st = +fld(r, 'status');
       if (st === 21 || st === 25) continue; // қаралама, бийкар етилген
@@ -305,7 +320,8 @@
       const c = curOf(fld(r, 'currency.code') || fld(r, 'currency_code')) || cur, oid = fld(r, 'outlet.id') ?? fld(r, 'outlet_id') ?? null;
       const key = oid ?? 'n:' + name;
       let x = by.get(key);
-      if (!x) by.set(key, x = { id: oid, name, phone: str(fld(r, 'outlet.main_phone') || fld(r, 'outlet.phone') || ''), date: '', bal: {}, n: 0, d0: '' });
+      if (!x) by.set(key, x = { id: oid, name, phone: str(fld(r, 'outlet.main_phone') || fld(r, 'outlet.phone') || ''), date: '', bal: {}, n: 0, d0: '', who: [] });
+      const who = shipWho(r); if (who && !x.who.includes(who) && x.who.length < 3) x.who.push(who);
       x.bal[c] = Math.round(((x.bal[c] || 0) + un) * 100) / 100;
       x.n++;
       const d = str(fld(r, 'shipment_date') || fld(r, 'date') || '').match(/^(\d{4}-\d{2}-\d{2})/);
@@ -313,12 +329,14 @@
     }
     return by;
   }
-  async function shipDebts(o, whId, cur) {
-    const by = new Map(), ids = new Set();
-    for (const st of [4, 3]) {
-      const f = { payment_state: st };
-      if (whId != null && whId !== '') f['shipment_details.warehouse.id'] = [whId];
-      shipRows(await pages('document/shipment', o, { available: 1 }, 500, 100, { filters: f }), cur, by, ids, whId);
+  async function shipDebts(o, whId, cur, st) {
+    const by = new Map(), ids = new Set(), has = whId != null && whId !== '';
+    for (const ps of [4, 3]) {
+      const f = { payment_state: ps };
+      if (has) f['shipment_details.warehouse.id'] = [whId];
+      shipRows(await pages('document/shipment', o, { available: 1 }, 500, 100, { filters: f }), cur, by, ids, whId, st);
+      // салыстырыў ушын: склад сүзгисиз неше сатыў бар (iBox сүзгини елестирмесе — санлар бирдей шығады)
+      if (st && has) { try { const res = await api('document/shipment', { ...o, params: { available: 1, per_page: 1, page: 1 }, json: { filters: { payment_state: ps } } }); const t = +(res && res.total); if (t >= 0) st.all = (st.all || 0) + t; } catch (e) { if (e.ib === 'auth') throw e; } }
     }
     return [...by.values()];
   }
@@ -345,8 +363,9 @@
     return { list, gone, cut, checked: true };
   }
   async function shopDebts(o, whId, cur) {
-    const [sh, all] = await Promise.all([shipDebts(o, whId, cur), debtors(o, cur).catch(e => { if (e.ib === 'auth') throw e; return null; })]);
-    return shopFit(sh, all);
+    const st = { rows: 0, withWh: 0, skip: 0, all: null, who: {}, keys: null };
+    const [sh, all] = await Promise.all([shipDebts(o, whId, cur, st), debtors(o, cur).catch(e => { if (e.ib === 'auth') throw e; return null; })]);
+    return { ...shopFit(sh, all), st };
   }
 
   /* ---------- дәўир ---------- */

@@ -466,3 +466,10 @@ mark{background:var(--warnbg);color:var(--warn);font-weight:700;padding:0 4px;bo
 .dgraw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--well);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:none}
 #dg-body details{margin-top:12px}
 #dg-body summary{font-weight:700;cursor:pointer}
+
+/* дүкан таңлаў қатары: бетти айналдырғанда да көринип турады */
+.shopbar{position:sticky;top:calc(var(--top) + 6px);z-index:6;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh)}
+.shopbar > b{font-size:13px;color:var(--soft)}
+.shopbar small{font-size:12.5px;color:var(--mute)}
+.dgd{margin-top:8px}
+.dgd summary{cursor:pointer;color:var(--mute);font-size:13px}
