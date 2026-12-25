@@ -301,27 +301,27 @@ function designs() {
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 // «−» hám «+»: súrgishti bir adımǵa jılıstıradı (telefonda sandı terip otırmaw ushın, teris sandı da)
 const pm = r => [-1, 1].map(s => el('button', { type: 'button', className: 'pm', ariaLabel: s < 0 ? 'Азайтыў' : 'Көбейтиў', onclick: () => { const v = r.value; if (s < 0) r.stepDown(); else r.stepUp(); if (r.value !== v) { r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); } } }, s < 0 ? '−' : '+'));
-// telefon: bólimlerge tez ótiw qatarı (fotonıń astında turadı) hám panel torın qısqartıw
-const PHONE = matchMedia('(max-width:860px)'); let jumpK = '', jumpT = 0, jumpLast = null, gridFew = true;
+// telefon: uzın bet 6 qısqa bólimge bólinedi (hár waqıtta birewi kórinedi), fotonıń astındaǵı qatar olardı ashadı; panel torı qısqaradı
+const PHONE = matchMedia('(max-width:860px)'), TABS = [['design', 'Дизайн'], ['panel', 'Панель'], ['room', 'Бөлме'], ['floor', 'Пол'], ['ceil', 'Потолок'], ['bill', 'Смета']];
+let tab = 'design', jumpK = '', wasCut = false, gridFew = true;
 function jumpUI() {
-  const J = $('jump'), secs = [...document.querySelectorAll('.side>section[data-nav]')].filter(s => !s.hidden), k = secs.map(s => s.dataset.nav).join();
-  if (k !== jumpK) { jumpK = k; jumpLast = null; J.replaceChildren(...secs.map(s => { const b = el('button', { type: 'button', onclick: () => s.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, s.dataset.nav); b.sec = s; return b; })); }
-  jumpOn();
+  const J = $('jump'), side = J.parentNode, on = PHONE.matches, secs = [...side.querySelectorAll(':scope>section[data-tab]')], cut = !$('cutBox').hidden;
+  if (cut && !wasCut) tab = 'panel'; wasCut = cut;   // bóleklew qosıldı: onıń sazlawları «Панель»de
+  const have = TABS.filter(([k]) => secs.some(s => s.dataset.tab === k && !s.hidden)), k = have.map(t => t[0]).join();
+  if (!have.some(t => t[0] === tab)) tab = have[0][0];
+  if (k !== jumpK) { jumpK = k; J.replaceChildren(...have.map(([id, n]) => { const b = el('button', { type: 'button', onclick: () => setTab(id) }, n); b.dataset.t = id; return b; })); }
+  for (const b of J.children) b.setAttribute('aria-current', b.dataset.t === tab);
+  for (const s of secs) s.classList.toggle('on', s.dataset.tab === tab);
+  side.classList.toggle('tabbed', on); side.dataset.tab = tab;
 }
-function jumpOn() {
-  const J = $('jump'); if (!PHONE.matches || !J.firstChild) return; const y = J.getBoundingClientRect().bottom + 30; let on = J.firstChild;
-  for (const b of J.children) if (b.sec.getBoundingClientRect().top <= y) on = b;
-  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = J.lastChild;
-  for (const b of J.children) b.setAttribute('aria-current', b === on);
-  if (on !== jumpLast) { jumpLast = on; J.scrollTo({ left: on.offsetLeft - (J.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
-}
-addEventListener('scroll', () => { cancelAnimationFrame(jumpT); jumpT = requestAnimationFrame(jumpOn); }, { passive: true });
+// bólimdi ashıw: aldın kórsetemiz, soń qayta sızamız (jasırın turǵanda ólshemleri nol edi)
+function setTab(id) { if (tab === id) return; tab = id; jumpUI(); ui(); const y = $('kbar').offsetHeight; if (PHONE.matches && scrollY > y) scrollTo(0, y); }
 function gridUI() {
   const g = $('grid'), m = $('gridMore'), n = g.querySelectorAll('button:not(.plus)').length, on = PHONE.matches && g.children.length > 12; m.hidden = !on; g.classList.toggle('few', on && gridFew);
   g.style.maxHeight = on && gridFew ? 3 * g.firstChild.offsetHeight + 16 + 'px' : ''; m.textContent = gridFew ? `Ҳәммесин көрсетиў (${n})` : 'Жыйнаў';
 }
-PHONE.addEventListener('change', () => { gridUI(); jumpOn(); });
-$('gridMore').onclick = () => { gridFew = !gridFew; gridUI(); if (gridFew) $('grid').closest('section').scrollIntoView({ block: 'start' }); };
+PHONE.addEventListener('change', () => { jumpUI(); ui(); });
+$('gridMore').onclick = () => { gridFew = !gridFew; gridUI(); if (gridFew) $('grid').closest('section').scrollIntoView({ block: 'nearest' }); };
 const seg = (box, list, key, view) => {
   box.replaceChildren(...list.map(x => {
     const id = x.id ?? x[0], b = el('button', { type: 'button', onclick: () => { if (id === 'cut' && !S.cut) { S.cut = seed(S.mix); sel = [0, 0]; } if (id === 'panno' && !S.pn) Object.assign(S, Panno.START); if (key === 'scene' && S.lay && id !== S.scene) { const L = layout(); S.scene = id; L.items = Lay.defaults(id, S.w, S.d, S.h, portal()).items; setLay(L); pick = null; } S[key] = id; if (key === 'pol' && x[3]) S.floor = x[3]; ui(); build(); } }, ...view(x));
@@ -756,14 +756,14 @@ readHash();
 try { O = new Pano($('pano')); } catch (e) { S.view = '3d'; $('m360').hidden = true; }
 ui();
 build().then(warm);
-window.show3d = { S, get R() { return R; }, get O() { return O; }, get W() { return W; }, get busy() { return working || !$('busy').hidden; }, build, ui, spot };
+window.show3d = { S, get R() { return R; }, get O() { return O; }, get W() { return W; }, get busy() { return working || !$('busy').hidden; }, build, ui, spot, get tab() { return tab; }, setTab };
 
 if (O) {
   O.onpick = p => { pick = p; choose(); };
   // súyrep atırǵanda tek súwret jańalanadı, qoyıp jibergende saqlanadı
   O.onlay = done => { if (!done) return; setLay(O.items.L); ui(); build(); };
 }
-$('edit').onclick = () => { setLay(layout()); ui(); build(); toast('Мебель, есик ямаса терезени басып таңлаң, соң сүйреп қойың.'); };
+$('edit').onclick = () => { setLay(layout()); tab = 'room'; ui(); build(); toast('Мебель, есик ямаса терезени басып таңлаң, соң сүйреп қойың.'); };
 $('edbar').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a || !pick) return;
   if (a === 'ok') { pick = null; return choose(); }
