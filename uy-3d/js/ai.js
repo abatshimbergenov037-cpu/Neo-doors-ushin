@@ -19,7 +19,18 @@ const limitErr = () => new Error(`Бүгинги лимит таўсылды (${
 export const RATIOS = [['16:9', 16 / 9], ['3:2', 1.5], ['4:3', 4 / 3], ['1:1', 1], ['3:4', 0.75], ['2:3', 2 / 3], ['9:16', 9 / 16]];
 export const nearRatio = r => RATIOS.reduce((b, x) => (Math.abs(Math.log(x[1] / r)) < Math.abs(Math.log(b[1] / r)) ? x : b));
 
+// 3D көринис ямаса фото → үстинен қаралған тегис сызылма (detect.js оқый алатуғын түрде)
+const PLAN_PROMPT = [
+  'This image shows a house or apartment layout that is NOT a flat floor plan: it may be a 3D render, a perspective or isometric cutaway view, a photo of a model, or a rough sketch.',
+  'Convert it into a clean, strictly top-down (orthographic, seen from directly above) 2D architectural floor plan of the same house.',
+  'Keep the same number of rooms, the same room arrangement and the same proportions. Every room must be fully enclosed by walls.',
+  'Drawing style, follow exactly: pure white background; all walls are thick solid black straight bands, only horizontal or vertical, with clean right-angle corners that join without gaps; outer walls slightly thicker than inner walls.',
+  'Each door is a short gap in the wall with one thin quarter-circle swing arc. Each window is a short gap in an outer wall filled with two thin parallel lines.',
+  'Do NOT draw furniture, floor textures, colours, grey shading, shadows, hatching, text, labels, dimensions, arrows, a compass, a title or a frame.',
+  'The plan is centred, not rotated, and fills most of the image with a white margin around it.',
+].join(' ');
 export function aiPrompt(o) {
+  if (o.plan) return PLAN_PROMPT;
   const what = o.house ? 'a cutaway 3D overview (dollhouse view from above, no ceiling) of a house with several furnished rooms' : 'a furnished interior room';
   return [
     `This image is a simple real-time 3D visualization of ${what}. Re-draw it as a photorealistic professional interior photograph, as if taken with a real camera.`,
@@ -109,7 +120,7 @@ async function keyGenerate(jpeg, o) {
   const key = aiKey(), model = await pickModel(key), [ar] = nearRatio(o.ratio);
   const body = withAr => JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: aiPrompt(o) }, { inline_data: { mime_type: 'image/jpeg', data: jpeg.split(',')[1] } }] }],
-    generationConfig: Object.assign({ responseModalities: ['IMAGE', 'TEXT'], temperature: o.alt ? 1 : 0.5 }, withAr ? { imageConfig: { aspectRatio: ar } } : {}),
+    generationConfig: Object.assign({ responseModalities: ['IMAGE', 'TEXT'], temperature: o.plan ? 0.3 : o.alt ? 1 : 0.5 }, withAr ? { imageConfig: { aspectRatio: ar } } : {}),
   });
   const call = withAr => fetch(`${API}models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: body(withAr) });
   let r = await call(true), j = await r.json().catch(() => ({}));
@@ -120,7 +131,7 @@ async function keyGenerate(jpeg, o) {
   return `data:${im.mimeType || im.mime_type || 'image/png'};base64,${im.data}`;
 }
 
-/* jpeg — 3D көринистиң dataURL и; o: { ratio, evening, house, alt }. Қайтарады: таяр сүўреттиң dataURL и */
+/* jpeg — 3D көринистиң dataURL и; o: { ratio, evening, house, alt } ямаса { ratio, plan: true }. Қайтарады: таяр сүўреттиң dataURL и */
 export async function aiGenerate(jpeg, o) {
   if (aiLeft() <= 0) throw limitErr();
   const url = aiKey() ? await keyGenerate(jpeg, o) : await puterGenerate(jpeg, o);

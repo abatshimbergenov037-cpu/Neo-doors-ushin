@@ -78,6 +78,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
    - diywalǵa basıw: reńi/oboy/panel/kafel, diywaldı jıljıtıw, esik-tereze qosıw, diywaldı alıp taslaw
    - «Bambuk panel» qaplamaları: NEO Studio katalogındaǵı 56 dekor (reyka, aǵash, mramor, metalik, mishkavina, tekstil, bir reńli, shagren, perlamutr) hám «Bambuk panel» stili
    - «Bambuk panel smetası»: hár diywalǵa hám pútkil úyge neshe panel/reyka ketetuǵını (raskroy, esik-tereze alıp taslanadı, +10% zapas), montaj jelimi, stik; baxalar qolda jazıladı (brauzerde saqlanadı), tekstin kóshiriw hám PDF
+   - «AI menen sızılmaǵa aylandırıw»: júklengen súwretten bólme tanılmasa (3D kórinis, foto) — AI onı ústinen qaralǵan tegis sızılmaǵa aylandıradı, keyin programma onnan diywallardı oqıydı
    - «Real foto» → «AI foto»: házirgi 3D kórinis AI arqalı tiri fotoday qayta sızıladı (NEO Studio menen birdey xızmet: kalitsiz Puter.js yamasa paydalanıwshınıń óz Google AI kaliti; kúnine 30 súwret), aldın/keyin salıstırıw; AI-sız esaplaw (path tracing) da qaldı
    - «+ Diywal»: 3D kórinistiń ózinde polda eki noqat basıladı — jańa diywal qoyıladı (bar diywallarǵa jabısadı, uzınlıǵın keyin jazıwǵa boladı)
    - polǵa basıw: pol hám potolok qaplaması, bólme túri, mebel qosıw; mebeldi súyrep jıljıtıw, burıw, óshiriw
