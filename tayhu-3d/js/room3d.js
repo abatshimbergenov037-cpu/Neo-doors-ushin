@@ -1227,7 +1227,7 @@ export class Room3D {
     if (this.hooks.onFurn) this.hooks.onFurn(this.furnOut());
   }
 
-  /* camera presets: 'in' — standing in the room, 'top' — from above, 'wall' — straight at wall wi */
+  /* camera presets: 'in' — standing in the room, 'top' — from above, 'wall' — straight at wall wi, 'ceil' — from low in the corner, up at the ceiling */
   view(kind, wi, now) {
     if (this.stopPhoto) this.stopPhoto(false);
     const { L, W, H, plan: P } = this.dims;
@@ -1236,6 +1236,10 @@ export class Room3D {
     if (kind === 'top') {
       pos = new THREE.Vector3(L * 0.75, H + Math.max(L, W) * 0.95, W * 1.15);
       tgt = new THREE.Vector3(0, H * 0.25, 0);
+    } else if (kind === 'ceil') {
+      const fr = this.dims.fr, k = Math.hypot(fr.w, fr.d), dx = fr.w / k, dz = fr.d / k, r = Math.max(0.3, rayOut(P, fr.x, fr.z, dx, dz) - 0.45);
+      pos = new THREE.Vector3(fr.x + dx * r, 0.45, fr.z + dz * r);
+      tgt = new THREE.Vector3(fr.x - fr.w * 0.12, H, fr.z - fr.d * 0.2);
     } else if (kind === 'wall') {
       // straight at the wall's middle, far enough back to see all of it
       const pw = P.walls[wi] || P.walls[0], a = wallAt(pw, pw.len / 2), c = toPlan(pw, a.u, a.v);
@@ -1250,8 +1254,10 @@ export class Room3D {
       pos = new THREE.Vector3(fr.x + dx * r, Math.min(1.6, H * 0.57), fr.z + dz * r);
       tgt = new THREE.Vector3(fr.x - fr.w * 0.1, H * 0.42, fr.z - fr.d * 0.25);
     }
+    // looking up needs the camera far below its target; the usual limit comes back once the camera has left that view
+    const lim = Math.PI * (kind === 'ceil' ? 0.85 : 0.62); this.ctl.maxPolarAngle = Math.PI * 0.85;
     if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.cam.position.copy(pos); this.ctl.target.copy(tgt); this.ctl.update(); this.draw();
+      this.ctl.maxPolarAngle = lim; this.cam.position.copy(pos); this.ctl.target.copy(tgt); this.ctl.update(); this.draw();
       return;
     }
     const p0 = this.cam.position.clone(), t0 = this.ctl.target.clone(), st = performance.now();
@@ -1260,7 +1266,7 @@ export class Room3D {
       this.cam.position.lerpVectors(p0, pos, e);
       this.ctl.target.lerpVectors(t0, tgt, e);
       this.ctl.update();
-      if (k < 1) requestAnimationFrame(step); else this.move(false);
+      if (k < 1) requestAnimationFrame(step); else { this.ctl.maxPolarAngle = lim; this.move(false); }
     };
     this.move(true);
     step();

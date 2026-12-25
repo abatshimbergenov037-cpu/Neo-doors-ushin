@@ -260,7 +260,7 @@ async function build() {
   try {
     if (!R) { await new Promise(ok => setTimeout(ok, 30)); if (off() || !start3d()) return; }
     const d = await make3d(off); if (!d) return;
-    $('pano').hidden = true; $('view').style.visibility = ''; R.shown = true;
+    $('pano').hidden = true; $('view').style.visibility = ''; R.shown = true; $('ceilLook').hidden = own(); lookLabel();
     if (R.late.size) { await d.mods; if (off()) return; await R.arrive(); if (off()) return; }
     $('busy').hidden = true; warm3d();
     if (!R.lite) fine(d.kinds).then(x => { if (x && S.view === '3d') R.draw(); });
@@ -329,13 +329,16 @@ const seg = (box, list, key, view) => {
     return b;
   }));
 };
+// «Потолокқа қараў»: 360° fotoda kamera joqarı burıladı, 3D-de múyeshten tómennen qaraydı
+const lookUp = () => foto() ? (O.to ? O.to[1] : O.pitch) > .4 : S.view === '3d' && R?.lastView === 'ceil', lookLabel = () => { $('ceilLook').textContent = lookUp() ? 'Бөлмеге қайтыў' : 'Потолокқа қараў'; };
 // potolok: fotodaǵıday, natyajnoy (jaqtı sızıq, trek, shetki jaqtı), panel (kishi súwretler qatarınan tańlanadı) yamasa reyka
 let ceilK = '';
 function ceilUI() {
   const c = ceil(), st = stretch(), kind = st ? 'n' : c ? c.type === 'slat' ? 'r' : 'p' : '', set = (id, more) => { S.ce = id; Object.assign(S, more); ui(); build(); }, cm2 = v => String(+v.toFixed(2)).replace('.', ',');
   const b = (t, on, f) => { const x = el('button', { type: 'button', onclick: f }, ...t); x.setAttribute('aria-pressed', !!on); return x; };
   $('ceil').replaceChildren(b(['Фотодағыдай'], !kind, () => set('')), b(['Натяжной'], kind === 'n', () => kind === 'n' || set(Ceil.DEF)), b(['Панель'], kind === 'p', () => kind === 'p' || set(cat.get(S.p)?.code && !cat.get(S.p).ost ? S.p : PANELS[0].id)), b(['Рейка'], kind === 'r', () => kind === 'r' || set(S.s)));
-  $('ceilLook').hidden = !foto(); $('ceilLook').onclick = () => { if (!foto()) return; const up = (O.to ? O.to[1] : O.pitch) < .4; O.up(up); $('ceilLook').textContent = up ? 'Бөлмеге қайтыў' : 'Потолокқа қараў'; };
+  $('ceilLook').hidden = !foto() && !(S.view === '3d' && R?.shown); lookLabel();
+  $('ceilLook').onclick = () => { const up = !lookUp(); if (foto()) O.up(up); else if (S.view === '3d' && R?.shown) R.view(up ? 'ceil' : 'in', 0); else return; $('ceilLook').textContent = up ? 'Бөлмеге қайтыў' : 'Потолокқа қараў'; };
   $('ceilN').hidden = kind !== 'n'; $('ceilMore').hidden = !c; $('ceilDir').hidden = !c && !(st && (st.pat === 5 || st.pat === 9)); $('ceilHint').hidden = !kind;
   $('ceilDir').replaceChildren(b(['Узынына'], !S.cd, () => set(S.ce, { cd: 0 })), b(['Көлденеңине'], !!S.cd, () => set(S.ce, { cd: 1 })));
   if (st) {
@@ -768,7 +771,7 @@ $('edbar').onclick = e => {
 };
 $('led').onclick = () => { S.led = +!S.led; ui(); build(); };
 $('night').onclick = () => { S.night = +!S.night; ui(); build(); };
-$('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (foto()) O.view(v); else if (R) R.view(v, 0); };
+$('tools').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; if (foto()) O.view(v); else if (R) R.view(v, 0); lookLabel(); };
 for (const [id, v] of [['m360', 'foto'], ['m3d', '3d'], ['mown', 'own']]) $(id).onclick = () => { S.view = v; ui(); build(); };
 $('shot').onclick = async () => { if (foto() && O.ready) await O.full(); if (own()) { if (W?.photo) save(W.shot()); return; } if (foto()) { if (O.ready) save(O.shot(2400)); return; } if (R && !R.photoing) save(R.shot(2400)); };
 $('share').onclick = async () => {
