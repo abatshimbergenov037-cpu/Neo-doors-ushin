@@ -118,7 +118,10 @@ async function loadDrawing(file) {
     const [ox, oy] = normalize(plan); plan.bg = { mpp: sc.mpp, x: -ox, y: -oy, a: 0.45 }; plan.by = sc.by;
     // сыртқа шығатуғын есиклер — кириў есиги
     const T = autoThickness(plan); for (const o of plan.ops) if (o.type === 'door') { const e = T.edges.find(e => e.wall.id === o.wall && o.at > e.s0 && o.at < e.s1); if (e && (e.L === null) !== (e.R === null)) Object.assign(o, { type: 'entry', h: OPS.entry.h }); }
-    const id = uid('p'); S.drawing = false;
+    // сызылма емес сүўрет (фото, скриншот): жүдә көп майда «бөлме» шығады — ондайда дийўалсыз, тек фон қалады
+    const areas = T.rooms.map(r => r.area).sort((p, q) => p - q), junk = T.rooms.length > 30 || plan.walls.length > 90 || T.rooms.length > 8 && areas[areas.length >> 1] < 1.5;
+    if (junk) { plan.walls = []; plan.ops = []; plan.rooms = []; }
+    const id = uid('p'); S.drawing = junk || plan.walls.length < 3;
     openPlan(plan, id, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas);
     try { idb.put(id, res.canvas.toDataURL('image/jpeg', 0.82)); } catch (e) { /* сүўретсиз де ислейди */ }
     const nd = plan.ops.filter(o => o.type !== 'window').length, nw = plan.ops.length - nd, nr = S.T.rooms.length;
