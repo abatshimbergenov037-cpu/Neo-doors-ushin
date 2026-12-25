@@ -135,6 +135,7 @@ Keyin brauzerde `http://localhost:8000` ashıń.
 - `telegram/` — Telegram botınıń súwreti (saytqa kirmeydi)
 - `tools/videos/` — esik videoların jasaytuǵın skriptler (tómende qarań)
 - `tools/pdf.js` — katalogtıń PDF núsqasın jasaydı
+- `tools/webp.py` — esik súwretleriniń jeńil WebP núsqaların jasaw (`img/doors/NN.webp` hám 480 px `img/m/NN.webp`); jańa esik qosılǵanda yamasa súwret almasqanda qayta iske túsiriń. Betler usılardı kórsetedi, JPG lar PDF, videolar hám eski brauzerler ushın qaladı
 - `tools/pages.sh` — saytqa shıǵarıw (GitHub Pages, neodoors-uz.github.io)
 - `tools/qisqa-manzil-sync.yml` — qısqa mánzildi ózi jańalaytuǵın GitHub Actions jumısı: `neodoors-uz/neodoors-uz.github.io` repozitoriyinde `.github/workflows/sync.yml` bolıp turadı hám hár saatta usı repozitoriydiń `gh-pages` tarmaǵınan sayt fayllarınıń kóshirmesin aladı (ol repozitoriyge jazıw ruqsatı kerek emes)
 - `tools/deploy.py` — saytqa shıǵarıw (Netlify)

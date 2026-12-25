@@ -28,7 +28,9 @@ const OUT = path.join(ROOT, 'neo-doors-katalog.pdf');
   const n = await p.evaluate(() => {
     const pages = [...document.querySelectorAll('#book .page')]
       .sort((a, c) => a.dataset.p - c.dataset.p)
-      .map(el => { const pg = el.querySelector('.pg'); return { p: +el.dataset.p, side: el.classList.contains('l') ? 'l' : 'r', cls: pg.className, html: pg.innerHTML }; });
+      .map(el => { const pg = el.querySelector('.pg'); return { p: +el.dataset.p, side: el.classList.contains('l') ? 'l' : 'r', cls: pg.className,
+          // the pages show WebP; a PDF keeps a JPG as it is but would store a WebP uncompressed, so print the JPGs
+          html: pg.innerHTML.replace(/(img\/doors\/\d+)\.webp/g, '$1.jpg') }; });
     const css = document.createElement('style');
     css.textContent = `
       @page{size:600px 877px;margin:0}
