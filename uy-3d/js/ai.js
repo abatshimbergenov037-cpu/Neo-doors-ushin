@@ -31,16 +31,21 @@ const PLAN_PROMPT = [
 ].join(' ');
 export function aiPrompt(o) {
   if (o.plan) return PLAN_PROMPT;
-  const what = o.house ? 'a cutaway 3D overview (dollhouse view from above, no ceiling) of a house with several furnished rooms' : 'a furnished interior room';
+  const what = o.house ? 'a cutaway overview (dollhouse view from above, no ceiling) of a house with several furnished rooms' : 'a furnished interior room';
   return [
-    `This image is a simple real-time 3D visualization of ${what}. Re-draw it as a photorealistic professional interior photograph, as if taken with a real camera.`,
-    'Keep EXACTLY the same camera angle, framing, room shape, proportions, walls, windows, doors and the position, shape and colour of every piece of furniture.',
-    'Keep the wall, floor and ceiling finishes exactly as they are: the same paint colours, wallpaper patterns, decorative wall panels (wood grain, marble veins, vertical slat pattern, panel joints), tiles and floor material. Do not repaint, redesign or add furniture.',
-    'Improve only realism: natural materials, fabric and wood textures, soft realistic shadows, global illumination, subtle reflections on the floor, realistic curtains, plants and small decor details.',
-    o.house ? '' : 'Keep the view through the windows natural and slightly overexposed, like a real photo.',
-    o.evening ? 'Lighting: cosy evening, warm lamps switched on, dark blue sky outside.' : 'Lighting: bright natural daylight coming from the windows.',
-    o.alt ? 'Make a different variation of the small decor accessories and photo styling, but keep the walls, finishes and furniture layout unchanged.' : '',
-    'No people, no text, no watermark, no logo.',
+    `Using the attached reference image — a simple real-time 3D visualization of ${what} — create an ultra-realistic professional ${o.house ? 'photograph of a physical architectural scale model of this house' : 'interior photograph of this room'}. The result must look like a real DSLR photograph, not AI-generated and not a render.`,
+    // ең баслысы: бөлме, мебель ҳәм қапламалар өзгермейди
+    'IDENTITY OF THE SPACE — highest priority: preserve the reference exactly. The same camera position, viewing angle, framing and perspective; the same room shape and proportions; every wall, window, door and opening in the same place and of the same size; every piece of furniture in the same position, with the same shape, size and colour. Do not add, remove, move, resize or redesign anything structural or any furniture.',
+    'FINISHES: keep the wall, floor and ceiling finishes exactly as in the reference — the same paint colours, wallpaper patterns, decorative wall panels (the same wood grain, marble veins, vertical slat rhythm and panel joints), tiles, and the same floor material, plank direction and colour. Do not repaint or replace any finish.',
+    o.house ? 'PHOTOGRAPHY: shot on a full-frame DSLR with a 50mm lens at f/8, ISO 100, on a tripod; the whole model in sharp focus; looks like an unedited RAW photo by a professional architectural photographer.'
+      : 'PHOTOGRAPHY: shot on a full-frame DSLR with a wide-angle lens matching the perspective of the reference, at f/8, ISO 100, on a tripod; everything in sharp focus from foreground to background; looks like an unedited RAW photo by a professional architectural photographer for an interior design magazine.',
+    o.evening ? 'LIGHTING: cosy evening. Warm 2700K light from the ceiling lamps, floor lamps and table lamps that are present in the reference, soft pools of light on walls and floor, gentle falloff into darker corners, deep blue dusk sky outside the windows, faint reflections of the room in the window glass. Realistic soft shadows under and behind furniture.'
+      : 'LIGHTING: natural daylight only, entering through the windows that are present in the reference; soft directional light with gentle falloff across the room, sunlight patches on the floor where the reference shows them, realistic soft contact shadows under and behind furniture, ambient occlusion in corners, light bouncing off the floor and walls. No studio glow, no HDR look.',
+    o.house ? '' : 'WINDOWS: the view outside stays natural and slightly overexposed, as in a real photo exposed for the interior; the curtains that are present in the reference softly glowing with backlight.',
+    'MATERIALS AND DETAIL: true-to-life materials with authentic micro-texture — visible wood grain and plank joints, a subtle sheen and soft reflections on the floor, woven upholstery fabric with natural creases and seams, soft folds in curtains and bedding, carpet pile, real leaves on plants, accurate reflections on glass, metal and ceramics, slight natural imperfections and signs of a lived-in home.',
+    'COLOUR AND QUALITY: true-to-life colours, accurate white balance, neutral natural colour grading, realistic contrast and dynamic range, subtle fine sensor grain, 8K resolution, highly detailed, completely natural and photorealistic.',
+    o.alt ? 'VARIATION: use a different styling of the small decor accessories only (books, vases, cushions, plants), while the walls, finishes and furniture layout stay unchanged.' : '',
+    'AVOID: cartoon, illustration, painting, CGI, 3D render or game-engine look, flat or plastic-looking surfaces, over-smoothed textures, oversaturated colours, HDR halos, over-sharpening, lens distortion, warped or bent lines, changed layout, different or extra furniture, changed wall or floor finishes, people, animals, text, watermark, logo.',
   ].filter(Boolean).join(' ');
 }
 
