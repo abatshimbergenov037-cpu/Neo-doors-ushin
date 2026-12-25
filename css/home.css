@@ -248,6 +248,13 @@ h2{font-size:clamp(34px,4.6vw,58px)}
 .t-pdf,.t-dz,.t-3d{grid-column:span 4;min-height:280px}
 .t-pdf .tx,.t-dz .tx,.t-3d .tx{flex:1}
 
+/* the shower calculator: a wide tile, words on the left, the 3D bathroom on the right */
+.t-dush{grid-column:span 12;min-height:320px;align-items:stretch}
+.t-dush .tx{flex:0 0 42%}
+.t-dush .pic{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--ivory)}
+.t-dush .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1s var(--ease)}
+.t-dush:hover .pic img{transform:scale(1.04)}
+
 /* ---------- contact ---------- */
 .contact{background:radial-gradient(50% 70% at 12% 0,rgba(246,227,196,.09),transparent 70%),url(../img/stone.svg) 0 0/200px,var(--ink)}
 .contact-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:72px;align-items:end}
@@ -367,6 +374,9 @@ h2{font-size:clamp(34px,4.6vw,58px)}
   .book{order:0;width:100%;padding:30px 30px 0}
   .book img{width:38%}
   .t-pdf,.t-dz,.t-3d{grid-column:span 12;min-height:0}
+  .t-dush{flex-direction:column-reverse;min-height:0}
+  .t-dush .tx{flex:none}
+  .t-dush .pic{flex:none;aspect-ratio:5/3}
   .tile .tx{padding:22px}
   .ic{margin-bottom:16px}
   .tile b{font-size:23px}
