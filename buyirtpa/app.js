@@ -852,7 +852,7 @@ const ibSync = async quiet => {
   try {
     const inf = await IBX.info({ host: IB.host, token: IB.token });
     const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
-    IB.user = inf.user || IB.login; IB.filials = inf.filials; IB.base = inf.base; IB.fil = def ? def.id : '';
+    IB.user = inf.user || IB.login; IB.filials = inf.filials; IB.base = inf.base; IB.fil = (inf.filials.find(f => MY_SHOP.test(f.name)) || def || {}).id ?? '';
     const [curs, cats] = await Promise.all([IBX.currencies(ibOpt()), IBX.categories(ibOpt())]);
     if (!IB.base) IB.base = CURS.find(c => curs[c] && curs[c].base) || '';
     if (curs.USD && IB.base !== 'USD') { try { const r = await IBX.rateNear(ibOpt(), curs.USD.id); if (r) curs.USD.rate = r.type === -1 ? 1 / r.rate : r.rate; } catch (e) { if (e.ib === 'auth') throw e; } }
@@ -895,7 +895,7 @@ const ibLoginDlg = () => {
 };
 const ibLogout = () => confirmDlg('iBox-тан шығыў', 'Усы қурылмада iBox кириўи өшириледи. Буйыртпалар ҳәм филиал атлары программада қалады.', 'Шығыў', async () => {
   if (IB.token) IBX.logout(ibOpt());
-  IB = { host: IB.host, login: IB.login, ...(IB.xdir ? { xdir: IB.xdir } : {}) }; IBP = null; IBD = null; KR.clear(); SK.clear(); SL.clear(); saveIb(); try { localStorage.removeItem(IBPK); localStorage.removeItem(IBDK); } catch (e) { /* */ }
+  IB = { host: IB.host, login: IB.login, ...(IB.xdir ? { xdir: IB.xdir } : {}), ...(IB.dwh ? { dwh: IB.dwh } : {}) }; IBP = null; IBD = null; KR.clear(); SK.clear(); SL.clear(); saveIb(); try { localStorage.removeItem(IBPK); localStorage.removeItem(IBDK); } catch (e) { /* */ }
   toast('iBox-тан шығылды'); mounted = ''; refresh();
 });
 const agoT = ms => { const d = new Date(ms); return (dstr(d) === today() ? 'бүгин ' : dHuman(dstr(d)) + ', ') + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -920,14 +920,48 @@ const IBDK = LKEY + '-ibd', IBD_TTL = 10 * 60e3;
 let IBD = (() => { try { const x = JSON.parse(localStorage.getItem(IBDK) || 'null'); return x && Array.isArray(x.list) ? x : null; } catch (e) { return null; } })();
 let ibdBusy = false, ibdErr = '';
 const debtFil = () => { const f = (IB.filials || []).find(x => String(x.id) === String(S.dfil)); return f ? f.id : IB.fil; };
-const debtOk = () => !!IBD && IBD.host === IB.host && String(IBD.fil) === String(debtFil());
+/* дүкан = iBox склады. Таңлаў қурылмада сақланады; басында — логинниң өз склады ямаса «Ақ дүкан» */
+const MY_SHOP = /а[қк]\s*-?\s*д[уү]к[аә]н/i;
+const whInfo = fil => (IB.whs || {})[fil];
+const whList = fil => (whInfo(fil) || {}).list || [];
+const whCur = fil => {
+  const w = whInfo(fil); if (!w) return null;
+  const l = w.list || [], sv = (IB.dwh || {})[fil], has = id => l.some(x => String(x.id) === String(id));
+  if (sv === 'all') return '';
+  if (sv && has(sv)) return String(sv);
+  if (l.length > 1 && w.def != null && has(w.def)) return String(w.def);
+  const mine = l.length > 1 ? l.find(x => MY_SHOP.test(x.name)) : null;
+  if (mine) return String(mine.id);
+  if (l.length === 1 && (IB.filials || []).length > 1) return String(l[0].id);
+  return '';
+};
+const whObj = fil => { const id = whCur(fil); return id ? whList(fil).find(x => String(x.id) === id) || null : null; };
+const whEnsure = async (o, fil) => {
+  const w0 = whInfo(fil);
+  if (w0 && Date.now() - w0.at < 12 * 3600e3) return;
+  let w = w0 || { list: [] };
+  try { const [inf, l] = await Promise.all([IBX.info(o), IBX.warehouses(o)]); w = { at: Date.now(), list: l.map(x => ({ id: x.id, name: x.name })), def: inf.cfg.wh ?? null }; }
+  catch (e) { if (e.ib === 'auth') throw e; w = { ...w, at: Date.now() - 11.5 * 3600e3 }; }
+  IB.whs = { ...(IB.whs || {}), [fil]: w }; saveIb();
+};
+const shopChips = fil => {
+  const l = whList(fil), wh = whCur(fil) || '';
+  if (!(l.length > 1 || wh)) return '';
+  return `<div class="chips" role="group" aria-label="Дүкан">${l.map(x => `<button type="button" class="chip${String(x.id) === wh ? ' on' : ''}" data-act="dwh" data-f="${esc(fil)}" data-v="${esc(x.id)}" aria-pressed="${String(x.id) === wh}">${esc(x.name)}</button>`).join('')}<button type="button" class="chip${wh ? '' : ' on'}" data-act="dwh" data-f="${esc(fil)}" data-v="all" aria-pressed="${!wh}">Ҳәмме дүкан (общий)</button></div>`;
+};
+const debtWhs = () => whList(debtFil());
+const debtWh = () => whCur(debtFil());
+const debtOk = () => !!IBD && IBD.host === IB.host && String(IBD.fil) === String(debtFil()) && debtWh() !== null && String(IBD.wh || '') === debtWh();
 const ibDebts = async () => {
   if (!ibOn() || ibdBusy) return;
   const fil = debtFil();
   ibdBusy = true; ibdErr = ''; refresh();
   try {
-    const list = await IBX.debtors({ host: IB.host, token: IB.token, filial: fil }, IB.base || 'UZS');
-    IBD = { host: IB.host, fil, at: Date.now(), list };
+    const o = { host: IB.host, token: IB.token, filial: fil };
+    await whEnsure(o, fil);
+    const wh = debtWh() || '';
+    const r = wh ? await IBX.shopDebts(o, whObj(fil).id, IB.base || 'UZS') : { list: await IBX.debtors(o, IB.base || 'UZS') };
+    IBD = { host: IB.host, fil, wh, at: Date.now(), list: r.list, gone: r.gone || 0, cut: r.cut || 0, checked: r.checked !== false };
     try { localStorage.setItem(IBDK, JSON.stringify(IBD)); } catch (e) { /* */ }
   } catch (e) { if (e.ib === 'auth') { ibdBusy = false; return ibFail(e); } ibdErr = ibMsg(e); }
   ibdBusy = false; mounted = ''; refresh();
@@ -938,10 +972,10 @@ const debtT = d => Object.keys(d.bal).sort((a, b) => (a === 'USD') - (b === 'USD
 const lDebts = () => {
   if (!debtOk()) return ibdBusy ? '<p class="none"><span class="spin"></span> iBox-тан қарызлар алынып атыр…</p>' : '';
   const l = IBD.list.filter(d => match(d.name + ' ' + d.phone + ' ' + digits(d.phone), S.dq)).sort((a, b) => debtW(b) - debtW(a));
-  if (!IBD.list.length) return empty('Қарыз жоқ', 'iBox-та бул филиалда қарызы бар клиент табылмады.');
+  if (!IBD.list.length) return empty('Қарыз жоқ', IBD.wh ? 'iBox-та бул дүканда төленбеген сатыў табылмады.' : 'iBox-та қарызы бар клиент табылмады.');
   if (!l.length) return '<p class="none">Табылмады.</p>';
   return `<ul class="dlist">${l.map((d, i) => `<li>
-    <span class="dl-n"><b>${esc(d.name)}</b><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
+    <span class="dl-n"><b>${esc(d.name)}</b><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.n ? ' · ' + d.n + ' төленбеген сатыў' + (d.d0 ? ', ' + esc(dHuman(d.d0)) + ' күнинен' : '') : d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
     <b class="dl-s num">${esc(debtT(d))}</b>
     <button type="button" class="ib" data-act="debtmsg" data-v="${esc(d.id ?? 'i' + i)}" title="Клиентке еслетпе жазыў" aria-label="Клиентке еслетпе жазыў">${IC.send}</button></li>`).join('')}</ul>`;
 };
@@ -951,16 +985,17 @@ const vDebts = () => {
   if (!IB.token) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, қарызы бар клиентлер усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>')}`;
   const ok = debtOk();
   if (!ibdBusy && !ibdErr && (!ok || Date.now() - IBD.at > IBD_TTL)) setTimeout(ibDebts, 0);
-  const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {};
-  return `${head(ok ? 'Клиентлердиң бизге қарызы · жаңаланды ' + esc(agoT(IBD.at)) : 'Клиентлердиң бизге қарызы')}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
+  const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {}, whs = debtWhs(), wh = debtWh() || '', whN = wh ? (whs.find(x => String(x.id) === wh) || {}).name || '' : '';
+  return `${head((whN ? '«' + esc(whN) + '» дүканының қарызлары' : 'Клиентлердиң бизге қарызы') + (ok ? ' · жаңаланды ' + esc(agoT(IBD.at)) : ''))}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
   ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button></div></div>` : ''}
-  ${ok ? `<div class="tiles two"><div class="tile hot"><span>Жәми қарыз</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
+  ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${shopChips(debtFil())}${!wh && whs.length > 1 ? '<p class="hint">Тек бир дүканның қарызын көриў ушын дүканды таңлаң — таңлаўыңыз есте сақланады.</p>' : ''}
     ${ok && IBD.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Клиент аты ямаса телефоны" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
   </div>
   <div id="vlist">${lDebts()}</div>
-  ${ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
+  ${ok && IBD.wh ? `<p class="foot">Дүкан қарызы iBox-тағы усы складтан жиберилген, еле төленбеген сатыўлардан («Отгрузки») есапланады${IBD.checked ? ' ҳәм клиенттиң улыўма қарызынан аспайды' : ''}.${IBD.gone ? ' ' + IBD.gone + ' клиенттиң улыўма қарызы жоқ болғаны ушын дизимге кирмеди.' : ''}${IBD.cut ? ' ' + IBD.cut + ' клиенттиң қарызы алдын ала төлеми есабынан кемейтилди.' : ''} Программадағы насия ҳәм қалдықлар оған кирмейди.</p>` : ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
 };
 const debtMsg = v => {
   const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
@@ -973,15 +1008,18 @@ const SK = new Map(), SK_TTL = 10 * 60e3, SK_LOW = 2, SK_MAX = 150;
 const SK_ST = [['in', 'Складта бар'], ['low', 'Аз қалды'], ['out', 'Таўсылған'], ['all', 'Ҳәммеси']];
 let skBusy = '';
 const skFil = () => { const f = (IB.filials || []).find(x => String(x.id) === String(S.sfil)); return f ? f.id : IB.fil; };
-const skKey = () => IB.host + '|' + skFil();
+const skKey = () => IB.host + '|' + skFil() + '|' + whCur(skFil());
 const skLoad = async () => {
   if (!ibOn() || skBusy) return;
-  const key = skKey(), fil = skFil(), o = { host: IB.host, token: IB.token, filial: fil }, base = IB.base || 'UZS';
-  skBusy = key; refresh();
+  const fil = skFil(), o = { host: IB.host, token: IB.token, filial: fil }, base = IB.base || 'UZS';
+  let key = skKey();
+  skBusy = '1'; refresh();
   try {
+    await whEnsure(o, fil); key = skKey();
+    const wh = whObj(fil);
     /* товарлар дизими — тийкарғы; баҳа есабаты бөлек: оған рухсат болмаса да қалдықлар көринеди */
-    const [rows, rep] = await Promise.all([IBX.products(o, null, base), IBX.stockReport(o, base).then(v => ({ v }), e => { if (e.ib === 'auth') throw e; return { e: ibMsg(e) }; })]);
-    SK.set(key, { at: Date.now(), rows, rep });
+    const [rows, rep] = await Promise.all([IBX.products(o, null, base), IBX.stockReport(o, base, wh && wh.id).then(v => ({ v }), e => { if (e.ib === 'auth') throw e; return { e: ibMsg(e) }; })]);
+    SK.set(key, { at: Date.now(), rows, rep, wh: wh ? wh.name : '' });
     if (String(fil) === String(IB.fil)) { IBP = { at: Date.now(), host: IB.host, rows }; try { localStorage.setItem(IBPK, JSON.stringify(IBP)); } catch (e) { /* */ } }
   } catch (e) { skBusy = ''; if (e.ib === 'auth') return ibFail(e); SK.set(key, { at: Date.now(), err: ibMsg(e), rows: [], rep: { e: '' } }); }
   skBusy = ''; mounted = ''; refresh();
@@ -1014,7 +1052,7 @@ const vSklad = () => {
   const head = (sub, act = '') => `<div class="head"><div><h1>Склад</h1><p>${sub}</p></div>${act}</div>`;
   if (!IB_CAN) return head('iBox-тағы товар қалдықлары') + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Складты көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#sklad" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
   if (!IB.token) return head('iBox-тағы товар қалдықлары') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, складтағы товарлар усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
-  const d = SK.get(skKey()), busy = skBusy === skKey(), fl = IB.filials || [];
+  const d = SK.get(skKey()), busy = !!skBusy, fl = IB.filials || [];
   if (!skBusy && (!d || (!d.err && Date.now() - d.at > SK_TTL))) setTimeout(skLoad, 0);
   const act = `<div class="acts"><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
   const fils = fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(skFil()) ? ' on' : ''}" data-act="sfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : '';
@@ -1022,17 +1060,20 @@ const vSklad = () => {
   if (d.err) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><div class="card"><p class="bad">${esc(d.err)}</p><div class="row"><button type="button" class="btn dark" data-act="skreload">Қайта урыныў</button></div></div>`;
   const whs = [...new Set(d.rows.flatMap(p => (p.wh || []).map(w => w[0])))].sort((a, b) => a.localeCompare(b, 'ru'));
   if (S.swh && !whs.includes(S.swh)) S.swh = '';
+  /* басында — таңланған дүканның склады */
+  if (!S.swhT && d.wh) { const w = whs.find(x => norm(x) === norm(d.wh)); if (w) S.swh = w; }
+  const repOk = norm(S.swh) === norm(d.wh || '');
   const cats = (IB.cats || []).filter(c => d.rows.some(p => String(p.catId) === String(c.id) || p.cat === c.name));
   if (S.scat && !cats.some(c => String(c.id) === String(S.scat))) S.scat = '';
-  const inS = d.rows.filter(p => n0(p.qty) > 0), low = inS.filter(p => n0(p.qty) <= SK_LOW).length, out = d.rows.length - inS.length;
-  const cnt = { in: inS.length, low, out, all: d.rows.length }, r = d.rep.v;
+  const inS = d.rows.filter(p => skQty(p) > 0), low = inS.filter(p => skQty(p) <= SK_LOW).length, out = d.rows.length - inS.length;
+  const cnt = { in: inS.length, low, out, all: d.rows.length }, r = repOk ? d.rep.v : null;
   /* есабат болмаса — қалдық сатыў баҳасында есапланады */
-  const sale = inS.reduce((m, p) => { const pr = (p.prices || []).find(x => x.v > 0 && (x.cur === 'UZS' || x.cur === 'USD')); if (pr) addCur(m, pr.cur, pr.v * n0(p.qty)); return m; }, {});
-  return `${head('iBox-тағы товар қалдықлары · жаңаланды ' + esc(agoT(d.at)), act)}
+  const sale = inS.reduce((m, p) => { const pr = (p.prices || []).find(x => x.v > 0 && (x.cur === 'UZS' || x.cur === 'USD')); if (pr) addCur(m, pr.cur, pr.v * skQty(p)); return m; }, {});
+  return `${head((S.swh ? '«' + esc(S.swh) + '» · ' : '') + 'iBox-тағы товар қалдықлары · жаңаланды ' + esc(agoT(d.at)), act)}
   <div class="tiles">
     <div class="tile"><span>Складта бар</span><b class="num">${inS.length}</b><small>товар түри</small></div>
-    <div class="tile"><span>Жәми</span><b class="num">${qtyT(sumBy(inS, p => p.qty))}</b><small>дана</small></div>
-    <div class="tile"><span>Склад баҳасы</span>${r ? tileSum(r.cost) : '<b>—</b>'}<small>${r ? 'өзине түсер баҳада' : 'есабат алынбады'}</small></div>
+    <div class="tile"><span>Жәми</span><b class="num">${qtyT(sumBy(inS, skQty))}</b><small>дана</small></div>
+    <div class="tile"><span>Склад баҳасы</span>${r ? tileSum(r.cost) : '<b>—</b>'}<small>${r ? 'өзине түсер баҳада' : repOk ? 'есабат алынбады' : 'тек ' + (d.wh ? '«' + esc(d.wh) + '»' : 'ҳәмме склад') + ' ушын бар'}</small></div>
     <div class="tile"><span>Сатылса түседи</span>${tileSum(r && curList(r.rev).length ? r.rev : sale)}<small>сатыў баҳасында</small></div>
   </div>
   ${low || out ? `<div class="row">${low ? `<button type="button" class="chip warn" data-act="sst" data-v="low">Аз қалды: ${low} товар</button>` : ''}${out ? `<button type="button" class="chip" data-act="sst" data-v="out">Таўсылған: ${out}</button>` : ''}</div>` : ''}
@@ -1053,12 +1094,16 @@ const SL_TAB = [['prod', 'Товарлар'], ['cli', 'Клиентлер'], ['e
 let slBusy = '';
 const slLoad = async () => {
   if (!ibOn() || slBusy) return;
-  const key = kKey(), o = { host: IB.host, token: IB.token, filial: kFil() }, per = IBX.range(S.kper);
-  slBusy = key; refresh();
+  const fil = kFil(), o = { host: IB.host, token: IB.token, filial: fil }, per = IBX.range(S.kper);
+  slBusy = '1'; refresh();
   const part = async f => { try { return { v: await f() }; } catch (e) { if (e.ib === 'auth') throw e; return { e: ibMsg(e) }; } };
   try {
-    const [prod, cli, emp] = await Promise.all([part(() => IBX.profit(o, per)), part(() => IBX.party(o, per, 'cli')), part(() => IBX.party(o, per, 'emp'))]);
-    SL.set(key, { at: Date.now(), per: per.label, prod, cli, emp });
+    await whEnsure(o, fil);
+    const key = kKey(), wh = whObj(fil), wid = wh && wh.id;
+    const [prod, cli, emp] = await Promise.all([part(() => IBX.profit(o, per, wid)), part(() => IBX.party(o, per, 'cli', wid)), part(() => IBX.party(o, per, 'emp', wid))]);
+    /* iBox клиент ҳәм сатыўшы есабатын дүкан бойынша бөлмесе — жәми товарлар жәмине туўра келмейди */
+    const off = x => !!(wh && prod.v && x.v && Math.abs(sumBy(x.v, r => r.rev) - prod.v.rev) > Math.max(1, Math.abs(prod.v.rev) * 0.01));
+    SL.set(key, { at: Date.now(), per: per.label, prod, cli, emp, wh: wh ? wh.name : '', all: { cli: off(cli), emp: off(emp) } });
   } catch (e) { slBusy = ''; return ibFail(e); }
   slBusy = ''; mounted = ''; refresh();
 };
@@ -1069,7 +1114,7 @@ const lSales = () => {
   const l = all.filter(r => match(r.name + ' ' + (r.cat || '') + ' ' + (r.sku || ''), S.slq));
   if (!all.length) return '<div class="card"><p class="none">Усы дәўирде сатыў болмаған.</p></div>';
   if (!l.length) return '<p class="none">Излеў бойынша ҳеш нәрсе табылмады.</p>';
-  return `<p class="hint">${l.length} ${S.stab === 'prod' ? 'товар' : S.stab === 'cli' ? 'клиент' : 'сатыўшы'} · сатыў ${esc(moneyT(sumBy(l, r => r.rev), cu))}</p><ul class="slist">${l.slice(0, SL_MAX).map(r => `<li><span class="sl-n"><b>${esc(r.name || 'Аты көрсетилмеген')}</b>
+  return `${d.all[S.stab] ? `<div class="card note"><p class="hint">iBox бул дизимди дүкан бойынша бөлмейди — бул жерде ҳәмме дүкан бирге көрсетилген. Жоқарыдағы жәми ҳәм «Товарлар» дизими тек «${esc(d.wh)}» бойынша.</p></div>` : ''}<p class="hint">${l.length} ${S.stab === 'prod' ? 'товар' : S.stab === 'cli' ? 'клиент' : 'сатыўшы'} · сатыў ${esc(moneyT(sumBy(l, r => r.rev), cu))}</p><ul class="slist">${l.slice(0, SL_MAX).map(r => `<li><span class="sl-n"><b>${esc(r.name || 'Аты көрсетилмеген')}</b>
       <small>${esc([r.qty ? qtyT(r.qty) + ' дана' : '', r.cat, r.sku].filter(Boolean).join(' · '))}</small><span class="bar"><i style="width:${Math.max(2, Math.round(Math.abs(r.rev) / top * 100))}%"></i></span></span>
       <span class="sl-v"><b class="num">${esc(monS(r.rev, cu))}</b><small class="num ${r.profit < 0 ? 'bad' : 'okk'}">пайда ${esc(monS(r.profit, cu))}</small></span></li>`).join('')}</ul>
     ${l.length > SL_MAX ? `<p class="none">Және ${l.length - SL_MAX} қатар бар — излеў менен анықлаң.</p>` : ''}`;
@@ -1078,15 +1123,16 @@ const vSales = () => {
   const head = (sub, act = '') => `<div class="head"><div><h1>Сатыў</h1><p>${sub}</p></div>${act}</div>`, sub0 = 'iBox-та не, кимге ҳәм қаншаға сатылды';
   if (!IB_CAN) return head(sub0) + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Сатыўларды көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#satiw" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
   if (!IB.token) return head(sub0) + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, сатыўлар усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
-  const d = SL.get(kKey()), busy = slBusy === kKey(), fl = IB.filials || [], cu = bcur();
+  const d = SL.get(kKey()), busy = !!slBusy, fl = IB.filials || [], cu = bcur();
   if (!slBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(slLoad, 0);
-  const p = d && d.prod.v, c = d && d.cli.v;
+  const p = d && d.prod.v, c = d && !d.all.cli && d.cli.v;
   const rev = p ? p.rev : c ? sumBy(c, r => r.rev) : undefined, prof = p ? p.profit : c ? sumBy(c, r => r.profit) : undefined;
   const tile = (t, v, sm, cls = '') => `<div class="tile${cls}"><span>${t}</span><b class="num">${v === undefined ? '—' : esc((v < 0 ? '−' : '') + fmtC(Math.abs(v), cu)) + ' <em>' + CUR[cu] + '</em>'}</b><small>${sm}</small></div>`;
-  return `${head(sub0 + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><button type="button" class="btn line" data-act="slreload"${slBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  return `${head((d && d.wh ? '«' + esc(d.wh) + '» · ' : '') + sub0 + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><button type="button" class="btn line" data-act="slreload"${slBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   <div class="vhead">
     <div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([k, t]) => `<button type="button" class="chip${S.kper === k ? ' on' : ''}" data-act="kper" data-v="${k}" aria-pressed="${S.kper === k}">${t}</button>`).join('')}</div>
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${shopChips(kFil())}
   </div>
   ${!d ? '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>' : `<div class="tiles">
     ${tile('Сатыў', rev, 'усы дәўирде', ' hot')}${tile('Пайда', prof, rev ? 'сатыўдың ' + Math.round(prof / rev * 100) + '%' : 'өзине түсер баҳасыз', prof < 0 ? '' : ' good')}
@@ -1109,16 +1155,19 @@ const EXP_T = { salary: 'Айлық', cashback: 'Кешбэк', opex: 'Күнд�
 const KR = new Map(), K_TTL = 5 * 60e3;
 let kBusy = '';
 const kFil = () => { const f = (IB.filials || []).find(x => String(x.id) === String(S.kfil)); return f ? f.id : IB.fil; };
-const kKey = () => IB.host + '|' + kFil() + '|' + S.kper;
+const kKey = () => IB.host + '|' + kFil() + '|' + whCur(kFil()) + '|' + S.kper;
 const kLoad = async () => {
   if (!ibOn() || kBusy) return;
-  const key = kKey(), o = { host: IB.host, token: IB.token, filial: kFil() }, per = IBX.range(S.kper), base = IB.base || 'UZS';
-  kBusy = key; refresh();
+  const fil = kFil(), o = { host: IB.host, token: IB.token, filial: fil }, per = IBX.range(S.kper), base = IB.base || 'UZS';
+  kBusy = '1'; refresh();
   /* үш бөлек бир-бирине байланыссыз: бирине рухсат болмаса, қалғанлары көринеди */
   const part = async f => { try { return { v: await f() }; } catch (e) { if (e.ib === 'auth') throw e; return { e: ibMsg(e) }; } };
   try {
-    const [cash, pnl, prof] = await Promise.all([part(() => IBX.cashbox(o, per, base)), part(() => IBX.pnl(o, per)), part(() => IBX.profit(o, per))]);
-    KR.set(key, { at: Date.now(), per: per.label, cash, pnl, prof });
+    await whEnsure(o, fil);
+    const key = kKey(), wh = whObj(fil);
+    /* дүкан таңланса: iBox «пайда ҳәм зиян» есабатын дүкан бойынша бөлмейди — расход дүкан кассаларынан алынады */
+    const [cash, pnl, prof] = await Promise.all([part(() => IBX.cashbox(o, per, base)), wh ? { e: 'shop', shop: 1 } : part(() => IBX.pnl(o, per)), part(() => IBX.profit(o, per, wh && wh.id))]);
+    KR.set(key, { at: Date.now(), per: per.label, cash, pnl, prof, wh: wh ? wh.name : '', kb: fil + '|' + (wh ? wh.id : '') });
   } catch (e) { kBusy = ''; return ibFail(e); }
   kBusy = ''; mounted = ''; refresh();
 };
@@ -1127,10 +1176,21 @@ const monS = (v, cur) => (v < 0 ? '−' : '') + moneyT(Math.abs(v), cur);
 const mapSum = (l, f) => l.reduce((m, x) => { const b = f(x) || {}; for (const c in b) addCur(m, c, b[c]); return m; }, {});
 const mapHas = m => !!m && Object.values(m).some(v => Math.abs(v) > 0.004);
 const kErr = t => `<div class="card"><p class="bad">${esc(t)}</p><p class="hint">Бул бөлим ушын iBox логинине есабатларды көриў рухсаты керек болыўы мүмкин.</p></div>`;
+/* қайсы кассалар усы дүкандики: басында аты бойынша, кейин пайдаланыўшы белгилегени (қурылмада сақланады) */
+const kPick = (c, kb, shop) => {
+  const m = (IB.kbox || {})[kb] || {}, nk = v => norm(v), sk = nk(shop || '');
+  const all = c.boxes.filter(b => b.name && (mapHas(b.bal) || mapHas(b.inc) || mapHas(b.out)));
+  const auto = sk ? all.filter(b => nk(b.name).includes(sk) || (nk(b.name).length > 2 && sk.includes(nk(b.name)))) : [];
+  const def = n => (auto.length ? auto.some(b => b.name === n) : true);
+  const on = new Set(all.filter(b => (b.name in m ? !!m[b.name] : def(b.name))).map(b => b.name));
+  const dm = new Map();
+  for (const x of c.moves || []) { if (!on.has(x.box)) continue; const d = dm.get(x.name) || { name: x.name, inc: {}, out: {}, n: 0 }; for (const k in x.inc) addCur(d.inc, k, x.inc[k]); for (const k in x.out) addCur(d.out, k, x.out[k]); d.n += x.n; dm.set(x.name, d); }
+  return { ...c, all, on, boxes: all.filter(b => on.has(b.name)), dirs: c.moves && c.moves.length ? [...dm.values()] : c.dirs, guess: !!sk && !auto.length && !Object.keys(m).length };
+};
 const kCash = x => {
   if (x.e) return kErr(x.e);
   const c = x.v, bal = mapSum(c.boxes, b => b.bal), inc = mapSum(c.boxes, b => b.inc), out = mapSum(c.boxes, b => b.out);
-  const boxes = c.boxes.filter(b => b.name && (mapHas(b.bal) || mapHas(b.inc) || mapHas(b.out)));
+  const boxes = c.all, pick = boxes.length > 1;
   const dirs = c.dirs.filter(d => mapHas(d.inc) || mapHas(d.out)).sort((a, b) => (n0(b.inc.UZS) + n0(b.out.UZS)) - (n0(a.inc.UZS) + n0(a.out.UZS)));
   const io = d => `${mapHas(d.inc) ? `<b class="okk num">+ ${esc(sumsT(d.inc))}</b>` : ''}${mapHas(d.out) ? `<b class="bad num">− ${esc(sumsT(d.out))}</b>` : ''}`;
   return `<div class="tiles three">
@@ -1138,7 +1198,7 @@ const kCash = x => {
       <div class="tile"><span>Кирим</span>${c.hasMov ? tileSum(inc) : '<b>—</b>'}<small>усы дәўирде</small></div>
       <div class="tile"><span>Шығым</span>${c.hasMov ? tileSum(out) : '<b>—</b>'}<small>усы дәўирде</small></div>
     </div>
-    <section class="card"><h2>Кассалар</h2>${boxes.length ? `<ul class="krows">${boxes.map(b => `<li><span class="kr-n"><b>${esc(b.name)}</b><small>${c.hasMov ? (b.n ? b.n + ' операция' : 'усы дәўирде операция жоқ') : ''}</small></span>
+    <section class="card"><h2>Кассалар</h2>${pick ? `<p class="hint">${c.guess ? 'Қайсы касса усы дүкандики екенин iBox айтпайды — ' : ''}Белгиленген кассалар есапқа киреди; расход ҳәм пайда да солар бойынша.</p>` : ''}${boxes.length ? `<ul class="krows">${boxes.map(b => `<li>${pick ? `<label class="xd"><input type="checkbox" data-kbox="${esc(b.name)}"${c.on.has(b.name) ? ' checked' : ''}>` : ''}<span class="kr-n"><b>${esc(b.name)}</b><small>${c.hasMov ? (b.n ? b.n + ' операция' : 'усы дәўирде операция жоқ') : ''}</small></span>${pick ? '</label>' : ''}
       <span class="kr-v">${b.bal ? `<b class="num">${esc(sumsT(b.bal))}</b>` : ''}<small>${io(b)}</small></span></li>`).join('')}</ul>` : '<p class="none">Касса табылмады.</p>'}</section>
     ${c.hasMov ? `<section class="card"><h2>Ақша қайдан келди ҳәм қайда кетти</h2>${dirs.length ? `<ul class="krows">${dirs.map(d => `<li><span class="kr-n"><b>${esc(d.name || 'Көрсетилмеген')}</b><small>${d.n} операция</small></span><span class="kr-v"><small>${io(d)}</small></span></li>`).join('')}</ul>` : '<p class="none">Усы дәўирде кассада операция болмаған.</p>'}
       ${c.partial ? '<p class="hint">Операциялар жүдә көп: дизим толық емес болыўы мүмкин. Қысқарақ дәўир таңлаң.</p>' : ''}</section>` : '<div class="card"><p class="hint">Кирим-шығым дизими iBox-тан алынбады; тек қалдық көрсетилди.</p></div>'}`;
@@ -1150,17 +1210,17 @@ const xdOn = n => { const m = IB.xdir || {}; return n in m ? !!m[n] : !XD_SKIP.t
 const xdName = d => d.name || 'Көрсетилмеген';
 const cashExp = c => (c && c.v && c.v.hasMov ? c.v.dirs.filter(d => mapHas(d.out)).map(d => ({ name: xdName(d), out: d.out, n: d.n, on: xdOn(xdName(d)) })) : null);
 const toBase = m => { const b = bcur(), r = rate(); let v = n0(m[b]); const o = b === 'UZS' ? 'USD' : 'UZS'; if (m[o]) { if (!r) return null; v += b === 'UZS' ? m[o] * r : m[o] / r; } return v; };
-const kExpCash = c => {
+const kExpCash = (c, shop) => {
   const l = cashExp(c), on = l.filter(d => d.on), tot = mapSum(on, d => d.out);
   l.sort((a, b) => (n0(b.out.UZS) + n0(b.out.USD) * (rate() || 1)) - (n0(a.out.UZS) + n0(a.out.USD) * (rate() || 1)));
-  return `<div class="card note"><p><b>Расход кассадан шыққан ақша бойынша есапланды.</b></p><p class="hint">iBox бул логинге расход есабатын көрсетпейди. Товар алыўға кеткен ақша расход емес — төмендеги дизимде оның белгисин алып таслаң.</p></div>
+  return `<div class="card note"><p><b>Расход кассадан шыққан ақша бойынша есапланды.</b></p><p class="hint">${shop ? 'Дүкан бойынша расход усы дүкан кассаларынан («Касса» бөлиминде белгиленген) шыққан ақшадан алынады.' : 'iBox бул логинге расход есабатын көрсетпейди.'} Товар алыўға кеткен ақша расход емес — төмендеги дизимде оның белгисин алып таслаң.</p></div>
     <div class="tiles two"><div class="tile hot"><span>Жәми расход</span>${mapHas(tot) ? tileSum(tot) : '<b>0</b>'}<small>белгиленгенлери</small></div>
       <div class="tile"><span>Кассадан шыққаны</span>${tileSum(mapSum(l, d => d.out))}<small>ҳәммеси</small></div></div>
     ${l.length ? `<section class="card"><h2>Неге жумсалды</h2><ul class="krows">${l.map(d => `<li><label class="xd"><input type="checkbox" data-xdir="${esc(d.name)}"${d.on ? ' checked' : ''}><span class="kr-n"><b>${esc(d.name)}</b><small>${d.n} операция${d.on ? '' : ' · расходқа қосылмайды'}</small></span></label>
       <span class="kr-v"><b class="num${d.on ? '' : ' off'}">${esc(sumsT(d.out))}</b></span></li>`).join('')}</ul></section>` : empty('Расход жоқ', 'Усы дәўирде кассадан ақша шықпаған.')}`;
 };
 const kExp = (x, cash) => {
-  if (x.e) return cashExp(cash) ? kExpCash(cash) : kErr(x.e);
+  if (x.e) return cashExp(cash) ? kExpCash(cash, x.shop) : kErr(x.shop ? (cash.e || 'Касса операциялары алынбады.') : x.e);
   const cu = bcur(), name = i => i.art || EXP_T[i.key] || 'Басқа';
   const exp = x.v.list.filter(i => i.amt > 0).sort((a, b) => b.amt - a.amt), inc = x.v.list.filter(i => i.amt < 0).sort((a, b) => a.amt - b.amt);
   const tot = sumBy(exp, i => i.amt);
@@ -1184,7 +1244,7 @@ const kProfit = (p, f, cash) => {
   return `<div class="tiles three">${tile(apx ? 'Таза пайда (шама менен)' : 'Таза пайда', net, net !== undefined && net < 0 ? ' hot' : ' good')}${tile('Сатыў', rev)}${tile('Расход', exp)}</div>
     <section class="card"><h2>Пайда қалай шықты</h2><div class="sums">
       ${row('Сатыў', rev)}${row('Товарлардың өзине түсер баҳасы', cost, '', cost ? '− ' : '')}${row('Жалпы пайда', gross, 'tot')}${row(apx ? 'Расходлар (кассадан)' : 'Расходлар', exp, '', exp > 0 ? '− ' : '')}${inc ? row('Қосымша кирислер', inc, '', '+ ') : ''}${row(apx ? 'Таза пайда (шама менен)' : 'Таза пайда', net, net !== undefined && net < 0 ? 'tot bal' : 'tot okk')}
-    </div>${apx ? '<p class="hint">iBox «пайда ҳәм зиян» есабатына рухсат бермеди, сонлықтан расход «Расход» бөлиминде белгиленген кассадан шыққан ақша бойынша алынды. Таза пайда шама менен.</p>' : p.e ? `<p class="hint">Расходлар алынбады: ${esc(p.e)}${ce ? ' Доллар менен сумды қосыў ушын сазлаўда курсты киргизиң.' : ''}</p>` : ''}${f.e ? `<p class="hint">Товарлар бойынша пайда алынбады: ${esc(f.e)}</p>` : ''}</section>
+    </div>${apx ? '<p class="hint">' + (p.shop ? 'Дүкан бойынша' : 'iBox «пайда ҳәм зиян» есабатына рухсат бермеди, сонлықтан') + ' расход «Расход» бөлиминде белгиленген кассадан шыққан ақша бойынша алынды. Таза пайда шама менен.</p>' : p.e ? `<p class="hint">Расходлар алынбады${p.shop ? '' : ': ' + esc(p.e)}.${ce ? ' Доллар менен сумды қосыў ушын сазлаўда курсты киргизиң.' : ''}</p>` : ''}${f.e ? `<p class="hint">Товарлар бойынша пайда алынбады: ${esc(f.e)}</p>` : ''}</section>
     ${fv && fv.top.length ? `<section class="card"><h2>Ең көп пайда берген товарлар</h2><ul class="krows">${fv.top.map(l => `<li><span class="kr-n"><b>${esc(l.name)}</b><small>${fmtC(l.qty, 'USD')} дана · сатыў ${money(l.rev, cu)}</small></span><span class="kr-v"><b class="num ${l.profit < 0 ? 'bad' : 'okk'}">${esc(monS(l.profit, cu))}</b></span></li>`).join('')}</ul>
       ${fv.n > fv.top.length ? `<p class="hint">Жәми ${fv.n} товар сатылған; дизимде дәслепки ${fv.top.length}.</p>` : ''}</section>` : fv ? '<div class="card"><p class="none">Усы дәўирде сатыў болмаған.</p></div>' : ''}`;
 };
@@ -1194,13 +1254,15 @@ const vKassa = R => {
   const head = (sub, act = '') => `<div class="head"><div><h1>${ttl}</h1><p>${sub}</p></div>${act}</div>`;
   if (!IB_CAN) return head(K_SUB[tab]) + tabs + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Касса, расход ҳәм пайданы көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#${tab}" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
   if (!IB.token) return head(K_SUB[tab]) + tabs + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, касса, расход ҳәм пайда усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
-  const d = KR.get(kKey()), busy = kBusy === kKey(), fl = IB.filials || [];
-  if (!kBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(kLoad, 0);
-  return `${head(K_SUB[tab] + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><button type="button" class="btn line" data-act="kreload"${kBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  const d0 = KR.get(kKey()), busy = !!kBusy, fl = IB.filials || [];
+  if (!kBusy && (!d0 || Date.now() - d0.at > K_TTL)) setTimeout(kLoad, 0);
+  const d = d0 && d0.cash.v ? { ...d0, cash: { v: kPick(d0.cash.v, d0.kb, d0.wh) } } : d0;
+  return `${head((d && d.wh ? '«' + esc(d.wh) + '» · ' : '') + K_SUB[tab] + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><button type="button" class="btn line" data-act="kreload"${kBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   ${tabs}
   <div class="vhead">
     <div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([k, t]) => `<button type="button" class="chip${S.kper === k ? ' on' : ''}" data-act="kper" data-v="${k}" aria-pressed="${S.kper === k}">${t}</button>`).join('')}</div>
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${shopChips(kFil())}
   </div>
   ${!d ? '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>' : tab === 'kassa' ? kCash(d.cash) : tab === 'rasxod' ? kExp(d.pnl, d.cash) : kProfit(d.pnl, d.prof, d.cash)}
   ${d ? `<p class="foot">Санлар iBox есабатларынан алынады${tab === 'kassa' || (tab === 'rasxod' && d.pnl.e) ? '' : ' ҳәм iBox-тың тийкарғы валютасында (' + CUR[bcur()] + ') көрсетиледи'}. Программа iBox-та бул жерде ҳеш нәрсе өзгертпейди.</p>` : ''}`;
@@ -1231,7 +1293,7 @@ const sendPrep = async () => {
     const opt = sndOpt(), [inf, whs] = await Promise.all([IBX.info(opt), IBX.warehouses(opt)]);
     if (SND !== s) return;
     s.inf = inf; s.whs = whs;
-    s.wh = whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : '';
+    s.wh = whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : String((whs.find(w => MY_SHOP.test(w.name)) || {}).id ?? '');
     if (s.st === 42 && !inf.cfg.statuses) s.st = 41;
     s.needRate = cu !== (inf.base || IB.base || 'UZS'); s.rate = s.needRate ? await IBX.rateNear(opt, cid) : null;
     /* клиент: дәслеп телефоны, табылмаса аты бойынша изленеди */
@@ -1455,14 +1517,15 @@ const ACT = {
   slreload: () => { SL.delete(kKey()); slLoad(); },
   stab: b => { S.stab = b.dataset.v; S.slq = ''; mounted = ''; refresh(); },
   skreload: () => { SK.delete(skKey()); skLoad(); },
-  sfil: b => { S.sfil = b.dataset.v; S.swh = ''; mounted = ''; refresh(); },
+  sfil: b => { S.sfil = b.dataset.v; S.swh = ''; S.swhT = false; mounted = ''; refresh(); },
   sst: b => { S.sst = b.dataset.v; mounted = ''; refresh(); },
   scat: b => { S.scat = b.dataset.v; mounted = ''; refresh(); },
-  swh: b => { S.swh = b.dataset.v; mounted = ''; refresh(); },
+  swh: b => { S.swh = b.dataset.v; S.swhT = true; mounted = ''; refresh(); },
   kreload: () => { KR.delete(kKey()); kLoad(); },
   kper: b => { S.kper = b.dataset.v; mounted = ''; refresh(); },
   kfil: b => { S.kfil = b.dataset.v; mounted = ''; refresh(); },
   ibdebts: () => ibDebts(),
+  dwh: b => { IB.dwh = { ...(IB.dwh || {}), [b.dataset.f]: b.dataset.v }; saveIb(); S.dq = ''; S.slq = ''; S.swhT = false; S.swh = ''; ibdErr = ''; mounted = ''; refresh(); },
   dfil: b => { S.dfil = b.dataset.v; S.dq = ''; ibdErr = ''; mounted = ''; refresh(); },
   debtmsg: b => debtMsg(b.dataset.v),
   iblogin: () => ibLoginDlg(),
@@ -1505,6 +1568,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
   if (t.id === 'd-pcur') return void payHint();
+  if (t.dataset && t.dataset.kbox !== undefined) { const d = KR.get(kKey()); if (d) { IB.kbox = { ...(IB.kbox || {}), [d.kb]: { ...((IB.kbox || {})[d.kb] || {}), [t.dataset.kbox]: t.checked ? 1 : 0 } }; saveIb(); } mounted = ''; return void refresh(); }
   if (t.dataset && t.dataset.xdir !== undefined) { IB.xdir = { ...(IB.xdir || {}), [t.dataset.xdir]: t.checked ? 1 : 0 }; saveIb(); mounted = ''; return void refresh(); }
   if (SND && t.closest('#snd')) {
     if (t.id === 'snd-fil') { const f = (IB.filials || []).find(x => String(x.id) === t.value); SND.fil = f ? f.id : IB.fil; return void sendPrep(); }
