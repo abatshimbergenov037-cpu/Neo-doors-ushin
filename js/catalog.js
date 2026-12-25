@@ -17,6 +17,8 @@
   ];
   const PH = [['+998 90 897 33 77', '+998908973377']];
   const HOURS = 'Seysenbi–Jeksenbi: 09:00–18:00';
+  const IG = String((window.NEO_SHOP || {}).instagram || '').trim().replace(/^@/, '');
+  const IGU = IG ? 'https://www.instagram.com/' + encodeURIComponent(IG) + '/' : '';
   const byN = n => IT.find(i => i.n === n);
   const ent = IT.filter(i => i.s === 'entrance');
   const inter = IT.filter(i => i.s !== 'entrance');
@@ -188,7 +190,8 @@
         <dl>
           <dt>Mánzil</dt><dd>Qaraqalpaqstan Respublikası, Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı</dd>
           <dt>Shou-rum</dt><dd>Kiriw aldında avtoturaq bar</dd>
-          <dt>Sayt</dt><dd>neodoorsl.netlify.app</dd>
+          <dt>Sayt</dt><dd>neodoorsl.netlify.app</dd>${IG ? `
+          <dt>Instagram</dt><dd><a href="${IGU}" target="_blank" rel="noopener">@${esc(IG)}</a></dd>` : ''}
         </dl>
       </div>
       <div class="ct-img"><img src="${byN(44).img}" alt="" loading="lazy"></div>${ft(n)}`
@@ -198,7 +201,7 @@
       html: `<img class="lg" src="img/logo.webp" alt="Neo Doors">
       <p class="tg">Sapalı. Bekkem. Esikler.</p>
       <span class="led"></span>
-      <div class="bk">${tel()}<span>${HOURS}</span><span>Nókis · Aǵash Bazar · «Neo Doors» dúkanı</span></div>
+      <div class="bk">${tel()}<span>${HOURS}</span><span>Nókis · Aǵash Bazar · «Neo Doors» dúkanı</span>${IG ? `<a class="ig" href="${IGU}" target="_blank" rel="noopener">Instagram · @${esc(IG)}</a>` : ''}</div>
       <div class="cp">© 2026 Neo Doors</div>`
     })
   };
@@ -679,6 +682,10 @@
   }, true);
 
   /* ---------------- events ---------------- */
+  // Instagram: the address comes from dukan/config.js; without one the links are hidden
+  $$('[data-ig-link]').forEach(a => { if (IG) a.href = IGU; else a.hidden = true; });
+  $$('[data-ig-name]').forEach(b => { b.textContent = '@' + IG; });
+  if (IG) $('#bIg').title = 'Instagram: @' + IG;
   book.addEventListener('click', e => {
     const v = e.target.closest('.vb');
     if (v) { openVideo(+v.dataset.v); return; }
