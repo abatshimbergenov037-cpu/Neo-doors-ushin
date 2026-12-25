@@ -41,6 +41,7 @@ const OUT = path.join(ROOT, 'neo-doors-katalog.pdf');
       .pp .dt{filter:none}  /* a CSS filter would turn each close-up into a big raster image */`;
     document.head.appendChild(css);
     document.body.className = '';
+    document.title = 'Neo Doors katalogı'; // the PDF's own title, whatever the page is called
     // keep the page's side (l / r): the layout of a door page depends on it
     document.body.innerHTML = pages.map(x => `<div class="pp page ${x.side}" id="bet-${x.p}"><div class="${x.cls}">${x.html}</div></div>`).join('');
     // contents and index rows → links to the page inside the PDF
