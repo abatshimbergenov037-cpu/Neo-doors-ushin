@@ -56,6 +56,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .dl.sh{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;margin-left:6px}
 .dl.sh:hover{background:var(--red2);border-color:var(--red2)}
 .dl .sm{display:none}
+/* Instagram: an icon only, the row is already full of words */
+.dl.ig{width:36px;padding:0;justify-content:center}
+.dl.ig svg{stroke-width:1.7}
+.dl[hidden],.shig[hidden]{display:none}
 /* links to the other Neo Doors pages (Dizayn studiya, 3D Studio): quiet, like Videolar */
 .dl.dz svg,.dl.s3 svg{stroke-width:1.7}
 .s3bar{display:none}
@@ -69,7 +73,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 }
 /* phones and tablets: the header row is full, so 3D Studio gets its own strip under it */
 @media (max-width:900px){
-  .dl.s3{display:none}
+  .dl.s3,.dl.ig{display:none}
   .s3bar{
     display:flex;align-items:center;gap:8px;flex:none;height:36px;
     padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
@@ -278,6 +282,11 @@ dialog::backdrop{background:rgba(20,19,18,.72);backdrop-filter:blur(3px)}
 .shu{display:flex;gap:6px}
 .shu input{flex:1;height:42px;border:1px solid var(--band-line);border-radius:6px;background:var(--well);color:var(--chalk);font:14px var(--sans);padding:0 10px}
 .shu .btn{flex:none}
+.shig{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 2px 0;border-top:1px solid var(--band-line);color:#D9D1C5;font-size:14px;text-decoration:none}
+.shig svg{width:20px;height:20px;color:var(--led);flex:none}
+.shig span{flex:1}
+.shig b{color:var(--chalk);font-weight:700}
+.shig:hover b{color:var(--led)}
 
 /* toast: a strip of the same warm light */
 #toast{
@@ -543,6 +552,7 @@ dialog::backdrop{background:rgba(20,19,18,.72);backdrop-filter:blur(3px)}
 .ct dl{margin:0;display:grid;grid-template-columns:20cqw 1fr;gap:1.8cqw 3cqw;font-size:2.35cqw;line-height:1.45}
 .ct dt{font-size:1.85cqw;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);padding-top:.4cqw}
 .ct dd{margin:0;font-weight:600}
+.ct dd a{color:var(--red);text-decoration:none}
 .ct-img{margin-top:5cqw;flex:1 1 0;min-height:48cqw;position:relative}
 .ct-img img{width:100%;height:100%;object-fit:cover;object-position:50% 55%;display:block}
 
@@ -559,4 +569,5 @@ dialog::backdrop{background:rgba(20,19,18,.72);backdrop-filter:blur(3px)}
 .back .bk{margin-top:5cqw;display:grid;gap:1.4cqw;font-size:3cqw}
 .back .bk a{color:#fff;text-decoration:none;font-family:var(--serif);font-weight:500;font-size:4.4cqw;font-variant-numeric:lining-nums}
 .back .bk span{color:#a59c90;font-size:2.2cqw}
+.back .bk a.ig{margin-top:1.6cqw;font-family:var(--sans);font-weight:700;font-size:2.4cqw;letter-spacing:.04em;color:var(--led)}
 .back .cp{position:absolute;bottom:5cqw;left:0;right:0;font-size:1.8cqw;letter-spacing:.14em;text-transform:uppercase;color:#7d746a}
