@@ -10,7 +10,7 @@ import { DOORS, KITCHEN } from './props.js';
 import { smeta } from './smeta.js';
 import * as Ceil from './ceil.js';
 import { stretchOf } from './stretch.js';
-import { MIX, PROFS, MIN_W, isSheet, mixB, faceSpans, zonesOf } from './mix.js';
+import { MIX, PROFS, MIN_W, isSheet, mixB, faceSpans, zonesOf, cutDefault } from './mix.js';
 import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -21,7 +21,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', csub: 'nagis', note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', mixZ: 0, csub: 'nagis', note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -192,7 +192,7 @@ function onDraw(p, tap) {
   panel(); toast(`Дийўал қосылды · ${num(L)} м. Кери қайтарыў — жоқарыдағы ↶`);
 }
 function pick3(sel) {
-  if (!sel || !S.sel3 || sel.key !== S.sel3.key) { S.mixT = 'p'; // жаңа дийўал таңланғанда оның ҳәзирги қапламасының топары ашылады
+  if (!sel || !S.sel3 || sel.key !== S.sel3.key) { S.mixT = 'p'; S.mixZ = 0; if (h3 && h3.zact) { h3.zact = 0; if (sel && sel.kind === 'wall' && h3.zlab.has(sel.key)) h3.select(sel, true); } // жаңа дийўал таңланғанда оның ҳәзирги қапламасының топары ашылады
     if (sel && sel.kind === 'wall') { const r = sel.room && room(sel.room), o = WALLS[S.plan.faces[sel.key] || (r ? r.meta.wall : S.plan.out)]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } }
   S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
 
@@ -275,9 +275,9 @@ function threePanel() {
     <button class="btn wide" style="margin-top:12px" data-a="back">Бийкарлаў</button>`;
   if (s && s.kind === 'wall') {
     const r = s.room && room(s.room), main = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
-    const mx = r && isSheet(main) ? P.mix[s.key] : null, toB = mx && S.mixT === 'b', cur = toB ? mixB(main, mx) : main;
+    const mx = r && isSheet(main) ? P.mix[s.key] : null, cut = mx && mx.t === 'cut', toB = mx && !cut && S.mixT === 'b', zs = cut ? zonesOfKey(s.key) : null, cur = cut ? (zs && zs[S.mixZ] ? zs[S.mixZ].id : main) : toB ? mixB(main, mx) : main;
     return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
-      ${mx ? `<div class="seg2"><button data-a="mixt" data-id="p" class="${toB ? '' : 'on'}">${mx.t === 'portal' ? 'Портал' : 'Ортасы'}</button><button data-a="mixt" data-id="b" class="${toB ? 'on' : ''}">${mx.t === 'portal' ? 'Арқа дийўал' : 'Еки жағы'}</button></div>` : ''}
+      ${cut ? zoneBar(zs) : ''}${mx && !cut ? `<div class="seg2"><button data-a="mixt" data-id="p" class="${toB ? '' : 'on'}">${mx.t === 'portal' ? 'Портал' : 'Ортасы'}</button><button data-a="mixt" data-id="b" class="${toB ? 'on' : ''}">${mx.t === 'portal' ? 'Арқа дийўал' : 'Еки жағы'}</button></div>` : ''}
       <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${SUBS[S.wtab] ? `<div class="chips sub">${SUBS[S.wtab].map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.sub[S.wtab] === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.g === S.wtab && o.sg === S.sub[S.wtab])}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
       ${faceNote(s.key)}
@@ -355,6 +355,7 @@ const ACT = {
   smeta() { smetaModal(); },
   wfin(d) {
     const s = S.sel3, P = S.plan, mx = P.mix[s.key]; P.mine[s.key] = 1;
+    if (mx && mx.t === 'cut') { const z = cutList(s.key)[S.mixZ]; if (z) { if (d.id === P.faces[s.key]) delete z.id; else z.id = d.id; } zoneDone(); return; }
     if (mx && S.mixT === 'b') { mx.b = d.id; pushHist(); h3.setPlan(P, true); h3.select(s, true); panel(); return; }
     P.faces[s.key] = d.id;
     if (mx) { if (!isSheet(d.id)) { delete P.mix[s.key]; S.mixT = 'p'; } pushHist(); h3.setPlan(P, true); h3.select(s, true); panel(); return; }
@@ -362,11 +363,22 @@ const ACT = {
   },
   mix(d) {
     const s = S.sel3, P = S.plan, old = P.mix[s.key]; P.mine[s.key] = 1; S.mixT = 'p';
+    if (d.id === 'cut') { if (!old || old.t !== 'cut') { P.mix[s.key] = { t: 'cut', prof: old && old.prof || 'gold' }; cutList(s.key); S.mixZ = 0; } zoneDone(); return; }
     if (d.id === 'full') delete P.mix[s.key]; else P.mix[s.key] = { t: d.id, prof: old && old.prof || 'gold', ...(old && old.w ? { w: old.w } : {}), ...(old && old.b && (old.t === 'slat') === (d.id === 'slat') ? { b: old.b } : {}) };
     pushHist(); h3.setPlan(P, true); h3.select(s, true); panel();
   },
   // қайсы бөлекке қаплама таңланады: ортасы ямаса еки жағы (рейка ушын рейкалар дизими ашылады)
   mixt(d) { const mx = S.plan.mix[S.sel3.key]; S.mixT = d.id; if (d.id === 'b' && mx) { const o = WALLS[mixB(S.plan.faces[S.sel3.key], mx)]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } else { const o = WALLS[S.plan.faces[S.sel3.key]]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } panel(); },
+  // еркин бөлеклер: таңлаў, бөлиў, бирлестириў, панельсиз қалдырыў, басқа дийўалларға көшириў
+  zsel(d) { S.mixZ = +d.id; const zs = zonesOfKey(S.sel3.key), o = zs && zs[S.mixZ] && WALLS[zs[S.mixZ].id]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } h3.zact = S.mixZ; h3.select(S.sel3, true); panel(); },
+  zsplit() { const L = cutList(S.sel3.key), z = L[S.mixZ]; if (!z) return; if (z.w < 0.4) { toast('Бул бөлек жүдә тар — бөлинбейди'); return; } const w = Math.round(z.w / 2 * 100) / 100; L.splice(S.mixZ, 1, { ...z, w }, { ...z, w: Math.round((z.w - w) * 100) / 100 }); zoneDone(); },
+  zjoin() { const L = cutList(S.sel3.key); if (L.length < 2) { toast('Бир ғана бөлек қалды'); return; } const i = Math.min(S.mixZ, L.length - 2); L.splice(i, 2, { ...L[i], w: Math.round((L[i].w + L[i + 1].w) * 100) / 100 }); S.mixZ = i; zoneDone(); },
+  zclear() { const z = cutList(S.sel3.key)[S.mixZ]; if (z) { z.id = ''; zoneDone(); } },
+  zcopy() {
+    const s = S.sel3, P = S.plan, r = room(s.room); if (!r) return; let n = 0;
+    for (const [k, sp] of faceSpans(P, S.T)) { if (sp.rid !== r.id || k === s.key || sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0] < MIN_W) continue; P.faces[k] = P.faces[s.key]; P.mine[k] = 1; P.mix[k] = JSON.parse(JSON.stringify(P.mix[s.key])); n++; }
+    zoneDone(); toast(n ? `Бөлмениң және ${n} дийўалына қойылды` : 'Бөлмеде басқа кең дийўал жоқ');
+  },
   mprof(d) { const s = S.sel3, mx = S.plan.mix[s.key]; if (!mx) return; mx.prof = d.id; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   'wall-all'() {
     const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);
@@ -430,7 +442,27 @@ function lookUp(r, soft) {
   if (h3.view !== 'walk' || h3.room !== r.id) { if (soft) return; const s = S.sel3; setView('walk', r.id); S.sel3 = s; if (s) h3.select(s, true); panel(); }
   h3.pitch = Math.max(h3.pitch, 0.62); h3.draw();
 }
+// еркин бөлеклер: сақланған дизим (дийўалдың ҳәзирги енине келтирилген) ҳәм ҳақыйқый бөлеклер
+function cutList(key) {
+  const mx = S.plan.mix[key], sp = faceSpans(S.plan, S.T).get(key); if (!mx || !sp) return [];
+  const zs = zonesOf(sp, S.plan).zones, src = Array.isArray(mx.z) && mx.z.length ? mx.z : cutDefault(sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0]);
+  mx.z = zs.map((z, i) => ({ ...(src[i] && src[i].id !== undefined ? { id: src[i].id } : {}), w: Math.round((z.b - z.a) * 100) / 100 }));
+  if (S.mixZ >= mx.z.length) S.mixZ = mx.z.length - 1; return mx.z;
+}
+const zonesOfKey = key => { const sp = faceSpans(S.plan, S.T).get(key); return sp ? zonesOf(sp, S.plan).zones : null; };
+function zoneDone() { const s = S.sel3; S.plan.mine[s.key] = 1; pushHist(); h3.setPlan(S.plan, true); h3.zact = S.mixZ; h3.select(s, true); panel(); }
+function zoneBar(zs) {
+  if (!zs) return '';
+  return `<div class="zones">${zs.map((z, i) => `<button data-a="zsel" data-id="${i}" class="${S.mixZ === i ? 'on' : ''}"><i style="background:${swatch('wall', z.id)}"></i><b>${i + 1}</b><small>${Math.round((z.b - z.a) * 1000)}×${Math.round(S.plan.H * 1000)}</small></button>`).join('')}</div>
+    <p class="smhint" style="margin:0 2px 10px">Бөлекти таңлаң — төмендеги дизимнен оған панель ямаса бояў қойылады.</p>`;
+}
 const FLD = {
+  // «1,22 + 1,22 + 2» — бөлеклердиң ени, шептен оңға; ақырғысы қалған орынды алады
+  zw(v, el) {
+    const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || mx.t !== 'cut') return; const old = cutList(s.key);
+    const ws = String(el.value).split(/[+;\s]+/).map(val).filter(x => x >= 0.05 && x <= 30); if (!ws.length) { panel(); return; }
+    mx.z = ws.map((w, i) => ({ ...(old[i] && old[i].id !== undefined ? { id: old[i].id } : {}), w: Math.round(w * 100) / 100 })); zoneDone();
+  },
   ce(v, el) { const r = selRoom(); if (!r || !Ceil.is(r.meta.ce)) return; const o = Ceil.parse(r.meta.ce), k = el.dataset.k; o[k] = Math.min(+el.dataset.hi, Math.max(+el.dataset.lo, Math.round(v))); r.meta.ce = Ceil.format(o); ceilDone(true); },
   mixw(v) { const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || !(v >= 0.4 && v <= 30)) { panel(); return; } mx.w = Math.round(v * 100) / 100; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   wlen(v) { const w = selWall(); if (!w || !(v >= 0.3 && v <= 60)) { panel(); return; } ed.plan = S.plan; ed.setLength(w.id, v); if (S.step === '3d') rebuild(true); else changed('walls'); },
@@ -505,6 +537,12 @@ function mixUI(key, main, r) {
   const P = S.plan, mx = P.mix[key], sp = faceSpans(P, S.T).get(key), W = sp ? sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0] : 0;
   if (W < MIN_W) return `<h3>Дизайн түри</h3><div class="note">Бул дийўал тар (${num(W)} м) — дизайн түри ${num(MIN_W, 1)} м ден узын дийўалда ислейди.</div>`;
   const Z = mx && sp ? zonesOf(sp, P) : null, flat = mx && mx.t === 'portal' && Z && !Z.portal;
+  const chips = `<h3>Дизайн түри</h3><div class="mixs">${MIX.map(([id, n, d]) => `<button data-a="mix" data-id="${id}" class="${(mx ? mx.t : 'full') === id ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+  if (mx && mx.t === 'cut') return chips + `<label class="field wide" style="margin-top:8px"><span>Ени, м</span><input data-f="zw" value="${Z.zones.map(z => num(z.b - z.a)).join(' + ')}"></label>
+    <div class="cols3" style="margin-top:8px"><button class="btn sm" data-a="zsplit">Бөлиў</button><button class="btn sm" data-a="zjoin">Бирлестириў</button><button class="btn sm" data-a="zclear">Панельсиз</button></div>
+    <button class="btn sm wide" style="margin-top:8px" data-a="zcopy">Бөлмениң қалған дийўалларына да</button>
+    <h3>Профиль</h3><div class="chips">${PROFS.map(([id, n, c]) => `<button data-a="mprof" data-id="${id}" class="${(mx.prof || 'gold') === id ? 'on' : ''}">${c ? `<i class="dot" style="background:${c}"></i>` : ''}${n}</button>`).join('')}</div>
+    <p class="smhint" style="margin-top:8px">Енин «1,22 + 1,22 + 2» түринде жазың: ақырғы бөлек қалған орынды алады. 3D де ҳәр бөлектиң номери ҳәм өлшеми (мм) көринеди.</p>`;
   return `<h3>Дизайн түри</h3><div class="mixs">${MIX.map(([id, n, d]) => `<button data-a="mix" data-id="${id}" class="${(mx ? mx.t : 'full') === id ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
     ${mx ? `${flat ? '<div class="note warn" style="margin-top:8px">Порталдың орнында есик ямаса терезе бар — портал көтерилмей, тегис қойылды. Ортасының енин кишерейтиң ямаса басқа дийўалды таңлаң.</div>' : ''}
       <div class="stack" style="margin-top:8px">${field(mx.t === 'portal' ? 'Порталдың ени' : 'Ортасының ени', 'mixw', num(Z ? Z.mid : 2.44))}</div>

@@ -147,6 +147,7 @@ export class House3D {
     for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix']) { dispose(G[k]); G[k].clear(); }
     this.clear = []; this.faces = new Map(); this.edgeG = []; this.portals = [];
     // дизайн түри қойылған жүзлер: бөлеклери, профиль сызықлары, портал
+    this.zlab = new Map();
     const zmap = new Map(); if (plan.mix && Object.keys(plan.mix).length) for (const [k, sp] of faceSpans(plan, T)) if (plan.mix[k]) { const Z = zonesOf(sp, plan); if (Z.zones.length > 1 || Z.portal) zmap.set(k, Z); }
     const b = this.b = bounds(plan), nodes = T.nodes;
     // жер
@@ -171,7 +172,7 @@ export class House3D {
         const add = (q, id) => { if (q.empty) return; const m = new THREE.Mesh(q.geo(), material('wall', id)); m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e }; grp.add(m); list.push(m); };
         if (!Z) add(face(u0, u1, null, 0), fin(e.wall, side, rid));
         else {
-          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) add(face(a, b2, z.id, z.a), z.id); });
+          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) { add(face(a, b2, z.id, z.a), z.id); if (Z.cut) { const L2 = this.zlab.get(key) || this.zlab.set(key, []).get(key), old = L2.find(q => q.i === z.i); if (!old || old.w < b2 - a) { if (old) L2.splice(L2.indexOf(old), 1); L2.push({ i: z.i, w: b2 - a, W: z.b - z.a, p: pt((a + b2) / 2, Math.min(H - 0.5, 1.9), sg * (h + 0.04)) }); } } } });
           const col = (PROFS.find(p => p[0] === Z.prof) || [])[2], xq = new Quads(), o = sg * (h + 0.004);
           // профиль: бөлеклер арасындағы жиңишке металл жолақ
           if (col) for (const x of Z.lines) { if (x < e.s0 - 1e-6 || x >= e.s1 - 1e-6) continue; const ux = x - e.s0; for (const [x0, x1, c, d] of split(ux - 0.007, ux + 0.007, H, holes)) xq.quad(pt(x0, c, o), pt(x1, c, o), pt(x1, d, o), pt(x0, d, o), nrm); }
@@ -532,18 +533,30 @@ export class House3D {
   }
   // таңлаў: дийўал жүзи, пол, потолок, мебель, есик-терезе
   select(h, quiet) {
-    const G = this.G.sel; dispose(G); G.clear();
+    const G = this.G.sel; G.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); dispose(G); G.clear();
     this.sel = h ? { kind: h.kind, key: h.key, room: h.room, id: h.id, wall: h.wall, side: h.side, at: h.point ? [h.point.x, h.point.z] : h.at } : null; this.selKey = !!h;
     if (h) {
       if (h.kind === 'wall') for (const m of this.faces.get(h.key) || []) { const o = new THREE.Mesh(m.geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); }
+      if (h.kind === 'wall') this.zoneLabels();
       else if (h.kind === 'floor' || h.kind === 'ceil') { const m = this.roomMesh.get(h.room); if (m) { const o = new THREE.Mesh(m[h.kind].geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); } else this.sel = null; }
       else this.outline();
     }
     if (!quiet && this.hooks.onPick) this.hooks.onPick(this.sel);
     this.draw();
   }
+  // бөлеклердиң номери ҳәм өлшеми (мм): еркин бөлекленген дийўал таңланғанда
+  zoneLabels() {
+    const G = this.G.sel, s = this.sel; if (!s || s.kind !== 'wall' || !this.zlab.has(s.key)) return;
+    for (const z of this.zlab.get(s.key)) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), on = z.i === this.zact;
+      x.fillStyle = on ? '#e07a26' : '#ffffff'; x.beginPath(); x.roundRect(4, 4, 248, 120, 22); x.fill(); x.fillStyle = on ? '#ffffff' : '#1d1b19'; x.textAlign = 'center';
+      x.font = '800 54px Manrope, system-ui, sans-serif'; x.fillText(String(z.i + 1), 128, 58); x.font = '700 34px Manrope, system-ui, sans-serif'; x.fillText(`${Math.round(z.W * 1000)}×${Math.round(this.plan.H * 1000)}`, 128, 104);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.renderOrder = 10;
+      const k = Math.min(0.56, Math.max(0.3, z.w * 0.8)); sp.scale.set(k, k / 2, 1); sp.position.set(z.p[0], z.p[1], z.p[2]); sp.userData.skip = true; sp.userData.keepGeo = true; G.add(sp);
+    }
+  }
   outline() {
-    const G = this.G.sel; dispose(G); G.clear(); const s = this.sel; if (!s) return;
+    const G = this.G.sel; G.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); dispose(G); G.clear(); const s = this.sel; if (!s) return;
     const src = s.kind === 'item' ? this.itemG.get(s.id) : null; let bx;
     if (src) bx = new THREE.Box3().setFromObject(src);
     else if (s.kind === 'op') { bx = new THREE.Box3(); this.G.walls.traverse(o => { if (o.isMesh && o.userData.id === s.id) bx.expandByObject(o); }); if (bx.isEmpty()) { const op = this.plan.ops.find(o => o.id === s.id), w = op && this.plan.walls.find(q => q.id === op.wall); if (!w) return; const L = wlen(w), dx = (w.x2 - w.x1) / L, dz = (w.y2 - w.y1) / L, cx = w.x1 + dx * op.at, cz = w.y1 + dz * op.at, hw = op.w / 2, t = (w.t || 0.12) / 2 + 0.02; bx.setFromPoints([new THREE.Vector3(cx - Math.abs(dx) * hw - Math.abs(dz) * t, op.sill || 0, cz - Math.abs(dz) * hw - Math.abs(dx) * t), new THREE.Vector3(cx + Math.abs(dx) * hw + Math.abs(dz) * t, (op.sill || 0) + op.h, cz + Math.abs(dz) * hw + Math.abs(dx) * t)]); } }
