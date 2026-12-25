@@ -56,7 +56,12 @@ export class House3D {
     this.lite = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
     const R = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
     R.debug.checkShaderErrors = false;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lite ? 1.5 : 2));
+    /* Жеңил ислеў: көринис қозғалып турғанда кадр жеңил сызылады (AO сыз, кишкене өлшемде), тоқтағанда — толық сапада.
+       mode: 'auto' (әсте болса өзи жеңил режимге өтеди) | 'low' (жеңил) | 'high' (толық). */
+    this.mode = ['low', 'high'].includes(hooks.quality) ? hooks.quality : 'auto'; this.low = this.mode === 'low' || (this.mode === 'auto' && !!hooks.slow);
+    this.hot = false; this.held = false; this.calm = false; this.shT = 0; this.cost = [];
+    this.prSet();
+    R.setPixelRatio(this.prFull);
     R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = LIGHT.exp;
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = false;
     const S = this.scene = new THREE.Scene();
@@ -69,7 +74,7 @@ export class House3D {
 
     this.hemi = new THREE.HemisphereLight('#ffffff', '#d9d2c5', LIGHT.hemi);
     const sun = this.sun = new THREE.DirectionalLight('#fff3e0', LIGHT.sun);
-    sun.castShadow = true; const ms = this.lite ? 2048 : 4096; sun.shadow.mapSize.set(ms, ms); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+    sun.castShadow = true; const ms = this.lite ? (this.low ? 1024 : 2048) : this.low ? 2048 : 4096; sun.shadow.mapSize.set(ms, ms); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
     S.add(this.hemi, sun, sun.target);
     // бөлме шыралары: саны өзгермейди (шейдерлер қайта жыйналмайды), орны ҳәм күши ғана алмасады
     this.pool = [];
@@ -118,6 +123,10 @@ export class House3D {
     C.addEventListener('start', () => { if (this.stopPhoto) this.stopPhoto(false); });
     this.ray = new THREE.Raycaster();
     this.bind();
+    // басыў, сүйреў ҳәм дөңгелек: дәрриў жеңил кадр, тоқтағанда толық кадр
+    this.el.addEventListener('pointerdown', () => { this.held = true; this.hot = true; }, { capture: true, passive: true });
+    this.el.addEventListener('wheel', () => { this.hot = true; }, { capture: true, passive: true });
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { this.held = false; }, true);
     new ResizeObserver(() => this.size()).observe(host);
     this.el.addEventListener('webglcontextlost', e => e.preventDefault());
     this.el.addEventListener('webglcontextrestored', () => { this.envDirty = true; this.draw(); });
@@ -136,10 +145,43 @@ export class House3D {
   render() {
     if (this.photoing) return;
     if (this.view === 'walk') { this.cam.position.copy(this.eye); this.cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); if (this.cam.fov !== this.fov) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }
-    if (this.envDirty && this.view === 'walk' && !this.moving) this.bakeEnv();
-    if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
+    // қозғалыс: бармақ ямаса тышқан басылып тур (held), дөңгелек ямаса түйме (hot), жүриў (anim), айланыў (spin); calm — тоқтағаннан кейинги толық кадр
+    const R = this.r, now = performance.now(), burst = !this.calm && (this.hot || this.held || !!this.anim || !!this.spin); this.hot = false; this.calm = false;
+    if (burst) {
+      // қозғалыс: жеңил кадр. Сая сийрек жаңаланады, бөлме шағылысыўы ҳәм AO — тоқтағаннан кейин
+      if (R.getPixelRatio() !== this.prFast) R.setPixelRatio(this.prFast);
+      if (R.shadowMap.needsUpdate) { if (this.low || now - this.shT < 260) { R.shadowMap.needsUpdate = false; this.shLater = true; } else this.shT = now; }
+      R.render(this.scene, this.cam);
+      if (this.mode === 'auto' && !this.low) requestAnimationFrame(() => this.measure(performance.now() - now));
+      clearTimeout(this.stillT); this.stillT = setTimeout(() => { this.calm = true; this.draw(); }, this.held ? 700 : 190); // басылып турғанда толық кадр кешигип сызылады
+    } else {
+      if (R.getPixelRatio() !== this.prFull) R.setPixelRatio(this.prFull);
+      if (this.shLater) { R.shadowMap.needsUpdate = true; this.shLater = false; this.shT = now; }
+      if (this.envDirty && this.view === 'walk' && !this.moving) this.bakeEnv();
+      if (this.fx && !this.low) this.fx.render(); else R.render(this.scene, this.cam);
+    }
     if (this.spin || this.anim) this.tick();
   }
+  // пиксель өлшеми: толық кадр ҳәм қозғалыстағы кадр ушын
+  prSet() { const d = window.devicePixelRatio || 1; this.prFull = Math.min(d, this.low ? 1 : 1.5); this.prFast = Math.min(d, this.low ? 0.8 : 1); }
+  // жеңил кадрдың өзи де әсте болса (16 кадрдың орташасы 45 мс тен көп) — жеңил режимге өтеди
+  measure(ms) {
+    if (this.low || this.mode !== 'auto') return; const c = this.cost; c.push(ms); if (c.length < 16) return;
+    const mid = c.slice().sort((a, b) => a - b)[8]; c.length = 0;
+    if (mid > 45) { this.setQuality('auto', true); if (this.hooks.onSlow) this.hooks.onSlow(); }
+  }
+  setQuality(mode, slow) {
+    this.mode = mode; const low = mode === 'low' || (mode === 'auto' && !!slow); this.cost.length = 0;
+    if (low !== this.low) {
+      this.low = low; this.prSet(); if (this.fx) this.fx.setPixelRatio(this.prFull); const s = this.sun.shadow, ms = this.lite ? (low ? 1024 : 2048) : low ? 2048 : 4096;
+      if (s.mapSize.x !== ms) { s.mapSize.set(ms, ms); if (s.map) { s.map.dispose(); s.map = null; } }
+      if (this.cubeRT) { this.cubeRT.dispose(); this.cubeRT = null; this.cubeCam = null; }
+      this.r.shadowMap.needsUpdate = true; this.envDirty = true;
+    }
+    this.calm = true; this.draw();
+  }
+  // толық сапалы кадр (сүўретке алыў алдында)
+  renderFull() { this.calm = true; this.render(); clearTimeout(this.stillT); }
 
   /* ---------- сызылмадан қурыў ---------- */
   setPlan(plan, keepView) {
@@ -444,11 +486,11 @@ export class House3D {
     this.envDirty = false;
     try {
       const S = this.scene, R = this.r;
-      this.cubeRT ||= new THREE.WebGLCubeRenderTarget(this.lite ? 128 : 256, { type: THREE.HalfFloatType });
+      this.cubeRT ||= new THREE.WebGLCubeRenderTarget(this.lite || this.low ? 128 : 256, { type: THREE.HalfFloatType });
       this.cubeCam ||= new THREE.CubeCamera(0.06, 80, this.cubeRT);
       const hid = []; this.G.items.traverse(o => { if (o.userData.fake && o.visible) { o.visible = false; hid.push(o); } }); this.G.sel.visible = false;
       this.cubeCam.position.copy(this.eye);
-      for (let pass = 0; pass < 2; pass++) {
+      for (let pass = 0; pass < (this.low ? 1 : 2); pass++) { // жеңил режимде бир өтиў
         if (pass === 0) { S.environment = this.envBase; S.environmentIntensity = 0.12; }
         this.cubeCam.update(R, S);
         const t = this.pm.fromCubemap(this.cubeRT.texture).texture; if (this.envT) this.envT.dispose(); this.envT = t;
@@ -585,10 +627,10 @@ export class House3D {
     this.draw();
   }
   setSpin(on) { this.spin = on; this.draw(); }
-  look(dy, dp) { this.yaw += dy; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch + dp)); this.draw(); }
+  look(dy, dp) { this.hot = true; this.yaw += dy; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch + dp)); this.draw(); }
 
   /* ---------- сүўретлер ---------- */
-  shot(type = 'image/jpeg', q = 0.92) { this.G.sel.visible = false; this.render(); const u = this.el.toDataURL(type, q); this.G.sel.visible = true; this.draw(); return u; }
+  shot(type = 'image/jpeg', q = 0.92) { this.G.sel.visible = false; this.renderFull(); const u = this.el.toDataURL(type, q); this.G.sel.visible = true; this.draw(); return u; }
   // 360° панорама (equirectangular): қәлеген 360 көриўшиде ашылады
   pano(w = 4096) {
     const R = this.r, S = this.scene, sz = this.lite ? 1024 : 2048;
@@ -619,7 +661,7 @@ export class House3D {
      stopPhoto(true) — ҳәзирги сүўрет пенен тоқтатыў, stopPhoto(false) — бийкарлаў (null). */
   async photo(onStep, opt = {}) {
     if (this.photoing || !this.plan) return null;
-    cancelAnimationFrame(this.raf); this.raf = 0; this.spin = false; this.render();
+    cancelAnimationFrame(this.raf); this.raf = 0; this.spin = false; this.renderFull();
     this.photoing = true;
     const R = this.r, S = this.scene, M = this.M, cam = this.cam, walk = this.view === 'walk', H = this.plan.H;
     const off = [], hide = o => { if (o.visible) { o.visible = false; off.push(o); } }, sided = [];

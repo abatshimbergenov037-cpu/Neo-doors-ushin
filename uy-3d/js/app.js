@@ -147,7 +147,7 @@ function setStep(s) {
   if (s === '3d' && (!S.T || !S.T.rooms.length)) { toast('Алды менен жабық бөлме сызың: дийўаллар ушма-уш тутасыўы керек'); return; }
   S.step = s; document.body.dataset.step = s; $$('#steps button').forEach(b => b.classList.toggle('on', b.dataset.step === s));
   if (s === '3d') {
-    if (!h3) h3 = new House3D($('#gl'), { onPick: pick3, onDraw, onRoom: () => roomsUI(), onItem: it => { const r = h3.roomAt(it.x, it.y); if (r) { it.room = r.id; r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); } });
+    if (!h3) h3 = new House3D($('#gl'), { quality: QUAL.mode, slow: QUAL.slow, onSlow() { QUAL.slow = true; qualSave(); toast('Қурылма әсте ислеп атыр — жеңил режим қосылды. Менюдеги «Графика» дан өзгертсеңиз болады.'); }, onPick: pick3, onDraw, onRoom: () => roomsUI(), onItem: it => { const r = h3.roomAt(it.x, it.y); if (r) { it.room = r.id; r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); } });
     const first = !S.plan.done; if (first) { applyStyle(S.plan, S.T, S.plan.style || 'zaman'); S.plan.done = true; }
     const n = refurnish(null, first); if (n || first) pushHist();
     S.sel3 = null; h3.select(null, true); h3.setPlan(S.plan, S.seen === S.id); S.seen = S.id; if (h3.view !== S.view) setView(S.view); roomsUI();
@@ -791,6 +791,10 @@ async function doPhoto() {
 }
 
 /* ---------- меню ---------- */
+// графика сапасы: авто (әсте болса өзи жеңиллейди), жеңил, толық — усы қурылмада сақланады
+const QUAL = (() => { try { const q = JSON.parse(localStorage.getItem('uy3d.q') || '{}'); return { mode: ['low', 'high'].includes(q.mode) ? q.mode : 'auto', slow: !!q.slow }; } catch (e) { return { mode: 'auto', slow: false }; } })();
+const qualSave = () => { try { localStorage.setItem('uy3d.q', JSON.stringify(QUAL)); } catch (e) { /* толы */ } };
+const QUALS = [['auto', 'Авто', 'Қурылмаға қарап өзи таңлайды'], ['low', 'Жеңил', 'Тез ислейди, саялар әпиўайырақ'], ['high', 'Толық сапа', 'Күшли компьютер ушын']];
 function menu() {
   const b = modal(`<h2>Жойбар</h2><div class="mlist">
     <button data-m="new"><span>＋</span><div>Жаңа жойбар<small>Сызылма жүклеў ямаса өзиң сызыў</small></div></button>
@@ -799,11 +803,18 @@ function menu() {
     <button data-m="demo"><span>⌂</span><div>Үлги үй<small>3 бөлмели таяр мысал</small></div></button>
     <button data-m="exp"><span>⇩</span><div>Файлға сақлаў<small>Жойбарды .json файл етип алыў</small></div></button>
     <button data-m="imp"><span>⇧</span><div>Файлдан ашыў<small>Сақланған .json жойбар</small></div></button>
+    <button data-m="qual"><span>◐</span><div>Графика<small>${QUALS.find(q => q[0] === QUAL.mode)[1]}${QUAL.mode === 'auto' && QUAL.slow ? ' · ҳәзир жеңил режим' : ''}</small></div></button>
     </div><div class="mact"><button class="btn" id="mclose">Жабыў</button></div>`);
   b.querySelector('#mclose').onclick = closeModal;
   b.querySelectorAll('[data-m]').forEach(x => x.onclick = () => MENU[x.dataset.m]());
 }
 const MENU = {
+  qual() {
+    const b = modal(`<h2>Графика</h2><div class="mlist">${QUALS.map(([id, n, d]) => `<button data-q="${id}"${QUAL.mode === id ? ' style="border-color:var(--ink)"' : ''}><span>${QUAL.mode === id ? '●' : '○'}</span><div>${n}<small>${d}</small></div></button>`).join('')}</div>
+      <p class="smhint" style="margin-top:10px">Қайсы режимде де сүйреп бурып атырғанда көринис жеңил сызылады, тоқтағанда анық болады. «Сүўрет» ҳәм «Реал фото» бәрқулла толық сапада алынады.</p><div class="mact"><button class="btn" id="mclose">Жабыў</button></div>`);
+    b.querySelector('#mclose').onclick = closeModal;
+    b.querySelectorAll('[data-q]').forEach(x => x.onclick = () => { QUAL.mode = x.dataset.q; QUAL.slow = false; qualSave(); if (h3) h3.setQuality(QUAL.mode, false); closeModal(); toast('Графика: ' + QUALS.find(q => q[0] === QUAL.mode)[1]); });
+  },
   new() { closeModal(); saveNow(); S.drawing = false; setStepPlan(); openPlan(blank(), null, 'Жаңа жойбар'); },
   demo() { closeModal(); saveNow(); setStepPlan(); S.drawing = true; openPlan(sample(), null, 'Үлги үй'); S.note = 'Бул — үлги үй. Дийўалларды өзгертип көриң ямаса «3D үй» ге өтиң.'; panel(); },
   name() { const b = modal(`<h2>Жойбар аты</h2><label class="field"><span>Аты</span><input id="pn" style="width:60%;text-align:left" maxlength="40" value="${esc(S.name)}"></label><div class="mact"><button class="btn go" id="ok">Сақлаў</button><button class="btn" id="mclose">Бийкарлаў</button></div>`); b.querySelector('#mclose').onclick = closeModal; b.querySelector('#ok').onclick = () => { S.name = b.querySelector('#pn').value.trim() || S.name; saveNow(); closeModal(); }; },
