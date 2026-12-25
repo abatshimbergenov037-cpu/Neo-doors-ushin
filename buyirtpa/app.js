@@ -1052,8 +1052,9 @@ const splCur = fil => {
   const L = splLists(fil); if (!L) return null;
   const sv = (IB.dsp || {})[fil];
   if (sv) { if (!sv.t || !SPL_T[sv.t]) return null; const it = (L[sv.t] || []).find(x => String(x.id) === String(sv.id)); return it ? { t: sv.t, id: it.id, name: it.name } : null; }
-  if (whList(fil).some(w => MY_SHOP.test(w.name))) return null;
-  for (const t of Object.keys(SPL_T)) { const it = (L[t] || []).find(x => MY_SHOP.test(x.name)); if (it) return { t, id: it.id, name: it.name, auto: true }; }
+  /* iBox-та клиентлер дүкан бойынша категорияға («клиент Ак Дукан») бөлинген: бул iBox-тың өз «Должники» дизими менен бирдей шығады, сонлықтан складтан алдын турады */
+  const hasWh = whList(fil).some(w => MY_SHOP.test(w.name));
+  for (const t of ['c', 'd', 'f', 'u']) { if (hasWh && t !== 'c' && t !== 'd') continue; const it = (L[t] || []).find(x => MY_SHOP.test(x.name)); if (it) return { t, id: it.id, name: it.name, auto: true }; }
   return null;
 };
 const debtKey = () => { const sp = splCur(debtFil()); return sp ? 's:' + sp.t + ':' + sp.id : debtWh(); };
@@ -1143,7 +1144,7 @@ const vDebts = () => {
   return `${head((whN ? '«' + esc(whN) + '» дүканының қарызлары' : 'Клиентлердиң бизге қарызы') + (ok ? ' · жаңаланды ' + esc(agoT(IBD.at)) : ''))}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
   <div class="vhead">${dSeg()}</div>
   ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p>${wh ? '<p class="hint">Дүкан қарызы төленбеген сатыўлардан есапланады, iBox оларды бермеди. Улыўма дизимди көриў ушын төмендеги «Ҳәмме дүкан (общий)» түймесин басың.</p>' : ''}<div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button><button type="button" class="btn line" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
-  ${whs.length || bar ? `<div class="shopbar"><b>Дүканды таңлаң (iBox складлары: ${whs.length})</b>${sp ? shopChips(debtFil()).replace(/class="chip on"/g, 'class="chip"') : shopChips(debtFil())}${bar}${sp && ok && !fb ? `<small>${sp.auto ? '«' + esc(sp.name) + '» iBox-та складлар арасында жоқ, бирақ «' + SPL_T[sp.t][0] + '» болып табылды — қарызлар сол бойынша алынды.' : 'Қарызлар «' + SPL_T[sp.t][0] + ': ' + esc(sp.name) + '» бойынша алынды.'}</small>` : ''}${!sp && ok && IBD.st && !fb ? `<small>iBox-та төленбеген сатыў: усы складта ${IBD.st.rows - IBD.st.skip}${IBD.st.all !== null ? ', ҳәмме складта ' + IBD.st.all : ''}${whs.length > 1 && IBD.st.all !== null && IBD.st.all === IBD.st.rows && !IBD.st.skip ? ' — iBox складты айырмаған болыўы мүмкин' : ''}</small>` : ''}</div>` : ''}
+  ${whs.length || bar ? `<div class="shopbar"><b>Дүканды таңлаң (iBox складлары: ${whs.length})</b>${sp ? shopChips(debtFil()).replace(/class="chip on"/g, 'class="chip"') : shopChips(debtFil())}${bar}${sp && ok && !fb ? `<small>${sp.auto ? 'iBox-та «' + esc(sp.name) + '» деген ' + SPL_T[sp.t][0].toLowerCase() + ' бар — қарызлар iBox-тағы «Должники» дизиминен усы бойынша алынды. Склад бойынша көриў ушын төменнен «Склад бойынша» дегенди таңлаң.' : 'Қарызлар «' + SPL_T[sp.t][0] + ': ' + esc(sp.name) + '» бойынша алынды.'}</small>` : ''}${!sp && ok && IBD.st && !fb ? `<small>iBox-та төленбеген сатыў: усы складта ${IBD.st.rows - IBD.st.skip}${IBD.st.all !== null ? ', ҳәмме складта ' + IBD.st.all : ''}${whs.length > 1 && IBD.st.all !== null && IBD.st.all === IBD.st.rows && !IBD.st.skip ? ' — iBox складты айырмаған болыўы мүмкин' : ''}</small>` : ''}</div>` : ''}
   ${fb ? `<div class="card note"><p><b>«${esc(whN0)}» бойынша бөлип болмады — улыўма (общий) дизим көрсетилди.</b></p><p class="hint">Дүкан қарызы iBox-тағы сатыўлар («Отгрузки») дизиминен есапланады, ал iBox оны бермеди: ${esc(fb)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
   ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
@@ -1941,19 +1942,100 @@ const vSales = () => {
 const DOCS = [
   ['Сатыў', [['order', 'Заказлар', 'Клиентлерден қабылланған заказлар'], ['shipment', 'Сатыўлар', 'Клиентке жиберилген товар («Отгрузки»)'], ['return', 'Клиент қайтарған товар', 'Қайтарыўлар («Возвраты»)'], ['installment', 'Бөлип төлеў', 'Бөлип төлеўге сатылған товар']]],
   ['Сатып алыў', [['purchase-order', 'Жеткерип бериўшиге заказ', 'Заводқа берилген заказлар'], ['purchase', 'Товар келиўи', 'Складқа келген товар («Приход»)'], ['supplier-return', 'Жеткерип бериўшиге қайтарыў', 'Заводқа қайтарылған товар']]],
-  ['Ақша', [['payment-received', 'Кирген төлемлер', 'Кассаға кирген ақша'], ['payment-made', 'Шыққан төлемлер', 'Кассадан шыққан ақша'], ['payment-transfer', 'Кассалар арасы өткериў', 'Бир кассадан екиншисине'], ['currency-exchange', 'Валюта алмастырыў', 'Сум ↔ доллар'], ['salary', 'Айлық', 'Есапланған айлықлар'], ['payment-received-other', 'Басқа кирислер', 'Клиенттен емес кирген ақша'], ['payment-made-other', 'Расходлар', 'Басқа шығыслар: ижара, жол, айлық ҳ.т.б.'], ['cashbox-balance-adjustment', 'Касса қалдығын дүзетиў', 'Кассадағы ақшаны дурыслаў'], ['counter-party-balance-adjustment', 'Клиент қалдығын дүзетиў', 'Қарызды қолдан дурыслаў']]],
-  ['Склад', [['transfer', 'Товар көшириў', 'Бир складтан екиншисине'], ['inventory', 'Инвентаризация', 'Товарды санап шығыў'], ['stock-adjustment', 'Қалдықты дүзетиў', 'Артық ҳәм кем шыққан товар'], ['filial-transfer-outgoing', 'Филиалға жиберилген товар', 'Басқа филиалға көшириў'], ['filial-transfer-incoming', 'Филиалдан келген товар', 'Басқа филиалдан қабыллаў']]],
+  ['Ақша', [['payment-received', 'Кирген төлемлер', 'Кассаға кирген ақша'], ['payment-made', 'Шыққан төлемлер', 'Кассадан шыққан ақша'], ['payment-transfer', 'Кассалар арасы өткериў', 'Бир кассадан екиншисине'], ['currency-exchange', 'Валюта алмастырыў', 'Сум ↔ доллар'], ['salary', 'Айлық', 'Есапланған айлықлар'], ['payment-received-other', 'Басқа кирислер', 'Клиенттен емес кирген ақша'], ['payment-made-other', 'Расходлар', 'Басқа шығыслар: ижара, жол, айлық ҳ.т.б.'], ['cashbox-balance-adjustment', 'Касса қалдығын дүзетиў', 'Кассадағы ақшаны дурыслаў'], ['counter-party-balance-adjustment', 'Клиент қалдығын дүзетиў', 'Қарызды қолдан дурыслаў'], ['cashback-adjustment', 'Кэшбэкти дүзетиў', 'Клиент бонусын дурыслаў']]],
+  ['Склад', [['transfer', 'Товар көшириў', 'Бир складтан екиншисине'], ['inventory', 'Инвентаризация', 'Товарды санап шығыў'], ['stock-adjustment', 'Қалдықты дүзетиў', 'Артық ҳәм кем шыққан товар'], ['filial-transfer-outgoing', 'Филиалға жиберилген товар', 'Басқа филиалға көшириў'], ['filial-transfer-incoming', 'Филиалдан келген товар', 'Басқа филиалдан қабыллаў'], ['filial-transfer-outgoing-request', 'Филиалға жибериў сораўы', 'Жибериўге берилген сораўлар'], ['filial-transfer-incoming-request', 'Филиалдан алыў сораўы', 'Алыўға берилген сораўлар']]],
 ];
 const DOC_T = Object.fromEntries(DOCS.flatMap(g => g[1].map(x => [x[0], x])));
+/* iBox-тың өз менюиниң тәртиби: [бөлим гилти ямаса сілтеме, iBox-тағы аты, атамасы (сілтеме ушын), әмел, мәниси] */
+const MENU = [
+  ['Товарлар', 'Товары', [['#sklad', 'Товары', 'Товарлар ҳәм қалдығы'], ['services', 'Услуги'], ['prices', 'Прайс-листы']]],
+  ['Склад', 'Склад', [['#sklad', '', 'Склад қалдығы'], ['transfer', ''], ['inventory', ''], ['stock-adjustment', '']]],
+  ['Клиентлер', 'Клиенты', [['clients', 'Клиенты'], ['#qarizlar', 'Должники', 'Бизге қарызлар', 'dside', 'c'], ['routes', 'Маршруты']]],
+  ['Жеткерип бериўшилер', 'Поставщики', [['suppliers', 'Поставщики'], ['#qarizlar', 'Кредиторы', 'Бизиң қарызымыз', 'dside', 's']]],
+  ['Сатыў', 'Продажи', [['order', 'Заказы'], ['shipment', 'Отгрузки'], ['return', 'Возвраты']]],
+  ['Сатып алыў', 'Закупки', [['purchase', 'Закупки'], ['supplier-return', 'Возвраты поставщикам']]],
+  ['Ақша', 'Деньги', [['payment-received', 'Приходы'], ['payment-made', 'Расходы'], ['payment-transfer', 'Перемещения'], ['currency-exchange', 'Конвертации'], ['cashbox-balance-adjustment', 'Корректировки баланса'], ['#kassa', 'Остатки денег', 'Кассадағы ақша']]],
+  ['Есабатлар', 'Отчеты', [['r-products', 'Продажи по товарам'], ['r-retship', 'Возвраты покупателей'], ['r-orders', 'Заказы'], ['r-ship', 'Отгрузки'], ['r-clients', 'Покупательское поведение клиентов'],
+    ['r-stock', 'Остатки по складам'], ['r-days', 'Анализ остатков'], ['r-allstock', 'Доступные остатки'], ['r-prodio', 'Обороты по товарам'], ['r-adjust', 'Корректировка остатков'],
+    ['r-buy', 'Закупки'], ['r-retbuy', 'Возвраты поставщикам'],
+    ['r-io', 'Обороты с клиентами ҳәм по поставщикам'], ['#kassa', 'Кассовые обороты', 'Касса айланысы'], ['r-pay', 'Кассовые поступления'], ['r-daily', 'Отчет по должникам'], ['r-settle', 'Взаиморасчеты'], ['r-cashmove', 'Движения по кассе']]],
+  ['Сазлаўлар', 'Настройки', [['whs', ''], ['cashboxes', ''], ['users', ''], ['rates', ''], ['#sazlaw', '', 'Программа сазлаўлары']]],
+];
 /* қалған бөлимлер: дизимлер ҳәм есабатлар — қатарлары улыўма түрде шығады */
 const GLS = [
-  ['Клиентлер ҳәм шериклер', [['clients', 'Клиентлер базасы', 'iBox-тағы ҳәмме клиент'], ['suppliers', 'Жеткерип бериўшилер', 'Заводлар ҳәм шериклер'], ['employees', 'Хызметкерлер', 'Есап-кесабы бар хызметкерлер'], ['contracts', 'Шәртнамалар', 'Клиентлер менен шәртнамалар'], ['deals', 'Питимлер', 'Сөйлесиўдеги клиентлер'], ['tasks', 'Тапсырмалар', 'Клиент бойынша ислер'], ['routes', 'Маршрутлар', 'Жеткерип бериў жоллары'], ['districts', 'Территориялар', 'Клиент аймақлары'], ['ocats', 'Клиент категориялары', 'Клиент топарлары']]],
-  ['Товар анықламалары', [['services', 'Хызметлер', 'Орнатыў, жеткерип бериў ҳ.т.б.'], ['pcats', 'Товар категориялары', 'Товар топарлары'], ['brands', 'Брендлер', 'Ислеп шығарыўшылар'], ['prices', 'Баҳа түрлери', 'Опт, розница ҳ.т.б.'], ['units', 'Өлшем бирликлери', 'Дана, метр ҳ.т.б.'], ['bundles', 'Комплектлер', 'Бирге сатылатуғын товарлар']]],
-  ['Касса ҳәм валюта', [['cashboxes', 'Кассалар', 'Ҳәмме касса'], ['shifts', 'Касса сменалары', 'Ашылған ҳәм жабылған сменалар'], ['outflow', 'Расход түрлери', 'Шығыс статьялары'], ['inflow', 'Кирис түрлери', 'Кирис статьялары'], ['paytypes', 'Төлем түрлери', 'Нақ, карта, өткерме'], ['rates', 'Валюта курслары', 'Доллар курсының тарийхы']]],
-  ['Есабатлар', [['r-products', 'Товар бойынша сатыў', 'Қайсы есик қанша сатылды'], ['r-clients', 'Клиентлер есабаты', 'Клиент бойынша сатыў'], ['r-stock', 'Қалдық есабаты', 'Складтағы товар'], ['r-abc', 'ABC анализ', 'Ең көп пайда беретуғын товар'], ['r-ship', 'Сатыўлар есабаты', 'Отгрузкалар бойынша'], ['r-pay', 'Төлемлер есабаты', 'Кирген ҳәм шыққан ақша'], ['r-buy', 'Сатып алыў есабаты', 'Приход бойынша'], ['r-move', 'Көшириў есабаты', 'Складлар арасы'], ['r-overdue', 'Мүддети өткен төлемлер', 'Бөлип төлеў бойынша'], ['r-sleep', 'Келмей қойған клиентлер', 'Узақ ўақыт алмағанлар'], ['r-io', 'Клиент айланысы', 'Алды-берди клиент бойынша'], ['r-prodio', 'Товар айланысы', 'Товар кирим-шығымы'], ['r-daily', 'Күнделик есап', 'Шериклер бойынша күнлик'], ['r-settle', 'Өз-ара есап', 'Клиент пенен есап-кесап'], ['r-adjust', 'Дүзетиўлер есабаты', 'Артық ҳәм кем товар'], ['r-shift', 'Сменалар есабаты', 'Касса сменалары бойынша']]],
-  ['Компания', [['whs', 'Складлар', 'Ҳәмме склад ҳәм дүкан'], ['offices', 'Офислер', 'Филиал офислери'], ['users', 'Пайдаланыўшылар', 'iBox-қа киретуғын адамлар'], ['roles', 'Лаўазымлар', 'Рухсат топарлары'], ['teams', 'Командалар', 'Сатыўшы топарлары']]],
+  ['Клиентлер ҳәм шериклер', [['clients', 'Клиентлер базасы', 'iBox-тағы ҳәмме клиент'], ['suppliers', 'Жеткерип бериўшилер', 'Заводлар ҳәм шериклер'], ['employees', 'Хызметкерлер', 'Есап-кесабы бар хызметкерлер'], ['contracts', 'Шәртнамалар', 'Клиентлер менен шәртнамалар'], ['deals', 'Питимлер', 'Сөйлесиўдеги клиентлер'], ['tasks', 'Тапсырмалар', 'Клиент бойынша ислер'], ['routes', 'Маршрутлар', 'Жеткерип бериў жоллары'], ['districts', 'Территориялар', 'Клиент аймақлары'], ['ocats', 'Клиент категориялары', 'Клиент топарлары'], ['scontracts', 'Жеткерип бериўши шәртнамалары', 'Заводлар менен шәртнамалар'], ['promos', 'Акциялар', 'Шегирме ҳәм акциялар'], ['channels', 'Сатыў каналлары', 'Клиент қайдан келди'], ['tags', 'Белгилер', 'Ҳүжжет ҳәм клиент белгилери']]],
+  ['Товар анықламалары', [['services', 'Хызметлер', 'Орнатыў, жеткерип бериў ҳ.т.б.'], ['pcats', 'Товар категориялары', 'Товар топарлары'], ['brands', 'Брендлер', 'Ислеп шығарыўшылар'], ['prices', 'Баҳа түрлери', 'Опт, розница ҳ.т.б.'], ['units', 'Өлшем бирликлери', 'Дана, метр ҳ.т.б.'], ['bundles', 'Комплектлер', 'Бирге сатылатуғын товарлар'], ['pgroups', 'Товар топарлары', 'Товарды топарлаў'], ['folders', 'Товар папкалары', 'Каталог папкалары'], ['collections', 'Коллекциялар', 'Товар коллекциялары'], ['templates', 'Ислеп шығарыў үлгилери', 'Жыйнаў рецептлери']]],
+  ['Касса ҳәм валюта', [['cashboxes', 'Кассалар', 'Ҳәмме касса'], ['shifts', 'Касса сменалары', 'Ашылған ҳәм жабылған сменалар'], ['outflow', 'Расход түрлери', 'Шығыс статьялары'], ['inflow', 'Кирис түрлери', 'Кирис статьялары'], ['paytypes', 'Төлем түрлери', 'Нақ, карта, өткерме'], ['rates', 'Валюта курслары', 'Доллар курсының тарийхы'], ['currencies', 'Валюталар', 'Қолланылатуғын валюталар'], ['outcats', 'Расход категориялары', 'Расход түрлериниң топарлары'], ['incats', 'Кирис категориялары', 'Кирис түрлериниң топарлары']]],
+  ['Есабатлар', [['r-products', 'Товар бойынша сатыў', 'Қайсы есик қанша сатылды'], ['r-clients', 'Клиентлер есабаты', 'Клиент бойынша сатыў'], ['r-stock', 'Қалдық есабаты', 'Складтағы товар'], ['r-abc', 'ABC анализ', 'Ең көп пайда беретуғын товар'], ['r-ship', 'Сатыўлар есабаты', 'Отгрузкалар бойынша'], ['r-pay', 'Төлемлер есабаты', 'Кирген ҳәм шыққан ақша'], ['r-buy', 'Сатып алыў есабаты', 'Приход бойынша'], ['r-move', 'Көшириў есабаты', 'Складлар арасы'], ['r-overdue', 'Мүддети өткен төлемлер', 'Бөлип төлеў бойынша'], ['r-sleep', 'Келмей қойған клиентлер', 'Узақ ўақыт алмағанлар'], ['r-io', 'Клиент айланысы', 'Алды-берди клиент бойынша'], ['r-prodio', 'Товар айланысы', 'Товар кирим-шығымы'], ['r-daily', 'Күнделик есап', 'Шериклер бойынша күнлик'], ['r-settle', 'Өз-ара есап', 'Клиент пенен есап-кесап'], ['r-adjust', 'Дүзетиўлер есабаты', 'Артық ҳәм кем товар'], ['r-shift', 'Сменалар есабаты', 'Касса сменалары бойынша'], ['r-orders', 'Заказлар есабаты', 'Заказлар бойынша толық есабат'], ['r-cashmove', 'Касса қозғалысы', 'Кассаға кирген ҳәм шыққан ақша'], ['r-profit', 'Пайдалылық', 'Сатыўдан түскен пайда'], ['r-emp', 'Сатыўшылар пайдасы', 'Хызметкер бойынша пайда'], ['r-outlet', 'Клиентлер пайдасы', 'Клиент бойынша пайда'], ['r-turn', 'Капитал айланысы', 'Ақша қаншелли тез айланады'], ['r-days', 'Складта жатқан күнлер', 'Товар қанша күн турды'], ['r-fifo', 'Өзине түсер баҳа қатламлары', 'FIFO бойынша'], ['r-fil', 'Филиаллар есабаты', 'Филиал бойынша жуўмақ'], ['r-user', 'Хызметкер айланысы', 'Алды-берди хызметкер бойынша'], ['r-landed', 'Қосымша шығынлар', 'Товарға түскен шығынлар'], ['r-serial', 'Серия номерлери', 'Серия бойынша товар'], ['r-allstock', 'Толық қалдық', 'Ҳәмме складтағы товар'], ['r-reco', 'Заказ бериў усынысы', 'Қайсы товар таўсылып атыр'], ['r-retbuy', 'Заводқа қайтарыў есабаты', 'Жеткерип бериўшиге қайтарылған'], ['r-retship', 'Клиент қайтарыў есабаты', 'Клиент қайтарған товар'], ['r-cashstock', 'Касса қалдығы есабаты', 'Кассалардағы ақша'], ['r-avg', 'Валютаның орташа баҳасы', 'Долларды орташа қаншадан алдық'], ['r-cashback', 'Кэшбэк тарийхы', 'Клиент бонуслары'], ['r-sms', 'SMS есабаты', 'Жиберилген SMS-лер']]],
+  ['Компания', [['whs', 'Складлар', 'Ҳәмме склад ҳәм дүкан'], ['offices', 'Офислер', 'Филиал офислери'], ['users', 'Пайдаланыўшылар', 'iBox-қа киретуғын адамлар'], ['roles', 'Лаўазымлар', 'Рухсат топарлары'], ['teams', 'Командалар', 'Сатыўшы топарлары'], ['regions', 'Регионлар', 'Филиал регионлары'], ['sms', 'SMS үлгилери', 'Клиентке жиберилетуғын текстлер']]],
 ];
 const GL_T = Object.fromEntries(GLS.flatMap(g => g[1].map(x => [x[0], x])));
+const hubTile = (href, name, sub, ru, act, v) => `<a href="${href}" data-s="${esc(norm(name + ' ' + (ru || '') + ' ' + (sub || '')))}"${act ? ` data-act="${act}" data-v="${v}"` : ''}><b>${name}</b><small>${ru ? 'iBox-та: «' + ru + '»' : sub || ''}</small></a>`;
+const hubMenu = () => {
+  const used = new Set();
+  const main = MENU.map(([g, ru, l]) => `<section class="sec"><h2>${g}${ru && ru !== g ? ` <i>${ru}</i>` : ''}</h2><div class="hub">${l.map(([k, r, n, act, v]) => {
+    if (k[0] === '#') return hubTile(k, n, '', r, act, v);
+    const t = DOC_T[k] || GL_T[k]; used.add(k);
+    return hubTile('#ibox-' + k, t[1], t[2], r);
+  }).join('')}</div></section>`).join('');
+  const rest = [...DOCS, ...GLS].map(([g, l]) => [g, l.filter(x => !used.has(x[0]))]).filter(x => x[1].length);
+  const n = rest.reduce((a, x) => a + x[1].length, 0);
+  return { main, n: n + used.size, rest: `<details class="more"><summary>Қалған бөлимлер <i>${n}</i></summary>${rest.map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([k, nm, sub]) => hubTile('#ibox-' + k, nm, sub)).join('')}</div></section>`).join('')}</details>` };
+};
+
+/* ---------- дашборд (iBox-тағы «Дашборд» сыяқлы): бүгин, кеше, қарызлар, ең көп сатылған товар, кассадағы ақша ---------- */
+let DSH = null, dbBusy = false;
+const dbKey = () => { const sp = splCur(IB.fil); return IB.host + '|' + IB.fil + '|' + whCur(IB.fil) + '|' + (sp ? sp.t + sp.id : '') + '|' + today(); };
+const d30 = () => { const n = new Date(); return { from: new Date(n.getFullYear(), n.getMonth(), n.getDate() - 29).toISOString(), to: new Date(n.getFullYear(), n.getMonth(), n.getDate(), 23, 59, 59, 999).toISOString() }; };
+const dbPaint = () => { const e = $('#dash'); if (e) e.innerHTML = ibDash(); };
+const dbLoad = async () => {
+  if (!ibOn() || dbBusy) return;
+  const fil = IB.fil, o = { host: IB.host, token: IB.token, filial: fil }, cur = IB.base || 'UZS';
+  dbBusy = true;
+  const part = async f => { try { return await f(); } catch (e) { if (e.ib === 'auth') throw e; return null; } };
+  try {
+    await whEnsure(o, fil); await part(() => splEnsure(o, fil));
+    const wh = whObj(fil), sp = splCur(fil), wid = wh ? wh.id : null;
+    const day = async p => {
+      const per = IBX.range(p), [s, c] = await Promise.all([part(() => IBX.docs(o, 'shipment', per, wid, cur)), part(() => IBX.cashbox(o, per, cur))]);
+      return { s: s ? { n: s.rows.length, sum: mapSum(s.rows.filter(r => r.total !== null), r => ({ [r.cur || cur]: r.total })) } : null, c };
+    };
+    /* қарыз: «Қарыз» бетиндегидей — категория/территория болса iBox-тың «Должники» дизиминен, болмаса дүкан складының төленбеген сатыўларынан */
+    const debt = async () => {
+      if (debtOk() && String(debtFil()) === String(fil) && !IBD.fb) return IBD.list;
+      if (sp && (sp.t === 'c' || sp.t === 'd')) return IBX.debtors(o, cur, { [SPL_T[sp.t][2]]: [sp.id] }, [1]);
+      if (sp) return (await IBX.shopDebts(o, sp.id, cur, SPL_T[sp.t][2])).list;
+      return wh ? (await IBX.shopDebts(o, wh.id, cur)).list : IBX.debtors(o, cur, null, [1]);
+    };
+    const [td, yd, deb, cred, top] = await Promise.all([day('d'), day('d-1'), part(debt), part(() => IBX.creditors(o, cur)), part(() => IBX.profit(o, d30(), wid))]);
+    DSH = { key: dbKey(), at: Date.now(), td, yd, deb, cred, top, wh: wh ? wh.name : '', sp: sp ? sp.name : '', kb: fil + '|' + (wh ? wh.id : '') };
+  } catch (e) { dbBusy = false; DSH = { key: dbKey(), at: Date.now(), fail: 1 }; if (e.ib === 'auth') return ibFail(e); return dbPaint(); }
+  dbBusy = false; dbPaint();
+};
+const ibDash = () => {
+  const ok = DSH && DSH.key === dbKey();
+  if (!dbBusy && (!ok || Date.now() - DSH.at > K_TTL)) setTimeout(dbLoad, 0);
+  if (!ok) return '<h2>Дашборд</h2><p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>';
+  const again = '<button type="button" class="lnk" data-act="dbreload">жаңалаў</button>';
+  if (DSH.fail) return `<h2>Дашборд</h2><p class="hint">iBox мағлыўмат бермеди · ${again}</p>`;
+  const cu = bcur(), cash = DSH.td.c ? kPick(DSH.td.c, DSH.kb, DSH.wh) : null;
+  const day = (x, t, per, cls) => {
+    const c = x.c ? kPick(x.c, DSH.kb, DSH.wh) : null, inc = c && c.hasMov ? mapSum(c.boxes, b => b.inc) : null;
+    return `<a class="tile${cls}" href="#ibox-shipment" data-act="kper" data-v="${per}"><span>${t}</span>${x.s ? tileSum(x.s.sum) : '<b>—</b>'}<small>${x.s ? x.s.n + ' сатыў' : 'iBox сатыўларды бермеди'}${inc ? ' · кассаға кирди ' + esc(sumsT(inc)) : ''}</small></a>`;
+  };
+  const top = DSH.top ? [...DSH.top.lines].filter(l => l.qty > 0).sort((a, b) => b.qty - a.qty).slice(0, 8) : [];
+  return `<h2>Дашборд${DSH.wh ? ' · «' + esc(DSH.wh) + '»' : ''}</h2>
+    <div class="tiles">
+      ${day(DSH.td, 'Бүгин', 'd', ' hot')}${day(DSH.yd, 'Кеше', 'd-1', '')}
+      <a class="tile" href="#qarizlar" data-act="dside" data-v="c"><span>Бизге қарыз${DSH.sp ? ' · ' + esc(DSH.sp) : ''}</span>${DSH.deb ? tileSum(debtSum(DSH.deb)) : '<b>→</b>'}<small>${DSH.deb ? DSH.deb.length + ' клиент' : 'көриў ушын басың'}</small></a>
+      <a class="tile" href="#qarizlar" data-act="dside" data-v="s"><span>Бизиң қарызымыз</span>${DSH.cred ? tileSum(debtSum(DSH.cred)) : '<b>→</b>'}<small>${DSH.cred ? DSH.cred.length + ' жеткерип бериўши · пүткил филиал' : 'көриў ушын басың'}</small></a>
+    </div>
+    <div class="dash2">
+      <div class="card"><h3>Ең көп сатылған товарлар · соңғы 30 күн</h3>${top.length ? `<ul class="sndl">${top.map(l => `<li><span>${esc(l.name)}${l.cat ? `<small>${esc(l.cat)}</small>` : ''}</span><b class="num">${esc(qtyT(l.qty))} · ${esc(moneyT(l.rev, cu))}</b></li>`).join('')}</ul><p class="hint"><a class="lnk" href="#satiw">Сатыў ҳәм пайда бети →</a></p>` : `<p class="hint">${DSH.top ? 'Бул дәўирде сатыў жоқ.' : 'iBox бул есабатты бермеди (логинге «пайдалылық» есабатының рухсаты керек).'}</p>`}</div>
+      <div class="card"><h3>Кассадағы ақша</h3>${cash && cash.hasBal && cash.boxes.length ? `<ul class="sndl">${cash.boxes.map(b => `<li><span>${esc(b.name)}</span><b class="num">${esc(sumsT(b.bal || {}))}</b></li>`).join('')}<li class="tot"><span>Жәми</span><b class="num">${esc(sumsT(mapSum(cash.boxes, b => b.bal)))}</b></li></ul><p class="hint"><a class="lnk" href="#kassa">Касса бети →</a></p>` : '<p class="hint">iBox касса қалдығын бермеди.</p>'}</div>
+    </div>
+    <p class="hint">Жаңаланды ${esc(agoT(DSH.at))} · ${again}</p>`;
+};
 const FLD = { name: 'Аты', main_phone: 'Телефон', phone: 'Телефон', phones: 'Телефон', address: 'Мәнзил', comment: 'Пикир', note: 'Пикир', description: 'Түсиндирме', total: 'Жәми', totals: 'Жәми', balance: 'Қалдық', balances: 'Қалдық', quantity: 'Саны', qty: 'Саны', count: 'Саны', price: 'Баҳа', amount: 'Сумма', date: 'Күни', status: 'Статус', category: 'Категория', outlet_category: 'Категория', product_category: 'Категория', code: 'Коды', number: 'Номери', active: 'Ислеп тур', currency: 'Валюта', warehouse: 'Склад', warehouses: 'Складлар', cashbox: 'Касса', outlet: 'Клиент', client: 'Клиент', counter_party: 'Клиент', supplier: 'Жеткерип бериўши', product: 'Товар', user: 'Хызметкер', sales_user: 'Жуўаплы', created_user: 'Жазған', owner: 'Ийеси', rate: 'Курс', exchange_rate: 'Курс', email: 'Email', inn: 'ИНН', profit: 'Пайда', cost: 'Өзине түсер баҳа', revenue: 'Түсим', income: 'Кирис', outcome: 'Шығыс', role: 'Лаўазым', roles: 'Лаўазым', unit: 'Өлшем', due_date: 'Мүддет', district: 'Территория', outlet_district: 'Территория', type: 'Түри', brand: 'Бренд', login: 'Логин', username: 'Логин', office: 'Офис', filial: 'Филиал', start_date: 'Басланыўы', end_date: 'Тамамланыўы', opened_date: 'Ашылды', closed_date: 'Жабылды', birthday: 'Туўылған күни', percent: 'Процент', discount: 'Шегирме', margin: 'Үстеме', sku: 'Артикул', bar_code: 'Штрих-код', tags: 'Белгилер', paid: 'Төленди', unpaid_total: 'Төленбеген', debt: 'Қарыз', credit: 'Кредит', debit: 'Дебет', contract: 'Шәртнама', deal: 'Питим', route: 'Маршрут', routes: 'Маршрут', team: 'Команда', region: 'Регион', symbol: 'Белги', weight: 'Салмағы', volume: 'Көлеми' };
 const fldN = k => FLD[k] || k.replace(/_/g, ' ');
 const fldV = v => (typeof v === 'number' ? fmtC(v, 'USD') : String(v));
@@ -2007,10 +2089,14 @@ const vIbox = R => {
   if (!IB_CAN) return head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет') + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады.', `<div class="row"><a class="btn red" href="${SITE}#ibox" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
   if (!IB.token) return head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, ҳәмме бөлим усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
   const k = R.kind, t = DOC_T[k] || GL_T[k], gl = !!GL_T[k], rp = gl && k.startsWith('r-');
-  if (!t) return `${head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет бир жерде — бөлимди басың')}
-    <section class="sec"><h2>Тез өтиў</h2><div class="hub">${[['#satiw', 'Сатыў ҳәм пайда'], ['#qarizlar', 'Қарызлар'], ['#kassa', 'Касса'], ['#rasxod', 'Расход'], ['#sklad', 'Склад қалдығы']].map(([h, n]) => `<a href="${h}"><b>${n}</b></a>`).join('')}</div></section>
-    ${[...DOCS, ...GLS].map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([kk, n, sub]) => `<a href="#ibox-${kk}"><b>${n}</b><small>${sub}</small></a>`).join('')}</div></section>`).join('')}
-    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход, кирис, кассалар арасы өткериў ҳәм валюта алмастырыўды жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
+  if (!t) {
+    const h = hubMenu();
+    return `${head('iBox бөлимлери', 'iBox-тағыдай тәртипте: ҳәр бөлимниң астында оның iBox-тағы аты жазылған')}
+    <section class="sec" id="dash">${ibDash()}</section>
+    <label class="search hubq">${IC.search}<input type="search" id="hq" placeholder="Бөлимди излеў: мысалы «расход» ямаса «должники»" autocomplete="off" aria-label="Бөлимди излеў"></label>
+    <div id="hubs">${h.main}${h.rest}<p class="none" id="hq-none" hidden>Бундай бөлим табылмады.</p></div>
+    <p class="foot">Жәми ${h.n} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход, кирис, кассалар арасы өткериў ҳәм валюта алмастырыўды жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
+  }
   const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
   if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
   return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'currency-exchange' ? '<button type="button" class="btn dark" data-act="cxdlg">$ Валюта алмастырыў</button>' : k === 'payment-transfer' ? '<button type="button" class="btn dark" data-act="ctdlg">⇄ Кассалар арасы өткериў</button>' : k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
@@ -2434,6 +2520,7 @@ const ACT = {
   dside: b => { S.dside = b.dataset.v === 's' ? 's' : 'c'; S.dq = ''; mounted = ''; refresh(); },
   crdreload: () => { CRD.delete(crdKey()); crdLoad(); },
   tdreload: () => { TD = null; tdLoad(); },
+  dbreload: () => { if (dbBusy) return; DSH = null; dbPaint(); },
   dgprobe: () => dgProbe(),
   debtmsg: b => debtMsg(b.dataset.v),
   debtact: b => debtActDlg(b.dataset.v),
@@ -2489,6 +2576,15 @@ document.addEventListener('input', e => {
   if (TRS && t.closest('#tr')) {
     if (t.id === 'tr-q') { TRS.q = t.value; const r = $('#tr-res', dlg); if (r) r.innerHTML = trRes(); return; }
     if (t.dataset.tq !== undefined) { trRead(); const m = $('#tr-sum', dlg); if (m) m.innerHTML = trSum(); return; }
+  }
+  if (t.id === 'hq') {
+    const q = norm(t.value).trim(), root = $('#hubs'); if (!root) return;
+    root.querySelectorAll('a[data-s]').forEach(a => { a.hidden = !!q && !a.dataset.s.includes(q); });
+    root.querySelectorAll('section.sec').forEach(x => { x.hidden = !x.querySelector('a[data-s]:not([hidden])'); });
+    const more = root.querySelector('details'), none = $('#hq-none');
+    if (more) { more.hidden = !more.querySelector('a[data-s]:not([hidden])'); if (q) more.open = true; }
+    if (none) none.hidden = !!root.querySelector('a[data-s]:not([hidden])');
+    return;
   }
   if ((t.id === 'cx-amt' || t.id === 'cx-rt') && CXS) { cxRead(); const m = $('#cx-sum', dlg); if (m) m.innerHTML = cxSum(); }
   if (t.id === 'ct-amt' && CTS) { CTS.amt = t.value; const m = $('#ct-sum', dlg); if (m) m.innerHTML = ctSum(); }

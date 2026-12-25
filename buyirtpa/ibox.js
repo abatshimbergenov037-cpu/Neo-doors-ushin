@@ -35,7 +35,8 @@
   const PAY_ST = { draft: 71, pending: 72, done: 73 };
   // iBox ҳүжжет бөлимлери: дизими ҳәм бир ҳүжжеттиң өзи тек оқылады (GET)
   const DOC_KINDS = ['order', 'shipment', 'return', 'installment', 'purchase-order', 'purchase', 'supplier-return', 'payment-received', 'payment-made', 'payment-transfer', 'currency-exchange', 'salary', 'transfer', 'inventory', 'stock-adjustment',
-    'payment-received-other', 'payment-made-other', 'cashbox-balance-adjustment', 'counter-party-balance-adjustment', 'filial-transfer-incoming', 'filial-transfer-outgoing'];
+    'payment-received-other', 'payment-made-other', 'cashbox-balance-adjustment', 'counter-party-balance-adjustment', 'filial-transfer-incoming', 'filial-transfer-outgoing',
+    'cashback-adjustment', 'filial-transfer-incoming-request', 'filial-transfer-outgoing-request'];
   for (const k of DOC_KINDS) READ.add('document/' + k);
   // iBox-тың қалған бөлимлери: дизимлер ҳәм есабатлар (тек GET; қатарлары улыўма түрде көрсетиледи)
   const LISTS = { clients: 'outlet/client', suppliers: 'outlet/supplier', employees: 'outlet/employee', contracts: 'outlet/client/contract', tasks: 'outlet/task', deals: 'outlet/deal', routes: 'outlet/route', districts: 'outlet/district', ocats: 'outlet/category',
@@ -43,7 +44,12 @@
     cashboxes: 'finance/cashbox', shifts: 'finance/cashbox-shift', outflow: 'finance/cash-flow-direction-outflow', inflow: 'finance/cash-flow-direction-inflow', paytypes: 'core/payment-type', rates: 'core/exchange-rate',
     whs: 'core/warehouse', users: 'user/user', roles: 'user/role', teams: 'user/team', offices: 'filial/office',
     'r-products': 'report/sale-by-product', 'r-clients': 'report/customer', 'r-stock': 'report/stock', 'r-abc': 'report/abc', 'r-ship': 'report/by-shipment', 'r-pay': 'report/by-payment', 'r-buy': 'report/by-purchase', 'r-move': 'report/by-transfer',
-    'r-overdue': 'report/installment/overdue', 'r-sleep': 'report/customer/dormancy', 'r-io': 'report/income-outcome-by-outlet', 'r-prodio': 'report/product-income-outcome', 'r-daily': 'report/counter-party-daily', 'r-settle': 'report/outlet-report/mutual-settlement', 'r-adjust': 'report/stock-adjustment', 'r-shift': 'report/cashbox-shift' };
+    'r-overdue': 'report/installment/overdue', 'r-sleep': 'report/customer/dormancy', 'r-io': 'report/income-outcome-by-outlet', 'r-prodio': 'report/product-income-outcome', 'r-daily': 'report/counter-party-daily', 'r-settle': 'report/outlet-report/mutual-settlement', 'r-adjust': 'report/stock-adjustment', 'r-shift': 'report/cashbox-shift',
+    scontracts: 'outlet/supplier/contract', pgroups: 'product/group', folders: 'product/folder', collections: 'product/collection', promos: 'promotion/promotion', templates: 'production/template',
+    channels: 'core/sales-channel', tags: 'core/tag', currencies: 'core/currency', regions: 'filial/region', outcats: 'finance/cash-flow-direction-category-outflow', incats: 'finance/cash-flow-direction-category-inflow', sms: 'sms-gateway/template',
+    'r-profit': 'report/profitability', 'r-emp': 'report/profitability/by-employee', 'r-outlet': 'report/profitability/by-outlet', 'r-turn': 'report/capital-turnover/v2', 'r-days': 'report/days-in-stock', 'r-fifo': 'report/fifo-cost-layer', 'r-fil': 'report/filial',
+    'r-user': 'report/income-outcome-by-user', 'r-landed': 'report/landed-cost-summary', 'r-serial': 'report/serial-number', 'r-sms': 'report/sms', 'r-allstock': 'report/stock/all', 'r-reco': 'report/stock/recommended',
+    'r-orders': 'report/by-order/detail', 'r-cashmove': 'report/by-payment/movement-by-cashbox', 'r-retbuy': 'report/by-purchase-return', 'r-retship': 'report/by-shipment-return', 'r-cashstock': 'report/by-cashbox/stock', 'r-avg': 'report/currency/average-cost', 'r-cashback': 'report/cashback-report/history' };
   for (const k in LISTS) READ.add(LISTS[k]);
   const DOC_RE = new RegExp('^document/(' + DOC_KINDS.join('|') + ')(/detail)?/\\d+$');
 
