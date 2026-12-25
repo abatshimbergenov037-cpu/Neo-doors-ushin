@@ -700,7 +700,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -913,7 +913,7 @@ const ibCard = () => {
       <div><dt>Валюталар</dt><dd>${esc(curT || '—')}</dd></div>
       ${IB.at ? `<div><dt>Жаңаланды</dt><dd>${esc(agoT(IB.at))}</dd></div>` : ''}
     </dl>
-    <div class="row"><button type="button" class="btn line" data-act="ibsync"${ibBusy ? ' disabled' : ''}>${ibBusy === 'sync' ? 'Алынып атыр…' : 'iBox-тан жаңалаў'}</button><button type="button" class="btn ghost" data-act="iblogout">Шығыў</button></div></section>`;
+    <div class="row"><button type="button" class="btn line" data-act="ibsync"${ibBusy ? ' disabled' : ''}>${ibBusy === 'sync' ? 'Алынып атыр…' : 'iBox-тан жаңалаў'}</button><button type="button" class="btn line" data-act="ibdiag">iBox-та не барын көриў</button><button type="button" class="btn ghost" data-act="iblogout">Шығыў</button></div></section>`;
 };
 /* ---------- iBox қарызлары: клиентлердиң бизге қарызы («Должники») ---------- */
 const IBDK = LKEY + '-ibd', IBD_TTL = 10 * 60e3;
@@ -936,13 +936,55 @@ const whCur = fil => {
   return '';
 };
 const whObj = fil => { const id = whCur(fil); return id ? whList(fil).find(x => String(x.id) === id) || null : null; };
-const whEnsure = async (o, fil) => {
+const whEnsure = async (o, fil, force) => {
   const w0 = whInfo(fil);
-  if (w0 && Date.now() - w0.at < 12 * 3600e3) return;
-  let w = w0 || { list: [] };
-  try { const [inf, l] = await Promise.all([IBX.info(o), IBX.warehouses(o)]); w = { at: Date.now(), list: l.map(x => ({ id: x.id, name: x.name })), def: inf.cfg.wh ?? null }; }
-  catch (e) { if (e.ib === 'auth') throw e; w = { ...w, at: Date.now() - 11.5 * 3600e3 }; }
+  if (!force && w0 && Date.now() - w0.at < (w0.err ? 60e3 : 12 * 3600e3)) return;
+  const w = { at: Date.now(), list: (w0 && w0.list) || [], def: w0 ? w0.def ?? null : null };
+  /* склад дизими ҳәм логин мағлыўматы бөлек: бири алынбаса, екиншиси қалады */
+  const [l, inf] = await Promise.all([IBX.warehouses(o).then(v => ({ v }), e => ({ e })), IBX.info(o).then(v => ({ v }), e => ({ e }))]);
+  for (const x of [l, inf]) if (x.e && x.e.ib === 'auth') throw x.e;
+  if (l.v) w.list = l.v.map(x => ({ id: x.id, name: x.name })); else w.err = ibMsg(l.e);
+  if (inf.v) w.def = inf.v.cfg.wh ?? null;
   IB.whs = { ...(IB.whs || {}), [fil]: w }; saveIb();
+};
+/* дүкан түймелери шықпаса — себеби ҳәм тексериў түймеси */
+const shopWhy = fil => {
+  const w = whInfo(fil); if (!w) return '';
+  const l = w.list || [];
+  if (l.length > 1) return '';
+  return `<div class="card note"><p><b>Дүкан бойынша бөлинбеди.</b></p><p class="hint">${w.err ? 'iBox складлар дизимин бермеди: ' + esc(w.err) : l.length === 1 ? 'iBox-та тек бир склад табылды: «' + esc(l[0].name) + '». Дүканларыңыз iBox-та склад болып бөлинбеген болыўы мүмкин.' : 'iBox-та склад табылмады.'}</p>
+    <div class="row"><button type="button" class="btn dark" data-act="ibdiag">iBox-та не барын көриў</button></div></div>`;
+};
+let DG = null;
+const dgList = (t, x, def) => {
+  const hit = n => MY_SHOP.test(n) || (DG.q.length > 1 && norm(n).includes(norm(DG.q)));
+  return `<div><dt>${t}</dt><dd>${!x ? 'алынбады' : x.err ? 'алынбады — ' + esc(ibMsg(x.err)) : !x.list.length ? 'жоқ' : x.list.length + ': ' + x.list.slice(0, 40).map(i => (hit(i.name) ? '<mark>' : '') + esc(i.name) + (def != null && String(i.id) === String(def) ? ' (логинниң өзиники)' : '') + (hit(i.name) ? '</mark>' : '')).join(', ') + (x.list.length > 40 ? ' …' : '')}</dd></div>`;
+};
+const dgFill = () => {
+  const b = $('#dg-body'); if (!b || !DG) return;
+  if (DG.busy) { b.innerHTML = '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>'; return; }
+  if (DG.err) { b.innerHTML = `<p class="bad">${esc(DG.err)}</p>`; return; }
+  const d = DG.d, has = (x, n) => x && x.list && x.list.some(i => MY_SHOP.test(i.name) || (DG.q.length > 1 && norm(i.name).includes(norm(DG.q))));
+  const where = [has(d.filials && { list: d.filials }) && 'филиал', has(d.wh) && 'склад', has(d.box) && 'касса', has(d.cat) && 'клиент категориясы', has(d.cli) && 'клиент'].filter(Boolean);
+  b.innerHTML = `<p><b>${where.length ? '«' + esc(DG.q) + '» iBox-та табылды: ' + where.join(', ') + '.' : '«' + esc(DG.q) + '» деген ат iBox-та табылмады.'}</b></p>
+    <dl class="kv">
+      <div><dt>Логин</dt><dd>${esc(d.user || IB.user || IB.login || '')}</dd></div>
+      ${dgList('Филиаллар', d.filials ? { list: d.filials } : null, d.defFil)}${dgList('Складлар', d.wh, d.defWh)}${dgList('Кассалар', d.box)}${dgList('Клиент категориялары', d.cat)}${dgList('Усы атлы клиентлер', d.cli)}
+    </dl><p class="hint">Усы терезениң скриншотын жиберсеңиз, программа дүканыңызды дурыс айыратуғын болады. Бул жерде тек атлар көрсетиледи, iBox-та ҳеш нәрсе өзгермейди.</p>`;
+};
+const dgRun = async () => {
+  if (!ibOn() || !DG || DG.busy) return;
+  DG.q = (($('#dg-q') || {}).value || DG.q).trim() || 'Ақ дүкан'; DG.busy = true; DG.err = ''; dgFill();
+  try { DG.d = await IBX.diag({ host: IB.host, token: IB.token, filial: debtFil() }, DG.q); await whEnsure({ host: IB.host, token: IB.token, filial: debtFil() }, debtFil(), true); }
+  catch (e) { if (!DG) return; DG.busy = false; if (e.ib === 'auth') { closeDlg(); return ibFail(e); } DG.err = ibMsg(e); return dgFill(); }
+  if (!DG) return;
+  DG.busy = false; dgFill();
+};
+const ibDiagDlg = () => {
+  if (!ibOn()) return;
+  DG = { q: 'Ақ дүкан', busy: false, err: '', d: null };
+  openDlg(`<form method="dialog" class="dform">${dhead('iBox-та не бар')}<div class="grid"><label class="f wide"><span>Дүканыңыздың iBox-тағы аты</span><input type="text" id="dg-q" value="Ақ дүкан" autocomplete="off"></label></div><div class="row"><button type="submit" class="btn dark">Излеў</button></div><div id="dg-body"></div></form>`, () => dgRun(), 'wide');
+  dgRun();
 };
 const shopChips = fil => {
   const l = whList(fil), wh = whCur(fil) || '';
@@ -991,7 +1033,7 @@ const vDebts = () => {
   ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
-    ${shopChips(debtFil())}${!wh && whs.length > 1 ? '<p class="hint">Тек бир дүканның қарызын көриў ушын дүканды таңлаң — таңлаўыңыз есте сақланады.</p>' : ''}
+    ${shopChips(debtFil())}${shopWhy(debtFil())}${!wh && whs.length > 1 ? '<p class="hint">Тек бир дүканның қарызын көриў ушын дүканды таңлаң — таңлаўыңыз есте сақланады.</p>' : ''}
     ${ok && IBD.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Клиент аты ямаса телефоны" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
   </div>
   <div id="vlist">${lDebts()}</div>
@@ -1531,6 +1573,7 @@ const ACT = {
   iblogin: () => ibLoginDlg(),
   ibsync: () => ibSync(false),
   iblogout: () => ibLogout(),
+  ibdiag: () => ibDiagDlg(),
   pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name, S.form.cur)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
   itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '', S.form.cur)); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
   itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },

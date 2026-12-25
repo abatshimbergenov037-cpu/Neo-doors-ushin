@@ -222,14 +222,34 @@
     }
     return debtRows(rows, cur);
   }
+  /* ---------- iBox-та не бар: дүканды табыў ушын (тек оқыў) ---------- */
+  async function diag(o, name) {
+    const soft = p => p.then(v => ({ list: v }), e => { if (e.ib === 'auth') throw e; return { err: e }; });
+    const [inf, wh, box, cat, cli] = await Promise.all([
+      info(o).then(v => v, e => { if (e.ib === 'auth') throw e; return null; }),
+      soft(warehouses(o)), soft(dir(o, 'finance_cashbox')), soft(dir(o, 'outlet_category')), soft(clients(o, name)),
+    ]);
+    return { user: inf && inf.user, filials: inf ? inf.filials : null, defFil: inf && inf.def, defWh: inf && inf.cfg.wh, wh, box, cat, cli };
+  }
+
   /* ---------- бир дүканның (складтың) қарызлары ---------- */
   // қатардан майдан: «outlet.name» тегис ямаса {outlet:{name}} ишки болыўы мүмкин
   const fld = (r, k) => (r[k] !== undefined ? r[k] : k.split('.').reduce((a, x) => (a && typeof a === 'object' ? a[x] : undefined), r));
   const nameKey = v => str(v).toLowerCase().replace(/[«»"'`]/g, '').replace(/\s+/g, ' ').trim();
   // «Отгрузки»: payment_state 4 — төленбеген, 3 — жартылай төленген → клиентлер бойынша
-  function shipRows(rows, cur, by, ids) {
+  // сатыўдың складлары: {warehouse}, warehouse_id ямаса shipment_details ишинде
+  function shipWhs(r) {
+    const out = new Set(), add = v => { if (v != null && v !== '') out.add(String(v)); };
+    const w = fld(r, 'warehouse');
+    add(w && typeof w === 'object' ? w.id : fld(r, 'warehouse_id'));
+    for (const d of Array.isArray(r.shipment_details) ? r.shipment_details : []) if (d && typeof d === 'object') add(d.warehouse && typeof d.warehouse === 'object' ? d.warehouse.id : d.warehouse_id);
+    return out;
+  }
+  function shipRows(rows, cur, by, ids, whId) {
     for (const r of rows || []) {
       if (!r || typeof r !== 'object') continue;
+      // iBox сүзгини елестирмесе: сатыўда басқа склад көрсетилген болса — алмаймыз
+      if (whId != null && whId !== '') { const ws = shipWhs(r); if (ws.size && !ws.has(String(whId))) continue; }
       if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
       const st = +fld(r, 'status');
       if (st === 21 || st === 25) continue; // қаралама, бийкар етилген
@@ -257,7 +277,7 @@
     for (const st of [4, 3]) {
       const f = { payment_state: st };
       if (whId != null && whId !== '') f['shipment_details.warehouse.id'] = [whId];
-      shipRows(await pages('document/shipment', o, { available: 1 }, 500, 100, { filters: f }), cur, by, ids);
+      shipRows(await pages('document/shipment', o, { available: 1 }, 500, 100, { filters: f }), cur, by, ids, whId);
     }
     return [...by.values()];
   }
@@ -582,5 +602,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, diag, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
