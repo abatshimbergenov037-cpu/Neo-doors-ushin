@@ -399,3 +399,28 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 .dl-s{color:var(--redink);font-weight:800;text-align:right}
 @media (max-width:560px){.dlist li{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.dl-s{grid-column:1;grid-row:2;text-align:left}.dlist .ib{grid-column:2;grid-row:1 / span 2}}
 @media (max-width:899px){.nav a{font-size:10px;letter-spacing:-.2px;padding-left:0;padding-right:0}.nav a span{overflow:visible}}
+
+/* касса, расход, пайда */
+.topset{display:none;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.14)}
+.topset svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:899px){.topset{display:inline-flex}.nav a[data-r="sazlaw"]{display:none}}
+.segl{display:inline-flex;align-self:flex-start;padding:4px;border-radius:12px;background:var(--well);max-width:100%}
+.segl a{padding:9px 20px;border-radius:9px;font-weight:700;font-size:15px;color:var(--soft);text-decoration:none;white-space:nowrap}
+.segl a.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile.good b{color:var(--ok)}
+@media (max-width:560px){.tiles.three{grid-template-columns:1fr 1fr}.tiles.three .tile:first-child{grid-column:1 / -1}.segl{display:flex;align-self:stretch}.segl a{flex:1;text-align:center;padding:9px 6px}}
+.krows{display:flex;flex-direction:column;list-style:none;padding:0;margin:0}
+.krows li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}
+.krows li:first-child{border-top:0;padding-top:0}
+.krows li:last-child{padding-bottom:0}
+.kr-n{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}
+.kr-n small,.kr-v small{color:var(--mute);font-size:13px}
+.kr-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;text-align:right}
+.kr-v small{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px}
+.kr-v small b{font-weight:700}
+.krows .okk,.sums b.okk{color:var(--ok)}
+.bar{display:block;height:6px;border-radius:99px;background:var(--well);overflow:hidden;max-width:320px}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--red)}
+.sums div > span{min-width:0}
+.sums div > b{flex:none;white-space:nowrap;text-align:right}

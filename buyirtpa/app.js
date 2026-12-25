@@ -106,7 +106,7 @@ const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөки�
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
-  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', dq: '', dfil: '', psrc: '', pcat: '', pload: false, perr: '',
+  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', dq: '', dfil: '', kper: 'd', kfil: '', psrc: '', pcat: '', pload: false, perr: '',
 };
 let DB = null, DL = null;
 
@@ -645,7 +645,7 @@ const vSettings = () => {
 };
 
 /* ================= бетлер ҳәм сүўретлеў ================= */
-const VIEW = { qarizlar: () => vDebts(), bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
+const VIEW = { qarizlar: () => vDebts(), kassa: R => vKassa(R), bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
 const LIST = { buyirtpalar: lOrders, klientler: lClients, qarizlar: () => lDebts() };
 const route = () => {
   const h = location.hash.slice(1); let m;
@@ -654,6 +654,7 @@ const route = () => {
   if ((m = h.match(/^ozgert-([a-z0-9]+)$/))) return { r: 'form', id: m[1], nav: 'buyirtpalar' };
   if (h === 'jana') return { r: 'form', id: null, nav: 'buyirtpalar' };
   if (['buyirtpalar', 'keste', 'klientler', 'qarizlar', 'sazlaw'].includes(h)) return { r: h, nav: h };
+  if (['kassa', 'rasxod', 'payda'].includes(h)) return { r: 'kassa', tab: h, nav: 'kassa' };
   return { r: 'bugin', nav: 'bugin' };
 };
 let mounted = '', raf = 0, formForce = false;
@@ -887,14 +888,14 @@ const ibLoginDlg = () => {
     try {
       const token = await IBX.login(host, login, password);
       IB = { host, login, token }; IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
-      IBD = null; ibdErr = ''; try { localStorage.removeItem(IBDK); } catch (e) { /* */ }
+      IBD = null; ibdErr = ''; KR.clear(); try { localStorage.removeItem(IBDK); } catch (e) { /* */ }
       saveIb(); closeDlg(); toast('iBox-қа кирилди'); mounted = ''; ibSync();
     } catch (e) { if (go.isConnected) { fail(ibMsg(e)); go.disabled = false; go.textContent = 'Кириў'; } }
   });
 };
 const ibLogout = () => confirmDlg('iBox-тан шығыў', 'Усы қурылмада iBox кириўи өшириледи. Буйыртпалар ҳәм филиал атлары программада қалады.', 'Шығыў', async () => {
   if (IB.token) IBX.logout(ibOpt());
-  IB = { host: IB.host, login: IB.login }; IBP = null; IBD = null; saveIb(); try { localStorage.removeItem(IBPK); localStorage.removeItem(IBDK); } catch (e) { /* */ }
+  IB = { host: IB.host, login: IB.login }; IBP = null; IBD = null; KR.clear(); saveIb(); try { localStorage.removeItem(IBPK); localStorage.removeItem(IBDK); } catch (e) { /* */ }
   toast('iBox-тан шығылды'); mounted = ''; refresh();
 });
 const agoT = ms => { const d = new Date(ms); return (dstr(d) === today() ? 'бүгин ' : dHuman(dstr(d)) + ', ') + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -965,6 +966,94 @@ const debtMsg = v => {
   const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
   const s = S.settings;
   shareDlg('Клиентке еслетпе', [`Ассалаўма әлейкум, ${d.name}! ${s.name}.`, `Сизиң қарызыңыз: ${debtT(d)}.`, 'Төлеп қойыўыңызды сораймыз.', '', s.phone ? 'Сораўлар болса: ' + s.phone : ''].filter((x, i, a) => x || (i && a[i - 1])).join('\n').trim(), d.phone);
+};
+
+/* ---------- iBox касса, расход ҳәм пайда ---------- */
+const K_PER = [['d', 'Бүгин'], ['d-1', 'Кеше'], ['mf', 'Усы ай'], ['m-1', 'Өткен ай']];
+const K_TAB = [['kassa', 'Касса'], ['rasxod', 'Расход'], ['payda', 'Пайда']];
+const K_SUB = { kassa: 'Кассаларда қанша ақша бар, қанша кирди ҳәм шықты', rasxod: 'Дүканның шығынлары', payda: 'Сатыўдан қанша пайда қалды' };
+const EXP_T = { salary: 'Айлық', cashback: 'Кешбэк', opex: 'Күнделикли шығынлар', other_exp: 'Басқа шығынлар', other_inc: 'Басқа кирислер', op_inc: 'Қосымша кирислер', adjust: 'Склад ҳәм касса дүзетиўлери', fx: 'Курс айырмасы' };
+const KR = new Map(), K_TTL = 5 * 60e3;
+let kBusy = '';
+const kFil = () => { const f = (IB.filials || []).find(x => String(x.id) === String(S.kfil)); return f ? f.id : IB.fil; };
+const kKey = () => IB.host + '|' + kFil() + '|' + S.kper;
+const kLoad = async () => {
+  if (!ibOn() || kBusy) return;
+  const key = kKey(), o = { host: IB.host, token: IB.token, filial: kFil() }, per = IBX.range(S.kper), base = IB.base || 'UZS';
+  kBusy = key; refresh();
+  /* үш бөлек бир-бирине байланыссыз: бирине рухсат болмаса, қалғанлары көринеди */
+  const part = async f => { try { return { v: await f() }; } catch (e) { if (e.ib === 'auth') throw e; return { e: ibMsg(e) }; } };
+  try {
+    const [cash, pnl, prof] = await Promise.all([part(() => IBX.cashbox(o, per, base)), part(() => IBX.pnl(o, per)), part(() => IBX.profit(o, per))]);
+    KR.set(key, { at: Date.now(), per: per.label, cash, pnl, prof });
+  } catch (e) { kBusy = ''; return ibFail(e); }
+  kBusy = ''; mounted = ''; refresh();
+};
+const bcur = () => (IB.base === 'USD' ? 'USD' : 'UZS');
+const monS = (v, cur) => (v < 0 ? '−' : '') + moneyT(Math.abs(v), cur);
+const mapSum = (l, f) => l.reduce((m, x) => { const b = f(x) || {}; for (const c in b) addCur(m, c, b[c]); return m; }, {});
+const mapHas = m => !!m && Object.values(m).some(v => Math.abs(v) > 0.004);
+const kErr = t => `<div class="card"><p class="bad">${esc(t)}</p><p class="hint">Бул бөлим ушын iBox логинине есабатларды көриў рухсаты керек болыўы мүмкин.</p></div>`;
+const kCash = x => {
+  if (x.e) return kErr(x.e);
+  const c = x.v, bal = mapSum(c.boxes, b => b.bal), inc = mapSum(c.boxes, b => b.inc), out = mapSum(c.boxes, b => b.out);
+  const boxes = c.boxes.filter(b => b.name && (mapHas(b.bal) || mapHas(b.inc) || mapHas(b.out)));
+  const dirs = c.dirs.filter(d => mapHas(d.inc) || mapHas(d.out)).sort((a, b) => (n0(b.inc.UZS) + n0(b.out.UZS)) - (n0(a.inc.UZS) + n0(a.out.UZS)));
+  const io = d => `${mapHas(d.inc) ? `<b class="okk num">+ ${esc(sumsT(d.inc))}</b>` : ''}${mapHas(d.out) ? `<b class="bad num">− ${esc(sumsT(d.out))}</b>` : ''}`;
+  return `<div class="tiles three">
+      <div class="tile"><span>Кассадағы ақша</span>${c.hasBal ? tileSum(bal) : '<b>—</b>'}<small>ҳәзир</small></div>
+      <div class="tile"><span>Кирим</span>${c.hasMov ? tileSum(inc) : '<b>—</b>'}<small>усы дәўирде</small></div>
+      <div class="tile"><span>Шығым</span>${c.hasMov ? tileSum(out) : '<b>—</b>'}<small>усы дәўирде</small></div>
+    </div>
+    <section class="card"><h2>Кассалар</h2>${boxes.length ? `<ul class="krows">${boxes.map(b => `<li><span class="kr-n"><b>${esc(b.name)}</b><small>${c.hasMov ? (b.n ? b.n + ' операция' : 'усы дәўирде операция жоқ') : ''}</small></span>
+      <span class="kr-v">${b.bal ? `<b class="num">${esc(sumsT(b.bal))}</b>` : ''}<small>${io(b)}</small></span></li>`).join('')}</ul>` : '<p class="none">Касса табылмады.</p>'}</section>
+    ${c.hasMov ? `<section class="card"><h2>Ақша қайдан келди ҳәм қайда кетти</h2>${dirs.length ? `<ul class="krows">${dirs.map(d => `<li><span class="kr-n"><b>${esc(d.name || 'Көрсетилмеген')}</b><small>${d.n} операция</small></span><span class="kr-v"><small>${io(d)}</small></span></li>`).join('')}</ul>` : '<p class="none">Усы дәўирде кассада операция болмаған.</p>'}
+      ${c.partial ? '<p class="hint">Операциялар жүдә көп: дизим толық емес болыўы мүмкин. Қысқарақ дәўир таңлаң.</p>' : ''}</section>` : '<div class="card"><p class="hint">Кирим-шығым дизими iBox-тан алынбады; тек қалдық көрсетилди.</p></div>'}`;
+};
+const kExp = x => {
+  if (x.e) return kErr(x.e);
+  const cu = bcur(), name = i => i.art || EXP_T[i.key] || 'Басқа';
+  const exp = x.v.list.filter(i => i.amt > 0).sort((a, b) => b.amt - a.amt), inc = x.v.list.filter(i => i.amt < 0).sort((a, b) => a.amt - b.amt);
+  const tot = sumBy(exp, i => i.amt);
+  if (!exp.length && !inc.length) return empty('Расход жоқ', 'Усы дәўирде iBox-та шығын жазылмаған.');
+  return `<div class="tiles two"><div class="tile hot"><span>Жәми расход</span><b class="num">${fmtC(tot, cu)} <em>${CUR[cu]}</em></b></div>
+      <div class="tile"><span>Ең үлкен расход</span><b class="num">${exp.length ? fmtC(exp[0].amt, cu) + ' <em>' + CUR[cu] + '</em>' : '—'}</b><small>${exp.length ? esc(name(exp[0])) : ''}</small></div></div>
+    ${exp.length ? `<section class="card"><h2>Неге жумсалды</h2><ul class="krows">${exp.map(i => `<li><span class="kr-n"><b>${esc(name(i))}</b><span class="bar"><i style="width:${Math.max(2, Math.round(i.amt / exp[0].amt * 100))}%"></i></span></span>
+      <span class="kr-v"><b class="num">${money(i.amt, cu)}</b><small>${tot ? Math.round(i.amt / tot * 100) : 0}%</small></span></li>`).join('')}</ul></section>` : ''}
+    ${inc.length ? `<section class="card"><h2>Қосымша кирислер</h2><p class="hint">Сатыўдан тыс түскен ақша; таза пайдаға қосылады.</p><ul class="krows">${inc.map(i => `<li><span class="kr-n"><b>${esc(name(i))}</b></span><span class="kr-v"><b class="okk num">+ ${money(-i.amt, cu)}</b></span></li>`).join('')}</ul></section>` : ''}`;
+};
+const kProfit = (p, f) => {
+  if (p.e && f.e) return kErr(f.e);
+  const cu = bcur(), pv = p.v || { list: [] }, fv = f.v || null;
+  const rev = fv ? fv.rev : pv.rev, cost = fv ? fv.cost : undefined, gross = pv.gross !== undefined ? pv.gross : fv ? fv.profit : undefined;
+  /* расход ҳәм қосымша кирис бөлек: «Расход» бетиндеги жәми менен бирдей болыўы ушын */
+  const exp = p.v ? sumBy(pv.list.filter(i => i.amt > 0), i => i.amt) : undefined, inc = p.v ? -sumBy(pv.list.filter(i => i.amt < 0), i => i.amt) : 0;
+  const net = pv.net !== undefined ? pv.net : gross !== undefined && exp !== undefined ? gross - exp + inc : undefined;
+  const row = (t, v, cls = '', sign = '') => (v === undefined ? '' : `<div class="${cls}"><span>${t}</span><b class="num">${sign}${esc(monS(v, cu))}</b></div>`);
+  const tile = (t, v, cls = '') => `<div class="tile${cls}"><span>${t}</span><b class="num">${v === undefined ? '—' : esc((v < 0 ? '−' : '') + fmtC(Math.abs(v), cu)) + ' <em>' + CUR[cu] + '</em>'}</b></div>`;
+  return `<div class="tiles three">${tile('Таза пайда', net, net !== undefined && net < 0 ? ' hot' : ' good')}${tile('Сатыў', rev)}${tile('Расход', exp)}</div>
+    <section class="card"><h2>Пайда қалай шықты</h2><div class="sums">
+      ${row('Сатыў', rev)}${row('Товарлардың өзине түсер баҳасы', cost, '', cost ? '− ' : '')}${row('Жалпы пайда', gross, 'tot')}${row('Расходлар', exp, '', exp > 0 ? '− ' : '')}${inc ? row('Қосымша кирислер', inc, '', '+ ') : ''}${row('Таза пайда', net, net !== undefined && net < 0 ? 'tot bal' : 'tot okk')}
+    </div>${p.e ? `<p class="hint">Расходлар алынбады: ${esc(p.e)}</p>` : ''}${f.e ? `<p class="hint">Товарлар бойынша пайда алынбады: ${esc(f.e)}</p>` : ''}</section>
+    ${fv && fv.top.length ? `<section class="card"><h2>Ең көп пайда берген товарлар</h2><ul class="krows">${fv.top.map(l => `<li><span class="kr-n"><b>${esc(l.name)}</b><small>${fmtC(l.qty, 'USD')} дана · сатыў ${money(l.rev, cu)}</small></span><span class="kr-v"><b class="num ${l.profit < 0 ? 'bad' : 'okk'}">${esc(monS(l.profit, cu))}</b></span></li>`).join('')}</ul>
+      ${fv.n > fv.top.length ? `<p class="hint">Жәми ${fv.n} товар сатылған; дизимде дәслепки ${fv.top.length}.</p>` : ''}</section>` : fv ? '<div class="card"><p class="none">Усы дәўирде сатыў болмаған.</p></div>' : ''}`;
+};
+const vKassa = R => {
+  const tab = R.tab || 'kassa', ttl = K_TAB.find(x => x[0] === tab)[1];
+  const tabs = `<nav class="segl" aria-label="Бөлим">${K_TAB.map(([k, t]) => `<a href="#${k}"${k === tab ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const head = (sub, act = '') => `<div class="head"><div><h1>${ttl}</h1><p>${sub}</p></div>${act}</div>`;
+  if (!IB_CAN) return head(K_SUB[tab]) + tabs + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Касса, расход ҳәм пайданы көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#${tab}" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
+  if (!IB.token) return head(K_SUB[tab]) + tabs + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, касса, расход ҳәм пайда усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
+  const d = KR.get(kKey()), busy = kBusy === kKey(), fl = IB.filials || [];
+  if (!kBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(kLoad, 0);
+  return `${head(K_SUB[tab] + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><button type="button" class="btn line" data-act="kreload"${kBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  ${tabs}
+  <div class="vhead">
+    <div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([k, t]) => `<button type="button" class="chip${S.kper === k ? ' on' : ''}" data-act="kper" data-v="${k}" aria-pressed="${S.kper === k}">${t}</button>`).join('')}</div>
+    ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+  </div>
+  ${!d ? '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>' : tab === 'kassa' ? kCash(d.cash) : tab === 'rasxod' ? kExp(d.pnl) : kProfit(d.pnl, d.prof)}
+  ${d ? `<p class="foot">Санлар iBox есабатларынан алынады${tab === 'kassa' ? '' : ' ҳәм iBox-тың тийкарғы валютасында (' + CUR[bcur()] + ') көрсетиледи'}. Программа iBox-та бул жерде ҳеш нәрсе өзгертпейди.</p>` : ''}`;
 };
 
 /* ---------- буйыртпаны iBox-қа жибериў («Заказ» болып) ---------- */
@@ -1213,6 +1302,9 @@ const ACT = {
   pkreload: () => ibPickLoad(true),
   ibsend: b => ibSendDlg(b.dataset.id),
   sndretry: () => { if (SND) sendPrep(); },
+  kreload: () => { KR.delete(kKey()); kLoad(); },
+  kper: b => { S.kper = b.dataset.v; mounted = ''; refresh(); },
+  kfil: b => { S.kfil = b.dataset.v; mounted = ''; refresh(); },
   ibdebts: () => ibDebts(),
   dfil: b => { S.dfil = b.dataset.v; S.dq = ''; ibdErr = ''; mounted = ''; refresh(); },
   debtmsg: b => debtMsg(b.dataset.v),

@@ -4,7 +4,9 @@
      core/currency → валюталар (сум, доллар), core/directory → товар категориялары ҳәм баҳа түрлери,
      product/product → товарлар ҳәм сатыў баҳалары,
      core/exchange-rate/by-near-date → валюта курсы,
-     outlet/client/debtors → клиентлердиң қарызлары («Должники»).
+     outlet/client/debtors → клиентлердиң қарызлары («Должники»),
+     dashboard/dashboard/cashbox-stock ҳәм report/by-payment/movement-by-cashbox → касса қалдығы ҳәм кирим-шығымы,
+     report/profit-and-loss/v2 → шығынлар ҳәм таза пайда, report/profitability → сатыў ҳәм пайда.
    iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
      POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
    Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
@@ -17,7 +19,8 @@
 
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
-  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors']);
+  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors',
+    'dashboard/dashboard/cashbox-stock', 'report/by-cashbox/stock', 'report/by-payment/movement-by-cashbox', 'report/profit-and-loss/v2', 'report/profitability', 'report/profitability/share']);
   const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -216,6 +219,128 @@
     return debtRows(rows, cur);
   }
 
+  /* ---------- дәўир ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const dmy = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  // 'd' бүгин, 'd-1' кеше, 'mf' усы ай, 'm-1' өткен ай
+  function range(p, now = new Date()) {
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    let a, b;
+    if (p === 'd') { a = new Date(y, m, d); b = a; }
+    else if (p === 'd-1') { a = new Date(y, m, d - 1); b = a; }
+    else if (p === 'm-1') { a = new Date(y, m - 1, 1); b = new Date(y, m, 0); }
+    else { a = new Date(y, m, 1); b = new Date(y, m, d); }
+    const from = new Date(a.getFullYear(), a.getMonth(), a.getDate(), 0, 0, 0, 0);
+    const to = new Date(b.getFullYear(), b.getMonth(), b.getDate(), 23, 59, 59, 999);
+    return { from: from.toISOString(), to: to.toISOString(), label: { from: dmy(from), to: dmy(to) } };
+  }
+
+  /* ---------- касса ---------- */
+  // ҳәзирги қалдық: [{id, name, total: [{total, currency_code}]}]
+  function boxBalances(res, cur) {
+    const rows = rowsOf(res);
+    if (!rows) throw err('shape', 0, 'cashbox-stock: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+    const cs = Array.isArray(res && res.currencies) ? res.currencies : [];
+    return rows.filter(r => r && typeof r === 'object').map(r => {
+      let bal = {};
+      const v = r.total ?? r.balances ?? r.balance;
+      if (v !== undefined && v !== null) bal = balances(v, cur);
+      else for (const c of cs) { const code = curOf(c) || str(c && c.code); const n = num(r[c && c.code] ?? r[c && c.id] ?? r['currency_' + (c && c.id)]); if (n) bal[code || cur] = (bal[code || cur] || 0) + n; }
+      return { id: r.id ?? r.cashbox_id ?? null, name: str(r.name ?? r.cashbox_name), bal };
+    });
+  }
+  // дәўир ишиндеги кирим-шығым (бетлерге бөлинген операциялар дизими)
+  async function cashMoves(o, per, cur) {
+    const filters = { date: { from: per.from, to: per.to } };
+    const boxes = new Map(), dirs = new Map();
+    const MAXP = 40;
+    let n = 0, partial = false;
+    for (let pg = 1; pg <= MAXP; pg++) {
+      const res = await api('report/by-payment/movement-by-cashbox', { ...o, params: { per_page: 100, page: pg }, json: { filters } });
+      const rows = rowsOf(res);
+      if (!rows) throw err('shape', 0, 'movement-by-cashbox: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+      for (const r of rows) {
+        if (!r || typeof r !== 'object') continue;
+        const c = curOf(r.currency_code ?? r.currency) || cur;
+        const inc = num(r.income) || 0, out = num(r.outcome) || 0;
+        if (!inc && !out) continue;
+        n++;
+        const bk = str(r.cashbox_name), dk = str(r.cash_flow_direction_name ?? r.source ?? r.type);
+        const b = boxes.get(bk) || { name: bk, inc: {}, out: {}, n: 0 };
+        const d = dirs.get(dk) || { name: dk, inc: {}, out: {}, n: 0 };
+        for (const x of [b, d]) { if (inc) x.inc[c] = (x.inc[c] || 0) + inc; if (out) x.out[c] = (x.out[c] || 0) + Math.abs(out); x.n++; }
+        boxes.set(bk, b); dirs.set(dk, d);
+      }
+      const last = res && !Array.isArray(res) ? +res.last_page || (res.total && res.per_page ? Math.ceil(res.total / res.per_page) : 0) : 0;
+      if (!rows.length || !(last > pg)) break;
+      if (pg === MAXP) partial = true;
+    }
+    return { boxes: [...boxes.values()], dirs: [...dirs.values()], n, partial };
+  }
+  async function cashbox(o, per, cur) {
+    let bal = null, mov = null, e1 = null;
+    try { bal = boxBalances(await api('dashboard/dashboard/cashbox-stock', o), cur); } catch (e) {
+      if (e.ib === 'auth') throw e;
+      try { bal = boxBalances(await api('report/by-cashbox/stock', { ...o, json: { filters: {} } }), cur); } catch (e2) { if (e2.ib === 'auth') throw e2; e1 = e; }
+    }
+    try { mov = await cashMoves(o, per, cur); } catch (e) { if (e.ib === 'auth') throw e; e1 = e1 || e; }
+    if (!bal && !mov) throw e1 || err('shape', 0, 'cashbox');
+    // қалдық ҳәм қозғалыс бир кесте: касса аты бойынша
+    const map = new Map();
+    const get = (name, id) => { const k = name.toLowerCase(); let x = map.get(k); if (!x) map.set(k, x = { id: id ?? null, name, bal: null, inc: {}, out: {}, n: 0 }); return x; };
+    for (const b of bal || []) { const x = get(b.name, b.id); x.bal = b.bal; }
+    for (const m of (mov && mov.boxes) || []) { const x = get(m.name); x.inc = m.inc; x.out = m.out; x.n = m.n; }
+    return { boxes: [...map.values()], dirs: mov ? mov.dirs : [], hasBal: !!bal, hasMov: !!mov, partial: !!(mov && mov.partial), n: mov ? mov.n : 0 };
+  }
+
+  /* ---------- шығынлар ҳәм пайда ---------- */
+  // пайда-зиян есабаты → шығынлар дизими (amt оң — шығын, терис — қосымша кирис), жалпы ҳәм таза пайда
+  function pnlExp(res) {
+    const d = res && typeof res === 'object' && res.net_profit === undefined && res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : res;
+    if (!d || typeof d !== 'object' || (d.net_profit === undefined && d.gross_profit === undefined)) throw err('shape', 0, 'profit-and-loss: ' + (d && typeof d === 'object' ? Object.keys(d).slice(0, 12).join(', ') : typeof d));
+    const list = [];
+    const put = (key, v, sign = 1) => { const n = num(v); if (n) list.push({ key, amt: n * sign }); };
+    const cats = (arr, sign, key) => { for (const c of Array.isArray(arr) ? arr : []) { const n = num(c && c.total); if (n) list.push({ art: str(c.name) || '', key: str(c.name) ? '' : key, amt: n * sign }); } };
+    put('salary', d.salary);
+    put('cashback', d.used_cashback);
+    if (Array.isArray(d.operating_expenses) && d.operating_expenses.length) cats(d.operating_expenses, 1, 'opex'); else put('opex', d.total_operating_expenses);
+    if (Array.isArray(d.other_expenses) && d.other_expenses.length) cats(d.other_expenses, 1, 'other_exp'); else put('other_exp', d.total_other_expenses);
+    if (Array.isArray(d.other_incomes) && d.other_incomes.length) cats(d.other_incomes, -1, 'other_inc'); else put('other_inc', d.total_other_incomes, -1);
+    if (Array.isArray(d.operating_incomes) && d.operating_incomes.length) cats(d.operating_incomes, -1, 'op_inc'); else put('op_inc', d.total_operating_income, -1);
+    put('adjust', d.net_adjustments, -1);
+    put('fx', d.total_fx_difference, -1);
+    const pick = k => { const n = num(d[k]); return n === null ? undefined : n; };
+    return { list, net: pick('net_profit'), gross: pick('gross_profit'), rev: pick('net_sale') ?? pick('net_revenue') };
+  }
+  const pnl = async (o, per) => pnlExp(await api('report/profit-and-loss/v2', { ...o, params: { date_from: per.from, date_to: per.to } }));
+  // товарлар бойынша сатыў ҳәм пайда (тийкарғы валютада): жәми ҳәм ең көп пайда берген товарлар
+  async function profit(o, per) {
+    const get = async path => {
+      const res = await api(path, { ...o, json: { filters: { date: { from: per.from, to: per.to } } } });
+      const rows = rowsOf(res);
+      if (!rows) throw err('shape', 0, 'profitability: ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
+      return rows;
+    };
+    let rows;
+    try { rows = await get('report/profitability'); } catch (e) { if (!['none', 'perm', 'http'].includes(e.ib)) throw e; rows = await get('report/profitability/share'); }
+    const lines = [];
+    let rev = 0, cost = 0, prof = 0;
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const p = r.product && typeof r.product === 'object' ? r.product : {};
+      const name = str(r.name ?? r.product_name ?? p.name);
+      if (!name) continue;
+      const rv = num(r.net_sale), cs = num(r.net_cost);
+      let pf = num(r.profit);
+      if (pf === null && rv !== null && cs !== null) pf = rv - cs;
+      if (rv === null && pf === null) continue;
+      rev += rv || 0; cost += cs || 0; prof += pf || 0;
+      lines.push({ name, qty: num(r.quantity) || 0, rev: rv || 0, profit: pf || 0 });
+    }
+    lines.sort((a, b) => b.profit - a.profit);
+    return { rev, cost, profit: prof, n: lines.length, top: lines.slice(0, 15) };
+  }
+
   /* ---------- клиентлер ---------- */
   // iBox-тағы клиент таңлаў қутысы сыяқлы излейди (кеминде 2 ҳәрип)
   async function clients(o, search) {
@@ -322,5 +447,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, balances, debtRows, debtors, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, range, cashbox, pnl, profit, pnlExp, boxBalances, balances, debtRows, debtors, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
