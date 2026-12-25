@@ -440,7 +440,8 @@
   const shortId = () => pad(new Date().getDate()) + '-' + Math.floor(Math.random() * 36 ** 4).toString(36).toUpperCase().padStart(4, '0');
   const phoneTxt = p => String(p).replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4');
   const orderText = (o, id, links = true) => {
-    const site = location.origin + location.pathname.replace(/[^/]*$/, '');
+    // the same site lives at a long address too: links in the message always use the short one
+    const site = (location.origin + location.pathname.replace(/[^/]*$/, '')).replace(/^https:\/\/abatshimbergenov037-cpu\.github\.io\/Neo-doors-ushin\//i, 'https://neodoors-uz.github.io/');
     const t = [
       `Sálem! Neo Doors saytınan buyırtpa${id ? ' № ' + id : ''}`,
       '',

@@ -190,7 +190,7 @@
         <dl>
           <dt>Mánzil</dt><dd>Qaraqalpaqstan Respublikası, Nókis qalası, Aǵash Bazar bazarı, «Neo Doors» dúkanı</dd>
           <dt>Shou-rum</dt><dd>Kiriw aldında avtoturaq bar</dd>
-          <dt>Sayt</dt><dd>neodoorsl.netlify.app</dd>${IG ? `
+          <dt>Sayt</dt><dd>neodoors-uz.github.io</dd>${IG ? `
           <dt>Instagram</dt><dd><a href="${IGU}" target="_blank" rel="noopener">@${esc(IG)}</a></dd>` : ''}
         </dl>
       </div>
@@ -586,7 +586,8 @@
   /* ---- share: link, QR code, messengers ---- */
   const sh = $('#sh');
   const shareUrl = () => {
-    const base = location.href.split('#')[0];
+    // the same site lives at a long address too: a shared link always uses the short one
+    const base = location.href.split('#')[0].replace(/^https:\/\/abatshimbergenov037-cpu\.github\.io\/Neo-doors-ushin\//i, 'https://neodoors-uz.github.io/');
     return $('#shPage').checked ? base + '#bet-' + spread(cur)[0] : base;
   };
   const fillShare = () => {
