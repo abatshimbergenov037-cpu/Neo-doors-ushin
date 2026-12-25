@@ -890,7 +890,7 @@ const ibLoginDlg = () => {
       IB = { host, login, token }; IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
       IBD = null; ibdErr = ''; KR.clear(); SK.clear(); SL.clear(); try { localStorage.removeItem(IBDK); } catch (e) { /* */ }
       saveIb(); closeDlg(); toast('iBox-қа кирилди'); mounted = ''; ibSync();
-    } catch (e) { if (go.isConnected) { fail(ibMsg(e)); go.disabled = false; go.textContent = 'Кириў'; } }
+    } catch (e) { if (go.isConnected) { fail(ibMsg(e) + (e && e.ib === 'login' && e.info ? ' iBox жуўабы: ' + e.info : '')); go.disabled = false; go.textContent = 'Кириў'; } }
   });
 };
 const ibLogout = () => confirmDlg('iBox-тан шығыў', 'Усы қурылмада iBox кириўи өшириледи. Буйыртпалар ҳәм филиал атлары программада қалады.', 'Шығыў', async () => {
@@ -1003,8 +1003,11 @@ const ibDebts = async () => {
     const o = { host: IB.host, token: IB.token, filial: fil };
     await whEnsure(o, fil);
     const wh = debtWh() || '';
-    const r = wh ? await IBX.shopDebts(o, whObj(fil).id, IB.base || 'UZS') : { list: await IBX.debtors(o, IB.base || 'UZS') };
-    IBD = { host: IB.host, fil, wh, at: Date.now(), list: r.list, gone: r.gone || 0, cut: r.cut || 0, checked: r.checked !== false };
+    let r;
+    /* дүкан бойынша алынбаса (рухсат жоқ ҳ.т.б.) — қәте орнына улыўма дизим ҳәм себеби */
+    if (wh) { try { r = await IBX.shopDebts(o, whObj(fil).id, IB.base || 'UZS'); } catch (e) { if (e.ib === 'auth') throw e; r = { list: await IBX.debtors(o, IB.base || 'UZS'), fb: ibMsg(e) }; } }
+    else r = { list: await IBX.debtors(o, IB.base || 'UZS') };
+    IBD = { host: IB.host, fil, wh, at: Date.now(), list: r.list, gone: r.gone || 0, cut: r.cut || 0, checked: r.checked !== false, fb: r.fb || '' };
     try { localStorage.setItem(IBDK, JSON.stringify(IBD)); } catch (e) { /* */ }
   } catch (e) { if (e.ib === 'auth') { ibdBusy = false; return ibFail(e); } ibdErr = ibMsg(e); }
   ibdBusy = false; mounted = ''; refresh();
@@ -1028,9 +1031,10 @@ const vDebts = () => {
   if (!IB.token) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, қарызы бар клиентлер усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>')}`;
   const ok = debtOk();
   if (!ibdBusy && !ibdErr && (!ok || Date.now() - IBD.at > IBD_TTL)) setTimeout(ibDebts, 0);
-  const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {}, whs = debtWhs(), wh = debtWh() || '', whN = wh ? (whs.find(x => String(x.id) === wh) || {}).name || '' : '';
+  const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {}, whs = debtWhs(), wh = debtWh() || '', whN0 = wh ? (whs.find(x => String(x.id) === wh) || {}).name || '' : '', fb = ok && IBD.fb ? IBD.fb : '', whN = fb ? '' : whN0;
   return `${head((whN ? '«' + esc(whN) + '» дүканының қарызлары' : 'Клиентлердиң бизге қарызы') + (ok ? ' · жаңаланды ' + esc(agoT(IBD.at)) : ''))}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
   ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p>${wh ? '<p class="hint">Дүкан қарызы төленбеген сатыўлардан есапланады, iBox оларды бермеди. Улыўма дизимди көриў ушын төмендеги «Ҳәмме дүкан (общий)» түймесин басың.</p>' : ''}<div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button><button type="button" class="btn line" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
+  ${fb ? `<div class="card note"><p><b>«${esc(whN0)}» бойынша бөлип болмады — улыўма (общий) дизим көрсетилди.</b></p><p class="hint">Дүкан қарызы iBox-тағы сатыўлар («Отгрузки») дизиминен есапланады, ал iBox оны бермеди: ${esc(fb)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
   ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -1038,7 +1042,7 @@ const vDebts = () => {
     ${ok && IBD.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Клиент аты ямаса телефоны" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
   </div>
   <div id="vlist">${lDebts()}</div>
-  ${ok && IBD.wh ? `<p class="foot">Дүкан қарызы iBox-тағы усы складтан жиберилген, еле төленбеген сатыўлардан («Отгрузки») есапланады${IBD.checked ? ' ҳәм клиенттиң улыўма қарызынан аспайды' : ''}.${IBD.gone ? ' ' + IBD.gone + ' клиенттиң улыўма қарызы жоқ болғаны ушын дизимге кирмеди.' : ''}${IBD.cut ? ' ' + IBD.cut + ' клиенттиң қарызы алдын ала төлеми есабынан кемейтилди.' : ''} Программадағы насия ҳәм қалдықлар оған кирмейди.</p>` : ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
+  ${ok && IBD.wh && !fb ? `<p class="foot">Дүкан қарызы iBox-тағы усы складтан жиберилген, еле төленбеген сатыўлардан («Отгрузки») есапланады${IBD.checked ? ' ҳәм клиенттиң улыўма қарызынан аспайды' : ''}.${IBD.gone ? ' ' + IBD.gone + ' клиенттиң улыўма қарызы жоқ болғаны ушын дизимге кирмеди.' : ''}${IBD.cut ? ' ' + IBD.cut + ' клиенттиң қарызы алдын ала төлеми есабынан кемейтилди.' : ''} Программадағы насия ҳәм қалдықлар оған кирмейди.</p>` : ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
 };
 const debtMsg = v => {
   const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
