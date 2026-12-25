@@ -76,6 +76,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 2. **3D úy** — bólmeler ózi tabıladı, túrine qaray (zal, jataq, asxana, vanna, dáliz...) mebel avtomat qoyıladı. 6 dizayn stili bar.
    - «Ústinen» — úydi aylandırıp qaraw; «Ishinde 360°» — bólme ishinde júriw hám hár tárepke qaraw
    - diywalǵa basıw: reńi/oboy/panel/kafel, diywaldı jıljıtıw, esik-tereze qosıw, diywaldı alıp taslaw
+   - «+ Diywal»: 3D kórinistiń ózinde polda eki noqat basıladı — jańa diywal qoyıladı (bar diywallarǵa jabısadı, uzınlıǵın keyin jazıwǵa boladı)
    - polǵa basıw: pol hám potolok qaplaması, bólme túri, mebel qosıw; mebeldi súyrep jıljıtıw, burıw, óshiriw
    - «Súwret», «360° foto» (galereya hám Facebook 360° panorama dep tanıydı), «Real foto» (nurlar haqıyqıy esaplanadı — path tracing)
 
