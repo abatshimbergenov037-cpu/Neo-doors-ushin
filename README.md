@@ -90,6 +90,7 @@ Satıwshı ushın programma (kirill jazıwında): hár klienttiń buyırtpası b
 - **Chekler hám tólemler** — «Satıw» betinde hár bir satıw hújjeti (kim aldı, qanshaǵa, tólendi me), «Kassa» betinde hár bir kirgen hám shıqqan tólem.
 - **Biz qarızbız** — «Qarız» betinde jetkerip beriwshilerge bizdiń qarızımız (iBox «Кредиторы»).
 - **Klient esap-kesabı** — «Qarız» betinde klient atın basqanda iBox-taǵı «Akt sverki» ashıladı: ne aldı, qansha tóledi, qaldıq (sum hám dollar bólek). Tek oqıladı.
+- **Tólem qabıllaw** — «Qarız» betinde klient atın basıp, esap-kesap terezesinen «Tólem qabıllaw» ashıladı: summa, valyuta, kassa hám status saylanadı, tólem iBox-ta «Prixod» bolıp jaratıladı (`POST document/payment-received`). Dene iBox saytınıń óz forması jiberetuǵın denedey dúzilgen; tólem tólenbegen satıwlarǵa iBox saytındaǵıday bólinedi. Tek paydalanıwshı «iBox-qa jazıw»dı basqanda.
 - **Buyırtpanı iBox-qa jiberiw** — buyırtpa betindegi «iBox-qa jiberiw» túymesi buyırtpanı iBox-ta «Zakaz» etip jaratadı (`POST document/order`): filial, sklad, status hám klient saylanadı; klient iBox-ta tabılmasa, jańadan jaratıladı (`POST outlet/client`). Hár qatar iBox tovarı bolıwı kerek. Jetkizip beriw, ornatıw haqı hám shegirme zakaz pikirine jazıladı, tólemler jiberilmeydi. Programma iBox-qa usı eki nárseden basqa hesh nárse jazbaydı.
 - **Ustaǵa wazıypa** hám **Klientke xabar** — tayın tekst, kóshirip alıw yamasa Telegram arqalı jiberiw.
 - **Sayttan kelgen buyırtpa** — onlayn dúkannan Telegramǵa kelgen tekstti qoysańız, klient hám esikler ózi toltırıladı.

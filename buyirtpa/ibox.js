@@ -11,9 +11,10 @@
      report/profitability/by-employee ҳәм by-outlet → сатыўшылар ҳәм клиентлер бойынша сатыў,
      document/shipment (тек оқыў) → бир дүканның төленбеген сатыўлары,
      outlet/client/act → клиенттиң есап-кесабы (акт сверки).
-   iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
-     POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
-   Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
+   iBox-қа тек үш нәрсе жазылады, ҳәммеси пайдаланыўшы түймени өзи басқанда ғана:
+     POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент,
+     POST document/payment-received → клиенттен қабылланған төлем («Приход»).
+   Буйыртпа ҳәм төлем денеси iBox сайтының өз формалары жиберетуғын денедей дүзилген. */
 (function (root, factory) {
   const m = factory();
   if (typeof module === 'object' && module.exports) module.exports = m;
@@ -29,7 +30,9 @@
   // тексериў ушын: iBox-та және қандай ҳүжжет дизимлери бар екенин билиў (тек GET, ҳеш нәрсе жазылмайды)
   const PROBE = ['document/payment', 'finance/payment', 'document/purchase', 'document/supply', 'document/income', 'document/transfer', 'document/movement', 'document/return', 'document/shipment-return', 'document/write-off', 'document/inventory', 'finance/expense', 'finance/transfer', 'outlet/supplier'];
   for (const p of PROBE) READ.add(p);
-  const WRITE = new Set(['document/order', 'outlet/client']);
+  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received']);
+  READ.add('document/payment-received/invoice');
+  const PAY_ST = { draft: 71, pending: 72, done: 73 };
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
   const str = v => (v === undefined || v === null ? '' : String(v)).replace(/\s+/g, ' ').trim();
@@ -141,6 +144,8 @@
         wh: idOf(c.default_warehouse), cur: idOf(c.default_currency), status: idOf(c.default_order_status),
         statuses: on(c.use_order_statuses), reserve: c.default_order_reserve === undefined || c.default_order_reserve === null ? true : on(c.default_order_reserve),
         ptype: idOf(c.default_sale_price_type),
+        // төлемлер: 1 — iBox төлемди сатыўларға өзи бөледи; басқа жағдайда бөлиў төлем менен бирге жибериледи
+        alloc: num(idOf(c.payment_allocation)), payStatuses: on(c.use_payment_statuses), payDef: idOf(c.default_payment_received_status), cashbox: idOf(c.default_cashbox),
       },
       user: str(userName(x.user)),
       filials: (Array.isArray(x.filials) ? x.filials : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: str(f.name || f.id) })),
@@ -621,6 +626,37 @@
   const ORDER_ST = { draft: 41, pending: 42, accepted: 43 };
   const r2 = v => Math.round(v * 100) / 100;
   // d: {outletId, date, status, currencyId, rate:{rate,type}|null, warehouseId, userId, reserve, comment, address, shipDate, lines:[{productId, qty, price, priceTypeId, comment}]}
+  /* ---------- клиенттен төлем қабыллаў (iBox «Приход») ---------- */
+  // клиенттиң усы валютадағы төленбеген сатыўлары: төлемди соларға бөлиў ушын
+  async function payInvoices(o, outletId, currencyId) {
+    const res = await api('document/payment-received/invoice', { ...o, params: { currency_id: currencyId, outlet_id: outletId, per_page: 500, page_size: -1 } });
+    return (rowsOf(res) || []).filter(r => r && r.id != null).map(r => ({ id: r.id, no: str(r.number), date: whenOf(r.date)[0], bal: num(r.balance) || 0 })).filter(r => r.bal > 0);
+  }
+  // iBox сайтындағыдай: төлем сатыўларға берилген тәртипте, қалдығына шекем бөлинеди
+  function payAlloc(inv, amount) {
+    let left = r2(amount);
+    const out = [];
+    for (const i of inv || []) { const a = r2(Math.min(i.bal, left)); if (!(a > 0)) continue; left = r2(left - a); out.push({ id: i.id, amount: a }); }
+    return out;
+  }
+  function payBody(d) {
+    const b = {
+      number: null, outlet_id: d.outletId, currency_id: d.currencyId, office_id: null, date: d.date || new Date().toISOString(), tag_id: null,
+      payment_details: [{ amount: d.amount, cashbox_id: d.cashboxId, cashbox: { id: d.cashboxId, name: str(d.cashboxName) }, currency_id: d.currencyId, currency: { id: d.currencyId, code: str(d.currencyCode) } }],
+      cash_flow_direction_code: 1, status: d.status, comment: str(d.comment) || null, sales_user_id: d.userId ?? null, delivery_user_id: null,
+      compensations: (d.comp || []).map(c => ({ invoice_id: c.id, amount: c.amount })),
+    };
+    if (d.rate) { b.exchange_rate = d.rate.rate; b.exchange_rate_type = d.rate.type; }
+    return b;
+  }
+  async function createPayment(o, d) {
+    if (d.outletId == null || d.currencyId == null || d.cashboxId == null || !Object.values(PAY_ST).includes(d.status)) throw err('shape', 0, 'төлем толық емес');
+    if (!(d.amount > 0) || !isFinite(d.amount)) throw err('shape', 0, 'сумма надурыс');
+    const r = await api('document/payment-received', { ...o, write: true, body: payBody(d), timeout: 90000 });
+    const x = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
+  }
+
   function orderBody(d) {
     const b = {
       number: null, comment: str(d.comment) || null, total_cashback: null, delivery_address: str(d.address) || null,
@@ -743,5 +779,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
