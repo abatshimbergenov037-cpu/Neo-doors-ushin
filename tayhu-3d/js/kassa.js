@@ -295,7 +295,7 @@ export function kassa(ctx) {
 
   /* --- sinxronlaw: telefon hám kompyuterde birdey --- */
   const cloud = puterCloud(), bar = $('ksyn'), lst = { orders, stock, profit, prices }; let step = 0, who = null;
-  const SY = engine({ cloud, show: () => draw(), doc: () => ({ kassa: load(), price: { ...rates.price }, work: rates.work || 0 }),
+  const SY = engine({ cloud, more: c => ctx.more?.(c), show: () => draw(), doc: () => ({ kassa: load(), price: { ...rates.price }, work: rates.work || 0 }),
     valid: x => { const k = x && clean(x.kassa); return k && x.price && typeof x.price === 'object' ? { kassa: k, price: Object.fromEntries(Object.entries(x.price).filter(([, v]) => n0(v))), work: n0(x.work) ? x.work : 0 } : null; },
     apply: m => { try { localStorage.setItem(KEY, JSON.stringify(m.kassa)); } catch { throw Object.assign(new Error('full'), { full: 1 }); } rates.price = { ...m.price }; rates.work = m.work; keep(); if (!box.open) return; const a = document.activeElement; if (live && !(host.contains(a) && a.matches('input,select'))) { const y = box.scrollTop; lst[live](); box.scrollTop = y; } else ctx.toast('Басқа қурылмадан жаңа мағлыўмат келди.'); } });
   const clock = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -306,7 +306,7 @@ export function kassa(ctx) {
       s.need ? btn('Қайта кириў', () => login(), 'go') : btn('Ҳәзир жаңалаў', () => SY.run()), btn('Өшириў', () => { SY.off(); step = 0; draw(); }), m.temp ? note('Бул ўақытша аккаунт: басқа қурылмада оған кире алмайсыз. Өширип, турақлы аккаунт пенен кириң.') : null);
     if (!step) return put(el('small', {}, 'Телефон менен компьютерде мағлыўмат бирдей болыўы ушын синхронлаўды қосың.'), el('em'), btn('Синхронлаўды қосыў', () => { step = 1; draw(); cloud.ready().then(async () => { who = cloud.signedIn() ? await cloud.user().catch(() => null) : null; step = 2; draw(); }).catch(e => { step = 0; draw(); say({ say: 1, message: why(e) }); }); }));
     const ok = who && !who.is_temp, link = el('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Powered by Puter');
-    put(el('p', {}, 'Буйыртпалар, склад ҳәм баҳалар Puter (puter.com) хызметиндеги сизиң аккаунтыңызда сақланады. Аккаунт бийпул. Телефонда да, компьютерде де усы түймени басып, бир аккаунт пенен кириң. ', link),
+    put(el('p', {}, 'Буйыртпалар, склад, баҳалар, жойбарлар ҳәм өз панеллериңиз Puter (puter.com) хызметиндеги сизиң аккаунтыңызда сақланады. Аккаунт бийпул. Телефонда да, компьютерде де усы түймени басып, бир аккаунт пенен кириң. ', link),
       who?.is_temp ? note('Ҳәзир ўақытша аккаунт пенен кирилген, ол басқа қурылмада ислемейди. Турақлы аккаунт ашың ямаса өз аккаунтыңыз бенен кириң.') : null, el('em'), btn('Бийкарлаў', () => { step = 0; draw(); }),
       ...(step < 2 ? [el('small', {}, 'Жүкленип атыр…')] : ok ? [btn('Басқа аккаунт', () => login({ request_auth: true })), btn(`«${who.username}» менен даўам етиў`, () => { step = 0; SY.on(); }, 'go')] : [btn('Puter аккаунты менен кириў', () => login(who ? { request_auth: true } : undefined), 'go')]));
   }
@@ -317,5 +317,5 @@ export function kassa(ctx) {
   const mark = () => { for (const b of $('ktabs').children) b.setAttribute('aria-pressed', b.dataset.k === tab); box.setAttribute('aria-label', TABS.find(t => t[0] === tab)[1]); };
   const open = k => { tab = k; q = ''; mark(); try { PAGE[k](); } catch (e) { say(e); } if (!box.open) { box.showModal(); box.scrollTop = 0; SY.soon(200); } };
   nav($('kbar'), open); nav($('ktabs'), open); $('ksx').onclick = () => box.close();
-  return { open, order: () => { open('orders'); fromBill(); }, sync };
+  return { open, order: () => { open('orders'); fromBill(); }, sync, soon: () => SY.soon(), on: () => !!SY.meta().on, link: () => { open('orders'); bar.scrollIntoView({ block: 'end' }); bar.querySelector('button')?.focus(); } };
 }
