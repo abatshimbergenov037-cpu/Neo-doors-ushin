@@ -700,7 +700,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1021,7 +1021,7 @@ const lDebts = () => {
   if (!IBD.list.length) return empty('Қарыз жоқ', IBD.wh ? 'iBox-та бул дүканда төленбеген сатыў табылмады.' : 'iBox-та қарызы бар клиент табылмады.');
   if (!l.length) return '<p class="none">Табылмады.</p>';
   return `<ul class="dlist">${l.map((d, i) => `<li>
-    <span class="dl-n"><b>${esc(d.name)}</b><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.n ? ' · ' + d.n + ' төленбеген сатыў' + (d.d0 ? ', ' + esc(dHuman(d.d0)) + ' күнинен' : '') + (d.who && d.who.length ? ' · сатқан: ' + esc(d.who.join(', ')) : '') : d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
+    <span class="dl-n"><button type="button" class="dl-b" data-act="debtact" data-v="${esc(d.id ?? 'i' + i)}" title="Клиенттиң есап-кесабы">${esc(d.name)}</button><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.n ? ' · ' + d.n + ' төленбеген сатыў' + (d.d0 ? ', ' + esc(dHuman(d.d0)) + ' күнинен' : '') + (d.who && d.who.length ? ' · сатқан: ' + esc(d.who.join(', ')) : '') : d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
     <b class="dl-s num">${esc(debtT(d))}</b>
     <button type="button" class="ib" data-act="debtmsg" data-v="${esc(d.id ?? 'i' + i)}" title="Клиентке еслетпе жазыў" aria-label="Клиентке еслетпе жазыў">${IC.send}</button></li>`).join('')}</ul>`;
 };
@@ -1044,6 +1044,43 @@ const vDebts = () => {
   </div>
   <div id="vlist">${lDebts()}</div>
   ${ok && IBD.wh && !fb ? `<p class="foot">Дүкан қарызы iBox-тағы усы складтан жиберилген, еле төленбеген сатыўлардан («Отгрузки») есапланады${IBD.checked ? ' ҳәм клиенттиң улыўма қарызынан аспайды' : ''}.${IBD.gone ? ' ' + IBD.gone + ' клиенттиң улыўма қарызы жоқ болғаны ушын дизимге кирмеди.' : ''}${IBD.cut ? ' ' + IBD.cut + ' клиенттиң қарызы алдын ала төлеми есабынан кемейтилди.' : ''} Программадағы насия ҳәм қалдықлар оған кирмейди.</p>${IBD.st ? `<details class="dgd"><summary>Тексериў мағлыўматы</summary><pre class="dgraw">${esc('склад: ' + whN0 + ' (' + IBD.wh + ') · қатар: ' + IBD.st.rows + ' · складлы қатар: ' + IBD.st.withWh + ' · басқа склад: ' + IBD.st.skip + ' · жәми: ' + IBD.st.all + '\nсатқанлар: ' + (Object.entries(IBD.st.who).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0] + ' ' + x[1]).join(', ') || '—') + '\nмайданлар: ' + (IBD.st.keys || []).join(', '))}</pre></details>` : ''}` : ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
+};
+/* клиенттиң есап-кесабы: iBox-тағы «Акт сверки» — не алды, қанша төледи, қалдық */
+let CACT = null;
+const actFill = () => {
+  const b = $('#act-body'); if (!b || !CACT) return;
+  if (CACT.busy) { b.innerHTML = '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>'; return; }
+  if (CACT.err) { b.innerHTML = `<p class="bad">${esc(CACT.err)}</p><div class="row"><button type="button" class="btn dark" data-act="actretry">Қайта урыныў</button></div>`; return; }
+  const parts = CACT.parts.filter(x => x.a.rows.length);
+  if (!parts.length) { b.innerHTML = '<p class="none">iBox-та бул клиент бойынша ҳүжжет табылмады.</p>'; return; }
+  const N = 60, balT = (v, c) => (v === null || v === undefined ? '' : v < -0.005 ? 'қарызы ' + moneyT(-v, c) : v > 0.005 ? 'алдын төлеген ' + moneyT(v, c) : 'қарызы жоқ');
+  b.innerHTML = parts.map(({ c, a }) => `<section class="acts-c"><div class="tiles three">
+      <div class="tile"><span>Алғаны</span><b class="num">${fmtC(a.tot.got, c)} <em>${CUR[c]}</em></b></div>
+      <div class="tile"><span>Төлегени</span><b class="num">${fmtC(a.tot.paid, c)} <em>${CUR[c]}</em></b></div>
+      <div class="tile${a.tot.bal < -0.005 ? ' hot' : ' good'}"><span>${a.tot.bal < -0.005 ? 'Қарызы' : a.tot.bal > 0.005 ? 'Алдын төлеген' : 'Қалдық'}</span><b class="num">${fmtC(Math.abs(a.tot.bal || 0), c)} <em>${CUR[c]}</em></b></div></div>
+    <ul class="krows">${a.rows.slice(-N).reverse().map(r => `<li><span class="kr-n"><b>${esc(r.type || 'Ҳүжжет')}${r.num ? ' № ' + esc(r.num) : ''}</b><small>${esc([r.date ? dHuman(r.date) : '', r.note].filter(Boolean).join(' · '))}</small></span>
+      <span class="kr-v">${r.got ? `<b class="num bad">алды ${esc(moneyT(r.got, c))}</b>` : ''}${r.paid ? `<b class="num okk">төледи ${esc(moneyT(r.paid, c))}</b>` : ''}<small>${esc(balT(r.bal, c))}</small></span></li>`).join('')}</ul>
+    ${a.rows.length > N ? `<p class="hint">Соңғы ${N} ҳүжжет көрсетилди (жәми ${a.rows.length}).</p>` : ''}</section>`).join('');
+};
+const actRun = async () => {
+  if (!CACT || CACT.busy || !ibOn()) return;
+  CACT.busy = true; CACT.err = ''; actFill();
+  const me = CACT, o = { host: IB.host, token: IB.token, filial: debtFil() };
+  try {
+    const parts = [];
+    for (const c of CURS) { const ci = (IB.curs || {})[c]; if (!ci || ci.id == null) continue; if (!(c in me.d.bal) && c !== (IB.base || 'UZS')) continue; parts.push({ c, a: await IBX.act(o, me.d.cid ?? me.d.id, ci.id) }); }
+    if (CACT !== me) return;
+    me.parts = parts;
+  } catch (e) { if (CACT !== me) return; me.busy = false; if (e.ib === 'auth') { closeDlg(); return ibFail(e); } me.err = ibMsg(e); return actFill(); }
+  me.busy = false; actFill();
+};
+const debtActDlg = v => {
+  const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
+  if ((d.cid ?? d.id) == null) return toast('iBox бул клиенттиң номерин бермеди — есап-кесапты ашып болмайды.');
+  CACT = { d, busy: false, err: '', parts: [] };
+  openDlg(`<div class="dform">${dhead(d.name)}<p class="hint">iBox-тағы есап-кесап: не алды, қанша төледи ҳәм қалдық.${d.phone ? ` · <a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : ''}</p><div id="act-body"></div>
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Жабыў</button><button type="button" class="btn red" data-act="debtmsg" data-v="${esc(v)}">Еслетпе жазыў</button></div></div>`, null, 'wide');
+  actRun();
 };
 const debtMsg = v => {
   const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
@@ -1576,6 +1613,8 @@ const ACT = {
   dwh: b => { IB.dwh = { ...(IB.dwh || {}), [b.dataset.f]: b.dataset.v }; saveIb(); S.dq = ''; S.slq = ''; S.swhT = false; S.swh = ''; ibdErr = ''; mounted = ''; refresh(); },
   dfil: b => { S.dfil = b.dataset.v; S.dq = ''; ibdErr = ''; mounted = ''; refresh(); },
   debtmsg: b => debtMsg(b.dataset.v),
+  debtact: b => debtActDlg(b.dataset.v),
+  actretry: () => actRun(),
   iblogin: () => ibLoginDlg(),
   ibsync: () => ibSync(false),
   iblogout: () => ibLogout(),

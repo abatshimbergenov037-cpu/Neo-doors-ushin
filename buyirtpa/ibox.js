@@ -9,7 +9,8 @@
      report/profit-and-loss/v2 → шығынлар ҳәм таза пайда, report/profitability → сатыў ҳәм пайда,
      report/days-in-stock/by-product → склад қалдығының өзине түсер баҳасы,
      report/profitability/by-employee ҳәм by-outlet → сатыўшылар ҳәм клиентлер бойынша сатыў,
-     document/shipment (тек оқыў) → бир дүканның төленбеген сатыўлары.
+     document/shipment (тек оқыў) → бир дүканның төленбеген сатыўлары,
+     outlet/client/act → клиенттиң есап-кесабы (акт сверки).
    iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
      POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
    Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
@@ -24,7 +25,7 @@
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
   const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors',
     'dashboard/dashboard/cashbox-stock', 'report/by-cashbox/stock', 'report/by-payment/movement-by-cashbox', 'report/profit-and-loss/v2', 'report/profitability', 'report/profitability/share', 'report/profitability/by-employee', 'report/profitability/employee',
-    'report/profitability/by-outlet', 'report/profitability/outlet', 'document/shipment', 'report/days-in-stock/by-product']);
+    'report/profitability/by-outlet', 'report/profitability/outlet', 'document/shipment', 'outlet/client/act', 'report/days-in-stock/by-product']);
   const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -262,6 +263,29 @@
     }
     return debtRows(rows, cur);
   }
+  /* ---------- клиенттиң есап-кесабы (акт сверки): ҳәр ҳүжжет — алды / төледи / қалдық ---------- */
+  function actRows(res) {
+    const rows = rowsOf(res) || [];
+    const out = [];
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const got = num(r.debt), paid = num(r.payment), bal = num(r.balance);
+      if (got === null && paid === null && bal === null) continue;
+      const dt = str(r.document_date || r.date || r.created_at).match(/^(\d{4}-\d{2}-\d{2})/);
+      out.push({ date: dt ? dt[1] : '', num: str(r.number || r.document_number || r.name), type: str(r.payment_type_name || r.type_name || r.document_type_name), note: str(r.comment), got: got || 0, paid: paid || 0, bal });
+    }
+    const T = res && typeof res === 'object' && !Array.isArray(res) ? (res.totals && typeof res.totals === 'object' && !Array.isArray(res.totals) ? res.totals : res) : {};
+    const tot = { got: num(T.total_debt), paid: num(T.total_payment), bal: num(T.total_balance) };
+    if (tot.got === null) tot.got = out.reduce((a, x) => a + x.got, 0);
+    if (tot.paid === null) tot.paid = out.reduce((a, x) => a + x.paid, 0);
+    if (tot.bal === null && out.length) tot.bal = out[out.length - 1].bal;
+    return { rows: out, tot };
+  }
+  // бир клиенттиң бир валютадағы есап-кесабы
+  async function act(o, id, currencyId) {
+    return actRows(await api('outlet/client/act', { ...o, json: { filters: { counter_party_id: id, currency_id: currencyId, sort_by: 'date' } } }));
+  }
+
   /* ---------- iBox-та не бар: дүканды табыў ушын (тек оқыў) ---------- */
   async function diag(o, name) {
     const soft = p => p.then(v => ({ list: v }), e => { if (e.ib === 'auth') throw e; return { err: e }; });
@@ -358,7 +382,7 @@
         if (d.bal[c] - v > 0.004) cut++;
       }
       if (!Object.keys(bal).length) { gone++; continue; }
-      list.push({ ...d, bal, phone: d.phone || g.phone, date: g.date });
+      list.push({ ...d, bal, phone: d.phone || g.phone, date: g.date, cid: g.id ?? d.id });
     }
     return { list, gone, cut, checked: true };
   }
@@ -666,5 +690,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, diag, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, actRows, act, diag, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
