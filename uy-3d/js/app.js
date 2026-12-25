@@ -6,6 +6,7 @@ import { House3D } from './house3d.js';
 import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js';
 import { WALLS, WALL_GROUPS, BAMBUK, FLOORS, CEILS, swatch } from './tex.js';
 import { DOORS, KITCHEN } from './props.js';
+import { smeta } from './smeta.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -243,6 +244,7 @@ function threePanel() {
     return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
       <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${S.wtab === 'bambuk' ? `<div class="chips sub">${BAMBUK.map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.btab === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.sg === S.btab)}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
+      ${faceNote(s.key)}
       <button class="btn wide" style="margin-top:12px" data-a="wall-all">${r ? 'Бөлмениң ҳәмме дийўалына' : 'Сырттың ҳәммесине'}</button>
       <h3>Дийўалды өзгертиў</h3>
       <div class="cols3"><button class="btn sm" data-a="wadd" data-id="door">+ Есик</button><button class="btn sm" data-a="wadd" data-id="window">+ Терезе</button><button class="btn sm" data-a="wadd" data-id="arch">+ Арка</button></div>
@@ -273,6 +275,7 @@ function threePanel() {
     <div class="styles">${Object.entries(STYLES).map(([id, st]) => `<button data-a="style" data-id="${id}" class="${P.style === id ? 'on' : ''}"><span class="pal">${st.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${st.n}</button>`).join('')}</div>
     <h3>Дийўаллар</h3><button class="btn go wide" data-a="wnew">+ Дийўал қосыў</button>
     <div class="note" style="margin-top:10px"><b>Бар дийўалды өзгертиў:</b> дийўалға басың — реңин алмастырыў, жылжытыў, узынлығы, есик-терезе қосыў ямаса алып таслаў.</div>
+    ${smetaCard()}
     <h3>Бөлмелер</h3><div class="rlist">${S.T.rooms.map(r => `<button data-a="rsel" data-id="${r.id}"><i style="background:${swatch('floor', r.meta.floor || 'oak')}"></i><span>${esc(TYPES[r.meta.type] || 'Бөлме')}</span><em>${num(r.area, 1)} м²</em></button>`).join('')}</div>
     <h3>Мебель</h3><div class="cols"><button class="btn sm" data-a="refur-all">Қайта жайластырыў</button><button class="btn sm warn" data-a="clear-all">Ҳәммесин алыў</button></div>
 `;
@@ -312,6 +315,7 @@ const ACT = {
   // 3D: қаплама
   wtab(d) { S.wtab = d.id; panel(); },
   btab(d) { S.btab = d.id; panel(); },
+  smeta() { smetaModal(); },
   wfin(d) { const s = S.sel3; S.plan.faces[s.key] = d.id; S.plan.mine[s.key] = 1; h3.paintFace(s.key, d.id); pushHist(); panel(); },
   'wall-all'() {
     const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);
@@ -386,6 +390,62 @@ async function gpano(blob, w, h) {
   const buf = new Uint8Array(await blob.arrayBuffer()); if (buf[0] !== 0xff || buf[1] !== 0xd8) return blob;
   const body = new TextEncoder().encode('http://ns.adobe.com/xap/1.0/\0' + xmp), len = body.length + 2, seg = new Uint8Array(4 + body.length); seg.set([0xff, 0xe1, len >> 8, len & 255]); seg.set(body, 4);
   return new Blob([buf.subarray(0, 2), seg, buf.subarray(2)], { type: 'image/jpeg' });
+}
+/* ---------- бамбук панель сметасы ---------- */
+const PRICES = (() => { try { return JSON.parse(localStorage.getItem('uy3d.prices') || '{}'); } catch (e) { return {}; } })();
+const money = v => Math.round(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' сум';
+const cntText = m => [m.panelsN ? `${m.panelsN} панель` : '', m.reykaN ? `${m.reykaN} рейка` : ''].filter(Boolean).join(' + ');
+const roomName = id => id === 'out' ? 'Сырты' : TYPES[(room(id) || { meta: {} }).meta.type] || 'Бөлме';
+function smetaCard() {
+  const m = smeta(S.plan, S.T);
+  if (!m.items.length) return '<h3>Бамбук панель сметасы</h3><div class="note">Дийўалға бамбук панель қойсаңыз, панель саны ҳәм сметасы усы жерде шығады.</div>';
+  return `<h3>Бамбук панель сметасы</h3><button class="smcard" data-a="smeta"><b>${cntText(m)}</b><span>${num(m.area, 1)} м² · запасы менен</span><em>Сметаны ашыў →</em></button>`;
+}
+function faceNote(key) {
+  const f = S.T && smeta(S.plan, S.T).faces.get(key); if (!f) return '';
+  return `<div class="note smnote">Усы дийўалға: <b>${f.n} ${WALLS[f.id].reyka ? 'рейка' : 'панель'}</b> · ${num(f.area, 1)} м² <button data-a="smeta">Толық смета →</button></div>`;
+}
+// қатарлар: декорлар + қосымша материаллар. Баҳа жазылған қатарлар ғана суммаға киреди
+function smetaRows(m) {
+  const rows = m.items.map(i => ({ k: i.id, name: i.name, sub: `${i.group} · ${num(i.w)} × ${num(i.h, 1)} м · ${num(i.area, 1)} м² · ${[...new Set(i.where.map(w => roomName(w.room)))].join(', ')}`, qty: i.count, qt: `${i.count} дана`, qs: `${i.n} + ${i.zapas} запас`, unit: 'сум/дана', thumb: swatch('wall', i.id) }));
+  if (m.glue) rows.push({ k: 'glue', name: 'Монтаж желими', sub: '2 панельге 1 дана', qty: m.glue, qt: `${m.glue} дана`, qs: '', unit: 'сум/дана' });
+  if (m.stik.pieces) rows.push({ k: 'stik', name: 'Стик (профиль)', sub: 'Листлер арасына, 2,8 м · қәлеў бойынша', qty: m.stik.pieces, qt: `${m.stik.pieces} дана`, qs: `${num(m.stik.meters, 1)} м`, unit: 'сум/дана' });
+  rows.push({ k: 'montaj', name: 'Орнатыў (монтаж)', sub: 'Уста ҳақысы', qty: m.area, qt: `${num(m.area, 1)} м²`, qs: '', unit: 'сум/м²' });
+  for (const r of rows) { r.price = +PRICES[r.k] || 0; r.sum = r.price * r.qty; }
+  return rows;
+}
+function smetaText(m) {
+  const rows = smetaRows(m), total = rows.reduce((s, r) => s + r.sum, 0), L = [`Бамбук панель сметасы — ${S.name}`, ''];
+  for (const i of m.items) { const r = rows.find(q => q.k === i.id); L.push(`• ${i.name} (${i.group.toLowerCase()}, ${num(i.w)} × ${num(i.h, 1)} м): ${i.count} дана (${i.n} + ${i.zapas} запас), ${num(i.area, 1)} м²${r.sum ? ' — ' + money(r.sum) : ''}`); }
+  for (const r of rows.filter(q => !q.thumb && (q.k !== 'montaj' || q.sum))) L.push(`• ${r.name}: ${r.qt}${r.sum ? ' — ' + money(r.sum) : ''}`);
+  L.push('', `Панель майданы: ${num(m.area, 1)} м²`); if (total) L.push(`Жәми: ${money(total)}`); L.push('', 'Neo Doors · Үй 3D');
+  return L.join('\n');
+}
+function smetaModal() {
+  const m = smeta(S.plan, S.T);
+  if (!m.items.length) { toast('Алды менен дийўалға бамбук панель қойың'); return; }
+  const rows = smetaRows(m), d = new Date(), date = [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(v => String(v).padStart(2, '0')).join('.');
+  const b = modal(`<div class="smhead"><div><h2>Бамбук панель сметасы</h2><p>${esc(S.name)} · ${date} · Neo Doors</p></div><div class="smtot"><b>${cntText(m)}</b><span>${num(m.area, 1)} м²</span></div></div>
+    <div class="sml">${rows.map(r => `<div class="smi${r.thumb ? '' : ' x'}"><i style="background:${r.thumb || 'var(--ivory)'}"></i><div class="smn"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></div><div class="smc"><b>${r.qt}</b><span>${r.qs}</span></div>
+      <label class="smp"><input inputmode="numeric" data-p="${r.k}" value="${r.price || ''}" placeholder="баҳасы"><em>${r.unit}</em></label><div class="sms" data-s="${r.k}"></div></div>`).join('')}</div>
+    <div class="smsum"><span>Жәми</span><b id="smtotal"></b></div><p class="smhint" id="smhint"></p>
+    <div class="note smhint">Сан раскрой менен есапланған: есик-терезе орны алып тасланады, кесиндилер басқа жерге пайдаланылады. Запас: +10%, кеминде 1 дана. Баҳаларды бир рет жазсаңыз, усы қурылмада сақланып қалады.</div>
+    <div class="mact"><button class="btn go" id="smcopy">Текстин көшириў</button><button class="btn ink" id="smprint">PDF / басып шығарыў</button><button class="btn" id="mclose">Жабыў</button></div>`, true);
+  const upd = () => {
+    const rs = smetaRows(m); let total = 0, miss = 0;
+    for (const r of rs) { total += r.sum; if (!r.price && r.thumb) miss++; b.querySelector(`[data-s="${r.k}"]`).textContent = r.sum ? money(r.sum) : '—'; }
+    b.querySelector('#smtotal').textContent = total ? money(total) : '—';
+    b.querySelector('#smhint').textContent = !total ? 'Баҳаларды жазың — сумма өзи есапланады.' : miss ? `${miss} декордың баҳасы жазылмаған — олар суммаға кирмеди.` : '';
+  };
+  b.oninput = e => { const k = e.target.dataset.p; if (!k) return; const v = +String(e.target.value).replace(/[^\d.]/g, ''); if (v > 0) PRICES[k] = v; else delete PRICES[k]; try { localStorage.setItem('uy3d.prices', JSON.stringify(PRICES)); } catch (er) { /* толы */ } upd(); };
+  b.querySelector('#mclose').onclick = closeModal;
+  b.querySelector('#smprint').onclick = () => window.print();
+  b.querySelector('#smcopy').onclick = async () => {
+    const t = smetaText(m); let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (er) { /* жоқ */ } ta.remove(); }
+    toast(ok ? 'Смета тексти көширилди — Telegram ямаса WhatsApp қа қойың' : 'Көширип болмады');
+  };
+  upd();
 }
 function result(blob, name, title, text, is360) {
   const url = URL.createObjectURL(blob), file = new File([blob], name, { type: 'image/jpeg' }), can = navigator.canShare && navigator.canShare({ files: [file] });
