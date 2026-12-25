@@ -102,7 +102,7 @@ const SIDE_T = v => (v && (SIDE.find(x => x[0] === v) || [])[1]) || '';
 const SIDET = { on: 'оңға ашылады', shep: 'шепке ашылады' };
 
 /* ================= мағлыўмат ================= */
-const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөкис қаласы, Ағаш Базар', masters: '', nasPct: 30, nasMonths: 6, startNo: 1, cur: 'UZS', rate: 0, filials: '' };
+const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөкис қаласы, Ағаш Базар', masters: '', nasPct: 30, nasMonths: 6, startNo: 1, cur: 'UZS', rate: 0, filials: '', hide: '' };
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
@@ -645,6 +645,34 @@ const parseShopText = txt => {
 };
 
 /* ================= Сазлаў ================= */
+/* ---------- түймелерди қосыў ҳәм алып таслаў: керек емес бет ямаса түйме жасырылады, мағлыўмат өшпейди ---------- */
+const BTN_G = [
+  ['Меню бетлери', [['n-buyirtpalar', 'Буйыртпалар', '.nav a[data-r="buyirtpalar"]'], ['n-keste', 'Кесте', '.nav a[data-r="keste"]'], ['n-klientler', 'Клиентлер', '.nav a[data-r="klientler"]'], ['n-satiw', 'Сатыў', '.nav a[data-r="satiw"]'],
+    ['n-qarizlar', 'Қарызлар', '.nav a[data-r="qarizlar"]'], ['n-kassa', 'Касса', '.nav a[data-r="kassa"]'], ['n-sklad', 'Склад', '.nav a[data-r="sklad"]'], ['n-ibox', 'iBox бөлимлери', '.nav a[data-r="ibox"],.hubrow']]],
+  ['iBox-қа жазатуғын түймелер', [['a-out', 'Расход жазыў', '[data-act="mvdlg"][data-v="out"]'], ['a-in', 'Кирис жазыў', '[data-act="mvdlg"][data-v="in"]'], ['a-ct', 'Кассалар арасы өткериў', '[data-act="ctdlg"]'], ['a-cx', 'Валюта алмастырыў', '[data-act="cxdlg"]'],
+    ['a-pr', 'Товар келиўин жазыў', '[data-act="prdlg"]'], ['a-tr', 'Товар көшириў', '[data-act="trdlg"]'], ['a-iv', 'Инвентаризация', '[data-act="ivdlg"]'], ['a-pay', 'Қарыз төлемин қабыллаў', '[data-act="paydlg"]'], ['a-send', 'Буйыртпаны iBox-қа жибериў', '[data-act="ibsend"]']]],
+];
+const BTN_ALL = BTN_G.flatMap(g => g[1]);
+const hidSet = () => new Set(String(S.settings.hide || '').split(',').filter(k => BTN_ALL.some(b => b[0] === k)));
+let hidCss = null;
+const applyHide = () => {
+  const h = hidSet(), css = BTN_ALL.filter(b => h.has(b[0])).map(b => b[2]).join(',');
+  if (css === hidCss) return; hidCss = css;
+  let st = document.getElementById('hidecss');
+  if (!st) { st = document.createElement('style'); st.id = 'hidecss'; document.head.appendChild(st); }
+  st.textContent = css ? css + '{display:none !important}' : '';
+};
+const btnCard = () => {
+  const h = hidSet(), ro = S.ro ? ' disabled' : '';
+  return `<section class="card" id="btncard"><h2>Түймелер${h.size ? ` <i>${h.size} жасырылған</i>` : ''}</h2><p class="hint">Керек емес бет ямаса түймениң белгисин алып таслаң — ол жасырылады. Қайта керек болса, белгисин қойың. Мағлыўмат өшпейди, тек түйме көринбейди.</p>
+    ${BTN_G.map(([g, l]) => `<h3>${g}</h3><div class="btng">${l.map(([k, n]) => `<label class="chk"><input type="checkbox" data-hide="${k}"${h.has(k) ? '' : ' checked'}${ro}><span>${n}</span></label>`).join('')}</div>`).join('')}
+    ${h.size && !S.ro ? '<div class="row"><button type="button" class="btn line" data-act="hidereset">Ҳәммесин көрсетиў</button></div>' : ''}</section>`;
+};
+const hideSave = async set => {
+  const ok = await putSettings({ hide: [...set].join(',') });
+  applyHide(); const c = $('#btncard'); if (c) c.outerHTML = btnCard();
+  if (ok !== false) toast(set.size ? 'Сақланды: ' + set.size + ' түйме жасырылған' : 'Ҳәмме түйме көринеди');
+};
 const vSettings = () => {
   const s = S.settings, d = derive(), ro = S.ro ? ' disabled' : '';
   return `<div class="head"><div><h1>Сазлаў</h1><p>${S.mode === 'db' ? 'Мағлыўмат бултта сақланады: қәлеген қурылмадан ашсаңыз да бирдей.' : 'Мағлыўмат усы қурылманың браузеринде сақланады. Резерв нусқа алып турың.'}</p></div></div>
@@ -668,6 +696,7 @@ const vSettings = () => {
     </div></section>
     ${S.ro ? '' : `<div class="row"><button type="submit" class="btn red">${IC.ok}Сақлаў</button></div>`}
   </form>
+  ${btnCard()}
   ${ibCard()}
   <section class="card"><h2>Резерв нусқа</h2><p class="hint">Барлық буйыртпалар бир файлға жазылады. Оны Telegram'да «Сақланғанлар»ға жиберип қойыңыз.</p>
     <div class="row"><button type="button" class="btn line" data-act="export">${IC.dl}Нусқа алыў (${d.counts.all} буйыртпа)</button>
@@ -700,6 +729,7 @@ const render = () => {
   const R = route(), key = location.hash || '#bugin', app = $('#app');
   $$('#nav a').forEach(a => { const on = a.dataset.r === R.nav; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('#topNew').hidden = S.ro || R.r === 'form';
+  if (S.loaded) applyHide();
   if (!S.loaded) { app.innerHTML = '<div class="loading"><span class="spin"></span>Жүкленип атыр…</div>'; mounted = ''; return; }
   const d = derive(), cnt = $('#cntToday');
   cnt.hidden = !d.tasks; cnt.textContent = d.tasks; cnt.classList.toggle('bad', d.late.length > 0);
@@ -2636,6 +2666,7 @@ const ACT = {
   dside: b => { S.dside = b.dataset.v === 's' ? 's' : 'c'; S.dq = ''; mounted = ''; refresh(); },
   crdreload: () => { CRD.delete(crdKey()); crdLoad(); },
   tdreload: () => { TD = null; tdLoad(); },
+  hidereset: () => hideSave(new Set()),
   dbreload: () => { if (dbBusy) return; DSH = null; dbPaint(); },
   dgprobe: () => dgProbe(),
   debtmsg: b => debtMsg(b.dataset.v),
@@ -2726,6 +2757,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
+  if (t.dataset && t.dataset.hide !== undefined) { const h = hidSet(); if (t.checked) h.delete(t.dataset.hide); else h.add(t.dataset.hide); return void hideSave(h); }
   if (t.id === 'd-pcur') return void payHint();
   if (t.dataset && t.dataset.kbox !== undefined) { const d = KR.get(kKey()); if (d) { IB.kbox = { ...(IB.kbox || {}), [d.kb]: { ...((IB.kbox || {})[d.kb] || {}), [t.dataset.kbox]: t.checked ? 1 : 0 } }; saveIb(); } mounted = ''; return void refresh(); }
   if (t.dataset && t.dataset.xdir !== undefined) { IB.xdir = { ...(IB.xdir || {}), [t.dataset.xdir]: t.checked ? 1 : 0 }; saveIb(); mounted = ''; return void refresh(); }

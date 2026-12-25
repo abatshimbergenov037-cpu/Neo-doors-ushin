@@ -538,3 +538,6 @@ a.tile{text-decoration:none;color:inherit}
 .ivd{display:block;font-style:normal;font-size:13.5px;font-weight:700;color:var(--mute);margin-top:4px}
 .ivd.up{color:var(--ok)}
 .ivd.dn{color:var(--redink)}
+
+/* Сазлаў → Түймелер */
+.btng{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px;margin:8px 0 6px}
