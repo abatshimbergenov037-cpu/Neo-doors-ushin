@@ -68,6 +68,30 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Úy 3D (`uy-3d/`)
+
+Úydiń sızılmasınan (plan) 3D úy hám interer dizayn jasaytuǵın baǵdarlama. Hámmesi brauzerdiń ózinde isleydi: súwret hesh qayaqqa jiberilmeydi, server kerek emes.
+
+1. **Sızılma** — plan súwretin júkleysiz (yamasa telefon kamerası menen túsiresiz). Baǵdarlama diywal, esik hám terezelerdi ózi tanıydı, qıysıq túsirilgen súwretti tuwrılaydı, ólshemdi esik eni boyınsha shamalaydı. Qáte bolsa — qurallar menen dúzetiledi: diywal sızıw, súyrep jıljıtıw, esik/tereze qoyıw, óshiriw, ólshemdi dúzetiw. Sızılmasız, nolden sızıwǵa da boladı.
+2. **3D úy** — bólmeler ózi tabıladı, túrine qaray (zal, jataq, asxana, vanna, dáliz...) mebel avtomat qoyıladı. 6 dizayn stili bar.
+   - «Ústinen» — úydi aylandırıp qaraw; «Ishinde 360°» — bólme ishinde júriw hám hár tárepke qaraw
+   - diywalǵa basıw: reńi/oboy/panel/kafel, diywaldı jıljıtıw, esik-tereze qosıw, diywaldı alıp taslaw
+   - polǵa basıw: pol hám potolok qaplaması, bólme túri, mebel qosıw; mebeldi súyrep jıljıtıw, burıw, óshiriw
+   - «Súwret», «360° foto» (galereya hám Facebook 360° panorama dep tanıydı), «Real foto» (nurlar haqıyqıy esaplanadı — path tracing)
+
+Joybarlar brauzerde saqlanadı (`localStorage`, sızılma súwreti — `IndexedDB`); menyu arqalı `.json` faylǵa alıp, basqa qurılmada ashıwǵa boladı.
+
+- `uy-3d/index.html`, `uy-3d/style.css` — bet
+- `uy-3d/js/plan.js` — sızılma modeli: diywallar, esik-terezeler, bólmelerdi tabıw
+- `uy-3d/js/detect.js` — súwretten diywal, esik, terezelerdi tanıw
+- `uy-3d/js/editor.js` — 2D redaktor
+- `uy-3d/js/house3d.js` — 3D kórinis, 360° kamera, real foto
+- `uy-3d/js/furnish.js` — bólme túrleri, stiller, mebeldi avtomat jaylastırıw
+- `uy-3d/js/tex.js`, `props.js`, `models.js` — qaplamalar, as úy/vanna zatları hám esikler, mebel modelleri
+- `uy-3d/vendor/` — three.js hám three-gpu-pathtracer (MIT); `uy-3d/mebel/`, `uy-3d/floors/` — modeller hám teksturalar (TAYHU 3D menen birdey)
+
+Jergilikli kóriw: `python3 -m http.server` → `http://localhost:8000/uy-3d/`. Úlgi úy: `uy-3d/?demo=1`.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:
