@@ -110,8 +110,8 @@ export class House3D {
         ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 8, rings: 2, samples: 16 });
         const hide = ao._overrideVisibility, show = ao._restoreVisibility;
         if (hide && show) { // айна ҳәм саялар AO ға қатнаспайды
-          ao._overrideVisibility = () => { hide.call(ao); this.clear.forEach(m => { m.userData.was = m.visible; m.visible = false; }); };
-          ao._restoreVisibility = () => { show.call(ao); this.clear.forEach(m => { m.visible = m.userData.was; }); };
+          ao._overrideVisibility = () => { hide.call(ao); this.clear.forEach(m => { m.userData.was = m.visible; m.visible = false; }); this.selWas = this.G.sel.visible; this.G.sel.visible = false; }; // таңлаў белгилери (рамка, номерлер) AO ға қатнаспайды
+          ao._restoreVisibility = () => { show.call(ao); this.clear.forEach(m => { m.visible = m.userData.was; }); this.G.sel.visible = this.selWas; };
         }
         fx.addPass(ao); fx.addPass(new THREE.OutputPass()); this.fx = fx;
       } catch (e) { this.fx = null; }
@@ -160,6 +160,7 @@ export class House3D {
       if (this.envDirty && this.view === 'walk' && !this.moving) this.bakeEnv();
       if (this.fx && !this.low) this.fx.render(); else R.render(this.scene, this.cam);
     }
+    if (this.hooks.onFrame) this.hooks.onFrame();
     if (this.spin || this.anim) this.tick();
   }
   // пиксель өлшеми: толық кадр ҳәм қозғалыстағы кадр ушын
@@ -189,7 +190,7 @@ export class House3D {
     for (const k of ['ground', 'walls', 'floors', 'ceil', 'ops', 'fix']) { dispose(G[k]); G[k].clear(); }
     this.clear = []; this.faces = new Map(); this.edgeG = []; this.portals = [];
     // дизайн түри қойылған жүзлер: бөлеклери, профиль сызықлары, портал
-    this.zlab = new Map();
+    this.zlab = new Map(); this.zframe = new Map();
     const zmap = new Map(); if (plan.mix && Object.keys(plan.mix).length) for (const [k, sp] of faceSpans(plan, T)) if (plan.mix[k]) { const Z = zonesOf(sp, plan); if (Z.zones.length > 1 || Z.portal) zmap.set(k, Z); }
     const b = this.b = bounds(plan), nodes = T.nodes;
     // жер
@@ -206,15 +207,17 @@ export class House3D {
       for (const [side, sg, rid] of [['L', 1, e.L], ['R', -1, e.R]]) {
         const key = faceKey(e.wall, side, rid), Z = zmap.get(key), nrm = [sg * nx, 0, sg * nz], list = this.faces.get(key) || this.faces.set(key, []).get(key), n0 = list.length;
         // бир бөлектиң жүзи: [a, b2] аралығы, сүўрети org ноқатынан басланады (панельлер бөлектиң шетинен дизиледи)
-        const face = (a, b2, id, org) => {
+        const face = (a, b2, id, org, rot, zw) => {
+          // rot — нағыстың бурылыўы (градус): сүўрет координаталары бөлектиң ортасы әтирапында бурылады
+          const rc = rot ? Math.cos(rot * PI / 180) : 1, rs = rot ? Math.sin(rot * PI / 180) : 0, ucx = sg * zw / 2, ucy = H / 2, turn = ([u, v]) => rot ? [ucx + (u - ucx) * rc - (v - ucy) * rs, ucy + (u - ucx) * rs + (v - ucy) * rc] : [u, v];
           const q = new Quads(), hs = holes.filter(x => x.u1 > a && x.u0 < b2).map(x => ({ ...x, u0: Math.max(x.u0, a), u1: Math.min(x.u1, b2) }));
-          for (const [x0, x1, c, d] of split(a, b2, H, hs)) q.quad(pt(x0, c, sg * h), pt(x1, c, sg * h), pt(x1, d, sg * h), pt(x0, d, sg * h), nrm, [[x0, c], [x1, c], [x1, d], [x0, d]].map(([x, y]) => [sg * (e.s0 + x - org), y]));
+          for (const [x0, x1, c, d] of split(a, b2, H, hs)) q.quad(pt(x0, c, sg * h), pt(x1, c, sg * h), pt(x1, d, sg * h), pt(x0, d, sg * h), nrm, [[x0, c], [x1, c], [x1, d], [x0, d]].map(([x, y]) => turn([sg * (e.s0 + x - org), y])));
           return q;
         };
-        const add = (q, id) => { if (q.empty) return; const m = new THREE.Mesh(q.geo(), material('wall', id)); m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e }; grp.add(m); list.push(m); };
+        const add = (q, id, zi) => { if (q.empty) return; const m = new THREE.Mesh(q.geo(), material('wall', id)); m.castShadow = m.receiveShadow = true; m.userData = { kind: 'wall', key, wall: e.wall.id, side, room: rid, edge: e, zi }; grp.add(m); list.push(m); };
         if (!Z) add(face(u0, u1, null, 0), fin(e.wall, side, rid));
         else {
-          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) { add(face(a, b2, z.id, z.a), z.id); if (Z.cut) { const L2 = this.zlab.get(key) || this.zlab.set(key, []).get(key), old = L2.find(q => q.i === z.i); if (!old || old.w < b2 - a) { if (old) L2.splice(L2.indexOf(old), 1); L2.push({ i: z.i, w: b2 - a, W: z.b - z.a, p: pt((a + b2) / 2, Math.min(H - 0.5, 1.9), sg * (h + 0.04)) }); } } } });
+          Z.zones.forEach((z, i) => { const a = i === 0 ? u0 : Math.max(u0, z.a - e.s0), b2 = i === Z.zones.length - 1 ? u1 : Math.min(u1, z.b - e.s0); if (b2 - a > 1e-4) { add(face(a, b2, z.id, z.a, z.r, z.b - z.a), z.id, Z.cut ? z.i : undefined); if (Z.cut) { if (!this.zframe.has(key)) this.zframe.set(key, { o: pt(-e.s0, 0, sg * (h + 0.012)), d: [dx, dz] }); const L2 = this.zlab.get(key) || this.zlab.set(key, []).get(key), old = L2.find(q => q.i === z.i); if (!old || old.w < b2 - a) { if (old) L2.splice(L2.indexOf(old), 1); L2.push({ i: z.i, a: z.a, b: z.b, w: b2 - a, W: z.b - z.a, p: pt((a + b2) / 2, Math.min(H - 0.5, 1.9), sg * (h + 0.04)) }); } } } });
           const col = (PROFS.find(p => p[0] === Z.prof) || [])[2], xq = new Quads(), o = sg * (h + 0.004);
           // профиль: бөлеклер арасындағы жиңишке металл жолақ
           if (col) for (const x of Z.lines) { if (x < e.s0 - 1e-6 || x >= e.s1 - 1e-6) continue; const ux = x - e.s0; for (const [x0, x1, c, d] of split(ux - 0.007, ux + 0.007, H, holes)) xq.quad(pt(x0, c, o), pt(x1, c, o), pt(x1, d, o), pt(x0, d, o), nrm); }
@@ -576,9 +579,9 @@ export class House3D {
   // таңлаў: дийўал жүзи, пол, потолок, мебель, есик-терезе
   select(h, quiet) {
     const G = this.G.sel; G.traverse(m => { if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); dispose(G); G.clear();
-    this.sel = h ? { kind: h.kind, key: h.key, room: h.room, id: h.id, wall: h.wall, side: h.side, at: h.point ? [h.point.x, h.point.z] : h.at } : null; this.selKey = !!h;
+    this.sel = h ? { kind: h.kind, key: h.key, room: h.room, id: h.id, wall: h.wall, side: h.side, zi: h.zi, at: h.point ? [h.point.x, h.point.z] : h.at } : null; this.selKey = !!h;
     if (h) {
-      if (h.kind === 'wall') for (const m of this.faces.get(h.key) || []) { const o = new THREE.Mesh(m.geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); }
+      if (h.kind === 'wall' && !this.zlab.has(h.key)) for (const m of this.faces.get(h.key) || []) { const o = new THREE.Mesh(m.geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); }
       if (h.kind === 'wall') this.zoneLabels();
       else if (h.kind === 'floor' || h.kind === 'ceil') { const m = this.roomMesh.get(h.room); if (m) { const o = new THREE.Mesh(m[h.kind].geometry, this.M.sel); o.userData.keepGeo = true; o.renderOrder = 5; G.add(o); } else this.sel = null; }
       else this.outline();
@@ -586,10 +589,40 @@ export class House3D {
     if (!quiet && this.hooks.onPick) this.hooks.onPick(this.sel);
     this.draw();
   }
+  // дийўал жүзиндеги ноқат: s — дийўал бойлап (м), y — бийиклиги
+  wallPt(key, s, y) { const f = this.zframe.get(key); return f ? new THREE.Vector3(f.o[0] + f.d[0] * s, y, f.o[2] + f.d[1] * s) : null; }
+  // 3D ноқаттың экрандағы орны (canvas қа салыстырғанда, CSS пиксель); ok — камераның алдында
+  toScreen(v) { const p = v.clone().project(this.cam), w = this.el.clientWidth, h = this.el.clientHeight; return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h, ok: p.z < 1 && p.z > -1 }; }
+  // экран ноқаты дийўал жүзиниң қай жерине туўры келеди (дийўал бойлап, м)
+  wallS(key, cx, cy) {
+    const f = this.zframe.get(key); if (!f) return null; const r = this.el.getBoundingClientRect();
+    this.ray.setFromCamera({ x: (cx - r.left) / r.width * 2 - 1, y: -((cy - r.top) / r.height) * 2 + 1 }, this.cam);
+    const n = new THREE.Vector3(-f.d[1], 0, f.d[0]), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(f.o[0], 0, f.o[2])), hit = this.ray.ray.intersectPlane(pl, new THREE.Vector3());
+    return hit ? (hit.x - f.o[0]) * f.d[0] + (hit.z - f.o[2]) * f.d[1] : null;
+  }
+  // дийўалға туўрыдан қараў: бөлмениң ишинде, дийўал толық сыятуғын қашықлықта
+  faceWall(key) {
+    const zs = this.zlab.get(key), f = this.zframe.get(key), rid = key.split(':')[2], r = this.T.rooms.find(q => q.id === rid); if (!zs || !f || !r) return false;
+    const a = Math.min(...zs.map(z => z.a)), b = Math.max(...zs.map(z => z.b)), c = this.wallPt(key, (a + b) / 2, 0); let nx = -f.d[1], nz = f.d[0];
+    if (this.roomAt(c.x + nx * 0.4, c.z + nz * 0.4) !== r) { nx = -nx; nz = -nz; }
+    if (this.view !== 'walk') { this.view = 'walk'; this.applyView(); }
+    const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight); let fov = 78; const want = Math.max((b - a) / 2 / (Math.tan(fov * PI / 360) * asp), this.plan.H / 2 / Math.tan(fov * PI / 360)) * 1.12 + 0.2;
+    let d = 0.6; while (d + 0.2 <= Math.min(want, 9) && this.roomAt(c.x + nx * (d + 0.5), c.z + nz * (d + 0.5)) === r) d += 0.2;
+    // тар (тик) экранда бөлме қысқа болса — дийўал сыйыўы ушын көриў мүйеши кеңейеди
+    fov = Math.min(100, Math.max(fov, 2 * Math.atan((b - a) / 2 * 1.06 / (Math.max(0.3, d - 0.1) * asp)) * 180 / PI));
+    this.eye.set(c.x + nx * d, EYE, c.z + nz * d); this.yaw = Math.atan2(nx, nz); this.pitch = (this.plan.H / 2 - EYE) / Math.max(1, d) * 0.6; this.fov = fov; this.room = r.id; this.anim = null; this.moving = false;
+    this.lights(); this.envDirty = true; if (this.hooks.onRoom) this.hooks.onRoom(r.id); this.draw(); return true;
+  }
   // бөлеклердиң номери ҳәм өлшеми (мм): еркин бөлекленген дийўал таңланғанда
   zoneLabels() {
     const G = this.G.sel, s = this.sel; if (!s || s.kind !== 'wall' || !this.zlab.has(s.key)) return;
-    for (const z of this.zlab.get(s.key)) {
+    // бөлеклердиң шегаралары (ақ) ҳәм таңланған бөлек (қызғылт сары рамка)
+    const H = this.plan.H, ln = (list, col, ord) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = ord; l.userData.skip = true; G.add(l); };
+    const box = (a, b) => { const p = [[a, 0.01], [b, 0.01], [b, H - 0.01], [a, H - 0.01]].map(([u, y]) => this.wallPt(s.key, u, y)), o = []; for (let i = 0; i < 4; i++) { const q = p[i], r = p[(i + 1) % 4]; o.push(q.x, q.y, q.z, r.x, r.y, r.z); } return o; };
+    const zs = this.zlab.get(s.key), act = zs.find(z => z.i === this.zact);
+    ln(zs.flatMap(z => box(z.a, z.b)), 0xffffff, 8); if (act) ln(box(act.a, act.b), 0xe07a26, 9);
+    if (!this.showNum) return;
+    for (const z of zs) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), on = z.i === this.zact;
       x.fillStyle = on ? '#e07a26' : '#ffffff'; x.beginPath(); x.roundRect(4, 4, 248, 120, 22); x.fill(); x.fillStyle = on ? '#ffffff' : '#1d1b19'; x.textAlign = 'center';
       x.font = '800 54px Manrope, system-ui, sans-serif'; x.fillText(String(z.i + 1), 128, 58); x.font = '700 34px Manrope, system-ui, sans-serif'; x.fillText(`${Math.round(z.W * 1000)}×${Math.round(this.plan.H * 1000)}`, 128, 104);

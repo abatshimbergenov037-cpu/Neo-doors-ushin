@@ -81,6 +81,34 @@ body[data-step="plan"] #vplan,body[data-step="3d"] #v3d{display:block}
 #wallbtn svg{width:18px;height:18px}
 body.wm #wallbtn{background:var(--red)}
 body.wm .hud.bot,body.wm .rooms,body.wm .pad{display:none}
+/* дийўал үстинде бөлеклеў */
+body.zed .hud.bot,body.zed .rooms,body.zed .pad{display:none}
+.zed{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.zed button,.zed input,.zed .zstrip{pointer-events:auto}
+.zhint{position:absolute;top:58px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 14px;border-radius:10px;background:rgba(22,20,18,.86);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zov{position:absolute;inset:0}
+.zov .zl,.zov .zh{position:absolute;left:0;top:0;will-change:transform}
+.zov .zl{padding:2px 7px;border-radius:8px;background:rgba(22,20,18,.55);color:#fff;font:800 12.5px/1.5 Manrope,system-ui,sans-serif}
+.zov .zl.on{background:#e07a26}
+.zov .zh{width:38px;height:38px;border-radius:50%;background:#fff;border:2px solid #e07a26;color:#1d1b19;font:800 13px/1 Manrope,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.28);cursor:ew-resize;touch-action:none}
+.zov .zh.on,.zov .zh:active{background:#e07a26;color:#fff}
+.zside{position:absolute;top:46%;padding:9px 12px;border-radius:10px;background:#fff;font:800 12.5px/1 Manrope,system-ui,sans-serif;color:#1d1b19;box-shadow:0 2px 10px rgba(0,0,0,.22)}
+.zside.l{left:10px}.zside.r{right:10px}
+.zbot{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:8px;padding:0 10px 12px}
+.zstrip{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:6px;border-radius:14px;background:rgba(22,20,18,.8);scrollbar-width:thin}
+.zstrip button{position:relative;flex:0 0 auto;width:50px;display:grid;gap:2px;justify-items:center;padding:3px;border-radius:9px;background:#fff;font-size:9.5px;font-weight:800;color:#3a332d}
+.zstrip button i{display:block;width:44px;height:40px;border-radius:6px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.zstrip button i.plus{display:grid;place-items:center;font:400 22px/1 Manrope,system-ui,sans-serif;font-style:normal;color:#a2551d;border:1.5px dashed #a2551d;box-shadow:none}
+.zstrip button i.none{background:repeating-linear-gradient(135deg,#efe9e0 0 6px,#fff 6px 12px)}
+.zstrip button span{max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zstrip button em{position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:rgba(22,20,18,.82);color:#fff;font:800 9.5px/16px Manrope,system-ui,sans-serif;font-style:normal}
+.zstrip button.on{background:#e07a26;color:#fff}
+.zw{display:flex;align-items:center;gap:6px;pointer-events:none}
+.zw span{padding:8px 10px;border-radius:9px;background:rgba(22,20,18,.86);color:#fff;font-size:12px;font-weight:800}
+.zw input{width:min(300px,56vw);height:34px;border:2px solid #e07a26;border-radius:9px;background:#fff;padding:0 10px;font-weight:800;text-align:center}
+.zbar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:100%;padding:2px}
+@media (max-width:860px){.zbar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.zbar .btn{min-height:36px;padding:0 10px;font-size:12px}.zhint{top:104px;font-size:11.5px}.zside{top:62%;padding:8px 9px;font-size:11.5px}.zstrip button{width:44px}.zstrip button i{width:38px;height:34px}}
+.zbar .btn{flex:0 0 auto;min-height:38px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .wbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(22,20,18,.88);color:#fff;font-weight:600;font-size:13.5px;z-index:5;width:max-content;max-width:calc(100% - 16px);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #wbt{display:flex;align-items:center;gap:8px;min-width:0}
 .wbar i{flex:none;font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:800;font-size:12px}

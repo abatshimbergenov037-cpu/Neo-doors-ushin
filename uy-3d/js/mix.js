@@ -1,6 +1,6 @@
 /* Үй 3D — дийўал дизайны түрлери (TAYHU 3D дағыдай): бир дийўал жүзи бир неше бөлекке бөлинеди.
    plan.mix[жүз гилти] = { t: 'slat' | 'duo' | 'portal', b: екинши қаплама, w: ортасының ени (м), prof: профиль реңи }
-   ямаса { t: 'cut', z: [{ w: ени (м), id: қаплама ('' — панельсиз, жоқ болса — тийкарғы панель) }], prof } — еркин бөлеклер, шептен оңға
+   ямаса { t: 'cut', z: [{ w: ени (м), id: қаплама ('' — панельсиз, жоқ болса — тийкарғы панель), r: нағыстың бурылыўы (градус) }], prof } — еркин бөлеклер, шептен оңға
    plan.faces[жүз гилти] — тийкарғы (ортадағы) панель. Тек бөлме ишиндеги, листли панель қойылған жүзлерде ислейди.
    Таза есап (DOM ҳәм three.js жоқ): 3D көринис те, смета да усыннан алады. */
 import { faceKey } from './plan.js';
@@ -58,7 +58,7 @@ export function zonesOf(span, plan) {
   const prof = PROFS.some(p => p[0] === mx.prof) ? mx.prof : 'gold';
   if (mx.t === 'cut') {
     const zones = []; let at = A; const L = Array.isArray(mx.z) && mx.z.length ? mx.z : cutDefault(W);
-    L.forEach((z, i) => { if (at > B - 0.05) return; const b = i === L.length - 1 ? B : Math.min(B, at + Math.max(0.05, +z.w || 0.05)); zones.push({ a: at, b, id: z.id === '' ? span.base : WALLS[z.id] ? z.id : id, i }); at = b; });
+    L.forEach((z, i) => { if (at > B - 0.05) return; const b = i === L.length - 1 ? B : Math.min(B, at + Math.max(0.05, +z.w || 0.05)); zones.push({ a: at, b, id: z.id === '' ? span.base : WALLS[z.id] ? z.id : id, i, r: +z.r || 0 }); at = b; });
     if (zones.length) zones[zones.length - 1].b = B;
     return { zones, portal: null, lines: zones.slice(1).map(z => z.a), prof, mid: 0, cut: true };
   }

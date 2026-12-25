@@ -81,6 +81,8 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
    - «TAYHU panel»: dúkandaǵı haqıyqıy TAYHU katalogı (74 dekor, 1,22 × 3 m; TAYHU 3D menen birdey) — diywal qaplaması, «TAYHU panel» stili, smetada sanaladı
    - «Dizayn túri» (TAYHU 3D daǵıday): panel qoyılǵan diywalda «Panel + reyka», «Eki panel», «3D portal» (diywaldan 10 sm shıǵıp turadı, LED penen), profil reńi (altın, gúmis, qara), ortasınıń eni; smeta bóleklerdi bólek sanaydı
    - «Bóleklep» (TAYHU 3D daǵıday): diywal erkin bóleklerge bólinedi, hár bólekke óz paneli, reykası yamasa boyawı; enleri «1,22 + 1,22 + 2» túrinde jazıladı; 3D de hár bólektiń nomeri hám ólshemi (mm) kórinedi
+   - Bóleklew diywaldıń ózinde isleydi: kamera diywalǵa tuwrıdan qaraydı, shegaranı súyrep jıljıtasız (0,61 m ge jabısadı), bólekti basıp tańlaysız, tómendegi qatardan panelin qoyasız; «Bóliw», «⇤ ⇥» (ornın almastırıw), «↺ ↻ 15°» (naǵıstı burıw), «Nomerler», «Qalǵan diywallarǵa da», «‹ N‑diywal ›» (qońsı diywalǵa ótiw)
+   - Jeńil islew: háreket waqtında kadr jeńil sızıladı, toqtaǵanda tolıq sapa; ásten qurılmada «jeńil rejim» ózi qosıladı (Menyu → «Grafika»: Avto / Jeńil / Tolıq sapa)
    - Potolok: ápiwayı, natyajnoy (TAYHU 3D daǵı 10 úlgi: jarıq ramka, trek, sızıqlar, dóńgelek, tolqın…; lyustra, shetki jarıq, polotno reńi), panel yamasa reyka; smetaǵa túsedi
    - «Kesiw kartası» (TAYHU 3D daǵı esap penen): hár diywaldıń bólekleri nomeri menen, listlerge jaylastırılıwı, ara izi hám zapas; basıp shıǵarıladı
    - «Ózim» panelleri: súwretten óz panelin qosıw hám óshiriw (usı brauzerde saqlanadı); TAYHU 3D de qosılǵan óz paneller hám skladtaǵı san (usı brauzerde bolsa) oqıladı

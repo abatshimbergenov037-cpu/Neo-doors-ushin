@@ -23,7 +23,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', mixZ: 0, csub: 'nagis', note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', mixZ: 0, zstrip: true, csub: 'nagis', note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -147,7 +147,7 @@ function setStep(s) {
   if (s === '3d' && (!S.T || !S.T.rooms.length)) { toast('Алды менен жабық бөлме сызың: дийўаллар ушма-уш тутасыўы керек'); return; }
   S.step = s; document.body.dataset.step = s; $$('#steps button').forEach(b => b.classList.toggle('on', b.dataset.step === s));
   if (s === '3d') {
-    if (!h3) h3 = new House3D($('#gl'), { quality: QUAL.mode, slow: QUAL.slow, onSlow() { QUAL.slow = true; qualSave(); toast('Қурылма әсте ислеп атыр — жеңил режим қосылды. Менюдеги «Графика» дан өзгертсеңиз болады.'); }, onPick: pick3, onDraw, onRoom: () => roomsUI(), onItem: it => { const r = h3.roomAt(it.x, it.y); if (r) { it.room = r.id; r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); } });
+    if (!h3) h3 = new House3D($('#gl'), { onFrame: zedSync, quality: QUAL.mode, slow: QUAL.slow, onSlow() { QUAL.slow = true; qualSave(); toast('Қурылма әсте ислеп атыр — жеңил режим қосылды. Менюдеги «Графика» дан өзгертсеңиз болады.'); }, onPick: pick3, onDraw, onRoom: () => roomsUI(), onItem: it => { const r = h3.roomAt(it.x, it.y); if (r) { it.room = r.id; r.meta.hand = true; r.meta.sig = sigOf(r); } pushHist(); } });
     const first = !S.plan.done; if (first) { applyStyle(S.plan, S.T, S.plan.style || 'zaman'); S.plan.done = true; }
     const n = refurnish(null, first); if (n || first) pushHist();
     S.sel3 = null; h3.select(null, true); h3.setPlan(S.plan, S.seen === S.id); S.seen = S.id; if (h3.view !== S.view) setView(S.view); roomsUI();
@@ -196,6 +196,7 @@ function onDraw(p, tap) {
 function pick3(sel) {
   if (!sel || !S.sel3 || sel.key !== S.sel3.key) { S.mixT = 'p'; S.mixZ = 0; if (h3 && h3.zact) { h3.zact = 0; if (sel && sel.kind === 'wall' && h3.zlab.has(sel.key)) h3.select(sel, true); } // жаңа дийўал таңланғанда оның ҳәзирги қапламасының топары ашылады
     if (sel && sel.kind === 'wall') { const r = sel.room && room(sel.room), o = WALLS[S.plan.faces[sel.key] || (r ? r.meta.wall : S.plan.out)]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } } }
+  if (sel && sel.kind === 'wall' && sel.zi !== undefined && S.plan.mix[sel.key] && S.plan.mix[sel.key].t === 'cut') { S.mixZ = sel.zi; if (h3.zact !== sel.zi) { h3.zact = sel.zi; h3.select(sel, true); } const o = WALLS[(zonesOfKey(sel.key)[sel.zi] || {}).id]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } }
   S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
 
 /* ---------- панель ---------- */
@@ -209,6 +210,7 @@ function panel() {
   const el = $('#panel'), top = el.scrollTop, key = S.step + JSON.stringify(S.step === 'plan' ? S.selP : S.sel3 && [S.sel3.kind, S.sel3.key, S.sel3.id, S.sel3.room]);
   el.innerHTML = S.step === 'plan' ? planPanel() : threePanel();
   el.scrollTop = key === S.pkey ? top : 0; S.pkey = key;
+  zedUI();
 }
 function planPanel() {
   const P = S.plan, s = S.selP, b = bounds(P);
@@ -367,7 +369,7 @@ const ACT = {
   },
   mix(d) {
     const s = S.sel3, P = S.plan, old = P.mix[s.key]; P.mine[s.key] = 1; S.mixT = 'p';
-    if (d.id === 'cut') { if (!old || old.t !== 'cut') { P.mix[s.key] = { t: 'cut', prof: old && old.prof || 'gold' }; cutList(s.key); S.mixZ = 0; } zoneDone(); return; }
+    if (d.id === 'cut') { if (!old || old.t !== 'cut') { P.mix[s.key] = { t: 'cut', prof: old && old.prof || 'gold' }; cutList(s.key); S.mixZ = 0; } zoneDone(); zedFace(); return; }
     if (d.id === 'full') delete P.mix[s.key]; else P.mix[s.key] = { t: d.id, prof: old && old.prof || 'gold', ...(old && old.w ? { w: old.w } : {}), ...(old && old.b && (old.t === 'slat') === (d.id === 'slat') ? { b: old.b } : {}) };
     pushHist(); h3.setPlan(P, true); h3.select(s, true); panel();
   },
@@ -377,6 +379,19 @@ const ACT = {
   zsel(d) { S.mixZ = +d.id; const zs = zonesOfKey(S.sel3.key), o = zs && zs[S.mixZ] && WALLS[zs[S.mixZ].id]; if (o) { S.wtab = o.g; if (SUBS[o.g]) S.sub[o.g] = o.sg; } h3.zact = S.mixZ; h3.select(S.sel3, true); panel(); },
   zsplit() { const L = cutList(S.sel3.key), z = L[S.mixZ]; if (!z) return; if (z.w < 0.4) { toast('Бул бөлек жүдә тар — бөлинбейди'); return; } const w = Math.round(z.w / 2 * 100) / 100; L.splice(S.mixZ, 1, { ...z, w }, { ...z, w: Math.round((z.w - w) * 100) / 100 }); zoneDone(); },
   zjoin() { const L = cutList(S.sel3.key); if (L.length < 2) { toast('Бир ғана бөлек қалды'); return; } const i = Math.min(S.mixZ, L.length - 2); L.splice(i, 2, { ...L[i], w: Math.round((L[i].w + L[i + 1].w) * 100) / 100 }); S.mixZ = i; zoneDone(); },
+  // қоңсы дийўалға өтиў: ол еле бөлекленбеген болса — көриниси өзгермейтуғын етип бөлекленеди
+  // (панельли дийўал — сол панельдиң листлери менен, бояўлы дийўал — «панельсиз» бөлеклер менен; панелин кейин өзиңиз таңлайсыз)
+  zwall(d) {
+    const P = S.plan, from = S.sel3, key = d.id, [wall, side, room] = key.split(':'), sp = faceSpans(P, S.T).get(key); if (!sp) return;
+    if (!P.mix[key] || P.mix[key].t !== 'cut') {
+      const sheet = isSheet(sp.id), W = sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0];
+      if (!sheet) P.faces[key] = isSheet(P.faces[from.key]) ? P.faces[from.key] : 't-b-340';
+      P.mix[key] = { t: 'cut', prof: (P.mix[from.key] || {}).prof || 'gold', z: cutDefault(W).map(z => sheet ? z : { ...z, id: '' }) }; P.mine[key] = 1; pushHist(); h3.setPlan(P, true);
+    }
+    S.mixZ = 0; h3.zact = 0; h3.select({ kind: 'wall', key, wall, side, room }); zedFace();
+  },
+  zmove(d) { const L = cutList(S.sel3.key), i = S.mixZ, j = i + +d.id; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; S.mixZ = j; zoneDone(); },
+  zrot(d) { const z = cutList(S.sel3.key)[S.mixZ]; if (!z) return; let r = ((z.r || 0) + +d.id) % 180; if (r > 90) r -= 180; if (r <= -90) r += 180; if (r) z.r = r; else delete z.r; zoneDone(); },
   zclear() { const z = cutList(S.sel3.key)[S.mixZ]; if (z) { z.id = ''; zoneDone(); } },
   zcopy() {
     const s = S.sel3, P = S.plan, r = room(s.room); if (!r) return; let n = 0;
@@ -453,7 +468,7 @@ function lookUp(r, soft) {
 function cutList(key) {
   const mx = S.plan.mix[key], sp = faceSpans(S.plan, S.T).get(key); if (!mx || !sp) return [];
   const zs = zonesOf(sp, S.plan).zones, src = Array.isArray(mx.z) && mx.z.length ? mx.z : cutDefault(sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0]);
-  mx.z = zs.map((z, i) => ({ ...(src[i] && src[i].id !== undefined ? { id: src[i].id } : {}), w: Math.round((z.b - z.a) * 100) / 100 }));
+  mx.z = zs.map((z, i) => ({ ...(src[i] && src[i].id !== undefined ? { id: src[i].id } : {}), ...(src[i] && src[i].r ? { r: src[i].r } : {}), w: Math.round((z.b - z.a) * 100) / 100 }));
   if (S.mixZ >= mx.z.length) S.mixZ = mx.z.length - 1; return mx.z;
 }
 const zonesOfKey = key => { const sp = faceSpans(S.plan, S.T).get(key); return sp ? zonesOf(sp, S.plan).zones : null; };
@@ -463,12 +478,78 @@ function zoneBar(zs) {
   return `<div class="zones">${zs.map((z, i) => `<button data-a="zsel" data-id="${i}" class="${S.mixZ === i ? 'on' : ''}"><i style="background:${swatch('wall', z.id)}"></i><b>${i + 1}</b><small>${Math.round((z.b - z.a) * 1000)}×${Math.round(S.plan.H * 1000)}</small></button>`).join('')}</div>
     <p class="smhint" style="margin:0 2px 10px">Бөлекти таңлаң — төмендеги дизимнен оған панель ямаса бояў қойылады.</p>`;
 }
+/* ── Дийўал үстинде бөлеклеў (TAYHU 3D дағыдай): шегараны сүйреў, бөлекти басып таңлаў, төменде панельлер қатары ҳәм түймелер.
+   Экрандағы белгилер 3D ноқатлардан ҳәр кадрда қайта орналастырылады (zedSync), сонлықтан қайсы мүйештен қарасаңыз да орнында турады. ── */
+const zedMx = () => { const s = S.sel3, mx = s && s.kind === 'wall' && S.plan.mix[s.key]; return S.step === '3d' && !S.wm && mx && mx.t === 'cut' && h3 && h3.zlab.has(s.key) ? mx : null; };
+// қоңсы дийўаллар (шепте, оңда): бөлеклеўге болатуғын (ени жеткиликли, басқа дизайн түри таңланбаған) дийўаллар
+function zedNear(faces, key) {
+  const ok = faces.filter(f => f.key === key || (f.ranges[f.ranges.length - 1][1] - f.ranges[0][0] >= MIN_W && (!S.plan.mix[f.key] || S.plan.mix[f.key].t === 'cut'))), i = ok.findIndex(f => f.key === key), n = ok.length;
+  return n < 2 ? [null, null] : [ok[(i - 1 + n) % n], n > 2 ? ok[(i + 1) % n] : null];
+}
+function zedFace() { const s = S.sel3; if (!s || !zedMx()) return; if (h3.view !== 'walk') { setView('walk', s.room); S.sel3 = s; h3.select(s, true); } if (phone()) { sheet(false); setTimeout(() => { if (S.sel3 && S.sel3.key === s.key && zedMx()) h3.faceWall(s.key); }, 380); } h3.faceWall(s.key); panel(); }
+function zedUI() {
+  const el = $('#zed'), mx = zedMx(); document.body.classList.toggle('zed', !!mx);
+  if (!mx) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
+  const s = S.sel3, zs = zonesOfKey(s.key), z = zs[S.mixZ] || zs[0], raw = (mx.z || [])[S.mixZ] || {}, keep = el.querySelector('.zstrip') ? el.querySelector('.zstrip').scrollLeft : 0;
+  const faces = [...faceSpans(S.plan, S.T).values()].filter(f => f.rid === s.room), wn = faces.findIndex(f => f.key === s.key) + 1, near = zedNear(faces, s.key), others = faces.filter(f => f.key !== s.key && f.ranges[f.ranges.length - 1][1] - f.ranges[0][0] >= MIN_W).length;
+  const tile = ([id, o]) => `<button data-z="fin" data-id="${id}" class="${z.id === id && raw.id !== '' ? 'on' : ''}" title="${esc(o.n)}"><i style="background:${swatch('wall', id)}"></i>${o.g === 'tayhu' && STOCK[o.bam] !== undefined ? `<em>${num(STOCK[o.bam], 1)}</em>` : ''}<span>${esc(o.reyka ? o.n.replace(/^Рейка\s*/, '') || 'Рейка' : o.n)}</span></button>`;
+  const all = Object.entries(WALLS), btn = (a, t, x = '') => `<button class="btn sm${x}" data-z="${a}">${t}</button>`;
+  el.hidden = false;
+  el.innerHTML = `<div class="zhint">${wn}\u2011дийўал · ${S.mixZ + 1}\u2011бөлек · ${esc(raw.id === '' ? 'панельсиз' : (WALLS[z.id] || {}).n || '')}${raw.r ? ` · ${raw.r}°` : ''}. Шегарасын сүйреңиз ямаса бөлекти басың.</div>
+    <div class="zov">${zs.map((q, i) => `<button class="zl${i === S.mixZ ? ' on' : ''}" data-z="sel" data-id="${i}">${num(q.b - q.a)}</button>`).join('')}${zs.slice(1).map((q, i) => `<button class="zh" data-b="${i}" aria-label="Шегараны жылжытыў">‹ ›</button>`).join('')}</div>
+    ${near.map((f, i) => f ? `<button class="zside ${i ? 'r' : 'l'}" data-z="wall" data-id="${esc(f.key)}">${i ? `${faces.indexOf(f) + 1}\u2011дийўал ›` : `‹ ${faces.indexOf(f) + 1}\u2011дийўал`}</button>` : '').join('')}
+    <div class="zbot">${S.zstrip ? `<div class="zstrip"><button data-z="add"><i class="plus">+</i><span>Қосыў</span></button>${all.filter(([, o]) => o.reyka).map(tile).join('')}<button data-z="none" class="${raw.id === '' ? 'on' : ''}"><i class="none"></i><span>Жоқ</span></button>${all.filter(([, o]) => o.g === 'tayhu').map(tile).join('')}</div>` : ''}
+      <label class="zw"><span>Ени, м</span><input value="${zs.map(q => num(q.b - q.a)).join(' + ')}" aria-label="Бөлеклердиң ени"></label>
+      <div class="zbar">${btn('undo', 'Артқа')}${btn('strip', 'Панельлер', S.zstrip ? ' ink' : '')}${btn('split', 'Бөлиў')}${btn('left', '⇤')}${btn('right', '⇥')}${btn('none', 'Алыў')}${others ? btn('copy', `Қалған ${others} дийўалға да`) : ''}${btn('rl', '↺ 15°')}${btn('rr', '↻ 15°')}${btn('num', 'Номерлер', h3.showNum ? ' ink' : '')}${btn('look', 'Туўрыдан')}${btn('done', 'Болды', ' go')}</div></div>`;
+  if (keep) el.querySelector('.zstrip').scrollLeft = keep;
+  zedSync();
+}
+function zedSync() {
+  const el = $('#zed'); if (!el || el.hidden || !S.sel3 || !h3) return; const s = S.sel3, zs = h3.zlab.get(s.key); if (!zs) return; const H = S.plan.H;
+  const put = (b, z, u, y) => { const p = z ? h3.toScreen(h3.wallPt(s.key, u, y)) : null; if (!p || !p.ok) { b.style.display = 'none'; return; } b.style.display = ''; b.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px) translate(-50%,-50%)`; };
+  el.querySelectorAll('.zl').forEach(b => { const z = zs.find(q => q.i === +b.dataset.id); put(b, z, z && (z.a + z.b) / 2, H - 0.32); });
+  el.querySelectorAll('.zh').forEach(b => { const z = zs.find(q => q.i === +b.dataset.b + 1); put(b, z, z && z.a, H * 0.52); });
+}
+function zedBind() {
+  const el = $('#zed');
+  el.onclick = e => {
+    const t = e.target.closest('[data-z]'); if (!t || !zedMx()) return; const a = t.dataset.z, s = S.sel3;
+    if (a === 'sel') ACT.zsel({ id: t.dataset.id });
+    else if (a === 'fin') ACT.wfin({ id: t.dataset.id });
+    else if (a === 'none') ACT.zclear();
+    else if (a === 'add') mineAdd();
+    else if (a === 'strip') { S.zstrip = !S.zstrip; zedUI(); }
+    else if (a === 'split') ACT.zsplit();
+    else if (a === 'left' || a === 'right') ACT.zmove({ id: a === 'left' ? -1 : 1 });
+    else if (a === 'rl' || a === 'rr') ACT.zrot({ id: a === 'rl' ? -15 : 15 });
+    else if (a === 'copy') ACT.zcopy();
+    else if (a === 'num') { h3.showNum = !h3.showNum; h3.select(s, true); zedUI(); }
+    else if (a === 'look') h3.faceWall(s.key);
+    else if (a === 'wall') ACT.zwall({ id: t.dataset.id });
+    else if (a === 'undo') { if (S.hi <= 0) return; travel(-1); const mx = S.plan.mix[s.key]; if (mx && mx.t === 'cut') { S.sel3 = s; S.mixZ = Math.min(S.mixZ, Math.max(0, (mx.z || []).length - 1)); h3.zact = S.mixZ; h3.select(s, true); panel(); } }
+    else if (a === 'done') { h3.select(null, true); S.sel3 = null; panel(); }
+  };
+  el.onchange = e => { if (e.target.closest('.zw')) FLD.zw(0, e.target); };
+  // шегараны сүйреў: дийўал сол ўақытта қайта қурылады; 0,61 м ге (ярым лист) жақынласа — соған жабысады
+  el.onpointerdown = e => {
+    const hd = e.target.closest('.zh'); if (!hd || !zedMx()) return; e.preventDefault(); try { hd.setPointerCapture(e.pointerId); } catch (er) { /* ески браузер */ }
+    const s = S.sel3, bi = +hd.dataset.b, L = cutList(s.key), zs = zonesOfKey(s.key), a0 = zs[bi].a, b1 = zs[bi + 1].b, A = zs[0].a, r2 = v => Math.round(v * 100) / 100; let moved = false, raf = 0, last = null;
+    h3.held = true; hd.classList.add('on');
+    const apply = () => {
+      raf = 0; if (last === null) return; let v = Math.min(b1 - 0.1, Math.max(a0 + 0.1, last)); const sn = A + Math.round((v - A) / 0.61) * 0.61; if (Math.abs(sn - v) < 0.05 && sn > a0 + 0.1 && sn < b1 - 0.1) v = sn;
+      L[bi].w = r2(v - a0); L[bi + 1].w = r2(b1 - v); h3.zact = S.mixZ; h3.hot = true; h3.setPlan(S.plan, true);
+      const now = zonesOfKey(s.key); el.querySelectorAll('.zl').forEach(b => { const q = now[+b.dataset.id]; if (q) b.textContent = num(q.b - q.a); }); const inp = el.querySelector('.zw input'); if (inp) inp.value = now.map(q => num(q.b - q.a)).join(' + ');
+    };
+    hd.onpointermove = ev => { const v = h3.wallS(s.key, ev.clientX, ev.clientY); if (v === null) return; last = v; moved = true; if (!raf) raf = requestAnimationFrame(apply); };
+    hd.onpointerup = hd.onpointercancel = () => { hd.onpointermove = hd.onpointerup = hd.onpointercancel = null; h3.held = false; if (raf) { cancelAnimationFrame(raf); apply(); } if (moved) { S.plan.mine[s.key] = 1; pushHist(); } panel(); };
+  };
+}
 const FLD = {
   // «1,22 + 1,22 + 2» — бөлеклердиң ени, шептен оңға; ақырғысы қалған орынды алады
   zw(v, el) {
     const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || mx.t !== 'cut') return; const old = cutList(s.key);
     const ws = String(el.value).split(/[+;\s]+/).map(val).filter(x => x >= 0.05 && x <= 30); if (!ws.length) { panel(); return; }
-    mx.z = ws.map((w, i) => ({ ...(old[i] && old[i].id !== undefined ? { id: old[i].id } : {}), w: Math.round(w * 100) / 100 })); zoneDone();
+    mx.z = ws.map((w, i) => ({ ...(old[i] && old[i].id !== undefined ? { id: old[i].id } : {}), ...(old[i] && old[i].r ? { r: old[i].r } : {}), w: Math.round(w * 100) / 100 })); zoneDone();
   },
   ce(v, el) { const r = selRoom(); if (!r || !Ceil.is(r.meta.ce)) return; const o = Ceil.parse(r.meta.ce), k = el.dataset.k; o[k] = Math.min(+el.dataset.hi, Math.max(+el.dataset.lo, Math.round(v))); r.meta.ce = Ceil.format(o); ceilDone(true); },
   mixw(v) { const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || !(v >= 0.4 && v <= 30)) { panel(); return; } mx.w = Math.round(v * 100) / 100; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
@@ -903,6 +984,7 @@ function init() {
     else S.drawing = true;
     startUI();
   })();
+  zedBind();
   // өз панельлер (IndexedDB) кешигип келеди: келгеннен кейин 3D ҳәм панель жаңаланады
   loadMine().then(n => { if (!n || !S.plan) return; if (h3 && S.step === '3d') { h3.setPlan(S.plan, true); if (S.sel3) h3.select(S.sel3, true); } panel(); }).catch(e => console.warn(e));
   addEventListener('focus', () => { const j = JSON.stringify(STOCK); STOCK = stockMap(); if (JSON.stringify(STOCK) !== j) panel(); });
