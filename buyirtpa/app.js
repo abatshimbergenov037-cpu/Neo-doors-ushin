@@ -932,7 +932,8 @@ const whCur = fil => {
   if (l.length > 1 && w.def != null && has(w.def)) return String(w.def);
   const mine = l.length > 1 ? l.find(x => MY_SHOP.test(x.name)) : null;
   if (mine) return String(mine.id);
-  if (l.length === 1 && (IB.filials || []).length > 1) return String(l[0].id);
+  /* логин тек бир складты көрсе — ол усы логинниң дүканы (iBox қарызларды өзи бөлмейди) */
+  if (l.length === 1) return String(l[0].id);
   return '';
 };
 const whObj = fil => { const id = whCur(fil); return id ? whList(fil).find(x => String(x.id) === id) || null : null; };
@@ -951,8 +952,8 @@ const whEnsure = async (o, fil, force) => {
 const shopWhy = fil => {
   const w = whInfo(fil); if (!w) return '';
   const l = w.list || [];
-  if (l.length > 1) return '';
-  return `<div class="card note"><p><b>Дүкан бойынша бөлинбеди.</b></p><p class="hint">${w.err ? 'iBox складлар дизимин бермеди: ' + esc(w.err) : l.length === 1 ? 'iBox-та тек бир склад табылды: «' + esc(l[0].name) + '». Дүканларыңыз iBox-та склад болып бөлинбеген болыўы мүмкин.' : 'iBox-та склад табылмады.'}</p>
+  if (l.length) return '';
+  return `<div class="card note"><p><b>Дүкан бойынша бөлинбеди.</b></p><p class="hint">${w.err ? 'iBox складлар дизимин бермеди: ' + esc(w.err) : 'iBox бул логинге ҳеш бир склад көрсетпеди.'}</p>
     <div class="row"><button type="button" class="btn dark" data-act="ibdiag">iBox-та не барын көриў</button></div></div>`;
 };
 let DG = null;
@@ -988,7 +989,7 @@ const ibDiagDlg = () => {
 };
 const shopChips = fil => {
   const l = whList(fil), wh = whCur(fil) || '';
-  if (!(l.length > 1 || wh)) return '';
+  if (!l.length) return '';
   return `<div class="chips" role="group" aria-label="Дүкан">${l.map(x => `<button type="button" class="chip${String(x.id) === wh ? ' on' : ''}" data-act="dwh" data-f="${esc(fil)}" data-v="${esc(x.id)}" aria-pressed="${String(x.id) === wh}">${esc(x.name)}</button>`).join('')}<button type="button" class="chip${wh ? '' : ' on'}" data-act="dwh" data-f="${esc(fil)}" data-v="all" aria-pressed="${!wh}">Ҳәмме дүкан (общий)</button></div>`;
 };
 const debtWhs = () => whList(debtFil());
@@ -1029,7 +1030,7 @@ const vDebts = () => {
   if (!ibdBusy && !ibdErr && (!ok || Date.now() - IBD.at > IBD_TTL)) setTimeout(ibDebts, 0);
   const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {}, whs = debtWhs(), wh = debtWh() || '', whN = wh ? (whs.find(x => String(x.id) === wh) || {}).name || '' : '';
   return `${head((whN ? '«' + esc(whN) + '» дүканының қарызлары' : 'Клиентлердиң бизге қарызы') + (ok ? ' · жаңаланды ' + esc(agoT(IBD.at)) : ''))}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
-  ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button></div></div>` : ''}
+  ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p>${wh ? '<p class="hint">Дүкан қарызы төленбеген сатыўлардан есапланады, iBox оларды бермеди. Улыўма дизимди көриў ушын төмендеги «Ҳәмме дүкан (общий)» түймесин басың.</p>' : ''}<div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button><button type="button" class="btn line" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
   ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
