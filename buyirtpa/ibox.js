@@ -30,7 +30,7 @@
   // тексериў ушын: iBox-та және қандай ҳүжжет дизимлери бар екенин билиў (тек GET, ҳеш нәрсе жазылмайды)
   const PROBE = ['document/payment', 'finance/payment', 'document/purchase', 'document/supply', 'document/income', 'document/transfer', 'document/movement', 'document/return', 'document/shipment-return', 'document/write-off', 'document/inventory', 'finance/expense', 'finance/transfer', 'outlet/supplier'];
   for (const p of PROBE) READ.add(p);
-  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received', 'document/payment-made-other', 'document/payment-received-other']);
+  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received', 'document/payment-made-other', 'document/payment-received-other', 'document/purchase']);
   READ.add('document/payment-received/invoice');
   const PAY_ST = { draft: 71, pending: 72, done: 73 };
   // iBox ҳүжжет бөлимлери: дизими ҳәм бир ҳүжжеттиң өзи тек оқылады (GET)
@@ -807,6 +807,26 @@
     return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
   }
 
+  /* Товар келиўи («Приход»): iBox сайтының PurchaseForm формасы жиберетуғын майданлар.
+     Статус: 11 қаралама, 13 қабылланды (склад көбейеди, жеткерип бериўшиге қарыз пайда болады). */
+  const PUR_ST = { draft: 11, done: 13 };
+  function purchaseBody(d) {
+    const b = { number: null, comment: str(d.comment) || null, outlet_id: d.supplierId, contract_id: null, tag_id: null, broker_id: null, payment_type_id: null,
+      currency_id: d.currencyId, office_id: null, date: d.date || new Date().toISOString(), status: d.status, expenses: null, sales_user_id: d.userId ?? null,
+      purchase_details: d.lines.map(l => ({ price: l.price, price_type_id: null, discount_amount: 0, discount_percent: 0, product_id: l.productId, comment: null,
+        quantity: l.qty, total: r2(l.price * l.qty), unit_id: null, vat_percent: null, warehouse_id: d.warehouseId })) };
+    if (d.rate) { b.exchange_rate = d.rate.rate; b.exchange_rate_type = d.rate.type; }
+    return b;
+  }
+  const suppliers = o => dir(o, 'outlet_supplier');
+  async function createPurchase(o, d) {
+    if (d.supplierId == null || d.currencyId == null || d.warehouseId == null || !Object.values(PUR_ST).includes(d.status)) throw err('shape', 0, 'приход толық емес');
+    if (!d.lines.length || d.lines.some(l => l.productId == null || !(l.qty > 0) || !(l.price >= 0) || !isFinite(l.price))) throw err('shape', 0, 'товар қатарлары толық емес');
+    const r = await api('document/purchase', { ...o, write: true, body: purchaseBody(d), timeout: 90000 });
+    const x = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
+  }
+
   function orderBody(d) {
     const b = {
       number: null, comment: str(d.comment) || null, total_cashback: null, delivery_address: str(d.address) || null,
@@ -929,5 +949,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, MOVE, moveBody, moveDirs, createMove, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, MOVE, moveBody, moveDirs, createMove, PUR_ST, purchaseBody, suppliers, createPurchase, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
