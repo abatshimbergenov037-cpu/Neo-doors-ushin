@@ -49,7 +49,7 @@
     channels: 'core/sales-channel', tags: 'core/tag', currencies: 'core/currency', regions: 'filial/region', outcats: 'finance/cash-flow-direction-category-outflow', incats: 'finance/cash-flow-direction-category-inflow', sms: 'sms-gateway/template',
     'r-profit': 'report/profitability', 'r-emp': 'report/profitability/by-employee', 'r-outlet': 'report/profitability/by-outlet', 'r-turn': 'report/capital-turnover/v2', 'r-days': 'report/days-in-stock', 'r-fifo': 'report/fifo-cost-layer', 'r-fil': 'report/filial',
     'r-user': 'report/income-outcome-by-user', 'r-landed': 'report/landed-cost-summary', 'r-serial': 'report/serial-number', 'r-sms': 'report/sms', 'r-allstock': 'report/stock/all', 'r-reco': 'report/stock/recommended',
-    'r-retbuy': 'report/by-purchase-return', 'r-retship': 'report/by-shipment-return', 'r-cashstock': 'report/by-cashbox/stock', 'r-avg': 'report/currency/average-cost', 'r-cashback': 'report/cashback-report/history' };
+    'r-orders': 'report/by-order/detail', 'r-cashmove': 'report/by-payment/movement-by-cashbox', 'r-retbuy': 'report/by-purchase-return', 'r-retship': 'report/by-shipment-return', 'r-cashstock': 'report/by-cashbox/stock', 'r-avg': 'report/currency/average-cost', 'r-cashback': 'report/cashback-report/history' };
   for (const k in LISTS) READ.add(LISTS[k]);
   const DOC_RE = new RegExp('^document/(' + DOC_KINDS.join('|') + ')(/detail)?/\\d+$');
 
