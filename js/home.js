@@ -32,7 +32,12 @@
   const tg = String(C.telegram || '').trim().replace(/^@/, '');
   if (tg) $$('[data-tg]').forEach(a => { a.href = /^\+?\d[\d\s-]{8,}$/.test(tg) ? 'https://t.me/+' + tg.replace(/\D/g, '') : 'https://t.me/' + encodeURIComponent(tg); });
   else $$('[data-tg]').forEach(a => { a.hidden = true; });
-  if (C.instagram) $$('[data-ig]').forEach(a => { a.href = 'https://www.instagram.com/' + C.instagram + '/'; a.textContent = '@' + C.instagram; });
+  const ig = String(C.instagram || '').trim().replace(/^@/, '');
+  if (ig) {
+    const url = 'https://www.instagram.com/' + encodeURIComponent(ig) + '/';
+    $$('[data-ig]').forEach(a => { a.href = url; a.textContent = '@' + ig; });
+    $$('[data-ig-link]').forEach(a => { a.href = url; });
+  } else $$('[data-ig],[data-ig-link]').forEach(a => { (a.closest('.info > div') || a).hidden = true; });
   $('#yr').textContent = new Date().getFullYear();
 
   // instalments: the terms are free text; draw the split only when they read like "30% … 6 ay"
