@@ -129,6 +129,8 @@ body.wm .hud.bot,body.wm .rooms,body.wm .pad{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:12.5px}
 .chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips.sub{margin-bottom:10px;gap:5px}
+.chips.sub button{padding:5px 10px;font-size:12px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;padding:7px 12px;border-radius:999px;font-weight:800;font-size:12.5px;color:var(--mute);background:var(--ivory)}
