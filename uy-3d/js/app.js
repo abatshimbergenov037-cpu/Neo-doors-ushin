@@ -7,6 +7,7 @@ import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem
 import { WALLS, WALL_GROUPS, BAMBUK, FLOORS, CEILS, swatch } from './tex.js';
 import { DOORS, KITCHEN } from './props.js';
 import { smeta } from './smeta.js';
+import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -486,6 +487,71 @@ async function doPano() {
   busy3();
 }
 function busy3(t) { const el = $('#render'); el.hidden = !t; if (t) { $('#rt').textContent = t; $('#rp').style.width = '100%'; $('#rs').hidden = true; $('#rstop').parentElement.hidden = true; } else { $('#rs').hidden = false; $('#rstop').parentElement.hidden = false; } }
+/* ---------- Реал фото: AI (тири фотодай) ямаса есаплап шығарыў ---------- */
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+// ҳәзирги көринис: AI қабыллайтуғын ең жақын қатнасқа кесилген JPEG
+async function aiShot() {
+  const im = await loadImg(h3.shot('image/jpeg', 0.92)), r0 = im.width / im.height, [, r] = nearRatio(r0); let w = im.width, h = im.height;
+  if (r0 > r) w = Math.round(h * r); else h = Math.round(w / r);
+  const k = Math.min(1, 1536 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, c.width, c.height);
+  return { url: c.toDataURL('image/jpeg', 0.9), ratio: r };
+}
+let aiRun = 0;
+async function photoMenu() {
+  if (h3.photoing) return; h3.select(null, true); S.sel3 = null; panel(); await frame();
+  const shot = await aiShot(), house = h3.view === 'orbit', run = ++aiRun; let eve = false, ai = null, busy = false, n = 0;
+  const b = modal(`<h2>Реал фото</h2><div class="aibox" id="aibox"></div><p class="aimsg" id="aimsg"></p>
+    <div class="chips" id="ailight"><button data-l="day" class="on">Күндизги жарық</button><button data-l="eve">Кешки жарық</button></div>
+    <div class="mact" id="aiact"></div>
+    <p class="smhint" id="aihint"></p>
+    <div class="aikey" id="aikey" hidden><label class="field"><span>Google AI гилти</span><input id="aikeyin" style="width:58%;text-align:left" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+      <p>Гилт aistudio.google.com сайтынан алынады ҳәм тек усы браузерде сақланады. Бос қалдырсаңыз, гилтсиз (бийпул) хызмет исленеди.</p><div class="cols"><button class="btn sm ink" id="aikeysave">Сақлаў</button><button class="btn sm" id="aikeyoff">Жабыў</button></div></div>`, true);
+  const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aibox'), q = s => b.querySelector(s);
+  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
+  const draw = (state, text) => {
+    const box = q('#aibox'), act = q('#aiact'); q('#aimsg').textContent = state === 'err' ? text : ''; q('#aimsg').hidden = state !== 'err'; q('#ailight').hidden = state === 'wait';
+    if (state === 'ok') {
+      box.innerHTML = `<div class="cmp" id="cmp" style="--p:14%"><img src="${ai}" alt=""><div class="cmpb"><img src="${shot.url}" alt=""></div><i></i><span class="l">3D</span><span class="r">AI фото</span></div>`; cmpBind(q('#cmp'));
+      act.innerHTML = `<button class="btn go" id="aisave">Жүклеп алыў</button>${navigator.canShare ? '<button class="btn ink" id="aishare">Жибериў</button>' : ''}<button class="btn" id="aigo">Және бир вариант</button><button class="btn" id="mclose">Жабыў</button>`;
+      const file = async () => { const im = await loadImg(ai), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); const bl = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93)); return new File([bl], `uy-3d-ai-${stamp()}.jpg`, { type: 'image/jpeg' }); };
+      q('#aisave').onclick = async () => { const f = await file(), u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+      if (q('#aishare')) q('#aishare').onclick = async () => { const f = await file(); if (navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: 'Үй 3D' }).catch(() => {}); else q('#aisave').click(); };
+    } else {
+      box.innerHTML = `<div class="cmp"><img src="${shot.url}" alt="">${state === 'wait' ? `<div class="aiwait"><i class="spinr"></i><b>${text}</b></div>` : ''}</div>`;
+      act.innerHTML = state === 'wait' ? '<button class="btn" id="mclose">Бийкарлаў</button>' : `<button class="btn go" id="aigo">✨ AI фото — тири фотодай</button><button class="btn" id="aipt">AI сыз есаплаў (баяў)</button><button class="btn" id="mclose">Жабыў</button>`;
+    }
+    q('#mclose').onclick = () => { aiRun++; closeModal(); };
+    if (q('#aigo')) q('#aigo').onclick = go; if (q('#aipt')) q('#aipt').onclick = () => { aiRun++; closeModal(); doPhoto(); };
+    hint();
+  };
+  // түйме басылғанда шақырылады (киши айна ашыўға рухсат бар)
+  async function go() {
+    if (busy) return; busy = true;
+    try {
+      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+      draw('wait', 'AI сүўрет салып атыр… 20–60 секунд');
+      const url = await aiGenerate(shot.url, { ratio: shot.ratio, evening: eve, house, alt: n > 0 }); if (!live()) return;
+      ai = url; n++; busy = false; draw('ok');
+    } catch (e) {
+      busy = false; if (!live()) return; console.warn('AI фото', e && e.detail ? e.detail : e);
+      draw('err', e && e.message ? e.message : 'AI фото шықпады — қайта урынып көриң.'); if (e && e.key) { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); }
+    }
+  }
+  q('#ailight').onclick = e => { const t = e.target.closest('button'); if (!t || busy) return; eve = t.dataset.l === 'eve'; b.querySelectorAll('#ailight button').forEach(x => x.classList.toggle('on', x === t)); };
+  q('#aikeysave').onclick = () => { aiSetKey(q('#aikeyin').value); q('#aikey').hidden = true; hint(); toast(aiKey() ? 'Гилт сақланды' : 'Гилт алып тасланды — бийпул хызмет исленеди'); };
+  q('#aikeyoff').onclick = () => { q('#aikey').hidden = true; };
+  draw('idle');
+  if (!aiKey()) puterLoad().catch(() => {}); // алдын ала жүклеў: түйме басылғанда киши айна бирден ашылады
+}
+// алдын / кейин: сызықты сүйреп салыстырыў
+function cmpBind(box) {
+  const set = p => box.style.setProperty('--p', Math.max(0, Math.min(100, p)) + '%'); let on = false;
+  const at = e => { const r = box.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
+  box.addEventListener('pointerdown', e => { on = true; try { box.setPointerCapture(e.pointerId); } catch (er) { /* */ } at(e); });
+  box.addEventListener('pointermove', e => { if (on) at(e); });
+  box.addEventListener('pointerup', () => { on = false; }); box.addEventListener('pointercancel', () => { on = false; });
+}
 async function doPhoto() {
   if (h3.photoing) return; h3.select(null, true); S.sel3 = null; panel(); if (phone()) sheet(false);
   $('#render').hidden = false; $('#rp').style.width = '2%'; $('#rt').textContent = 'Реал фото таярланып атыр…'; await frame();
@@ -569,7 +635,7 @@ function init() {
   $('#gl').addEventListener('pointerdown', () => $('#spin').classList.remove('on'));
   $('#full').onclick = () => { const on = !document.body.classList.contains('fs'); document.body.classList.toggle('fs', on); try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* iOS */ } };
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
-  $('#shot').onclick = doShot; $('#pano').onclick = doPano; $('#photo').onclick = doPhoto;
+  $('#shot').onclick = doShot; $('#pano').onclick = doPano; $('#photo').onclick = photoMenu;
   $('#rstop').onclick = () => h3.stopPhoto && h3.stopPhoto(true); $('#rcancel').onclick = () => h3.stopPhoto && h3.stopPhoto(false);
   // жүриў түймелери: басып турса даўам етеди
   let hold = 0; const mv = k => { if (k === 'f') h3.step(1, 0); else if (k === 'b') h3.step(-1, 0); else h3.look(k === 'l' ? 0.07 : -0.07, 0); };
