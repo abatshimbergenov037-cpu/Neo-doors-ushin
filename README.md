@@ -72,11 +72,11 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
 Satıwshı ushın programma (kirill jazıwında): hár klienttiń buyırtpası bir jerde, basqıshları menen — **Jańa → Ólshew → Tayarlaw → Jetkiziw → Ornatıw → Pitti**.
 
-- **Búgin** — búgingi hám keshikken isler: ólshew, jetkiziw, ornatıw, telefon eslepteleri, nasiya tólemleri. «✓» basılsa, buyırtpa keyingi basqıshqa ótedi hám kúni soraladı.
+- **Búgin** — búgingi hám keshikken isler: ólshew, jetkiziw, ornatıw, telefon esletpeleri, nasiya tólemleri. «✓» basılsa, buyırtpa keyingi basqıshqa ótedi hám kúni soraladı.
 - **Buyırtpalar** — izlew (latın hám kirill), basqısh boyınsha súzgi, «Qarızı bar» dizimi.
 - **Keste** — hápteniń kúnleri boyınsha isler, usta boyınsha súzgi.
 - **Klientler** — buyırtpalardan ózi jıynaladı: neshe buyırtpa, qansha satıp alǵan, qarızı.
-- Buyırtpa beti: katalogtan súwreti menen esik saylaw, ólshemi (eni × biyikligi, ashılıwı), jetkiziw / ornatıw / shegirme, tólemler, nasiya kestesi (aldınnan % hám aylıq tólemler), eslepte, tariyx.
+- Buyırtpa beti: katalogtan súwreti menen esik saylaw, ólshemi (eni × biyikligi, ashılıwı), jetkiziw / ornatıw / shegirme, tólemler, nasiya kestesi (aldınnan % hám aylıq tólemler), esletpe, tariyx.
 - **Ustaǵa wazıypa** hám **Klientke xabar** — tayın tekst, kóshirip alıw yamasa Telegram arqalı jiberiw.
 - **Sayttan kelgen buyırtpa** — onlayn dúkannan Telegramǵa kelgen tekstti qoysańız, klient hám esikler ózi toltırıladı.
 - Rezerv nusqa alıw hám qayta tiklew («Sazlaw» beti).
