@@ -735,7 +735,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; TRS = null; CTS = null; CXS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; TRS = null; CTS = null; CXS = null; IVS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1571,6 +1571,122 @@ const ctGo = async () => {
   }
 };
 
+/* ---------- iBox-қа инвентаризация жазыў: складтағы товарды санап, iBox қалдығы менен салыстырыў ---------- */
+let IVS = null;
+const ivFill = () => { const e = $('#iv', dlg); if (e && IVS) e.innerHTML = ivBody(); };
+const ivOpt = () => ({ host: IB.host, token: IB.token, filial: IVS.fil });
+const ivDlg = () => {
+  if (!ibOn()) return;
+  IVS = { fil: skFil(), load: true, err: '', fail: '', busy: false, done: null, whs: [], wh: '', draft: true, note: '', q: '', prods: [], lines: [], sure: false };
+  openDlg(`<form method="dialog" class="dform">${dhead('Инвентаризация')}<div id="iv" class="snd"></div></form>`, ivGo, 'wide');
+  ivPrep();
+};
+const ivPrep = async () => {
+  const p = IVS;
+  p.load = true; p.err = ''; p.fail = ''; ivFill();
+  try {
+    await whEnsure(ivOpt(), p.fil);
+    /* қалдық ең жаңа болыўы керек: товарлар iBox-тан қайта алынады */
+    const prods = await ibProducts(true);
+    if (IVS !== p) return;
+    p.prods = prods; p.whs = whList(p.fil);
+    p.wh = String((whObj(p.fil) || (p.whs.length === 1 ? p.whs[0] : {})).id ?? '');
+  } catch (e) {
+    if (IVS !== p) return;
+    if (e.ib === 'auth') { IVS = null; closeDlg(); return ibFail(e); }
+    p.err = ibMsg(e);
+  }
+  if (IVS !== p) return;
+  p.load = false; ivFill();
+};
+/* товардың таңланған складтағы iBox қалдығы; iBox склад бойынша бермесе ҳәм склад жалғыз болса — улыўма қалдық */
+const ivHave = x => {
+  const w = IVS.whs.find(y => String(y.id) === IVS.wh); if (!w) return null;
+  if (x.wh && x.wh.length) { const r = x.wh.find(y => norm(y[0]) === norm(w.name)); return r ? r[1] : 0; }
+  return IVS.whs.length === 1 && x.qty !== null ? x.qty : null;
+};
+const ivRead = () => {
+  const p = IVS, g = id => $('#' + id, dlg); if (!p) return;
+  if (g('iv-wh')) p.wh = g('iv-wh').value; if (g('iv-note')) p.note = g('iv-note').value; if (g('iv-st')) p.draft = g('iv-st').value === 'd'; if (g('iv-q')) p.q = g('iv-q').value; if (g('iv-sure')) p.sure = g('iv-sure').checked;
+  for (const l of p.lines) { const q = $(`[data-iq="${l.id}"]`, dlg), pr = $(`[data-ip="${l.id}"]`, dlg); if (q) l.act = q.value; if (pr) l.price = pr.value; }
+};
+const ivDiff = l => (String(l.act).trim() === '' || l.plan === null ? null : Math.round((ipNum(l.act) - l.plan) * 10000) / 10000);
+const ivDiffT = l => { const d = ivDiff(l); return d === null ? (l.plan === null ? 'iBox усы складтағы қалдықты бермеди' : 'санын жазың') : d === 0 ? 'дурыс — айырма жоқ' : d > 0 ? 'артық: +' + qtyT(d, l.unit) : 'кем: −' + qtyT(-d, l.unit); };
+const ivRes = () => {
+  const p = IVS, q = p.q.trim(); if (!p.wh) return '<p class="hint">Алдын складты таңлаң.</p>';
+  if (q.length < 2) return '<p class="hint">Товар атынан кеминде 2 ҳәрип жазың.</p>';
+  const have = new Set(p.lines.map(l => String(l.id))), l = p.prods.filter(x => match(x.name + ' ' + x.sku, q)).slice(0, 8);
+  return l.length ? `<ul class="prres">${l.map(x => { const h = ivHave(x); return `<li><span>${esc(x.name)}<small>${esc([x.sku, h !== null ? 'iBox-та усы складта ' + qtyT(h, x.unit) : 'қалдығы белгисиз'].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn line" data-act="ivadd" data-v="${esc(x.id)}"${have.has(String(x.id)) ? ' disabled' : ''}>${have.has(String(x.id)) ? 'Қосылған' : '+ Қосыў'}</button></li>`; }).join('')}</ul>` : '<p class="hint">Бундай товар iBox-та табылмады.</p>';
+};
+const ivSum = () => {
+  const p = IVS, ds = p.lines.map(ivDiff), up = ds.filter(d => d > 0).length, dn = ds.filter(d => d < 0).length, eq = ds.filter(d => d === 0).length, w = p.whs.find(x => String(x.id) === p.wh);
+  return `<div class="card note"><p><b>iBox-қа жазылады:</b> ${p.lines.length ? p.lines.length + ' түрли товар саналды — ' + up + ' артық, ' + dn + ' кем, ' + eq + ' дурыс' : 'товар қосылмаған'}${w ? ', «' + esc(w.name) + '» складында' : ''}.</p><p class="hint">${p.draft ? 'Қаралама болып сақланады: iBox-тағы «Инвентаризация» дизиминде көринеди, бирақ склад қалдығы өзгермейди. Тексерип, iBox-тың өзинде тамамлайсыз.' : 'Тамамланған болып жазылады: iBox-тағы қалдық бирден саналған санға теңлестириледи.'} Санап атырған ўақытта усы товарлардан сатыў ямаса приход болса, айырма қәте шығады.</p></div>`;
+};
+const ivLines = () => (IVS.lines.length ? `<ul class="prl">${IVS.lines.map(l => { const d = ivDiff(l); return `<li><b>${esc(l.name)}<small>iBox-та: ${l.plan === null ? 'белгисиз' : esc(qtyT(l.plan, l.unit))}</small></b><div><label><span>Саналды</span><input type="text" inputmode="decimal" data-iq="${esc(l.id)}" value="${esc(l.act)}" autocomplete="off"></label><label data-ipl="${esc(l.id)}"${d > 0 ? '' : ' hidden'}><span>1 данасының өзине түсер баҳасы, ${CUR[bcur()]}</span><input type="text" inputmode="decimal" data-ip="${esc(l.id)}" value="${esc(l.price)}" autocomplete="off"></label><button type="button" class="btn line" data-act="ivdel" data-v="${esc(l.id)}" aria-label="Өшириў">×</button></div><em class="ivd${d > 0 ? ' up' : d < 0 ? ' dn' : ''}" data-ivd="${esc(l.id)}">${esc(ivDiffT(l))}</em></li>`; }).join('')}</ul>` : '');
+/* сан жазылғанда: қатардың айырмасы, баҳа қутысы ҳәм жуўмақ орнында жаңаланады (қуты фокусын жоғалтпаўы ушын) */
+const ivTick = () => {
+  ivRead();
+  for (const l of IVS.lines) { const d = ivDiff(l), e = $(`[data-ivd="${l.id}"]`, dlg), pl = $(`[data-ipl="${l.id}"]`, dlg); if (e) { e.textContent = ivDiffT(l); e.className = 'ivd' + (d > 0 ? ' up' : d < 0 ? ' dn' : ''); } if (pl) pl.hidden = !(d > 0); }
+  const m = $('#iv-sum', dlg); if (m) m.innerHTML = ivSum();
+};
+const ivBody = () => {
+  const p = IVS, close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (p.done) return `<p><b>Инвентаризация iBox-қа жазылды${p.done.number ? ' — № ' + esc(p.done.number) : ''}.</b></p><p class="hint">${esc(p.done.txt)}</p><div class="dbar">${close}</div>`;
+  if (p.load) return '<p class="none"><span class="spin"></span> iBox-тан ең жаңа қалдық алынып атыр…</p>';
+  if (p.err) return `<p class="bad">${esc(p.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="ivretry">Қайта урыныў</button></div>`;
+  if (!p.whs.length) return `<p class="bad">iBox склад дизимин бермеди.</p><div class="dbar">${close}</div>`;
+  if (!((IB.curs || {})[bcur()] && IB.curs[bcur()].id != null)) return `<p class="bad">iBox валюта дизимин бермеди — iBox-тан шығып, қайта кириң.</p><div class="dbar">${close}</div>`;
+  const dis = p.busy ? ' disabled' : '';
+  return `<fieldset class="prf"${dis}><div class="grid">
+      <label class="f"><span>Қайсы складта саналды</span><select id="iv-wh">${p.whs.length === 1 ? '' : '<option value="">таңлаң</option>'}${p.whs.map(x => `<option value="${esc(x.id)}"${String(x.id) === p.wh ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="iv-st"><option value="d"${p.draft ? ' selected' : ''}>Қаралама — тексериў ушын, қалдық өзгермейди</option><option value="o"${p.draft ? '' : ' selected'}>Тамамланды — қалдық бирден өзгереди</option></select></label>
+    </div>
+    <label class="f"><span>Саналған товарды қосыў</span><input type="search" id="iv-q" value="${esc(p.q)}" placeholder="Товар аты ямаса артикулы" autocomplete="off"></label>
+    <div id="iv-res">${ivRes()}</div>
+    <div id="iv-lines">${ivLines()}</div>
+    <label class="f"><span>Пикир (шәрт емес)</span><input type="text" id="iv-note" value="${esc(p.note)}" maxlength="200" autocomplete="off"></label></fieldset>
+    <div id="iv-sum">${ivSum()}</div>
+    <label class="chk"><input type="checkbox" id="iv-sure"${p.sure ? ' checked' : ''}${dis}><span>Саналған санларды тексердим</span></label>
+    ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${dis}>Бийкарлаў</button><button type="submit" class="btn red"${dis}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
+};
+const ivAdd = id => {
+  const p = IVS; if (!p || p.busy) return; ivRead();
+  const x = p.prods.find(y => String(y.id) === String(id)); if (!x || p.lines.some(l => String(l.id) === String(id))) return;
+  p.lines.push({ id: x.id, name: x.name, unit: x.unit, plan: ivHave(x), act: '', price: '' });
+  p.q = ''; ivFill(); const q = $(`[data-iq="${x.id}"]`, dlg); if (q) q.focus();
+};
+const ivDel = id => { const p = IVS; if (!p || p.busy) return; ivRead(); p.lines = p.lines.filter(l => String(l.id) !== String(id)); ivFill(); };
+const ivGo = async () => {
+  const p = IVS; if (!p || p.busy || p.load || p.err || p.done) return;
+  ivRead();
+  const w = p.whs.find(x => String(x.id) === p.wh);
+  if (!w) return toast('Складты таңлаң');
+  if (!p.lines.length) return toast('Кеминде бир товар қосың');
+  for (const l of p.lines) {
+    if (l.plan === null) return toast('«' + l.name + '»: iBox қалдығын бермеди — бул товарды дизимнен алып таслаң');
+    if (String(l.act).trim() === '' || !(ipNum(l.act) >= 0)) return toast('«' + l.name + '»: саналған санын жазың (жоқ болса 0)');
+    if (ivDiff(l) > 0 && !(ipNum(l.price) > 0)) return toast('«' + l.name + '»: артық шыққан товардың баҳасын жазың');
+  }
+  if (!p.sure) return toast('Алдын «Саналған санларды тексердим» дегенди белгилең');
+  const lines = p.lines.map(l => ({ productId: l.id, plan: l.plan, actual: ipNum(l.act), price: ipNum(l.price) }));
+  p.busy = true; p.fail = ''; ivFill();
+  try {
+    const r = await IBX.createInventory(ivOpt(), { whId: w.id, currencyId: IB.curs[bcur()].id, status: p.draft ? IBX.IV_ST.draft : IBX.IV_ST.done, comment: p.note, lines });
+    if (IVS !== p) return;
+    p.busy = false; p.done = { number: r.number, txt: lines.length + ' түрли товар, «' + w.name + '» складында' + (p.draft ? ' (қаралама — iBox-та тексерип тамамлаң)' : '') + '.' };
+    SK.clear(); DC.clear(); IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
+    ivFill();
+  } catch (e) {
+    if (IVS !== p) return;
+    p.busy = false;
+    if (e.ib === 'auth') { IVS = null; closeDlg(); return ibFail(e); }
+    /* жуўап келмесе, ҳүжжет жазылған болыўы мүмкин: еки рет жазылмаўы ушын алдын тексериў керек */
+    p.fail = e.ib === 'net' || e.ib === 'timeout' ? 'iBox-тан жуўап келмеди. Инвентаризация жазылған болыўы мүмкин — қайта жазбастан бурын iBox-тағы «Инвентаризация» дизимин тексериң.' : 'Жазылмады. ' + ibMsg(e);
+    ivFill();
+  }
+};
+
 /* ---------- iBox-қа валюта алмастырыўды жазыў (бир кассаның ишинде: сум ↔ доллар) ---------- */
 let CXS = null;
 const cxFill = () => { const e = $('#cx', dlg); if (e && CXS) e.innerHTML = cxBody(); };
@@ -1831,7 +1947,7 @@ const vSklad = () => {
   if (!IB.token) return head('iBox-тағы товар қалдықлары') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, складтағы товарлар усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
   const d = SK.get(skKey()), busy = !!skBusy, fl = IB.filials || [];
   if (!skBusy && (!d || (!d.err && Date.now() - d.at > SK_TTL))) setTimeout(skLoad, 0);
-  const act = `<div class="acts"><button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button><button type="button" class="btn line" data-act="trdlg">⇄ Товар көшириў</button><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
+  const act = `<div class="acts"><button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button><button type="button" class="btn line" data-act="trdlg">⇄ Товар көшириў</button><button type="button" class="btn line" data-act="ivdlg">☑ Инвентаризация</button><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
   const fils = fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(skFil()) ? ' on' : ''}" data-act="sfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : '';
   if (!d) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><p class="none"><span class="spin"></span> iBox-тан товарлар алынып атыр…</p>`;
   if (d.err) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><div class="card"><p class="bad">${esc(d.err)}</p><div class="row"><button type="button" class="btn dark" data-act="skreload">Қайта урыныў</button></div></div>`;
@@ -2095,11 +2211,11 @@ const vIbox = R => {
     <section class="sec" id="dash">${ibDash()}</section>
     <label class="search hubq">${IC.search}<input type="search" id="hq" placeholder="Бөлимди излеў: мысалы «расход» ямаса «должники»" autocomplete="off" aria-label="Бөлимди излеў"></label>
     <div id="hubs">${h.main}${h.rest}<p class="none" id="hq-none" hidden>Бундай бөлим табылмады.</p></div>
-    <p class="foot">Жәми ${h.n} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход, кирис, кассалар арасы өткериў ҳәм валюта алмастырыўды жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
+    <p class="foot">Жәми ${h.n} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход, кирис, кассалар арасы өткериў ҳәм валюта алмастырыўды жазыў («Касса» бетинде), товар келиўин, товар көшириўди ҳәм инвентаризацияны жазыў («Склад» бетинде).</p>`;
   }
   const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
   if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
-  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'currency-exchange' ? '<button type="button" class="btn dark" data-act="cxdlg">$ Валюта алмастырыў</button>' : k === 'payment-transfer' ? '<button type="button" class="btn dark" data-act="ctdlg">⇄ Кассалар арасы өткериў</button>' : k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'inventory' ? '<button type="button" class="btn dark" data-act="ivdlg">☑ Инвентаризация жазыў</button>' : k === 'currency-exchange' ? '<button type="button" class="btn dark" data-act="cxdlg">$ Валюта алмастырыў</button>' : k === 'payment-transfer' ? '<button type="button" class="btn dark" data-act="ctdlg">⇄ Кассалар арасы өткериў</button>' : k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   <div class="vhead">
     ${gl && !rp ? '' : `<div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([kk, tt]) => `<button type="button" class="chip${S.kper === kk ? ' on' : ''}" data-act="kper" data-v="${kk}" aria-pressed="${S.kper === kk}">${tt}</button>`).join('')}</div>`}
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -2531,6 +2647,10 @@ const ACT = {
   ctdlg: () => ctDlg(),
   ctretry: () => ctPrep(),
   prdlg: () => prDlg(),
+  ivdlg: () => ivDlg(),
+  ivretry: () => ivPrep(),
+  ivadd: b => ivAdd(b.dataset.v),
+  ivdel: b => ivDel(b.dataset.v),
   trdlg: () => trDlg(),
   trretry: () => trPrep(),
   tradd: b => trAdd(b.dataset.v),
@@ -2572,6 +2692,10 @@ document.addEventListener('input', e => {
   if (PRS && t.closest('#pr')) {
     if (t.id === 'pr-q') { PRS.q = t.value; const r = $('#pr-res', dlg); if (r) r.innerHTML = prRes(); return; }
     if (t.dataset.pq !== undefined || t.dataset.pp !== undefined) { prRead(); const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum(); return; }
+  }
+  if (IVS && t.closest('#iv')) {
+    if (t.id === 'iv-q') { IVS.q = t.value; const r = $('#iv-res', dlg); if (r) r.innerHTML = ivRes(); return; }
+    if (t.dataset.iq !== undefined || t.dataset.ip !== undefined) { ivTick(); return; }
   }
   if (TRS && t.closest('#tr')) {
     if (t.id === 'tr-q') { TRS.q = t.value; const r = $('#tr-res', dlg); if (r) r.innerHTML = trRes(); return; }
@@ -2619,6 +2743,12 @@ document.addEventListener('change', e => {
     }
     const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum();
     return;
+  }
+  if (IVS && t.closest('#iv')) {
+    ivRead();
+    /* склад өзгерсе, қосылған товарлардың iBox қалдығы да жаңа склад бойынша алынады */
+    if (t.id === 'iv-wh') { for (const l of IVS.lines) { const x = IVS.prods.find(y => String(y.id) === String(l.id)); l.plan = x ? ivHave(x) : null; } return ivFill(); }
+    const m = $('#iv-sum', dlg); if (m) m.innerHTML = ivSum(); return;
   }
   if (TRS && t.closest('#tr')) {
     trRead();
