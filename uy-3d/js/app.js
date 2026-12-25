@@ -9,6 +9,7 @@ const SUBS = { bambuk: BAMBUK, tayhu: TAYHU }; // панель топарлар�
 import { DOORS, KITCHEN } from './props.js';
 import { smeta } from './smeta.js';
 import * as Ceil from './ceil.js';
+import { cutWalls, stock as cutStock, plan as cutPlan } from './cutmap.js';
 import { stretchOf } from './stretch.js';
 import { MIX, PROFS, MIN_W, isSheet, mixB, faceSpans, zonesOf, cutDefault } from './mix.js';
 import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
@@ -379,6 +380,7 @@ const ACT = {
     for (const [k, sp] of faceSpans(P, S.T)) { if (sp.rid !== r.id || k === s.key || sp.ranges[sp.ranges.length - 1][1] - sp.ranges[0][0] < MIN_W) continue; P.faces[k] = P.faces[s.key]; P.mine[k] = 1; P.mix[k] = JSON.parse(JSON.stringify(P.mix[s.key])); n++; }
     zoneDone(); toast(n ? `Бөлмениң және ${n} дийўалына қойылды` : 'Бөлмеде басқа кең дийўал жоқ');
   },
+  cutmap() { cutModal(); },
   mprof(d) { const s = S.sel3, mx = S.plan.mix[s.key]; if (!mx) return; mx.prof = d.id; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   'wall-all'() {
     const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);
@@ -503,7 +505,7 @@ function smetaCard() {
   const m = smeta(S.plan, S.T);
   if (!m.items.length && !m.ceil.length) return '<h3>Бамбук панель сметасы</h3><div class="note">Дийўалға бамбук панель қойсаңыз, панель саны ҳәм сметасы усы жерде шығады.</div>';
   const nt = m.ceil.find(q => q.id === 'nt-area');
-  return `<h3>Бамбук панель сметасы</h3><button class="smcard" data-a="smeta"><b>${[cntText(m), nt ? `натяжной потолок ${nt.n} м²` : ''].filter(Boolean).join(' + ')}</b><span>${m.items.length ? `${num(m.area, 1)} м² · запасы менен` : 'Потолок материаллары'}</span><em>Сметаны ашыў →</em></button>`;
+  return `<h3>Бамбук панель сметасы</h3><button class="smcard" data-a="smeta"><b>${[cntText(m), nt ? `натяжной потолок ${nt.n} м²` : ''].filter(Boolean).join(' + ')}</b><span>${m.items.length ? `${num(m.area, 1)} м² · запасы менен` : 'Потолок материаллары'}</span><em>Сметаны ашыў →</em></button>${m.items.length ? '<button class="btn sm wide" style="margin-top:8px" data-a="cutmap">Кесиў картасы</button>' : ''}`;
 }
 function faceNote(key) {
   const f = S.T && smeta(S.plan, S.T).faces.get(key); if (!f) return '';
@@ -565,6 +567,38 @@ function smetaText(m) {
   for (const r of rows.filter(q => !q.thumb && (q.k !== 'montaj' || q.sum))) L.push(`• ${r.name}: ${r.qt}${r.sum ? ' — ' + money(r.sum) : ''}`);
   if (m.area) L.push('', `Панель майданы: ${num(m.area, 1)} м²`); if (total) L.push(`Жәми: ${money(total)}`); L.push('', 'Neo Doors · Үй 3D');
   return L.join('\n');
+}
+// кесиў картасы (TAYHU 3D дағыдай): ҳәр дийўалдың бөлеклери номери менен ҳәм листлерге жайластырылыўы
+const CUT = (() => { try { return { kerf: 3, spare: 10, ...JSON.parse(localStorage.getItem('uy3d.cut') || '{}') }; } catch (e) { return { kerf: 3, spare: 10 }; } })();
+const CUTC = ['#f1dfc6', '#dfe7d3', '#d9e3ee', '#eedada', '#e9e1f1', '#f0ead0'];
+function cutModal() {
+  const walls = cutWalls(S.plan, S.T, roomName); if (!walls.length) { toast('Алды менен дийўалға ямаса потолокқа панель қойың'); return; }
+  const b = modal('<div id="cutbody"></div><div class="mact"><button class="btn ink" id="cutprint">PDF / басып шығарыў</button><button class="btn" id="mclose">Жабыў</button></div>', true);
+  const draw = () => {
+    const R = cutPlan(walls, cutStock, CUT), col = id => CUTC[R.mats.findIndex(m => m.id === id) % CUTC.length], byWall = new Map(); for (const p of R.all) (byWall.get(p.wall) || byWall.set(p.wall, []).get(p.wall)).push(p);
+    const lab = (x, y, w, h, tag, dim, big) => { const f = Math.min(big, w * 0.42, h * 0.3); return f < big * 0.28 ? '' : `<text x="${x + w / 2}" y="${y + h / 2 - (dim ? f * 0.1 : -f * 0.35)}" font-size="${f}" font-weight="800" text-anchor="middle" fill="#1d1b19" stroke="none">${tag}</text>${dim && w > f * 3.4 ? `<text x="${x + w / 2}" y="${y + h / 2 + f * 0.85}" font-size="${f * 0.62}" text-anchor="middle" fill="#4a423a" stroke="none">${dim}</text>` : ''}`; };
+    const wallSvg = w => {
+      const X0 = Math.round(w.w0 * 1000), Wm = Math.round((w.w1 - w.w0) * 1000), Hm = Math.round(w.h * 1000), ps = byWall.get(w.k) || [];
+      return `<svg class="cutsvg" viewBox="-10 -10 ${Wm + 20} ${Hm + 20}"><rect x="0" y="0" width="${Wm}" height="${Hm}" fill="#fff" stroke="#b9afa3" stroke-width="8"/>
+        ${ps.map(p => `<rect x="${p.x - X0}" y="${Hm - p.y - p.h}" width="${p.w}" height="${p.h}" fill="${col(p.id)}" stroke="#3a332d" stroke-width="7"/>`).join('')}
+        ${w.open.map(o => `<rect x="${o.x * 1000 - X0}" y="${Hm - (o.y + o.h) * 1000}" width="${o.w * 1000}" height="${Math.min(o.h, w.h - o.y) * 1000}" fill="#fff" stroke="#8d8378" stroke-width="7" stroke-dasharray="40 28"/>`).join('')}
+        ${ps.map(p => lab(p.x - X0, Hm - p.y - p.h, p.w, p.h, p.tag, `${p.w}×${p.h}`, 230)).join('')}</svg>`;
+    };
+    const sheetSvg = (m, bin) => `<svg class="cutsvg" viewBox="-10 -10 ${m.w + 20} ${m.h + 20}"><rect x="0" y="0" width="${m.w}" height="${m.h}" fill="#efebe5" stroke="#b9afa3" stroke-width="8"/>
+      ${bin.map(q => `<rect x="${q.x}" y="${m.h - q.y - q.p.h}" width="${q.p.w}" height="${q.p.h}" fill="${col(m.id)}" stroke="#3a332d" stroke-width="7"/>${lab(q.x, m.h - q.y - q.p.h, q.p.w, q.p.h, q.p.tag, `${q.p.w}×${q.p.h}`, 200)}`).join('')}</svg>`;
+    const full = (m, bin) => bin.length === 1 && bin[0].p.w >= m.w - 5 && bin[0].p.h >= m.h - 5 && !bin[0].p.cut.length;
+    const runs = a => { const o = []; for (const v of a) { const l = o[o.length - 1]; if (l && l[1] === v - 1) l[1] = v; else o.push([v, v]); } return o.map(([x, y]) => x === y ? x : `${x}–${y}`).join(', '); };
+    b.querySelector('#cutbody').innerHTML = `<div class="smhead"><div><h2>Кесиў картасы</h2><p>${esc(S.name)} · Neo Doors</p></div><div class="smtot"><b>${R.mats.reduce((v, m) => v + m.n, 0)} дана</b><span>таза ${num(R.net, 1)} м² · сатып алынады ${num(R.buy, 1)} м²</span></div></div>
+      <div class="cutset smhint"><label class="field"><span>Ара изи (пила)</span><input inputmode="numeric" data-c="kerf" value="${CUT.kerf}"><em>мм</em></label><label class="field"><span>Запас</span><input inputmode="numeric" data-c="spare" value="${CUT.spare}"><em>%</em></label></div>
+      <h3>Керекли материал</h3><div class="sml">${R.mats.map(m => `<div class="smi cut"><i style="background:${swatch('wall', m.id)}"></i><div class="smn"><b>${esc(WALLS[m.id].n)}</b><span>${num(m.w / 1000)} × ${num(m.h / 1000, 1)} м · таза ${num(m.net, 1)} м²${m.saved > 0 ? ` · қалдықтан ${m.saved} лист үнемленди` : ''}</span></div><div class="smc"><b>${m.n} дана</b><span>${m.base} + ${m.spare} запас</span></div><i class="cutdot" style="background:${col(m.id)}"></i></div>`).join('')}</div>
+      <h3>Дийўаллар</h3><div class="cutw">${walls.map(w => `<figure><figcaption><b>${esc(w.name)}</b><span>${num(w.w1 - w.w0)} × ${num(w.h)} м</span></figcaption>${wallSvg(w)}</figure>`).join('')}</div>
+      ${R.mats.map(m => { const cutB = m.bins.map((bin, i) => [bin, m.from + i + 1]).filter(([bin]) => !full(m, bin)), whole = m.bins.map((bin, i) => [bin, m.from + i + 1]).filter(([bin]) => full(m, bin)).map(x => x[1]);
+        return `<h3>${esc(WALLS[m.id].n)} — листлер</h3>${whole.length ? `<p class="cutnote">Пүтин (кесилмейтуғын): <b>${m.pre}${runs(whole)}</b> — ${whole.length} дана</p>` : ''}${cutB.length ? `<div class="cuts">${cutB.map(([bin, n]) => `<figure><figcaption><b>№ ${m.pre}${n}</b></figcaption>${sheetSvg(m, bin)}</figure>`).join('')}</div>` : ''}`; }).join('')}
+      <div class="note smhint">Номер дийўалдағы ҳәм листтеги бөлекте бирдей: «6A», «6B» — 6-листтен шыққан бөлеклер; «Р» — рейка. Бөлек тик турады (нағысы бурылмайды), кесиў шеттен-шетке туўры. Өлшемлер — миллиметр.</div>`;
+  };
+  b.onchange = e => { const k = e.target.dataset.c; if (!k) return; const v = Math.round(val(e.target.value)); CUT[k] = k === 'kerf' ? Math.min(10, Math.max(0, v || 0)) : Math.min(50, Math.max(0, v || 0)); try { localStorage.setItem('uy3d.cut', JSON.stringify(CUT)); } catch (er) { /* толы */ } draw(); };
+  b.querySelector('#mclose').onclick = closeModal; b.querySelector('#cutprint').onclick = () => window.print();
+  draw();
 }
 function smetaModal() {
   const m = smeta(S.plan, S.T);
