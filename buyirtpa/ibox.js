@@ -133,6 +133,35 @@
       base: curOf(g.base_currency) || curOf(g.main_currency) || curOf(c.base_currency) || curOf(c.main_currency) || curOf(c.default_currency) || '',
     };
   }
+  // аккаунт дүзилиси (тексериў ушын): тек майдан атлары ҳәм қысқа мәнислер; токен, телефон, почта жоқ
+  function shapeOf(v, depth = 0) {
+    const HIDE = /token|password|secret|phone|email|mail|login|inn|passport|birth|address|avatar|photo|image/i;
+    if (v === null || v === undefined) return null;
+    if (typeof v !== 'object') return typeof v === 'string' ? (v.length > 40 ? v.slice(0, 40) + '…' : v) : v;
+    if (Array.isArray(v)) {
+      if (!v.length) return [];
+      if (v.every(x => x && typeof x === 'object')) return v.slice(0, 12).map(x => (x.name !== undefined ? `${x.id ?? ''}:${str(x.name).slice(0, 30)}` : depth < 1 ? shapeOf(x, depth + 1) : '{…}')).concat(v.length > 12 ? ['… +' + (v.length - 12)] : []);
+      return v.slice(0, 12).map(x => shapeOf(x, depth + 1));
+    }
+    if (v.name !== undefined && v.id !== undefined && depth > 0) return `${v.id}:${str(v.name).slice(0, 30)}`;
+    const out = {};
+    for (const k of Object.keys(v)) {
+      if (HIDE.test(k)) continue;
+      out[k] = depth >= 2 ? (v[k] && typeof v[k] === 'object' ? '{…}' : shapeOf(v[k], depth + 1)) : shapeOf(v[k], depth + 1);
+    }
+    return out;
+  }
+  async function infoShape(o) {
+    const x = await api('user/info', o);
+    if (!x || typeof x !== 'object') return null;
+    const out = {};
+    for (const k of Object.keys(x)) {
+      if (k === 'access') { const a = x.access; out.access = a && typeof a === 'object' ? Object.keys(a).length + ' рухсат' : a; continue; }
+      if (k === 'global_config') { out.global_config = Object.keys(x[k] || {}).length + ' майдан'; continue; }
+      out[k] = shapeOf(x[k], 0);
+    }
+    return out;
+  }
   const logout = o => api('user/logout', o).catch(() => {});
 
   /* ---------- анықламалар ---------- */
@@ -225,11 +254,12 @@
   /* ---------- iBox-та не бар: дүканды табыў ушын (тек оқыў) ---------- */
   async function diag(o, name) {
     const soft = p => p.then(v => ({ list: v }), e => { if (e.ib === 'auth') throw e; return { err: e }; });
-    const [inf, wh, box, cat, cli] = await Promise.all([
+    const [inf, wh, box, cat, cli, shape] = await Promise.all([
       info(o).then(v => v, e => { if (e.ib === 'auth') throw e; return null; }),
       soft(warehouses(o)), soft(dir(o, 'finance_cashbox')), soft(dir(o, 'outlet_category')), soft(clients(o, name)),
+      infoShape(o).catch(e => { if (e.ib === 'auth') throw e; return null; }),
     ]);
-    return { user: inf && inf.user, filials: inf ? inf.filials : null, defFil: inf && inf.def, defWh: inf && inf.cfg.wh, wh, box, cat, cli };
+    return { user: inf && inf.user, filials: inf ? inf.filials : null, defFil: inf && inf.def, defWh: inf && inf.cfg.wh, wh, box, cat, cli, shape };
   }
 
   /* ---------- бир дүканның (складтың) қарызлары ---------- */
@@ -602,5 +632,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, diag, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, diag, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });

@@ -463,3 +463,6 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 mark{background:var(--warnbg);color:var(--warn);font-weight:700;padding:0 4px;border-radius:5px}
 #dg-body{margin-top:14px}
 #dg-body .kv dd{overflow-wrap:anywhere}
+.dgraw{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--well);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:none}
+#dg-body details{margin-top:12px}
+#dg-body summary{font-weight:700;cursor:pointer}

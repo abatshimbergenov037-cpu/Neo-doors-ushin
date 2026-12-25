@@ -970,7 +970,7 @@ const dgFill = () => {
     <dl class="kv">
       <div><dt>Логин</dt><dd>${esc(d.user || IB.user || IB.login || '')}</dd></div>
       ${dgList('Филиаллар', d.filials ? { list: d.filials } : null, d.defFil)}${dgList('Складлар', d.wh, d.defWh)}${dgList('Кассалар', d.box)}${dgList('Клиент категориялары', d.cat)}${dgList('Усы атлы клиентлер', d.cli)}
-    </dl><p class="hint">Усы терезениң скриншотын жиберсеңиз, программа дүканыңызды дурыс айыратуғын болады. Бул жерде тек атлар көрсетиледи, iBox-та ҳеш нәрсе өзгермейди.</p>`;
+    </dl>${d.shape ? `<details open><summary>Аккаунт дүзилиси</summary><pre class="dgraw">${esc(JSON.stringify(d.shape, null, 1).replace(/\n\s*/g, ' ').slice(0, 2600))}</pre></details>` : ''}<p class="hint">Усы терезениң скриншотын жиберсеңиз, программа дүканыңызды дурыс айыратуғын болады. Бул жерде тек атлар көрсетиледи, iBox-та ҳеш нәрсе өзгермейди.</p>`;
 };
 const dgRun = async () => {
   if (!ibOn() || !DG || DG.busy) return;
