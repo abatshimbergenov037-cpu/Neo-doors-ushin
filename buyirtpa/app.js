@@ -735,7 +735,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1273,6 +1273,119 @@ const ipBody = () => {
     ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
     <div class="dbar"><button type="button" class="btn line" data-act="close"${p.busy ? ' disabled' : ''}>Бийкарлаў</button><button type="submit" class="btn red"${can ? '' : ' disabled'}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
 };
+/* ---------- iBox-қа товар келиўин («Приход») жазыў ---------- */
+let PRS = null;
+const prFill = () => { const e = $('#pr', dlg); if (e && PRS) e.innerHTML = prBody(); };
+const prOpt = () => ({ host: IB.host, token: IB.token, filial: PRS.fil });
+const prDlg = () => {
+  if (!ibOn()) return;
+  PRS = { fil: skFil(), load: true, err: '', fail: '', busy: false, done: null, sup: [], supId: '', whs: [], wh: '', cur: bcur(), draft: false, note: '', q: '', prods: [], lines: [], inf: null, rate: null, needRate: false };
+  openDlg(`<form method="dialog" class="dform">${dhead('Товар келиўин жазыў')}<div id="pr" class="snd"></div></form>`, prGo, 'wide');
+  prPrep();
+};
+const prRate = async () => {
+  const p = PRS, ci = (IB.curs || {})[p.cur];
+  p.rate = null; p.needRate = p.cur !== (p.inf.base || IB.base || 'UZS');
+  if (p.needRate && ci && ci.id != null) p.rate = await IBX.rateNear(prOpt(), ci.id);
+};
+const prPrep = async () => {
+  const p = PRS;
+  p.load = true; p.err = ''; p.fail = ''; prFill();
+  try {
+    const opt = prOpt();
+    await whEnsure(opt, p.fil);
+    const [inf, sup, prods] = await Promise.all([IBX.info(opt), IBX.suppliers(opt), ibProducts()]);
+    if (PRS !== p) return;
+    p.inf = inf; p.sup = sup; p.prods = prods; p.whs = whList(p.fil);
+    const cw = whObj(p.fil), ss = (IB.psup || {})[p.fil];
+    p.wh = String((cw || (p.whs.length === 1 ? p.whs[0] : {})).id ?? '');
+    p.supId = String((sup.find(x => String(x.id) === String(ss)) || (sup.length === 1 ? sup[0] : {})).id ?? '');
+    await prRate();
+  } catch (e) {
+    if (PRS !== p) return;
+    if (e.ib === 'auth') { PRS = null; closeDlg(); return ibFail(e); }
+    p.err = ibMsg(e);
+  }
+  if (PRS !== p) return;
+  p.load = false; prFill();
+};
+const prRead = () => {
+  const p = PRS, g = id => $('#' + id, dlg); if (!p) return;
+  if (g('pr-sup')) p.supId = g('pr-sup').value; if (g('pr-wh')) p.wh = g('pr-wh').value; if (g('pr-note')) p.note = g('pr-note').value; if (g('pr-st')) p.draft = g('pr-st').value === 'd'; if (g('pr-q')) p.q = g('pr-q').value;
+  for (const l of p.lines) { const q = $(`[data-pq="${l.id}"]`, dlg), c = $(`[data-pp="${l.id}"]`, dlg); if (q) l.qty = q.value; if (c) l.price = c.value; }
+};
+const prTot = () => PRS.lines.reduce((a, l) => a + ipNum(l.qty) * ipNum(l.price), 0);
+const prRes = () => {
+  const p = PRS, q = p.q.trim(); if (q.length < 2) return '<p class="hint">Товар атынан кеминде 2 ҳәрип жазың.</p>';
+  const have = new Set(p.lines.map(l => String(l.id))), l = p.prods.filter(x => match(x.name + ' ' + x.sku, q)).slice(0, 8);
+  return l.length ? `<ul class="prres">${l.map(x => `<li><span>${esc(x.name)}<small>${esc([x.sku, x.qty !== null ? 'қалдық ' + qtyT(x.qty, x.unit) : ''].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn line" data-act="pradd" data-v="${esc(x.id)}"${have.has(String(x.id)) ? ' disabled' : ''}>${have.has(String(x.id)) ? 'Қосылған' : '+ Қосыў'}</button></li>`).join('')}</ul>` : '<p class="hint">Бундай товар iBox-та табылмады. Жаңа товарды дәслеп iBox-тың өзинде ашың.</p>';
+};
+const prSum = () => {
+  const p = PRS, n = p.lines.length, t = prTot(), sup = p.sup.find(x => String(x.id) === p.supId), wh = p.whs.find(x => String(x.id) === p.wh);
+  return `<div class="card note"><p><b>iBox-қа жазылады:</b> ${n ? n + ' түрли товар, жәми ' + esc(moneyT(t, p.cur)) : 'товар қосылмаған'}${sup ? ' — «' + esc(sup.name) + '»' : ''}${wh ? ', «' + esc(wh.name) + '» складына' : ''}.</p><p class="hint">${p.draft ? 'Қаралама болып сақланады: iBox-та көринеди, бирақ склад ҳәм қарыз өзгермейди.' : 'Складтағы товар көбейеди ҳәм жеткерип бериўшиге қарызыңыз усы суммаға артады. Қәте жазылса, оны iBox-тағы «Приход» (закупки) дизиминен өширесиз.'}</p></div>`;
+};
+const prLines = () => (PRS.lines.length ? `<ul class="prl">${PRS.lines.map(l => `<li><b>${esc(l.name)}</b><div><label><span>Саны</span><input type="text" inputmode="decimal" data-pq="${esc(l.id)}" value="${esc(l.qty)}" autocomplete="off"></label><label><span>Баҳасы (${CUR[PRS.cur]})</span><input type="text" inputmode="decimal" data-pp="${esc(l.id)}" value="${esc(l.price)}" autocomplete="off"></label><button type="button" class="btn line" data-act="prdel" data-v="${esc(l.id)}" aria-label="Өшириў">×</button></div></li>`).join('')}</ul>` : '');
+const prBody = () => {
+  const p = PRS, close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (p.done) return `<p><b>Товар келиўи iBox-қа жазылды${p.done.number ? ' — № ' + esc(p.done.number) : ''}.</b></p><p class="hint">${esc(p.done.txt)}</p><div class="dbar">${close}</div>`;
+  if (p.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
+  if (p.err) return `<p class="bad">${esc(p.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="prretry">Қайта урыныў</button></div>`;
+  if (!p.sup.length) return `<p class="bad">iBox жеткерип бериўшилер дизимин бермеди.</p><p class="hint">iBox-та кеминде бир жеткерип бериўши ашылған болыўы ҳәм логинге оны көриў рухсаты болыўы керек.</p><div class="dbar">${close}</div>`;
+  if (!p.whs.length) return `<p class="bad">iBox склад дизимин бермеди.</p><div class="dbar">${close}</div>`;
+  const curs = CURS.filter(c => (IB.curs || {})[c] && IB.curs[c].id != null), badRate = p.needRate && !p.rate, dis = p.busy ? ' disabled' : '';
+  const opts = (list, sel, ph) => (ph ? `<option value="">${ph}</option>` : '') + list.map(x => `<option value="${esc(x.id)}"${String(x.id) === String(sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  return `<fieldset class="prf"${dis}><div class="grid">
+      <label class="f"><span>Кимнен келди (жеткерип бериўши)</span><select id="pr-sup">${opts(p.sup, p.supId, p.sup.length === 1 ? '' : 'таңлаң')}</select></label>
+      <label class="f"><span>Қайсы складқа</span><select id="pr-wh">${opts(p.whs, p.wh, p.whs.length === 1 ? '' : 'таңлаң')}</select></label>
+      <label class="f"><span>Валюта</span><select id="pr-cur"${curs.length < 2 ? ' disabled' : ''}>${curs.map(c => `<option value="${c}"${c === p.cur ? ' selected' : ''}>${CUR[c]}</option>`).join('')}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="pr-st"><option value="o"${p.draft ? '' : ' selected'}>Қабылланды — склад көбейеди</option><option value="d"${p.draft ? ' selected' : ''}>Қаралама — тексериў ушын, склад өзгермейди</option></select></label>
+    </div>
+    <label class="f"><span>Товар қосыў</span><input type="search" id="pr-q" value="${esc(p.q)}" placeholder="Товар аты ямаса артикулы" autocomplete="off"></label>
+    <div id="pr-res">${prRes()}</div>
+    <div id="pr-lines">${prLines()}</div>
+    <label class="f"><span>Пикир (шәрт емес)</span><input type="text" id="pr-note" value="${esc(p.note)}" maxlength="200" autocomplete="off"></label></fieldset>
+    ${p.rate ? `<p class="hint">iBox курсы: ${p.rate.type === -1 ? '1 ' + esc(CUR[p.inf.base || IB.base] || '') + ' = ' + esc(String(p.rate.rate)) + ' ' + CUR[p.cur] : '1 ' + CUR[p.cur] + ' = ' + fmtN(p.rate.rate) + ' ' + esc(CUR[p.inf.base || IB.base] || '')}</p>` : ''}
+    ${badRate ? '<p class="bad">iBox-та бул валютаның бүгинги курсы табылмады. Курсты iBox-та киргизиң.</p>' : ''}
+    <div id="pr-sum">${prSum()}</div>
+    ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${dis}>Бийкарлаў</button><button type="submit" class="btn red"${badRate || p.busy ? ' disabled' : ''}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
+};
+const prAdd = id => {
+  const p = PRS; if (!p || p.busy) return; prRead();
+  const x = p.prods.find(y => String(y.id) === String(id)); if (!x || p.lines.some(l => String(l.id) === String(id))) return;
+  p.lines.push({ id: x.id, name: x.name, qty: '1', price: x.buy != null && x.buyCur === p.cur ? String(x.buy) : '' });
+  p.q = ''; prFill(); const q = $(`[data-pp="${x.id}"]`, dlg); if (q && !q.value) q.focus();
+};
+const prDel = id => { const p = PRS; if (!p || p.busy) return; prRead(); p.lines = p.lines.filter(l => String(l.id) !== String(id)); prFill(); };
+const prGo = async () => {
+  const p = PRS; if (!p || p.busy || p.load || p.err || p.done) return;
+  prRead();
+  const ci = (IB.curs || {})[p.cur], sup = p.sup.find(x => String(x.id) === p.supId), wh = p.whs.find(x => String(x.id) === p.wh);
+  const lines = p.lines.map(l => ({ productId: l.id, qty: ipNum(l.qty), price: ipNum(l.price), name: l.name }));
+  if (!sup) return toast('Жеткерип бериўшини таңлаң');
+  if (!wh) return toast('Складты таңлаң');
+  if (!lines.length) return toast('Кеминде бир товар қосың');
+  const bad = lines.find(l => !(l.qty > 0) || !(l.price > 0));
+  if (bad) return toast('«' + bad.name + '»: саны менен баҳасын жазың');
+  if (!ci || ci.id == null || (p.needRate && !p.rate)) return;
+  p.busy = true; p.fail = ''; prFill();
+  try {
+    const tot = prTot(), r = await IBX.createPurchase(prOpt(), { supplierId: sup.id, warehouseId: wh.id, currencyId: ci.id, status: p.draft ? IBX.PUR_ST.draft : IBX.PUR_ST.done, comment: p.note, userId: p.inf.userId, rate: p.rate, lines });
+    if (PRS !== p) return;
+    IB.psup = { ...(IB.psup || {}), [p.fil]: sup.id }; saveIb();
+    p.busy = false; p.done = { number: r.number, txt: lines.length + ' түрли товар, жәми ' + moneyT(tot, p.cur) + ' — «' + sup.name + '», «' + wh.name + '» складына' + (p.draft ? ' (қаралама)' : '') + '.' };
+    SK.clear(); DC.clear(); CRD.clear(); TD = null; IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
+    prFill();
+  } catch (e) {
+    if (PRS !== p) return;
+    p.busy = false;
+    if (e.ib === 'auth') { PRS = null; closeDlg(); return ibFail(e); }
+    /* жуўап келмесе, ҳүжжет жазылған болыўы мүмкин: еки рет жазылмаўы ушын алдын тексериў керек */
+    p.fail = e.ib === 'net' || e.ib === 'timeout' ? 'iBox-тан жуўап келмеди. Приход жазылған болыўы мүмкин — қайта жазбастан бурын iBox-тағы «Приход» (закупки) дизимин тексериң.' : 'Жазылмады. ' + ibMsg(e);
+    prFill();
+  }
+};
+
 /* ---------- iBox-қа расход ҳәм кирис жазыў (клиентсиз ақша қозғалысы) ---------- */
 const MV_T = { out: { h: 'Расход жазыў', dirL: 'Расход түри', boxL: 'Қайсы кассадан', ok: 'Расход iBox-қа жазылды', eff: 'Кассадағы ақша азаяды ҳәм расход есабатқа түседи. Қәте жазылса, оны iBox-тағы «Расход» дизиминен өширесиз.', lst: '«Расход»', kind: 'payment-made-other' },
   in: { h: 'Кирис жазыў', dirL: 'Кирис түри', boxL: 'Қайсы кассаға', ok: 'Кирис iBox-қа жазылды', eff: 'Кассадағы ақша көбейеди. Бул клиент төлеми емес — клиент төлемин «Қарыз» бетинен қабыллаң. Қәте жазылса, оны iBox-тағы «Приход» дизиминен өширесиз.', lst: '«Приход»', kind: 'payment-received-other' } };
@@ -1447,7 +1560,7 @@ const vSklad = () => {
   if (!IB.token) return head('iBox-тағы товар қалдықлары') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, складтағы товарлар усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
   const d = SK.get(skKey()), busy = !!skBusy, fl = IB.filials || [];
   if (!skBusy && (!d || (!d.err && Date.now() - d.at > SK_TTL))) setTimeout(skLoad, 0);
-  const act = `<div class="acts"><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
+  const act = `<div class="acts"><button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
   const fils = fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(skFil()) ? ' on' : ''}" data-act="sfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : '';
   if (!d) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><p class="none"><span class="spin"></span> iBox-тан товарлар алынып атыр…</p>`;
   if (d.err) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><div class="card"><p class="bad">${esc(d.err)}</p><div class="row"><button type="button" class="btn dark" data-act="skreload">Қайта урыныў</button></div></div>`;
@@ -1627,10 +1740,10 @@ const vIbox = R => {
   if (!t) return `${head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет бир жерде — бөлимди басың')}
     <section class="sec"><h2>Тез өтиў</h2><div class="hub">${[['#satiw', 'Сатыў ҳәм пайда'], ['#qarizlar', 'Қарызлар'], ['#kassa', 'Касса'], ['#rasxod', 'Расход'], ['#sklad', 'Склад қалдығы']].map(([h, n]) => `<a href="${h}"><b>${n}</b></a>`).join('')}</div></section>
     ${[...DOCS, ...GLS].map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([kk, n, sub]) => `<a href="#ibox-${kk}"><b>${n}</b><small>${sub}</small></a>`).join('')}</div></section>`).join('')}
-    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход ҳәм кирис жазыў («Касса» бетинде).</p>`;
+    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход ҳәм кирис жазыў («Касса» бетинде), товар келиўин жазыў («Склад» бетинде).</p>`;
   const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
   if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
-  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   <div class="vhead">
     ${gl && !rp ? '' : `<div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([kk, tt]) => `<button type="button" class="chip${S.kper === kk ? ' on' : ''}" data-act="kper" data-v="${kk}" aria-pressed="${S.kper === kk}">${tt}</button>`).join('')}</div>`}
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -2056,6 +2169,10 @@ const ACT = {
   debtact: b => debtActDlg(b.dataset.v),
   paydlg: b => ipDlg(b.dataset.v),
   mvdlg: b => mvDlg(b.dataset.v),
+  prdlg: () => prDlg(),
+  prretry: () => prPrep(),
+  pradd: b => prAdd(b.dataset.v),
+  prdel: b => prDel(b.dataset.v),
   mvretry: () => mvPrep(),
   payretry: () => ipPrep(),
   actretry: () => actRun(),
@@ -2087,6 +2204,10 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('mny')) fmtMoneyInput(t);
   if (t.id === 'd-sum' || t.id === 'd-rate') payHint();
+  if (PRS && t.closest('#pr')) {
+    if (t.id === 'pr-q') { PRS.q = t.value; const r = $('#pr-res', dlg); if (r) r.innerHTML = prRes(); return; }
+    if (t.dataset.pq !== undefined || t.dataset.pp !== undefined) { prRead(); const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum(); return; }
+  }
   if (t.id === 'mv-amt' && MVS) { MVS.amt = t.value; const m = $('#mv-sum', dlg); if (m) m.innerHTML = mvSum(); }
   if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
@@ -2109,6 +2230,15 @@ document.addEventListener('change', e => {
     if (t.id === 'spl-t') { const it = (L[t.value] || []).find(x => MY_SHOP.test(x.name)); IB.dsp = { ...(IB.dsp || {}), [fil]: { t: t.value, id: it ? it.id : '' } }; }
     else IB.dsp = { ...(IB.dsp || {}), [fil]: { t: t.dataset.t, id: t.value } };
     saveIb(); S.dq = ''; ibdErr = ''; mounted = ''; return void refresh();
+  }
+  if (PRS && t.closest('#pr')) {
+    prRead();
+    if (t.id === 'pr-cur') {
+      const p = PRS; p.cur = t.value; p.load = true; prFill();
+      return void prRate().catch(e => { if (PRS !== p) return; if (e.ib === 'auth') { PRS = null; closeDlg(); return ibFail(e); } p.err = ibMsg(e); }).then(() => { if (PRS === p) { p.load = false; prFill(); } });
+    }
+    const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum();
+    return;
   }
   if (MVS && t.closest('#mv')) {
     mvRead();
