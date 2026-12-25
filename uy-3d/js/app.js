@@ -8,6 +8,8 @@ import { WALLS, WALL_GROUPS, BAMBUK, TAYHU, FLOORS, CEILS, swatch } from './tex.
 const SUBS = { bambuk: BAMBUK, tayhu: TAYHU }; // панель топарларының ишки бөлимлери
 import { DOORS, KITCHEN } from './props.js';
 import { smeta } from './smeta.js';
+import * as Ceil from './ceil.js';
+import { stretchOf } from './stretch.js';
 import { MIX, PROFS, MIN_W, isSheet, mixB, faceSpans, zonesOf } from './mix.js';
 import { aiGenerate, aiKey, aiSetKey, aiLeft, nearRatio, puterLoad, puterIn, puterSignIn } from './ai.js';
 
@@ -19,7 +21,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', sub: { bambuk: 'reyka', tayhu: 'nagis' }, mixT: 'p', csub: 'nagis', note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -292,7 +294,7 @@ function threePanel() {
     return head(TYPES[r.meta.type] || 'Бөлме', `${num(r.area, 1)} м²`) + `
       <div class="cols"><button class="btn sm ink" data-a="enter">Ишине кириў · 360°</button><button class="btn sm" data-a="refur">Мебельди қайта қойыў</button></div>
       <h3>Пол</h3>${swList('floor', FLOORS, r.meta.floor, 'ffin')}
-      <h3>Потолок</h3>${swList('ceil', CEILS, r.meta.ceil, 'cfin')}
+      <h3>Потолок</h3>${ceilUI(r)}
       <h3>Бөлме түри</h3>${typeChips(r.meta.type, 'rtype3')}
       <h3>Мебель қосыў</h3>${catalog()}
       <div class="sep"></div><button class="btn sm warn wide" data-a="clear">Бөлмени босатыў (мебельсиз)</button>`;
@@ -373,6 +375,17 @@ const ACT = {
   },
   ffin(d) { const r = selRoom(); r.meta.floor = d.id; h3.paintRoom(r.id, 'floor', d.id); pushHist(); panel(); },
   cfin(d) { const r = selRoom(); r.meta.ceil = d.id; h3.paintRoom(r.id, 'ceil', d.id); pushHist(); panel(); },
+  // потолок түри: әпиўайы / натяжной / панель / рейка
+  ctype(d) {
+    const r = selRoom(); if (!r || ctypeOf(r) === d.id) return; delete r.meta.ce; delete r.meta.cp;
+    if (d.id === 'n') r.meta.ce = Ceil.DEF; else if (d.id === 'p') { r.meta.cp = 't-b-340'; S.csub = 'nagis'; } else if (d.id === 'r') r.meta.cp = 'b-reyka-walnut';
+    ceilDone(d.id !== '0');
+  },
+  cset(d) { const r = selRoom(); if (!r || !Ceil.is(r.meta.ce)) return; const o = Ceil.parse(r.meta.ce); o[d.k] = d.k === 'pat' ? +d.id : d.id; r.meta.ce = Ceil.format(o); ceilDone(true); },
+  cpan(d) { const r = selRoom(); if (!r) return; r.meta.cp = d.id; ceilDone(true); },
+  csub(d) { S.csub = d.id; panel(); },
+  clook() { const r = selRoom(); if (r) lookUp(r); },
+  'ce-all'() { const r = selRoom(); if (!r) return; const ce = r.meta.ce, cp = r.meta.cp, cl = r.meta.ceil; for (const q of S.T.rooms) { delete q.meta.ce; delete q.meta.cp; if (ce) q.meta.ce = ce; else if (cp) q.meta.cp = cp; else q.meta.ceil = cl; } ceilDone(false); toast('Барлық бөлмеге қойылды'); },
   rtype3(d) { const r = selRoom(); if (!r || r.meta.type === d.id) return; r.meta.type = d.id; const f = finOf(d.id); Object.assign(r.meta, { wall: f.w, floor: f.f, ceil: f.c }); delete r.meta.hand; refurnish([r.id], true); pushHist(); h3.setPlan(S.plan, true); roomsUI(); panel(); },
   // 3D: дийўал құрылысы
   wadd(d) {
@@ -410,7 +423,15 @@ const ACT = {
   idel() { const it = selItem(); if (!it) return; S.plan.items = S.plan.items.filter(i => i !== it); itemsChanged(room(it.room)); },
 };
 // сан майданлары
+// потолок өзгергеннен кейин: 3D қайта қурылады; бөлмениң ишинде турса — жоқарыға қарайды
+function ceilDone(look) { const s = S.sel3; pushHist(); h3.setPlan(S.plan, true); if (s) h3.select(s, true); S.sel3 = s; panel(); if (look && h3.view === 'walk') lookUp(selRoom(), true); }
+function lookUp(r, soft) {
+  if (!r) return;
+  if (h3.view !== 'walk' || h3.room !== r.id) { if (soft) return; const s = S.sel3; setView('walk', r.id); S.sel3 = s; if (s) h3.select(s, true); panel(); }
+  h3.pitch = Math.max(h3.pitch, 0.62); h3.draw();
+}
 const FLD = {
+  ce(v, el) { const r = selRoom(); if (!r || !Ceil.is(r.meta.ce)) return; const o = Ceil.parse(r.meta.ce), k = el.dataset.k; o[k] = Math.min(+el.dataset.hi, Math.max(+el.dataset.lo, Math.round(v))); r.meta.ce = Ceil.format(o); ceilDone(true); },
   mixw(v) { const s = S.sel3, mx = s && S.plan.mix[s.key]; if (!mx || !(v >= 0.4 && v <= 30)) { panel(); return; } mx.w = Math.round(v * 100) / 100; pushHist(); h3.setPlan(S.plan, true); h3.select(s, true); panel(); },
   wlen(v) { const w = selWall(); if (!w || !(v >= 0.3 && v <= 60)) { panel(); return; } ed.plan = S.plan; ed.setLength(w.id, v); if (S.step === '3d') rebuild(true); else changed('walls'); },
   wt(v) { const w = selWall(); if (!w) return; w.tf = w.t = v / 100; if (S.step === '3d') rebuild(true); else changed('walls'); },
@@ -448,13 +469,35 @@ const cntText = m => [m.panelsN ? `${m.panelsN} панель` : '', m.reykaN ? `
 const roomName = id => id === 'out' ? 'Сырты' : TYPES[(room(id) || { meta: {} }).meta.type] || 'Бөлме';
 function smetaCard() {
   const m = smeta(S.plan, S.T);
-  if (!m.items.length) return '<h3>Бамбук панель сметасы</h3><div class="note">Дийўалға бамбук панель қойсаңыз, панель саны ҳәм сметасы усы жерде шығады.</div>';
-  return `<h3>Бамбук панель сметасы</h3><button class="smcard" data-a="smeta"><b>${cntText(m)}</b><span>${num(m.area, 1)} м² · запасы менен</span><em>Сметаны ашыў →</em></button>`;
+  if (!m.items.length && !m.ceil.length) return '<h3>Бамбук панель сметасы</h3><div class="note">Дийўалға бамбук панель қойсаңыз, панель саны ҳәм сметасы усы жерде шығады.</div>';
+  const nt = m.ceil.find(q => q.id === 'nt-area');
+  return `<h3>Бамбук панель сметасы</h3><button class="smcard" data-a="smeta"><b>${[cntText(m), nt ? `натяжной потолок ${nt.n} м²` : ''].filter(Boolean).join(' + ')}</b><span>${m.items.length ? `${num(m.area, 1)} м² · запасы менен` : 'Потолок материаллары'}</span><em>Сметаны ашыў →</em></button>`;
 }
 function faceNote(key) {
   const f = S.T && smeta(S.plan, S.T).faces.get(key); if (!f) return '';
   const txt = f.parts.map(q => `${q.n} ${WALLS[q.id].reyka ? 'рейка' : 'панель'}${f.parts.length > 1 ? ' (' + esc(WALLS[q.id].n) + ')' : ''}`).join(' + ');
   return `<div class="note smnote">Усы дийўалға: <b>${txt}</b> · ${num(f.area, 1)} м² <button data-a="smeta">Толық смета →</button></div>`;
+}
+// потолок: әпиўайы, натяжной (TAYHU 3D дағыдай үлгилер), панель ямаса рейка
+const CTYPES = [['0', 'Әпиўайы'], ['n', 'Натяжной'], ['p', 'Панель'], ['r', 'Рейка']];
+const ctypeOf = r => Ceil.is(r.meta.ce) ? 'n' : WALLS[r.meta.cp] ? (WALLS[r.meta.cp].reyka ? 'r' : 'p') : '0';
+const dots = (L, cur, k) => `<div class="chips">${L.map(([id, n, c]) => `<button data-a="cset" data-k="${k}" data-id="${id}" class="${cur === id ? 'on' : ''}">${c ? `<i class="dot" style="background:${c}"></i>` : ''}${n}</button>`).join('')}</div>`;
+function ceilUI(r) {
+  const t = ctypeOf(r), tabs = `<div class="chips" style="margin-bottom:8px">${CTYPES.map(([id, n]) => `<button data-a="ctype" data-id="${id}" class="${t === id ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const look = '<button class="btn sm wide" style="margin-bottom:8px" data-a="clook">Потолокқа қараў</button>', all = '<button class="btn sm wide" style="margin-top:10px" data-a="ce-all">Барлық бөлмеге усындай потолок</button>';
+  if (t === '0') return tabs + swList('ceil', CEILS, r.meta.ceil, 'cfin');
+  if (t === 'r') return tabs + look + swList('wall', WALLS, r.meta.cp, 'cpan', o => o.reyka) + all;
+  if (t === 'p') return tabs + look + `<div class="chips sub">${[...TAYHU, ['bambuk', 'Бамбук']].map(([g, n]) => `<button data-a="csub" data-id="${g}" class="${S.csub === g ? 'on' : ''}">${n}</button>`).join('')}</div>` + swList('wall', WALLS, r.meta.cp, 'cpan', o => S.csub === 'bambuk' ? o.g === 'bambuk' && !o.reyka : o.g === 'tayhu' && o.sg === S.csub) + all;
+  const o = Ceil.parse(r.meta.ce), st = stretchOf(r, S.T); if (!st) return tabs + '<div class="note warn">Бул бөлме жүдә тар — натяжной потолок үлгиси сыймайды.</div>';
+  const { W, D } = st.box, m = st.sh.m, fld = k => { const [label, lo, hi] = Ceil.field(k, o.pat, W, D, S.plan.H), u = label.match(/, (см|%)$/); return `<label class="field"><span>${u ? label.slice(0, u.index) : label}</span><input inputmode="numeric" data-f="ce" data-k="${k}" data-lo="${lo}" data-hi="${hi}" value="${k === 'ld' && !o.ld ? Ceil.autoDrop(S.plan.H) : o[k]}"><em>${u ? u[1] : 'дана'}</em></label>`; };
+  const sum = [`Полотно ${num(m.area, 1)} м²`, m.line ? `жарық сызық ${num(m.line, 1)} м` : '', m.track ? `трек ${num(m.track, 1)} м` : '', m.spot ? `${m.spot} спот` : '', m.glow ? `шетки жарық ${num(m.glow, 1)} м` : '', m.lust ? 'люстра' : ''].filter(Boolean).join(', ');
+  return tabs + look + `<div class="mixs">${Ceil.PATS.map(([id, n, d]) => `<button data-a="cset" data-k="pat" data-id="${id}" class="${String(o.pat) === id ? 'on' : ''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+    ${Ceil.USES[o.pat] ? `<div class="stack" style="margin-top:8px">${[...Ceil.USES[o.pat]].map(fld).join('')}</div>` : ''}
+    <h3>Сызық жарығы</h3>${dots(Ceil.TONES, o.tone, 'tone')}
+    <h3>Люстра</h3>${dots(Ceil.LUST, o.lust, 'lust')}${o.lust !== '0' ? `<div class="stack" style="margin-top:8px">${['ls', 'ld', 'lx', 'ly'].map(fld).join('')}</div>` : ''}
+    <h3>Шетки жарық (парящий)</h3>${dots(Ceil.GLOWS, o.glow, 'glow')}
+    <h3>Полотно реңи</h3>${dots(Ceil.CANVAS, o.col, 'col')}
+    <p class="smhint">${sum}. Ҳәммеси сметаға түседи.</p>` + all;
 }
 // дизайн түри (TAYHU 3D дағыдай): панель + рейка, еки панель, 3D портал; профиль реңи ҳәм ортасының ени
 function mixUI(key, main, r) {
@@ -470,10 +513,11 @@ function mixUI(key, main, r) {
 }
 // қатарлар: декорлар + қосымша материаллар. Баҳа жазылған қатарлар ғана суммаға киреди
 function smetaRows(m) {
-  const rows = m.items.map(i => ({ k: i.id, name: i.name, sub: `${i.group} · ${num(i.w)} × ${num(i.h, 1)} м · ${num(i.area, 1)} м² · ${[...new Set(i.where.map(w => roomName(w.room)))].join(', ')}`, qty: i.count, qt: `${i.count} дана`, qs: `${i.n} + ${i.zapas} запас`, unit: 'сум/дана', thumb: swatch('wall', i.id) }));
+  const rows = m.items.map(i => ({ k: i.id, name: i.name, sub: `${i.group} · ${num(i.w)} × ${num(i.h, 1)} м · ${num(i.area, 1)} м² · ${[...new Set(i.where.map(w => roomName(w.room)))].join(', ')}${i.ceil ? ' · потолок та бар' : ''}`, qty: i.count, qt: `${i.count} дана`, qs: `${i.n} + ${i.zapas} запас`, unit: 'сум/дана', thumb: swatch('wall', i.id) }));
   if (m.glue) rows.push({ k: 'glue', name: 'Монтаж желими', sub: '2 панельге 1 дана', qty: m.glue, qt: `${m.glue} дана`, qs: '', unit: 'сум/дана' });
   if (m.stik.pieces) rows.push({ k: 'stik', name: 'Стик (профиль)', sub: 'Листлер арасына, 2,8 м · қәлеў бойынша', qty: m.stik.pieces, qt: `${m.stik.pieces} дана`, qs: `${num(m.stik.meters, 1)} м`, unit: 'сум/дана' });
-  rows.push({ k: 'montaj', name: 'Орнатыў (монтаж)', sub: 'Уста ҳақысы', qty: m.area, qt: `${num(m.area, 1)} м²`, qs: '', unit: 'сум/м²' });
+  if (m.area) rows.push({ k: 'montaj', name: 'Орнатыў (монтаж)', sub: 'Уста ҳақысы', qty: m.area, qt: `${num(m.area, 1)} м²`, qs: '', unit: 'сум/м²' });
+  for (const q of m.ceil) rows.push({ k: q.id, name: q.name, sub: 'Натяжной потолок', qty: q.n, qt: `${q.n} ${q.unit}`, qs: '', unit: 'сум/' + q.unit });
   for (const r of rows) { r.price = +PRICES[r.k] || 0; r.sum = r.price * r.qty; }
   return rows;
 }
@@ -481,12 +525,12 @@ function smetaText(m) {
   const rows = smetaRows(m), total = rows.reduce((s, r) => s + r.sum, 0), L = [`Бамбук панель сметасы — ${S.name}`, ''];
   for (const i of m.items) { const r = rows.find(q => q.k === i.id); L.push(`• ${i.name} (${i.group.toLowerCase()}, ${num(i.w)} × ${num(i.h, 1)} м): ${i.count} дана (${i.n} + ${i.zapas} запас), ${num(i.area, 1)} м²${r.sum ? ' — ' + money(r.sum) : ''}`); }
   for (const r of rows.filter(q => !q.thumb && (q.k !== 'montaj' || q.sum))) L.push(`• ${r.name}: ${r.qt}${r.sum ? ' — ' + money(r.sum) : ''}`);
-  L.push('', `Панель майданы: ${num(m.area, 1)} м²`); if (total) L.push(`Жәми: ${money(total)}`); L.push('', 'Neo Doors · Үй 3D');
+  if (m.area) L.push('', `Панель майданы: ${num(m.area, 1)} м²`); if (total) L.push(`Жәми: ${money(total)}`); L.push('', 'Neo Doors · Үй 3D');
   return L.join('\n');
 }
 function smetaModal() {
   const m = smeta(S.plan, S.T);
-  if (!m.items.length) { toast('Алды менен дийўалға бамбук панель қойың'); return; }
+  if (!m.items.length && !m.ceil.length) { toast('Алды менен дийўалға бамбук панель қойың'); return; }
   const rows = smetaRows(m), d = new Date(), date = [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(v => String(v).padStart(2, '0')).join('.');
   const b = modal(`<div class="smhead"><div><h2>Бамбук панель сметасы</h2><p>${esc(S.name)} · ${date} · Neo Doors</p></div><div class="smtot"><b>${cntText(m)}</b><span>${num(m.area, 1)} м²</span></div></div>
     <div class="sml">${rows.map(r => `<div class="smi${r.thumb ? '' : ' x'}"><i style="background:${r.thumb || 'var(--ivory)'}"></i><div class="smn"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></div><div class="smc"><b>${r.qt}</b><span>${r.qs}</span></div>
@@ -684,7 +728,7 @@ function init() {
 
   const P = $('#panel');
   P.onclick = e => { const b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset, b); };
-  P.onchange = e => { const f = e.target.dataset.f; if (!f || !FLD[f]) return; const v = val(e.target.value); if (isFinite(v)) FLD[f](v); else panel(); };
+  P.onchange = e => { const f = e.target.dataset.f; if (!f || !FLD[f]) return; const v = val(e.target.value); if (isFinite(v)) FLD[f](v, e.target); else panel(); };
   P.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.f) e.target.blur(); };
   $('#grip').onclick = () => sheet(document.body.classList.contains('shut'));
   $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };

@@ -9,6 +9,8 @@ import { model, ready, SIZE } from './models.js';
 import { faceSpans, zonesOf, PORTAL, PROFS } from './mix.js';
 import { topo, faceKey, wlen, inPoly, segDist, bounds } from './plan.js';
 import { PROPS, buildProp, doorLeaf } from './props.js';
+import { stretchOf } from './stretch.js';
+import { lustre } from './ceil.js';
 
 export const EYE = 1.55;
 export const LIGHT = { exp: 1.0, hemi: 0.32, sun: 1.7, env: 0.42, lamp: 1 };
@@ -216,7 +218,7 @@ export class House3D {
       G.walls.add(grp); this.edgeG.push(grp);
     }
     // пол ҳәм потолок
-    this.roomMesh = new Map();
+    this.roomMesh = new Map(); this.stretch = new Map();
     for (const r of T.rooms) {
       const tri = THREE.ShapeUtils.triangulateShape(r.poly.map(p => new THREE.Vector2(p[0], p[1])), r.holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])))), pts = [...r.poly, ...r.holes.flat()];
       const mk = (y, up) => {
@@ -226,8 +228,10 @@ export class House3D {
         g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
       };
       const f = new THREE.Mesh(mk(0, true), material('floor', r.meta.floor || 'oak')); f.receiveShadow = true; f.userData = { kind: 'floor', room: r.id }; G.floors.add(f);
-      const c = new THREE.Mesh(mk(H, false), material('ceil', r.meta.ceil || 'aq')); c.castShadow = true; c.receiveShadow = true; c.userData = { kind: 'ceil', room: r.id }; G.ceil.add(c);
+      const st = stretchOf(r, T); if (st) this.stretch.set(r.id, st);
+      const c = new THREE.Mesh(mk(H, false), st ? this.emis('cv' + st.o.col, st.sh.css.canvas, 0, st.o.col === 'black' ? 0.12 : 0.42) : r.meta.cp ? material('wall', r.meta.cp) : material('ceil', r.meta.ceil || 'aq')); c.castShadow = true; c.receiveShadow = true; c.userData = { kind: 'ceil', room: r.id }; G.ceil.add(c);
       this.roomMesh.set(r.id, { floor: f, ceil: c });
+      if (st) { G.fix.add(this.stretchFix(r, st)); continue; }
       // шыра: потолоктағы тегис диск
       const big = r.area > 9, rad = big ? 0.22 : 0.16, lamp = new THREE.Group();
       const d1 = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.012, 32), this.M.lamp), d2 = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.02, rad + 0.02, 0.03, 32), this.M.lampRim);
@@ -389,9 +393,50 @@ export class House3D {
       for (const r of T.rooms) if (near.has(r.id)) list.push(r);
     }
     for (const r of T.rooms.slice().sort((p, q) => Math.hypot(p.c[0] - this.eye.x, p.c[1] - this.eye.z) - Math.hypot(q.c[0] - this.eye.x, q.c[1] - this.eye.z))) if (!list.includes(r)) list.push(r);
-    this.pool.forEach((l, i) => { const r = list[i]; if (!r) { l.intensity = 0; return; } l.position.set(r.c[0], this.plan.H - 0.35, r.c[1]); l.intensity = (2.6 + r.area * 0.2) * LIGHT.lamp; l.distance = Math.max(7, Math.sqrt(r.area) * 2.6); });
+    this.pool.forEach((l, i) => { const r = list[i]; if (!r) { l.intensity = 0; return; } const st = this.stretch.get(r.id); l.color.set(st ? st.sh.css.line : '#fff2e2'); if (st && st.sh.lust) l.position.set(st.box.cx + st.sh.lpos[0], this.plan.H - 0.45, st.box.cy + st.sh.lpos[1]); else l.position.set(r.c[0], this.plan.H - 0.35, r.c[1]); l.intensity = (2.6 + r.area * 0.2) * LIGHT.lamp; l.distance = Math.max(7, Math.sqrt(r.area) * 2.6); });
     this.lit = list.slice(0, this.pool.length).map(r => r.id);
     this.r.shadowMap.needsUpdate = true;
+  }
+  // жарық шығаратуғын (ямаса тегис реңли) материал: реңи бойынша бир рет жасалады
+  emis(key, col, k, rough = 0.5) {
+    const C = this.emisC || (this.emisC = new Map()); let m = C.get(key);
+    if (!m) C.set(key, m = k ? new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: col, emissiveIntensity: k, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0 }));
+    return m;
+  }
+  /* натяжной потолок: жарық сызықлар, қара трек (жарық бөлеклери ҳәм спотлары менен), шетки жарық, люстра.
+     Фигуралар ceil.js тен алынады (TAYHU 3D менен бирдей): потолок ортасы (0,0), x — ени, y — узынлығы */
+  stretchFix(r, st) {
+    const { sh, box } = st, H = this.plan.H, T = this.T, g = new THREE.Group(), dn = [0, -1, 0], lit = new Quads(), trk = new Quads(), glow = new Quads();
+    const rect = (Q, x, z, hx, hz, y) => Q.quad([x - hx, y, z - hz], [x + hx, y, z - hz], [x + hx, y, z + hz], [x - hx, y, z + hz], dn);
+    const line = this.emis('ln' + st.o.tone, sh.css.line, 2.4), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+    for (const q of sh.R) {
+      const x = box.cx + q.x, z = box.cy + q.y;
+      if (q.t === 1) rect(lit, x, z, q.hx, q.hy, H - 0.008); else if (q.t === 2) rect(trk, x, z, q.hx, q.hy, H - 0.005);
+      else if (q.t === 3) { const sp = add(new THREE.CylinderGeometry(q.hx, q.hx * 0.8, 0.03, 20), line); sp.position.set(x, H - 0.02, z); }
+    }
+    // ийилген сызықлар: майда кесиндилер
+    for (const [x1, y1, x2, y2] of sh.C) { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * 0.015, ny = dx / L * 0.015, ex = dx / L * 0.004, ey = dy / L * 0.004, X = box.cx, Z = box.cy, y = H - 0.008;
+      lit.quad([X + x1 - ex + nx, y, Z + y1 - ey + ny], [X + x2 + ex + nx, y, Z + y2 + ey + ny], [X + x2 + ex - nx, y, Z + y2 + ey - ny], [X + x1 - ex - nx, y, Z + y1 - ey - ny], dn); }
+    // шетки («парящий») жарық: дийўаллар бойлап
+    if (sh.glow) for (const s of r.sides) {
+      const e = s.edge, a = T.nodes[e.u], b = T.nodes[e.v], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < 0.05) continue;
+      let nx = -dy / L, ny = dx / L; if (!inPoly(r.poly, (a.x + b.x) / 2 + nx * 0.25, (a.y + b.y) / 2 + ny * 0.25)) { nx = -nx; ny = -ny; }
+      const o0 = e.t / 2 + 0.003, o1 = o0 + 0.045, y = H - 0.006;
+      glow.quad([a.x + nx * o0, y, a.y + ny * o0], [b.x + nx * o0, y, b.y + ny * o0], [b.x + nx * o1, y, b.y + ny * o1], [a.x + nx * o1, y, a.y + ny * o1], dn);
+    }
+    if (!trk.empty) add(trk.geo(), this.emis('track', '#101011', 0, 0.45));
+    if (!lit.empty) add(lit.geo(), line);
+    if (!glow.empty) add(glow.geo(), this.emis('gl' + st.o.glow, sh.css.glow, 2.0));
+    const Lu = lustre(sh.lust, H, sh.lsc, sh.ld);
+    if (Lu) {
+      const cx = box.cx + sh.lpos[0], cz = box.cy + sh.lpos[1], metal = this.M.lampRim, wire = this.emis('wire', '#2a2a2c', 0, 0.4);
+      const cap = add(new THREE.CylinderGeometry(Lu.cap, Lu.cap, 0.024, 28), metal); cap.position.set(cx, H - 0.012, cz);
+      for (const [x, y, z, R] of Lu.rings) { const m = add(new THREE.TorusGeometry(R, Lu.tube, 10, 56), line); m.rotation.x = PI / 2; m.position.set(cx + x, H + z, cz + y); }
+      for (const [x, y, z, R] of Lu.balls) { const m = add(new THREE.SphereGeometry(R, 22, 16), line); m.position.set(cx + x, H + z, cz + y); }
+      for (const [x1, y1, z1, x2, y2, z2] of Lu.wires) { const A = new THREE.Vector3(cx + x1, H + z1, cz + y1), B = new THREE.Vector3(cx + x2, H + z2, cz + y2), len = A.distanceTo(B); if (len < 0.01) continue;
+        const m = add(new THREE.CylinderGeometry(0.003, 0.003, len, 6), wire); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, B.sub(A).normalize()); }
+    }
+    g.userData.room = r.id; g.traverse(o => { o.userData.skip = true; }); return g;
   }
   // бөлмениң өзинен алынған шағылысыў ҳәм қайтқан жарық
   bakeEnv() {
