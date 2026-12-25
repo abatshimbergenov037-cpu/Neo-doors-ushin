@@ -445,3 +445,17 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 .tile b{overflow-wrap:anywhere}
 @media (max-width:560px){.tile{padding:12px 13px}.tile b{font-size:21px;letter-spacing:-.02em}.tile b + b{font-size:17px}.tiles.three .tile:first-child b:first-of-type,.tiles.two .tile b:first-of-type{font-size:24px}}
 .tile b.num{white-space:normal}
+
+/* сатыў; расходты кассадан есаплаў */
+.sl-n .bar{margin-top:4px}
+.sl-v small.okk{color:var(--ok)}
+.sl-v small.bad{color:var(--bad,var(--red))}
+.card.note{background:var(--warnbg);border-color:transparent}
+.card.note p{margin:0}
+.card.note .hint{margin-top:6px;color:var(--ink)}
+.xd{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+.xd input{width:22px;height:22px;flex:none;accent-color:var(--red)}
+.kr-v b.off{color:var(--mute);text-decoration:line-through;font-weight:600}
+.seg button{padding:9px 18px;border:0;border-radius:9px;background:none;font:inherit;font-weight:700;font-size:15px;color:var(--soft);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+@media (max-width:560px){.vhead .seg:has(button){display:flex;align-self:stretch}.seg button{flex:1;padding:9px 6px}}
