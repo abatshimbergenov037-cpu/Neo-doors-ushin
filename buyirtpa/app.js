@@ -105,7 +105,7 @@ const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөки�
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
-  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '',
+  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', psrc: '', pcat: '', pload: false, perr: '',
 };
 let DB = null, DL = null;
 
@@ -468,12 +468,12 @@ const vOrder = R => {
 };
 
 /* ================= буйыртпа формасы ================= */
-const blankItem = (n, name, cur) => ({ id: uid(), n: n || 0, name: name || '', qty: '1', price: n && lastPrice(n, cur) ? fmtC(lastPrice(n, cur), cur) : '', w: '', h: '', side: '', note: '' });
+const blankItem = (n, name, cur) => ({ id: uid(), n: n || 0, ib: '', name: name || '', qty: '1', price: n && lastPrice(n, cur) ? fmtC(lastPrice(n, cur), cur) : '', w: '', h: '', side: '', note: '' });
 const lastFil = () => { try { const v = localStorage.getItem(LKEY + '-fil') || ''; return filials().includes(v) ? v : ''; } catch (e) { return ''; } };
 const blankForm = () => ({ id: null, cur: S.settings.cur === 'USD' ? 'USD' : 'UZS', filial: lastFil() || (filials().length === 1 ? filials()[0] : ''), cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
 const formOf = o => ({
   id: o.id, cur: curOf(o), filial: o.filial || '', cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
-  items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtC(i.price, curOf(o)) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
+  items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, ib: i.ib || '', name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtC(i.price, curOf(o)) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
   delivery: n0(o.delivery) ? fmtC(o.delivery, curOf(o)) : '', install: n0(o.install) ? fmtC(o.install, curOf(o)) : '', disc: n0(o.disc) ? fmtC(o.disc, curOf(o)) : '',
   pay: o.pay === 'nasiya' ? 'nasiya' : 'naq', nasPct: String((o.nas && o.nas.pct) ?? S.settings.nasPct), nasMonths: String((o.nas && o.nas.months) ?? S.settings.nasMonths),
   prepay: '', prepayHow: 'naq', payDue: o.payDue || '', mDate: '', mTime: '', mWho: '', note: o.note || '',
@@ -523,7 +523,7 @@ const vForm = () => {
 
     <section class="card"><h2>Есиклер <i>${f.items.length}</i></h2>
       ${f.items.length ? `<ul class="fits">${f.items.map(item).join('')}</ul>` : '<p class="none">Каталогтан есик таңлаң ямаса басқа товар қосың (добор, наличник, қулып).</p>'}
-      <div class="row"><button type="button" class="btn dark" data-act="pick">${IC.door}Каталогтан есик қосыў</button><button type="button" class="btn line" data-act="itadd">${IC.plus}Басқа товар</button></div>
+      <div class="row"><button type="button" class="btn dark" data-act="pick">${IC.door}${ibOn() ? 'Товар қосыў' : 'Каталогтан есик қосыў'}</button><button type="button" class="btn line" data-act="itadd">${IC.plus}Басқа товар</button></div>
     </section>
 
     <section class="card"><div class="chead"><h2>Баҳа</h2>
@@ -564,7 +564,7 @@ const saveForm = async () => {
   if (!f.cname.trim() && !tel(f.cphone.replace(/^\+998\s*$/, ''))) { toast('Клиенттиң атын ямаса телефонын жазың'); const e = $('#f-cname'); if (e) e.focus(); return; }
   const old = f.id ? S.orders.get(f.id) : null;
   if (f.id && !old) { toast('Буйыртпа табылмады'); return; }
-  const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.max(1, Math.round(n0(i.qty)) || 1), price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim() }));
+  const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.max(1, Math.round(n0(i.qty)) || 1), price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim(), ...(i.ib ? { ib: i.ib } : {}) }));
   const ph = digits(f.cphone);
   const o = old ? { ...old } : { id: uid(), no: nextNo(), created: nowTs(), stage: 'new', dt: {}, tm: {}, who: {}, pays: [], log: [{ t: nowTs(), s: 'Буйыртпа қабыл етилди' }] };
   Object.assign(o, { cur: f.cur === 'USD' ? 'USD' : 'UZS', filial: f.filial || '', cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
@@ -624,10 +624,11 @@ const vSettings = () => {
     <section class="card"><h2>Валюта ҳәм филиаллар</h2><p class="hint">Буйыртпа сумда ямаса долларда болады. Клиент басқа валютада төлесе, төлем усы курс пенен есапланады.</p><div class="grid">
       <label class="f"><span>Жаңа буйыртпа валютасы</span><select id="s-cur" name="cur"${ro}>${CURS.map(c => `<option value="${c}"${(s.cur === 'USD' ? 'USD' : 'UZS') === c ? ' selected' : ''}>${c === 'USD' ? 'Доллар, $' : 'Сум'}</option>`).join('')}</select></label>
       <label class="f"><span>Доллар курсы: 1 $ = … сум</span><input id="s-rate" name="rate" class="mny" value="${rate() ? esc(fmtN(rate())) : ''}"${ro} inputmode="numeric" autocomplete="off" placeholder="Мысалы: 12 800"></label>
-      <label class="f wide"><span>Филиаллар (үтир менен ажыратып)</span><input id="s-filials" name="filials" value="${esc(s.filials || '')}"${ro} placeholder="Мысалы: Ағаш базар, Хожели" autocomplete="off"></label>
+      <label class="f wide"><span>Филиаллар (үтир менен ажыратып${ibOn() ? '; iBox-тан алынады' : ''})</span><input id="s-filials" name="filials" value="${esc(s.filials || '')}"${ro} placeholder="Мысалы: Ағаш базар, Хожели" autocomplete="off"></label>
     </div></section>
     ${S.ro ? '' : `<div class="row"><button type="submit" class="btn red">${IC.ok}Сақлаў</button></div>`}
   </form>
+  ${ibCard()}
   <section class="card"><h2>Резерв нусқа</h2><p class="hint">Барлық буйыртпалар бир файлға жазылады. Оны Telegram'да «Сақланғанлар»ға жиберип қойыңыз.</p>
     <div class="row"><button type="button" class="btn line" data-act="export">${IC.dl}Нусқа алыў (${d.counts.all} буйыртпа)</button>
     ${S.ro ? '' : `<label class="btn line">${IC.up}Нусқадан қайта тиклеў<input type="file" id="impFile" accept=".json,application/json" hidden></label>`}</div>
@@ -817,16 +818,152 @@ const shareDlg = (title, text, phone) => openDlg(`<div class="dform">${dhead(tit
   <a class="btn line" id="shareTg" data-phone="${esc(tel(phone))}" href="${esc(tgUrl(text, phone))}" target="_blank" rel="noopener">${IC.tg}Telegram${phone ? '' : ' арқалы'}</a></div></div>`);
 const tgUrl = (text, phone) => (tel(phone) ? 'https://t.me/' + tel(phone) + '?text=' + encodeURIComponent(text) : 'https://t.me/share/url?url=' + encodeURIComponent(S.settings.name) + '&text=' + encodeURIComponent(text));
 
+/* ================= iBox ================= */
+/* iBox-қа тек сайттағы нусқадан шығыўға болады: Claude ишиндеги бет басқа сайтларға жибере алмайды */
+const SITE = 'https://neodoors-uz.github.io/buyirtpa/';
+const FRAMED = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+const IBX = window.IBX, IB_CAN = !IN_CLAUDE && !FRAMED && !!IBX;
+const IBK = LKEY + '-ib', IBPK = LKEY + '-ibp', IBP_TTL = 6 * 3600e3;
+/* усы қурылмада тек кириў белгиси (token) ҳәм анықламалар сақланады, парол сақланбайды */
+let IB = (() => { try { const x = JSON.parse(localStorage.getItem(IBK) || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } })();
+let IBP = null, ibBusy = '';
+const saveIb = () => { try { localStorage.setItem(IBK, JSON.stringify(IB)); } catch (e) { /* */ } };
+const ibOn = () => IB_CAN && !!IB.token;
+const ibOpt = () => ({ host: IB.host, token: IB.token, filial: IB.fil });
+const IB_MSG = {
+  login: 'Логин ямаса парол қәте.', host: 'iBox мәнзили қәте. Мысалы: neodoors.ibox.io',
+  auth: 'iBox кириўи ескирген — қайта кириң.', perm: 'Бул логинге iBox-та буған рухсат берилмеген.',
+  net: 'iBox-қа қосылып болмады. Интернетти тексериң.', timeout: 'iBox узақ жуўап бермеди. Қайта урынып көриң.',
+  pay: 'iBox есабыңыздың төлеми тоқтаған.', shape: 'iBox күтилмеген жуўап қайтарды.', none: 'iBox-та бундай бет табылмады.',
+};
+const ibMsg = e => (e && IB_MSG[e.ib]) || ('iBox қәтеси' + (e && e.status ? ' (' + e.status + ')' : '') + (e && e.info ? ': ' + e.info : '.'));
+const ibFail = e => { if (e && e.ib === 'auth') { IB = { host: IB.host, login: IB.login }; IBP = null; saveIb(); } toast(ibMsg(e)); refresh(); };
+/* филиаллар, валюталар ҳәм категориялар iBox-тан алынады */
+const ibSync = async quiet => {
+  if (!ibOn() || ibBusy) return false;
+  ibBusy = 'sync'; refresh();
+  try {
+    const inf = await IBX.info({ host: IB.host, token: IB.token });
+    const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
+    IB.user = inf.user || IB.login; IB.filials = inf.filials; IB.base = inf.base; IB.fil = def ? def.id : '';
+    const [curs, cats] = await Promise.all([IBX.currencies(ibOpt()), IBX.categories(ibOpt())]);
+    IB.curs = curs; IB.cats = cats; IB.at = Date.now(); saveIb();
+    const names = inf.filials.map(f => f.name).join(', '), patch = {};
+    if (names && names !== (S.settings.filials || '')) patch.filials = names;
+    if (curs.USD && curs.USD.rate > 0 && curs.USD.rate !== rate()) patch.rate = Math.round(curs.USD.rate);
+    if (Object.keys(patch).length && !S.ro) await putSettings(patch);
+    if (!quiet) toast('iBox-тан алынды: ' + inf.filials.length + ' филиал, ' + cats.length + ' категория');
+    return true;
+  } catch (e) { if (!quiet || e.ib === 'auth') ibFail(e); return false; } finally { ibBusy = ''; refresh(); }
+};
+const ibLoginDlg = () => {
+  if (!IB_CAN) return;
+  openDlg(`<form method="dialog" class="dform">${dhead('iBox-қа кириў')}
+    <p class="hint">iBox-тағы логин ҳәм паролыңызды жазың. Парол тек iBox сайтына жибериледи ҳәм ҳеш жерде сақланбайды: усы қурылмада тек кириў белгиси қалады.</p>
+    <div class="grid">
+      <label class="f wide"><span>Логин</span><input id="ib-login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(IB.login || '')}"${IB.login ? '' : ' autofocus'}></label>
+      <label class="f wide"><span>Парол</span><input id="ib-pass" name="password" type="password" autocomplete="current-password"${IB.login ? ' autofocus' : ''}></label>
+      <label class="f wide"><span>iBox мәнзили</span><input id="ib-host" name="host" autocapitalize="none" spellcheck="false" value="${esc(IB.host || IBX.DEF_HOST)}"></label>
+    </div>
+    <p class="bad" id="ib-err" hidden></p>
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red" id="ib-go">Кириў</button></div></form>`,
+  async fd => {
+    const go = $('#ib-go', dlg), er = $('#ib-err', dlg); if (!go || go.disabled) return;
+    const login = String(fd.get('username') || '').trim(), password = String(fd.get('password') || '');
+    const host = String(fd.get('host') || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '');
+    const fail = m => { er.textContent = m; er.hidden = false; };
+    if (!login) return void $('#ib-login', dlg).focus();
+    if (!password) return void $('#ib-pass', dlg).focus();
+    if (!IBX.HOST_RE.test(host)) return fail(IB_MSG.host);
+    go.disabled = true; go.textContent = 'Кирип атыр…'; er.hidden = true;
+    try {
+      const token = await IBX.login(host, login, password);
+      IB = { host, login, token }; IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
+      saveIb(); closeDlg(); toast('iBox-қа кирилди'); ibSync();
+    } catch (e) { if (go.isConnected) { fail(ibMsg(e)); go.disabled = false; go.textContent = 'Кириў'; } }
+  });
+};
+const ibLogout = () => confirmDlg('iBox-тан шығыў', 'Усы қурылмада iBox кириўи өшириледи. Буйыртпалар ҳәм филиал атлары программада қалады.', 'Шығыў', async () => {
+  if (IB.token) IBX.logout(ibOpt());
+  IB = { host: IB.host, login: IB.login }; IBP = null; saveIb(); try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
+  toast('iBox-тан шығылды'); refresh();
+});
+const agoT = ms => { const d = new Date(ms); return (dstr(d) === today() ? 'бүгин ' : dHuman(dstr(d)) + ', ') + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const ibCard = () => {
+  if (!IB_CAN) return `<section class="card"><h2>iBox</h2><p class="hint">iBox пенен байланыс тек программаның сайттағы нусқасында ислейди: Claude ишиндеги бет басқа сайтларға жибере алмайды.</p>
+    <p class="hint">Сайттағы нусқа: <a href="${SITE}" target="_blank" rel="noopener">${SITE.replace('https://', '')}</a></p></section>`;
+  if (!IB.token) return `<section class="card"><h2>iBox</h2><p class="hint">iBox-қа кирсеңиз, филиаллар, товар категориялары, товарлар ҳәм баҳалар (сум ҳәм доллар) iBox-тан алынады.</p>
+    <div class="row"><button type="button" class="btn dark" data-act="iblogin">iBox-қа кириў</button></div></section>`;
+  const cu = IB.curs || {}, curT = CURS.filter(c => cu[c]).map(c => CUR[c] + (c === 'USD' && cu[c].rate ? ' (курс ' + fmtN(cu[c].rate) + ')' : '')).join(', ');
+  return `<section class="card"><h2>iBox</h2>
+    <dl class="kv">
+      <div><dt>Пайдаланыўшы</dt><dd>${esc(IB.user || IB.login || '')} · ${esc(IB.host || '')}</dd></div>
+      <div><dt>Филиаллар</dt><dd>${(IB.filials || []).length ? esc(IB.filials.map(f => f.name).join(', ')) : '—'}</dd></div>
+      <div><dt>Категориялар</dt><dd>${(IB.cats || []).length ? esc(IB.cats.length + ': ' + IB.cats.slice(0, 8).map(c => c.name).join(', ') + (IB.cats.length > 8 ? ' …' : '')) : '—'}</dd></div>
+      <div><dt>Валюталар</dt><dd>${esc(curT || '—')}</dd></div>
+      ${IB.at ? `<div><dt>Жаңаланды</dt><dd>${esc(agoT(IB.at))}</dd></div>` : ''}
+    </dl>
+    <div class="row"><button type="button" class="btn line" data-act="ibsync"${ibBusy ? ' disabled' : ''}>${ibBusy === 'sync' ? 'Алынып атыр…' : 'iBox-тан жаңалаў'}</button><button type="button" class="btn ghost" data-act="iblogout">Шығыў</button></div></section>`;
+};
+/* iBox товарлары: бир рет жүкленеди ҳәм 6 саатқа усы қурылмада еслеп қалынады */
+const ibProducts = async force => {
+  if (!force && IBP) return IBP.rows;
+  if (!force) { try { const x = JSON.parse(localStorage.getItem(IBPK) || 'null'); if (x && x.host === IB.host && Array.isArray(x.rows) && Date.now() - x.at < IBP_TTL) { IBP = x; return x.rows; } } catch (e) { /* */ } }
+  const rows = await IBX.products(ibOpt(), null, IB.base);
+  IBP = { at: Date.now(), host: IB.host, rows };
+  try { localStorage.setItem(IBPK, JSON.stringify(IBP)); } catch (e) { /* орын жетпесе тек ядта турады */ }
+  return rows;
+};
+/* товардың буйыртпа валютасындағы баҳасы; басқа валютада болса — курс пенен */
+const ibPrice = (p, cur) => {
+  const ps = p.prices || [], own = ps.find(x => x.cur === cur && x.v > 0);
+  if (own) return { v: own.v, conv: false };
+  const oth = ps.find(x => (x.cur === 'USD' || x.cur === 'UZS') && x.v > 0), rt = rate();
+  if (!oth || !(rt > 0)) return { v: 0, conv: false, oth };
+  return { v: cur === 'USD' ? Math.round(oth.v / rt * 100) / 100 : Math.round(oth.v * rt), conv: true };
+};
+const PK_MAX = 120;
+const ibPickList = () => {
+  if (S.pload) return '<p class="none"><span class="spin"></span> iBox товарлары жүкленип атыр…</p>';
+  if (S.perr) return `<p class="none bad">${esc(S.perr)}</p>`;
+  const rows = (IBP && IBP.rows) || [], cur = S.form ? S.form.cur : 'UZS';
+  const hasCat = rows.some(p => p.catId !== '' || p.cat), cat = S.pcat ? (IB.cats || []).find(c => String(c.id) === String(S.pcat)) : null;
+  const l = rows.filter(p => (!cat || !hasCat || String(p.catId) === String(cat.id) || (p.catId === '' && p.cat === cat.name)) && match(p.name + ' ' + p.sku + ' ' + p.cat, S.pq));
+  if (!l.length) return `<p class="none">${rows.length ? 'Табылмады.' : 'iBox-та товар табылмады.'} «Басқа товар» арқалы қолдан жазыўға болады.</p>`;
+  return l.slice(0, PK_MAX).map(p => { const pr = ibPrice(p, cur); return `<button type="button" class="pkr" data-act="pickib" data-v="${esc(p.id)}"><span class="pkr-n">${esc(p.name)}<small>${esc([p.cat, p.sku, p.qty !== null && p.qty !== undefined ? 'қалдық ' + fmtC(p.qty, 'USD') + (p.unit ? ' ' + p.unit : '') : ''].filter(Boolean).join(' · '))}</small></span><b class="num">${pr.v ? money(pr.v, cur) + (pr.conv ? '<small>курс пенен</small>' : '') : pr.oth ? esc(moneyT(pr.oth.v, pr.oth.cur)) + '<small>курс жазылмаған</small>' : '<small>баҳасы жоқ</small>'}</b></button>`; }).join('')
+    + (l.length > PK_MAX ? `<p class="none">Және ${l.length - PK_MAX} товар бар — излеўди анықлаң.</p>` : '');
+};
+const ibPickLoad = async force => {
+  S.pload = true; S.perr = ''; pickFill();
+  try { await ibProducts(force); } catch (e) { S.perr = ibMsg(e); if (e.ib === 'auth') ibFail(e); }
+  S.pload = false; pickFill();
+};
+
 /* каталогтан есик таңлаў */
-const pickList = () => {
+const katPickList = () => {
   const l = KAT.filter(k => match(k.name + ' ' + k.cat + ' ' + k.n, S.pq));
   if (!l.length) return '<p class="none">Табылмады. «Басқа товар» арқалы қолдан жазыўға болады.</p>';
   let cat = '';
   return l.map(k => `${k.cat !== cat ? `<h3>${esc(cat = k.cat)}</h3>` : ''}<button type="button" class="pk" data-act="pickone" data-v="${k.n}">${thumb(k.n)}<span>${esc(k.name)}</span></button>`).join('');
 };
-const pickDlg = () => { S.pq = ''; openDlg(`<div class="dform pick">${dhead('Каталогтан есик таңлаў')}
-  <label class="search">${IC.search}<input type="search" id="pq" value="" placeholder="Модель аты ямаса номери" autocomplete="off" aria-label="Есик излеў" autofocus></label>
-  <div class="pks" id="pks">${pickList()}</div></div>`, null, 'wide'); };
+const pickList = () => (S.psrc === 'ib' ? ibPickList() : katPickList());
+const pickFill = () => {
+  const l = $('#pks', dlg); if (!l) return;
+  l.className = S.psrc === 'ib' ? 'pkl' : 'pks'; l.innerHTML = pickList();
+  const c = $('#pcats', dlg); if (c) { c.hidden = S.psrc !== 'ib' || !(IB.cats || []).length; c.innerHTML = [{ id: '', name: 'Ҳәммеси' }, ...(IB.cats || [])].map(x => `<button type="button" class="chip${String(S.pcat) === String(x.id) ? ' on' : ''}" data-act="pcat" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join(''); }
+  const r = $('#pkre', dlg); if (r) r.hidden = S.psrc !== 'ib';
+};
+const pickDlg = () => {
+  S.pq = ''; S.pcat = ''; S.perr = ''; S.pload = false; S.psrc = ibOn() ? (S.psrc || 'ib') : 'kat';
+  openDlg(`<div class="dform pick">${dhead(ibOn() ? 'Товар таңлаў' : 'Каталогтан есик таңлаў')}
+  ${ibOn() ? `<div class="chead"><div class="seg" role="radiogroup" aria-label="Қайдан">${[['ib', 'iBox товарлары'], ['kat', 'Каталог']].map(([v, t]) => `<label><input type="radio" name="psrc" value="${v}"${S.psrc === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+    <button type="button" class="btn ghost sm" id="pkre" data-act="pkreload">Жаңалаў</button></div>` : ''}
+  <label class="search">${IC.search}<input type="search" id="pq" value="" placeholder="${ibOn() ? 'Товар аты ямаса артикули' : 'Модель аты ямаса номери'}" autocomplete="off" aria-label="Товар излеў" autofocus></label>
+  <div class="chips" id="pcats" role="group" aria-label="Категория" hidden></div>
+  <div class="pks" id="pks"></div></div>`, null, 'wide');
+  pickFill();
+  if (S.psrc === 'ib' && !IBP) ibPickLoad(false);
+};
 
 /* ================= үлги мағлыўмат ================= */
 const demoOrders = () => {
@@ -893,6 +1030,17 @@ const ACT = {
   newfor: b => { const c = derive().clients.get(b.dataset.key); S.form = blankForm(); if (c) { S.form.cname = c.name; S.form.cphone = telFmt(c.phone) || '+998 '; S.form.caddr = c.addr; } formForce = true; location.hash = 'jana'; refresh(); },
   formclear: () => { S.form = blankForm(); formForce = true; refresh(); },
   pick: () => pickDlg(),
+  pickib: b => {
+    const p = ((IBP && IBP.rows) || []).find(x => String(x.id) === b.dataset.v); if (!p || !S.form) return;
+    const it = blankItem(0, p.name, S.form.cur), pr = ibPrice(p, S.form.cur);
+    it.ib = p.id; if (pr.v) it.price = fmtC(pr.v, S.form.cur);
+    S.form.items.push(it); closeDlg(); formForce = true; refresh(); toast(p.name + ' қосылды');
+  },
+  pcat: b => { S.pcat = b.dataset.v; pickFill(); },
+  pkreload: () => ibPickLoad(true),
+  iblogin: () => ibLoginDlg(),
+  ibsync: () => ibSync(false),
+  iblogout: () => ibLogout(),
   pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name, S.form.cur)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
   itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '', S.form.cur)); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
   itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },
@@ -930,6 +1078,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
   if (t.id === 'd-pcur') return void payHint();
+  if (t.name === 'psrc') { S.psrc = t.value; pickFill(); if (S.psrc === 'ib' && !IBP && !S.pload) ibPickLoad(false); return; }
   if (t.id === 'impFile') { const file = t.files && t.files[0]; t.value = ''; if (file) importData(file); return; }
   if (!f || !t.closest('#oform')) return;
   if (t.type === 'radio' && (t.dataset.f === 'pay' || t.dataset.f === 'cur')) { f[t.dataset.f] = t.value; formForce = true; refresh(); return; }
@@ -988,7 +1137,7 @@ const startDb = d => {
 const boot = data => {
   if (data && data.form && Array.isArray(data.form.items)) S.form = { ...blankForm(), ...data.form };
   if (data) ['q', 'fst', 'ffil', 'cq', 'who'].forEach(k => { if (typeof data[k] === 'string') S[k] = data[k]; });
-  if (!IN_CLAUDE) return useLocal();
+  if (!IN_CLAUDE) { useLocal(); if (ibOn() && Date.now() - (IB.at || 0) > 12 * 3600e3) setTimeout(() => ibSync(true), 1500); return; }
   syncBadge(); render();
   window.claude.use('downloads').then(x => { DL = x; }, () => {});
   window.claude.use('user').then(u => (u && u.can ? u.can('data.write') : null)).then(w => { if (w === false) setRO(); }, () => {});
