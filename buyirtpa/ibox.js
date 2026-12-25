@@ -25,7 +25,10 @@
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
   const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors',
     'dashboard/dashboard/cashbox-stock', 'report/by-cashbox/stock', 'report/by-payment/movement-by-cashbox', 'report/profit-and-loss/v2', 'report/profitability', 'report/profitability/share', 'report/profitability/by-employee', 'report/profitability/employee',
-    'report/profitability/by-outlet', 'report/profitability/outlet', 'document/shipment', 'outlet/client/act', 'report/days-in-stock/by-product']);
+    'report/profitability/by-outlet', 'report/profitability/outlet', 'document/shipment', 'outlet/client/act', 'outlet/supplier/creditors', 'report/days-in-stock/by-product']);
+  // тексериў ушын: iBox-та және қандай ҳүжжет дизимлери бар екенин билиў (тек GET, ҳеш нәрсе жазылмайды)
+  const PROBE = ['document/payment', 'finance/payment', 'document/purchase', 'document/supply', 'document/income', 'document/transfer', 'document/movement', 'document/return', 'document/shipment-return', 'document/write-off', 'document/inventory', 'finance/expense', 'finance/transfer', 'outlet/supplier'];
+  for (const p of PROBE) READ.add(p);
   const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -263,6 +266,13 @@
     }
     return debtRows(rows, cur);
   }
+  // биз қарыз болған жеткерип бериўшилер (iBox «Кредиторы»)
+  async function creditors(o, cur) {
+    let rows;
+    try { rows = await pages('outlet/supplier/creditors', o, { sort_by: 'counter_party.due_date', available: 1 }, 500, 100, { filters: { relation_types: [1, 2] } }); }
+    catch (e) { if (e.ib === 'auth') throw e; rows = await pages('outlet/supplier/creditors', o, {}, 500, 100); }
+    return debtRows(rows, cur);
+  }
   /* ---------- клиенттиң есап-кесабы (акт сверки): ҳәр ҳүжжет — алды / төледи / қалдық ---------- */
   function actRows(res) {
     const rows = rowsOf(res) || [];
@@ -284,6 +294,16 @@
   // бир клиенттиң бир валютадағы есап-кесабы
   async function act(o, id, currencyId) {
     return actRows(await api('outlet/client/act', { ...o, json: { filters: { counter_party_id: id, currency_id: currencyId, sort_by: 'date' } } }));
+  }
+
+  // iBox-та және қандай ҳүжжет дизимлери ашық: жол, жуўап ҳәм бир қатардың майдан атлары (мәнислерсиз)
+  async function probe(o) {
+    const out = [];
+    for (const p of PROBE) {
+      try { const res = await api(p, { ...o, params: { per_page: 1, page: 1 }, timeout: 15000 }); const rows = rowsOf(res); out.push({ p, ok: true, n: res && !Array.isArray(res) ? +res.total || 0 : (rows || []).length, keys: rows && rows[0] && typeof rows[0] === 'object' ? Object.keys(rows[0]).slice(0, 50) : [] }); }
+      catch (e) { if (e.ib === 'auth') throw e; out.push({ p, ok: false, st: e.status || e.ib || '' }); }
+    }
+    return out;
   }
 
   /* ---------- iBox-та не бар: дүканды табыў ушын (тек оқыў) ---------- */
@@ -352,6 +372,30 @@
       if (d && (!x.d0 || d[1] < x.d0)) x.d0 = d[1];
     }
     return by;
+  }
+  // сатыў ҳүжжетлери (iBox «Отгрузки»): таңланған дәўир ҳәм склад бойынша ҳәр бир чек
+  async function sales(o, per, whId, cur) {
+    const has = whId != null && whId !== '', f = { date: { from: per.from, to: per.to } }, MAXP = 10;
+    if (has) f['shipment_details.warehouse.id'] = [whId];
+    const rows = await pages('document/shipment', o, { available: 1 }, 500, MAXP, { filters: f });
+    const out = [], ids = new Set(), r2 = v => Math.round(v * 100) / 100, d0 = whenOf(per.from)[0], d1 = whenOf(per.to)[0];
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
+      const st = +fld(r, 'status');
+      if (st === 21 || st === 25) continue;
+      if (has) { const ws = shipWhs(r); if (ws.size && !ws.has(String(whId))) continue; }
+      const w = whenOf(fld(r, 'shipment_date') ?? fld(r, 'date'));
+      if (w[0] && (w[0] < d0 || w[0] > d1)) continue; // iBox сүзгини елестирмесе де — тек усы дәўир
+      const total = num(fld(r, 'total')) || 0, ret = num(fld(r, 'return_total')) || 0, sum = r2(total - ret);
+      let un = num(fld(r, 'unpaid_total'));
+      if (un === null) un = sum + (num(fld(r, 'total_cashback_used')) || 0) - (num(fld(r, 'payment_total')) || 0);
+      un = r2(Math.min(Math.max(0, un), Math.max(0, sum)));
+      out.push({ id: r.id ?? null, no: str(fld(r, 'number')), date: w[0], tm: w[1], name: str(fld(r, 'outlet.name') || fld(r, 'outlet_name')) || 'Клиент көрсетилмеген', oid: fld(r, 'outlet.id') ?? fld(r, 'outlet_id') ?? null,
+        cur: curOf(fld(r, 'currency.code') || fld(r, 'currency_code')) || cur, sum, ret: r2(ret), un, profit: num(fld(r, 'profit')), who: shipWho(r), note: str(fld(r, 'comment') || fld(r, 'description') || '') });
+    }
+    out.sort((a, b) => (a.date + a.tm < b.date + b.tm ? 1 : a.date + a.tm > b.date + b.tm ? -1 : 0));
+    return { rows: out, partial: rows.length >= 500 * MAXP };
   }
   async function shipDebts(o, whId, cur, st) {
     const by = new Map(), ids = new Set(), has = whId != null && whId !== '';
@@ -423,9 +467,16 @@
     });
   }
   // дәўир ишиндеги кирим-шығым (бетлерге бөлинген операциялар дизими)
+  // iBox күн-ўақытты ҳәр қыйлы береди: «2026-12-25 14:30:00» ямаса «2026-12-25T09:30:00Z» → [күн, саат:минут] (жергиликли ўақыт)
+  function whenOf(v) {
+    const t = str(v), m = t.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);
+    if (!m) return ['', ''];
+    if (/T.*(Z|[+-]\d{2}:?\d{2})$/.test(t)) { const d = new Date(t); if (!isNaN(d)) { const p = n => String(n).padStart(2, '0'); return [d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), p(d.getHours()) + ':' + p(d.getMinutes())]; } }
+    return [m[1], m[2] || ''];
+  }
   async function cashMoves(o, per, cur) {
     const filters = { date: { from: per.from, to: per.to } };
-    const boxes = new Map(), dirs = new Map(), bd = new Map();
+    const boxes = new Map(), dirs = new Map(), bd = new Map(), ops = [];
     const MAXP = 40;
     let n = 0, partial = false;
     for (let pg = 1; pg <= MAXP; pg++) {
@@ -444,13 +495,15 @@
         const m = bd.get(bk + '\n' + dk) || { box: bk, name: dk, inc: {}, out: {}, n: 0 };
         bd.set(bk + '\n' + dk, m);
         for (const x of [b, d, m]) { if (inc) x.inc[c] = (x.inc[c] || 0) + inc; if (out) x.out[c] = (x.out[c] || 0) + Math.abs(out); x.n++; }
+        if (ops.length < 800) { const w = whenOf(r.date ?? r.payment_date ?? r.created_at); ops.push({ date: w[0], tm: w[1], who: str(r.outlet_name ?? r.counter_party_name), dir: dk, box: bk, cur: c, inc, out: Math.abs(out), by: str(r.sales_user_name ?? r.user_name), note: str(r.comment) }); }
         boxes.set(bk, b); dirs.set(dk, d);
       }
       const last = res && !Array.isArray(res) ? +res.last_page || (res.total && res.per_page ? Math.ceil(res.total / res.per_page) : 0) : 0;
       if (!rows.length || !(last > pg)) break;
       if (pg === MAXP) partial = true;
     }
-    return { boxes: [...boxes.values()], dirs: [...dirs.values()], moves: [...bd.values()], n, partial };
+    ops.sort((a, b) => (a.date + a.tm < b.date + b.tm ? 1 : a.date + a.tm > b.date + b.tm ? -1 : 0));
+    return { boxes: [...boxes.values()], dirs: [...dirs.values()], moves: [...bd.values()], ops, n, partial };
   }
   async function cashbox(o, per, cur) {
     let bal = null, mov = null, e1 = null;
@@ -465,7 +518,7 @@
     const get = (name, id) => { const k = name.toLowerCase(); let x = map.get(k); if (!x) map.set(k, x = { id: id ?? null, name, bal: null, inc: {}, out: {}, n: 0 }); return x; };
     for (const b of bal || []) { const x = get(b.name, b.id); x.bal = b.bal; }
     for (const m of (mov && mov.boxes) || []) { const x = get(m.name); x.inc = m.inc; x.out = m.out; x.n = m.n; }
-    return { boxes: [...map.values()], dirs: mov ? mov.dirs : [], moves: mov ? mov.moves : [], hasBal: !!bal, hasMov: !!mov, partial: !!(mov && mov.partial), n: mov ? mov.n : 0 };
+    return { boxes: [...map.values()], dirs: mov ? mov.dirs : [], moves: mov ? mov.moves : [], ops: mov ? mov.ops : [], hasBal: !!bal, hasMov: !!mov, partial: !!(mov && mov.partial), n: mov ? mov.n : 0 };
   }
 
   /* ---------- шығынлар ҳәм пайда ---------- */
@@ -690,5 +743,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, actRows, act, diag, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });

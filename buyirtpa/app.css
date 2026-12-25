@@ -482,3 +482,10 @@ mark{background:var(--warnbg);color:var(--warn);font-weight:700;padding:0 4px;bo
 .acts-c .tiles{margin-bottom:12px}
 #act-body{max-height:min(62vh,640px);overflow:auto;margin:4px 0 12px}
 #act-body .kr-v b{font-size:14px}
+
+/* жеткерип бериўшилер дизими (түймесиз), сілтеме-түйме */
+.dlist.two li{grid-template-columns:minmax(0,1fr) auto}
+@media (max-width:560px){.dlist.two li{grid-template-columns:minmax(0,1fr)}.dlist.two .dl-s{grid-row:auto}}
+.lnk{all:unset;cursor:pointer;color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.lnk:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:4px}
+a.tile{text-decoration:none;color:inherit}
