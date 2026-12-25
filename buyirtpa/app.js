@@ -10,8 +10,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const n0 = v => { const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.')); return isFinite(x) ? x : 0; };
 const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const fmtN = v => { const r = Math.round(n0(v)); return (r < 0 ? '−' : '') + grp(String(Math.abs(r))); };
-const moneyT = v => fmtN(v) + '\u00a0сум';
-const money = v => esc(moneyT(v));
+/* валюта: буйыртпа сумда ямаса долларда болады */
+const CUR = { UZS: 'сум', USD: '$' }, CURS = ['UZS', 'USD'];
+const curOf = o => (o && o.cur === 'USD' ? 'USD' : 'UZS');
+const fmtC = (v, cur) => { if (cur !== 'USD') return fmtN(v); const r = Math.round(n0(v) * 100) / 100, [i, d] = Math.abs(r).toFixed(2).split('.'); return (r < 0 ? '−' : '') + grp(i) + (d === '00' ? '' : ',' + d); };
+const moneyT = (v, cur) => fmtC(v, cur) + '\u00a0' + CUR[cur === 'USD' ? 'USD' : 'UZS'];
+const money = (v, cur) => esc(moneyT(v, cur));
+const addCur = (m, cur, v) => { m[cur] = (m[cur] || 0) + n0(v); return m; };
+const curList = m => CURS.filter(c => Math.abs(m[c] || 0) > 0.004);
+const sumsT = m => { const l = curList(m).map(c => moneyT(m[c], c)); return l.length ? l.join(' · ') : moneyT(0); };
 const sumBy = (a, f) => (a || []).reduce((s, x) => s + n0(f(x)), 0);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -94,11 +101,11 @@ const SIDE = [['', '—'], ['on', 'Оңға'], ['shep', 'Шепке']];
 const SIDET = { on: 'оңға ашылады', shep: 'шепке ашылады' };
 
 /* ================= мағлыўмат ================= */
-const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөкис қаласы, Ағаш Базар', masters: '', nasPct: 30, nasMonths: 6, startNo: 1 };
+const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөкис қаласы, Ағаш Базар', masters: '', nasPct: 30, nasMonths: 6, startNo: 1, cur: 'UZS', rate: 0, filials: '' };
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
-  q: '', fst: 'open', cq: '', week: 0, who: '', form: null, pq: '',
+  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '',
 };
 let DB = null, DL = null;
 
@@ -167,7 +174,10 @@ const setRO = () => {
   S.ro = true; bump();
   note('Сизде бул программада өзгертиў ҳуқықы жоқ — тек көриў мүмкин. Ийесинен «Contributor» (ямаса Editor) ҳуқықын сораң.');
 };
-const masters = () => String(S.settings.masters || '').split(/[,\n;]+/).map(x => x.trim()).filter(Boolean);
+const splitList = v => String(v || '').split(/[,\n;]+/).map(x => x.trim()).filter(Boolean);
+const masters = () => splitList(S.settings.masters);
+const filials = () => splitList(S.settings.filials);
+const rate = () => n0(S.settings.rate);
 
 /* ================= есаплаў ================= */
 const itemsTxt = o => (o.items || []).map(i => i.name + (n0(i.qty) > 1 ? ' ×' + n0(i.qty) : '')).join(', ');
@@ -216,24 +226,28 @@ const derive = () => {
   list.sort((a, b) => String(b.o.created || '').localeCompare(String(a.o.created || '')));
   const events = [], clients = new Map(), counts = { open: 0, debt: 0, done: 0, cancel: 0, all: list.length };
   ST.forEach(s => { counts[s.k] = counts[s.k] || 0; });
-  let debtSum = 0, monthIn = 0, demo = 0;
+  const debt = {}, monthIn = {}, fils = new Set(filials());
+  let demo = 0;
   const ym = td.slice(0, 7);
   for (const x of list) {
     const { o, c } = x;
     if (o.demo) demo++;
     counts[o.stage === 'cancel' ? 'cancel' : c.st.k]++;
     if (c.active) counts.open++;
-    for (const p of o.pays || []) if (String(p.date).slice(0, 7) === ym) monthIn += n0(p.sum);
+    const cu = curOf(o);
+    if (o.filial) fils.add(o.filial);
+    /* түскен ақша: қайсы валютада берилсе, сол валютада есапланады */
+    for (const p of o.pays || []) if (String(p.date).slice(0, 7) === ym) { if (p.orig) addCur(monthIn, p.orig.cur === 'USD' ? 'USD' : 'UZS', p.orig.sum); else addCur(monthIn, cu, p.sum); }
     if (o.stage !== 'cancel') {
       const k = ckey(o);
       let cl = clients.get(k);
-      if (!cl) clients.set(k, cl = { key: k, name: '', phone: '', addr: '', orders: [], total: 0, paid: 0, bal: 0, last: '' });
+      if (!cl) clients.set(k, cl = { key: k, name: '', phone: '', addr: '', orders: [], total: {}, bal: {}, owes: false, last: '' });
       if (!cl.name && o.cname) cl.name = o.cname;
       if (!cl.phone && o.cphone) cl.phone = o.cphone;
       if (!cl.addr && o.caddr) cl.addr = o.caddr;
-      cl.orders.push(x); cl.total += c.total; cl.paid += c.paid; cl.bal += Math.max(0, c.bal);
+      cl.orders.push(x); addCur(cl.total, cu, c.total); if (c.bal > 0) { addCur(cl.bal, cu, c.bal); cl.owes = true; }
       if (String(o.created || '') > cl.last) cl.last = String(o.created || '');
-      if (c.bal > 0) { counts.debt++; debtSum += c.bal; }
+      if (c.bal > 0) { counts.debt++; addCur(debt, cu, c.bal); }
     }
     if (o.stage === 'cancel') continue;
     /* усы басқыштың ҳәм алдағы басқышлардың күнлери */
@@ -247,11 +261,11 @@ const derive = () => {
   events.sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
   const late = events.filter(e => e.date < td && !e.future);
   const now = events.filter(e => e.date === td);
-  D = { day: td, list, events, clients, counts, debtSum, monthIn, demo, late, now, tasks: late.length + now.length };
+  D = { day: td, list, events, clients, counts, debt, monthIn, demo, late, now, tasks: late.length + now.length, fils: [...fils] };
   Dver = S.ver;
   return D;
 };
-const lastPrice = n => { if (!n) return ''; for (const { o } of derive().list) for (const i of o.items || []) if (i.n === n && n0(i.price) > 0) return n0(i.price); return ''; };
+const lastPrice = (n, cur) => { if (!n) return ''; for (const { o } of derive().list) if (curOf(o) === cur) for (const i of o.items || []) if (i.n === n && n0(i.price) > 0) return n0(i.price); return ''; };
 const nextNo = () => Math.max(n0(S.settings.startNo) - 1, 0, ...[...S.orders.values()].map(o => n0(o.no))) + 1;
 
 /* ================= көринис бөлеклери ================= */
@@ -261,14 +275,15 @@ const empty = (t, sub, extra = '') => `<div class="empty"><b>${esc(t)}</b>${sub 
 
 const orderCard = ({ o, c }) => `<a class="ocard${c.late ? ' late' : ''}" href="#b-${esc(o.id)}">
   <span class="oc-top"><b class="num">№ ${esc(o.no)}</b>${pill(o)}${c.sdate ? `<span class="when${c.late ? ' bad' : ''}">${esc(whenTxt(c))}</span>` : c.nodate ? '<span class="when warn">Күни белгиленбеген</span>' : ''}${o.demo ? '<span class="demo">үлги</span>' : ''}</span>
+  ${o.filial ? `<span class="oc-fil">${esc(o.filial)}</span>` : ''}
   <span class="oc-name">${esc(o.cname || 'Аты жазылмаған')}${o.cphone ? ` <small class="num">${esc(telFmt(o.cphone))}</small>` : ''}</span>
   <span class="oc-items">${esc(itemsTxt(o) || 'Есик еле таңланбаған')}</span>
-  <span class="oc-money"><span class="num">${money(c.total)}</span>${c.bal > 0 && c.total > 0 ? `<b class="debt num${c.overdue ? ' bad' : ''}">Қалдық ${money(c.bal)}</b>` : c.total > 0 ? '<b class="paid">Төленген</b>' : ''}</span>
+  <span class="oc-money"><span class="num">${money(c.total, curOf(o))}</span>${c.bal > 0 && c.total > 0 ? `<b class="debt num${c.overdue ? ' bad' : ''}">Қалдық ${money(c.bal, curOf(o))}</b>` : c.total > 0 ? '<b class="paid">Төленген</b>' : ''}</span>
 </a>`;
 
 const evRow = e => {
   const { o, c } = e.x, td = today(), late = e.date < td && !e.future;
-  const sub = e.kind === 'pay' ? (late ? 'Кешиккен төлем: ' : 'Төлем: ') + moneyT(e.sum)
+  const sub = e.kind === 'pay' ? (late ? 'Кешиккен төлем: ' : 'Төлем: ') + moneyT(e.sum, curOf(o))
     : e.kind === 'call' ? (e.note || 'Клиентке телефон қылыў')
     : [o.caddr, itemsTxt(o)].filter(Boolean).join(' · ');
   const act = S.ro ? '' : e.kind === 'pay' ? `<button type="button" class="ib ok" data-act="pay" data-id="${esc(o.id)}" title="Төлем қабыллаў" aria-label="Төлем қабыллаў">${IC.money}</button>`
@@ -284,6 +299,8 @@ const evRow = e => {
     ${act}
   </div>`;
 };
+/* тайлдағы сумма: сум ҳәм доллар бөлек қатарда */
+const tileSum = m => (curList(m).length ? curList(m) : ['UZS']).map(c => `<b class="num">${fmtC(m[c] || 0, c)} <em>${CUR[c]}</em></b>`).join('');
 const evList = (list, none) => (list.length ? `<div class="evs">${list.map(evRow).join('')}</div>` : none ? `<p class="none">${esc(none)}</p>` : '');
 const demoBar = d => (d.demo && !S.ro ? `<div class="demobar"><span><b>Булар үлги буйыртпалар.</b> Программа қалай ислейтуғынын көрип шығың, кейин өширип таслаң.</span><button type="button" class="btn line sm" data-act="demodel">Үлгилерди өшириў</button></div>` : '');
 
@@ -300,8 +317,8 @@ const vToday = () => {
   <div class="tiles">
     <a class="tile${d.tasks ? ' hot' : ''}" href="#keste"><span>Бүгинги ислер</span><b class="num">${d.tasks}</b><small>${d.late.length ? esc(d.late.length + ' кешиккен') : 'кешиккени жоқ'}</small></a>
     <a class="tile" href="#buyirtpalar" data-act="fst" data-v="open"><span>Ашық буйыртпалар</span><b class="num">${d.counts.open}</b><small>${esc(d.counts.new + ' жаңа')}</small></a>
-    <a class="tile" href="#buyirtpalar" data-act="fst" data-v="debt"><span>Алынатуғын қалдық</span><b class="num">${fmtN(d.debtSum)}</b><small>${esc(d.counts.debt + ' буйыртпа, сум')}</small></a>
-    <div class="tile"><span>Усы айда түскен</span><b class="num">${fmtN(d.monthIn)}</b><small>сум, ${esc(MON[parseD(td).getMonth()])}</small></div>
+    <a class="tile" href="#buyirtpalar" data-act="fst" data-v="debt"><span>Алынатуғын қалдық</span>${tileSum(d.debt)}<small>${esc(d.counts.debt + ' буйыртпа')}</small></a>
+    <div class="tile"><span>Усы айда түскен</span>${tileSum(d.monthIn)}<small>${esc(MON[parseD(td).getMonth()])}</small></div>
   </div>
   ${d.late.length ? `<section class="sec bad"><h2>Кешиккен <i>${d.late.length}</i></h2>${evList(d.late)}</section>` : ''}
   <section class="sec"><h2>Бүгин <i>${d.now.length}</i></h2>${evList(d.now, 'Бүгинге белгиленген ис жоқ.')}</section>
@@ -315,17 +332,19 @@ const FST = [['open', 'Ашық'], ...ST.slice(0, 5).map(s => [s.k, s.t]), ['deb
 const lOrders = () => {
   const d = derive(), f = S.fst;
   const list = d.list.filter(({ o, c }) => (f === 'all' ? true : f === 'open' ? c.active : f === 'debt' ? c.bal > 0 && o.stage !== 'cancel' : o.stage === f)
-    && match([o.no, o.cname, o.cphone, digits(o.cphone), o.caddr, itemsTxt(o), o.note].join(' '), S.q));
+    && (!S.ffil || o.filial === S.ffil) && match([o.no, o.cname, o.cphone, digits(o.cphone), o.caddr, itemsTxt(o), o.note, o.filial].join(' '), S.q));
   if (!list.length) return empty(d.list.length ? 'Табылмады' : 'Еле буйыртпа жоқ', d.list.length ? 'Излеў сөзин ямаса сүзгини өзгертиң.' : 'Жоқарыдағы «Жаңа буйыртпа» түймесин басың.');
   return `<div class="ocards">${list.map(orderCard).join('')}</div>`;
 };
 const vOrders = () => {
   const d = derive();
+  if (S.ffil && !d.fils.includes(S.ffil)) S.ffil = '';
   return `<div class="head"><div><h1>Буйыртпалар</h1><p>${d.counts.all} буйыртпа, соннан ${d.counts.open} ашық</p></div>${S.ro ? '' : `<div class="acts"><a class="btn red" href="#jana">${IC.plus}Жаңа буйыртпа</a></div>`}</div>
   ${demoBar(d)}
   <div class="vhead">
     <label class="search">${IC.search}<input type="search" id="q" data-q="q" value="${esc(S.q)}" placeholder="Аты, телефон, № ямаса есик" autocomplete="off" aria-label="Буйыртпа излеў"></label>
     <div class="chips" role="group" aria-label="Сүзги">${FST.map(([k, t]) => `<button type="button" class="chip${S.fst === k ? ' on' : ''}" data-act="fst" data-v="${k}" aria-pressed="${S.fst === k}">${esc(t)}${d.counts[k] ? ` <i>${d.counts[k]}</i>` : ''}</button>`).join('')}</div>
+    ${d.fils.length > 1 ? `<div class="chips" role="group" aria-label="Филиал бойынша">${['', ...d.fils].map(x => `<button type="button" class="chip${S.ffil === x ? ' on' : ''}" data-act="ffil" data-v="${esc(x)}" aria-pressed="${S.ffil === x}">${esc(x || 'Барлық филиаллар')}</button>`).join('')}</div>` : ''}
   </div>
   <div id="vlist">${lOrders()}</div>`;
 };
@@ -358,12 +377,12 @@ const lClients = () => {
     <span class="av" aria-hidden="true">${esc((c.name || '?').trim().charAt(0).toUpperCase())}</span>
     <span class="cr-main"><b>${esc(c.name || 'Аты жазылмаған')}</b><small class="num">${esc(telFmt(c.phone) || 'телефон жоқ')}</small></span>
     <span class="cr-n"><b class="num">${c.orders.length}</b><small>буйыртпа</small></span>
-    <span class="cr-sum"><b class="num">${money(c.total)}</b>${c.bal > 0 ? `<small class="bad num">қарыз ${money(c.bal)}</small>` : '<small>қарызы жоқ</small>'}</span>
+    <span class="cr-sum"><b class="num">${esc(sumsT(c.total))}</b>${c.owes ? `<small class="bad num">қарыз ${esc(sumsT(c.bal))}</small>` : '<small>қарызы жоқ</small>'}</span>
   </a>`).join('')}</div>`;
 };
 const vClients = () => {
   const d = derive();
-  return `<div class="head"><div><h1>Клиентлер</h1><p>${d.clients.size} клиент${d.debtSum > 0 ? ', улыўма қарыз ' + money(d.debtSum) : ''}</p></div></div>
+  return `<div class="head"><div><h1>Клиентлер</h1><p>${d.clients.size} клиент${d.counts.debt ? ', улыўма қарыз ' + esc(sumsT(d.debt)) : ''}</p></div></div>
   <div class="vhead"><label class="search">${IC.search}<input type="search" id="cq" data-q="cq" value="${esc(S.cq)}" placeholder="Аты ямаса телефон" autocomplete="off" aria-label="Клиент излеў"></label></div>
   <div id="vlist">${lClients()}</div>`;
 };
@@ -378,8 +397,8 @@ const vClient = R => {
   <div class="row">${contactBtns(c.phone, c.addr)}</div>
   <div class="tiles three">
     <div class="tile"><span>Буйыртпалар</span><b class="num">${c.orders.length}</b></div>
-    <div class="tile"><span>Жәми сатып алған</span><b class="num">${fmtN(c.total)}</b><small>сум</small></div>
-    <div class="tile${c.bal > 0 ? ' hot' : ''}"><span>Қарызы</span><b class="num">${fmtN(c.bal)}</b><small>сум</small></div>
+    <div class="tile"><span>Жәми сатып алған</span>${tileSum(c.total)}</div>
+    <div class="tile${c.owes ? ' hot' : ''}"><span>Қарызы</span>${tileSum(c.bal)}</div>
   </div>
   <section class="sec"><h2>Буйыртпалары</h2><div class="ocards">${c.orders.map(orderCard).join('')}</div></section>`;
 };
@@ -397,10 +416,10 @@ const vOrder = R => {
       <i>${s.i < c.st.i && !cancel ? IC.ok : s.i + 1}</i><b>${esc(s.t)}</b><small>${d ? esc(dHuman(d) + (t ? ', ' + t : '')) : s.k === 'done' && o.doneAt ? esc(dHuman(o.doneAt)) : s.dl ? '—' : ''}${w ? '<br>' + esc(w) : ''}</small></button></li>`;
   };
   const items = (o.items || []).map(i => `<li>${thumb(i.n)}<span class="it-main"><b>${esc(i.name)}</b><small>${esc([n0(i.w) && n0(i.h) ? n0(i.w) + '×' + n0(i.h) + ' мм' : 'өлшеми еле жоқ', SIDET[i.side], i.note].filter(Boolean).join(' · '))}</small></span>
-    <span class="it-sum"><b class="num">${money(n0(i.qty) * n0(i.price))}</b><small class="num">${n0(i.qty)} дана × ${fmtN(i.price)}</small></span></li>`).join('');
+    <span class="it-sum"><b class="num">${money(n0(i.qty) * n0(i.price), curOf(o))}</b><small class="num">${n0(i.qty)} дана × ${fmtC(i.price, curOf(o))}</small></span></li>`).join('');
   const pays = (o.pays || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return `<a class="back" href="#buyirtpalar">${IC.left}Буйыртпалар</a>
-  <div class="head ohead"><div><h1><span class="num">№ ${esc(o.no)}</span> ${pill(o)}${o.demo ? '<span class="demo">үлги</span>' : ''}</h1><p>${esc(dHuman(String(o.created || '').slice(0, 10)))} күни қабыл етилген${o.src ? ' · ' + esc(o.src) : ''}</p></div>
+  <div class="head ohead"><div><h1><span class="num">№ ${esc(o.no)}</span> ${pill(o)}${o.demo ? '<span class="demo">үлги</span>' : ''}</h1><p>${esc(dHuman(String(o.created || '').slice(0, 10)))} күни қабыл етилген${o.src ? ' · ' + esc(o.src) : ''}${o.filial ? ' · филиал: ' + esc(o.filial) : ''}</p></div>
     ${ro ? '' : `<div class="acts"><a class="btn line sm" href="#ozgert-${id}">${IC.edit}Өзгертиў</a></div>`}</div>
 
   <section class="card client"><div><h2>${esc(o.cname || 'Аты жазылмаған')}</h2>${o.caddr ? `<p>${IC.pin}${esc(o.caddr)}</p>` : ''}</div>
@@ -416,20 +435,20 @@ const vOrder = R => {
   <section class="card"><h2>Есиклер <i>${doorCount(o)}</i></h2>
     ${items ? `<ul class="items">${items}</ul>` : '<p class="none">Есик еле таңланбаған.</p>'}
     <dl class="sums">
-      ${n0(o.delivery) || n0(o.install) || n0(o.disc) ? `<div><dt>Есиклер</dt><dd class="num">${money(c.goods)}</dd></div>` : ''}
-      ${n0(o.delivery) ? `<div><dt>Жеткизип бериў</dt><dd class="num">${money(o.delivery)}</dd></div>` : ''}
-      ${n0(o.install) ? `<div><dt>Орнатыў</dt><dd class="num">${money(o.install)}</dd></div>` : ''}
-      ${n0(o.disc) ? `<div><dt>Шегирме</dt><dd class="num">−${money(o.disc)}</dd></div>` : ''}
-      <div class="tot"><dt>Жәми</dt><dd class="num">${money(c.total)}</dd></div>
-      <div><dt>Төленди</dt><dd class="num">${money(c.paid)}</dd></div>
-      <div class="${c.bal > 0 ? 'bal' : 'okk'}"><dt>${c.bal < 0 ? 'Артық төленген' : 'Қалдық'}</dt><dd class="num">${money(Math.abs(c.bal))}</dd></div>
+      ${n0(o.delivery) || n0(o.install) || n0(o.disc) ? `<div><dt>Есиклер</dt><dd class="num">${money(c.goods, curOf(o))}</dd></div>` : ''}
+      ${n0(o.delivery) ? `<div><dt>Жеткизип бериў</dt><dd class="num">${money(o.delivery, curOf(o))}</dd></div>` : ''}
+      ${n0(o.install) ? `<div><dt>Орнатыў</dt><dd class="num">${money(o.install, curOf(o))}</dd></div>` : ''}
+      ${n0(o.disc) ? `<div><dt>Шегирме</dt><dd class="num">−${money(o.disc, curOf(o))}</dd></div>` : ''}
+      <div class="tot"><dt>Жәми</dt><dd class="num">${money(c.total, curOf(o))}</dd></div>
+      <div><dt>Төленди</dt><dd class="num">${money(c.paid, curOf(o))}</dd></div>
+      <div class="${c.bal > 0 ? 'bal' : 'okk'}"><dt>${c.bal < 0 ? 'Артық төленген' : 'Қалдық'}</dt><dd class="num">${money(Math.abs(c.bal), curOf(o))}</dd></div>
     </dl>
   </section>
 
   <section class="card"><div class="chead"><h2>Төлемлер${o.pay === 'nasiya' ? ' <span class="pill nas">Насия</span>' : ''}</h2>${ro || cancel ? '' : `<button type="button" class="btn red sm" data-act="pay" data-id="${id}">${IC.plus}Төлем қабыллаў</button>`}</div>
-    ${pays.length ? `<ul class="pays">${pays.map(p => `<li><span>${esc(dHuman(p.date))}<small>${esc(HOWT[p.how] || '')}${p.note ? ' · ' + esc(p.note) : ''}</small></span><b class="num">${money(p.sum)}</b>${ro ? '' : `<button type="button" class="ib sm" data-act="paydel" data-id="${id}" data-v="${esc(p.id)}" title="Төлемди өшириў" aria-label="Төлемди өшириў">${IC.trash}</button>`}</li>`).join('')}</ul>` : '<p class="none">Еле төлем жоқ.</p>'}
-    ${c.rows.length ? `<h3>${o.pay === 'nasiya' ? 'Насия кестеси' : 'Төлеў мүддети'}</h3><div class="scroll"><table class="plan"><tbody>${c.rows.map(r => `<tr class="${r.rem <= 0 ? 'done' : r.late ? 'late' : ''}"><td>${esc(r.t)}</td><td>${esc(dHuman(r.date))}</td><td class="num">${money(r.sum)}</td><td>${r.rem <= 0 ? 'төленди' : r.late ? 'кешикти: ' + money(r.rem) : r.got > 0 ? 'қалды: ' + money(r.rem) : 'күтилмекте'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${c.overdue > 0 ? `<p class="bad">Кешиккен төлем: <b class="num">${money(c.overdue)}</b></p>` : ''}
+    ${pays.length ? `<ul class="pays">${pays.map(p => `<li><span>${esc(dHuman(p.date))}<small>${esc(HOWT[p.how] || '')}${p.orig ? ' · ' + esc(moneyT(p.orig.sum, p.orig.cur) + ', курс ' + fmtN(p.orig.rate)) : ''}${p.note ? ' · ' + esc(p.note) : ''}</small></span><b class="num">${money(p.sum, curOf(o))}</b>${ro ? '' : `<button type="button" class="ib sm" data-act="paydel" data-id="${id}" data-v="${esc(p.id)}" title="Төлемди өшириў" aria-label="Төлемди өшириў">${IC.trash}</button>`}</li>`).join('')}</ul>` : '<p class="none">Еле төлем жоқ.</p>'}
+    ${c.rows.length ? `<h3>${o.pay === 'nasiya' ? 'Насия кестеси' : 'Төлеў мүддети'}</h3><div class="scroll"><table class="plan"><tbody>${c.rows.map(r => `<tr class="${r.rem <= 0 ? 'done' : r.late ? 'late' : ''}"><td>${esc(r.t)}</td><td>${esc(dHuman(r.date))}</td><td class="num">${money(r.sum, curOf(o))}</td><td>${r.rem <= 0 ? 'төленди' : r.late ? 'кешикти: ' + money(r.rem, curOf(o)) : r.got > 0 ? 'қалды: ' + money(r.rem, curOf(o)) : 'күтилмекте'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${c.overdue > 0 ? `<p class="bad">Кешиккен төлем: <b class="num">${money(c.overdue, curOf(o))}</b></p>` : ''}
   </section>
 
   <section class="card"><div class="chead"><h2>Еслетпе</h2>${ro ? '' : `<button type="button" class="btn line sm" data-act="call" data-id="${id}">${IC.bell}${o.call && o.call.date ? 'Өзгертиў' : 'Еслетпе қойыў'}</button>`}</div>
@@ -449,12 +468,13 @@ const vOrder = R => {
 };
 
 /* ================= буйыртпа формасы ================= */
-const blankItem = (n, name) => ({ id: uid(), n: n || 0, name: name || '', qty: '1', price: n ? (lastPrice(n) ? fmtN(lastPrice(n)) : '') : '', w: '', h: '', side: '', note: '' });
-const blankForm = () => ({ id: null, cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
+const blankItem = (n, name, cur) => ({ id: uid(), n: n || 0, name: name || '', qty: '1', price: n && lastPrice(n, cur) ? fmtC(lastPrice(n, cur), cur) : '', w: '', h: '', side: '', note: '' });
+const lastFil = () => { try { const v = localStorage.getItem(LKEY + '-fil') || ''; return filials().includes(v) ? v : ''; } catch (e) { return ''; } };
+const blankForm = () => ({ id: null, cur: S.settings.cur === 'USD' ? 'USD' : 'UZS', filial: lastFil() || (filials().length === 1 ? filials()[0] : ''), cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
 const formOf = o => ({
-  id: o.id, cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
-  items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtN(i.price) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
-  delivery: n0(o.delivery) ? fmtN(o.delivery) : '', install: n0(o.install) ? fmtN(o.install) : '', disc: n0(o.disc) ? fmtN(o.disc) : '',
+  id: o.id, cur: curOf(o), filial: o.filial || '', cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
+  items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtC(i.price, curOf(o)) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
+  delivery: n0(o.delivery) ? fmtC(o.delivery, curOf(o)) : '', install: n0(o.install) ? fmtC(o.install, curOf(o)) : '', disc: n0(o.disc) ? fmtC(o.disc, curOf(o)) : '',
   pay: o.pay === 'nasiya' ? 'nasiya' : 'naq', nasPct: String((o.nas && o.nas.pct) ?? S.settings.nasPct), nasMonths: String((o.nas && o.nas.months) ?? S.settings.nasMonths),
   prepay: '', prepayHow: 'naq', payDue: o.payDue || '', mDate: '', mTime: '', mWho: '', note: o.note || '',
 });
@@ -468,20 +488,20 @@ const formCalc = f => {
 const updTotals = () => {
   const f = S.form; if (!f) return;
   const c = formCalc(f), set = (id, t) => { const e = $(id); if (e) e.textContent = t; };
-  set('#fGoods', moneyT(c.goods)); set('#fTotal', moneyT(c.total)); set('#fTotal2', moneyT(c.total));
-  set('#fNas', c.total ? `Дәслепки төлем ${moneyT(c.first)}, кейин ${c.m} ай даўамында айына ${moneyT(c.per)}` : 'Есиклердиң баҳасын жазың — төлемлер өзи есапланады.');
-  f.items.forEach((i, k) => set('#fIt' + k, moneyT((n0(i.qty) || 0) * n0(i.price))));
+  set('#fGoods', moneyT(c.goods, f.cur)); set('#fTotal', moneyT(c.total, f.cur)); set('#fTotal2', moneyT(c.total, f.cur));
+  set('#fNas', c.total ? `Дәслепки төлем ${moneyT(c.first, f.cur)}, кейин ${c.m} ай даўамында айына ${moneyT(c.per, f.cur)}` : 'Есиклердиң баҳасын жазың — төлемлер өзи есапланады.');
+  f.items.forEach((i, k) => set('#fIt' + k, moneyT((n0(i.qty) || 0) * n0(i.price), f.cur)));
 };
 const optMasters = sel => ['', ...new Set([...masters(), sel].filter(Boolean))].map(m => `<option value="${esc(m)}"${m === (sel || '') ? ' selected' : ''}>${esc(m || 'таңланбаған')}</option>`).join('');
 const vForm = () => {
-  const f = S.form, isNew = !f.id, o = f.id ? S.orders.get(f.id) : null;
+  const f = S.form, isNew = !f.id, o = f.id ? S.orders.get(f.id) : null, cn = CUR[f.cur], fl = [...new Set([...filials(), f.filial].filter(Boolean))];
   const fld = (k, label, attrs = '', cls = '') => `<label class="f ${cls}"><span>${label}</span><input id="f-${k}" data-f="${k}" value="${esc(f[k])}" ${attrs}></label>`;
   const item = (i, k) => `<li class="fit">
     ${thumb(i.n)}
     <div class="fit-b">
       <label class="f wide"><span>Аты</span><input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Мысалы: добор 100 мм, наличник, қулып" autocomplete="off"></label>
       <label class="f"><span>Саны</span><input id="fi-${k}-qty" data-i="${k}" data-f="qty" value="${esc(i.qty)}" inputmode="numeric" autocomplete="off"></label>
-      <label class="f"><span>Баҳасы, сум</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="f"><span>Баҳасы, ${cn}</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0"></label>
       <label class="f"><span>Ени, мм</span><input id="fi-${k}-w" data-i="${k}" data-f="w" value="${esc(i.w)}" inputmode="numeric" autocomplete="off" placeholder="900"></label>
       <label class="f"><span>Бийиклиги, мм</span><input id="fi-${k}-h" data-i="${k}" data-f="h" value="${esc(i.h)}" inputmode="numeric" autocomplete="off" placeholder="2050"></label>
       <label class="f"><span>Ашылыўы</span><select id="fi-${k}-side" data-i="${k}" data-f="side">${SIDE.map(([v, t]) => `<option value="${v}"${i.side === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
@@ -498,6 +518,7 @@ const vForm = () => {
       ${fld('cphone', 'Телефон', 'type="tel" inputmode="tel" autocomplete="off" placeholder="+998 90 123 45 67"')}
       ${fld('caddr', 'Мәнзил', 'autocomplete="off" placeholder="Қала, көше, үй"', 'wide')}
       <label class="f"><span>Қайдан келди</span><select id="f-src" data-f="src">${[...new Set([...SRC, f.src])].map(s => `<option${s === f.src ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+      ${fl.length ? `<label class="f"><span>Филиал</span><select id="f-filial" data-f="filial"><option value="">таңланбаған</option>${fl.map(x => `<option${x === f.filial ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
     </div><datalist id="clNames">${[...derive().clients.values()].filter(c => c.name).slice(0, 300).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist></section>
 
     <section class="card"><h2>Есиклер <i>${f.items.length}</i></h2>
@@ -505,10 +526,12 @@ const vForm = () => {
       <div class="row"><button type="button" class="btn dark" data-act="pick">${IC.door}Каталогтан есик қосыў</button><button type="button" class="btn line" data-act="itadd">${IC.plus}Басқа товар</button></div>
     </section>
 
-    <section class="card"><h2>Баҳа</h2><div class="grid">
-      ${fld('delivery', 'Жеткизип бериў, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
-      ${fld('install', 'Орнатыў, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
-      ${fld('disc', 'Шегирме, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+    <section class="card"><div class="chead"><h2>Баҳа</h2>
+      <div class="seg" role="radiogroup" aria-label="Валюта">${CURS.map(c => `<label><input type="radio" name="cur" id="f-cur-${c}" data-f="cur" value="${c}"${f.cur === c ? ' checked' : ''}><span>${c === 'USD' ? 'Доллар, $' : 'Сум'}</span></label>`).join('')}</div></div>
+      <div class="grid">
+      ${fld('delivery', 'Жеткизип бериў, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+      ${fld('install', 'Орнатыў, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+      ${fld('disc', 'Шегирме, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
     </div>
     <dl class="sums"><div><dt>Есиклер</dt><dd class="num" id="fGoods"></dd></div><div class="tot"><dt>Жәми</dt><dd class="num" id="fTotal"></dd></div></dl></section>
 
@@ -520,7 +543,7 @@ const vForm = () => {
       <div class="grid">
       ${f.pay === 'nasiya' ? fld('nasPct', 'Дәслепки төлем, %', 'inputmode="numeric" autocomplete="off"') + fld('nasMonths', 'Неше айға', 'inputmode="numeric" autocomplete="off"')
         : fld('payDue', 'Қалдықты төлеў мүддети', 'type="date"')}
-      ${isNew ? fld('prepay', 'Ҳәзир төленди, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"') + `<label class="f"><span>Қалай төленди</span><select id="f-prepayHow" data-f="prepayHow">${HOW.map(([v, t]) => `<option value="${v}"${f.prepayHow === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+      ${isNew ? fld('prepay', 'Ҳәзир төленди, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"') + `<label class="f"><span>Қалай төленди</span><select id="f-prepayHow" data-f="prepayHow">${HOW.map(([v, t]) => `<option value="${v}"${f.prepayHow === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
       </div>
       ${f.pay === 'nasiya' ? '<p class="hint" id="fNas"></p>' : ''}
     </section>
@@ -544,13 +567,14 @@ const saveForm = async () => {
   const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.max(1, Math.round(n0(i.qty)) || 1), price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim() }));
   const ph = digits(f.cphone);
   const o = old ? { ...old } : { id: uid(), no: nextNo(), created: nowTs(), stage: 'new', dt: {}, tm: {}, who: {}, pays: [], log: [{ t: nowTs(), s: 'Буйыртпа қабыл етилди' }] };
-  Object.assign(o, { cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
+  Object.assign(o, { cur: f.cur === 'USD' ? 'USD' : 'UZS', filial: f.filial || '', cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
   if (o.pay === 'nasiya') { o.nas = { pct: Math.min(100, Math.max(0, n0(f.nasPct))), months: Math.min(60, Math.max(1, Math.round(n0(f.nasMonths)) || 1)), start: (old && old.nas && old.nas.start) || today() }; o.payDue = ''; }
   else { delete o.nas; o.payDue = f.payDue || ''; }
   if (!old) {
     if (n0(f.prepay) > 0) o.pays = [{ id: uid(), date: today(), sum: n0(f.prepay), how: f.prepayHow }];
     if (f.mDate) { o.stage = 'measure'; o.dt = { measure: f.mDate }; if (f.mTime) o.tm = { measure: f.mTime }; if (f.mWho) o.who = { measure: f.mWho }; }
   } else o.log = [...(old.log || []), { t: nowTs(), s: 'Буйыртпа өзгертилди' }].slice(-40);
+  try { if (o.filial) localStorage.setItem(LKEY + '-fil', o.filial); } catch (e) { /* */ }
   if (await putOrder(o)) { S.form = null; toast('Сақланды'); mounted = ''; location.hash = 'b-' + o.id; bump(); }
 };
 
@@ -561,13 +585,13 @@ const parseShopText = txt => {
   for (const raw of String(txt).split(/\r?\n/)) {
     const l = raw.trim(); let m;
     if ((m = l.match(/^\d+[.)]\s*(.+?)\s*(?:\(([^)]*)\))?\s*[—–-]\s*(\d+)\s*dana(?:\s*,\s*[oó]lshemi\s*:\s*(.*))?$/i))) {
-      last = blankItem(0, m[1]); last.qty = m[3];
+      last = blankItem(0, m[1], f.cur); last.qty = m[3];
       const sz = String(m[4] || '').match(/(\d{3,4})\D+(\d{3,4})/);
       if (sz) { last.w = sz[1]; last.h = sz[2]; } else if (m[4] && !/[oó]lshe/i.test(m[4])) last.note = m[4].trim();
       f.items.push(last);
     } else if (last && (m = l.match(/#\/p\/(\d+)\s*$/))) {
       const k = KAT.find(x => x.n === +m[1]);
-      if (k) { last.n = k.n; last.name = k.name; const p = lastPrice(k.n); if (p) last.price = fmtN(p); }
+      if (k) { last.n = k.n; last.name = k.name; const p = lastPrice(k.n, f.cur); if (p) last.price = fmtC(p, f.cur); }
     } else if ((m = l.match(/^At[ıi]m\s*:\s*(.*)$/i))) f.cname = m[1].trim();
     else if ((m = l.match(/^Telefon\s*:\s*(.*)$/i))) f.cphone = telFmt(m[1]) || m[1].trim();
     else if ((m = l.match(/^Al[ıi]w\s*:\s*(.*)$/i))) { const a = m[1].match(/[—–-]\s*(.+)$/); if (/jetkiz/i.test(m[1]) && a) f.caddr = a[1].trim(); else notes.push('Дүканнан өзи алып кетеди'); }
@@ -596,6 +620,11 @@ const vSettings = () => {
       <label class="f"><span>Дәслепки төлем, %</span><input id="s-nasPct" name="nasPct" value="${esc(s.nasPct)}"${ro} inputmode="numeric" autocomplete="off"></label>
       <label class="f"><span>Неше айға</span><input id="s-nasMonths" name="nasMonths" value="${esc(s.nasMonths)}"${ro} inputmode="numeric" autocomplete="off"></label>
       <label class="f"><span>Буйыртпа номери неден басланады</span><input id="s-startNo" name="startNo" value="${esc(s.startNo)}"${ro} inputmode="numeric" autocomplete="off"></label>
+    </div></section>
+    <section class="card"><h2>Валюта ҳәм филиаллар</h2><p class="hint">Буйыртпа сумда ямаса долларда болады. Клиент басқа валютада төлесе, төлем усы курс пенен есапланады.</p><div class="grid">
+      <label class="f"><span>Жаңа буйыртпа валютасы</span><select id="s-cur" name="cur"${ro}>${CURS.map(c => `<option value="${c}"${(s.cur === 'USD' ? 'USD' : 'UZS') === c ? ' selected' : ''}>${c === 'USD' ? 'Доллар, $' : 'Сум'}</option>`).join('')}</select></label>
+      <label class="f"><span>Доллар курсы: 1 $ = … сум</span><input id="s-rate" name="rate" class="mny" value="${rate() ? esc(fmtN(rate())) : ''}"${ro} inputmode="numeric" autocomplete="off" placeholder="Мысалы: 12 800"></label>
+      <label class="f wide"><span>Филиаллар (үтир менен ажыратып)</span><input id="s-filials" name="filials" value="${esc(s.filials || '')}"${ro} placeholder="Мысалы: Ағаш базар, Хожели" autocomplete="off"></label>
     </div></section>
     ${S.ro ? '' : `<div class="row"><button type="submit" class="btn red">${IC.ok}Сақлаў</button></div>`}
   </form>
@@ -677,7 +706,7 @@ const stageDlg = (id, k, done) => {
   const s = STK[k]; if (!s) return;
   const c = calc(o);
   if (k === 'done') {
-    return confirmDlg('Буйыртпаны жабыў', (done ? done + '. ' : '') + (c.bal > 0 ? 'Дыққат: клиенттиң еле ' + moneyT(c.bal) + ' қалдығы бар — ол «Қарызы бар» дизиминде қалады. ' : '') + 'Буйыртпа «Питти» деп белгиленеди.', 'Питти', () =>
+    return confirmDlg('Буйыртпаны жабыў', (done ? done + '. ' : '') + (c.bal > 0 ? 'Дыққат: клиенттиң еле ' + moneyT(c.bal, curOf(o)) + ' қалдығы бар — ол «Қарызы бар» дизиминде қалады. ' : '') + 'Буйыртпа «Питти» деп белгиленеди.', 'Питти', () =>
       putOrder({ ...o, stage: 'done', doneAt: today(), log: logAdd(o, 'Буйыртпа питти') }), false);
   }
   if (k === 'new') return confirmDlg('«Жаңа» басқышына қайтарыў', 'Буйыртпа қайтадан «Жаңа» дизимине түседи. Белгиленген күнлер сақланады.', 'Қайтарыў', () => putOrder({ ...o, stage: 'new', log: logAdd(o, 'Басқыш: Жаңа') }), false);
@@ -702,24 +731,42 @@ const stageDlg = (id, k, done) => {
     closeDlg(); if (await putOrder(n)) toast(date ? s.t + ': ' + rel(date).toLowerCase() : 'Сақланды');
   });
 };
+/* төлем: буйыртпа валютасында ямаса басқа валютада (курс пенен) */
+const payConv = (sum, pc, oc, rt) => (pc === oc ? sum : !(rt > 0) ? 0 : oc === 'USD' ? Math.round(sum / rt * 100) / 100 : Math.round(sum * rt));
+const payHint = () => {
+  const e = $('#d-conv', dlg); if (!e) return;
+  const oc = e.dataset.cur, pc = $('#d-pcur', dlg).value, diff = pc !== oc;
+  $('#d-ratew', dlg).hidden = !diff; $('#d-sumlab', dlg).textContent = 'Сумма, ' + CUR[pc];
+  const v = payConv(n0($('#d-sum', dlg).value), pc, oc, n0($('#d-rate', dlg).value));
+  e.hidden = !diff; e.textContent = diff ? (v > 0 ? 'Буйыртпа есабына ' + moneyT(v, oc) + ' болып жазылады.' : 'Курсты жазың.') : '';
+};
 const payDlg = id => {
   const o = S.orders.get(id); if (!o) return;
-  const c = calc(o), sug = c.overdue > 0 ? c.overdue : c.nextPay && o.pay === 'nasiya' ? c.nextPay.rem : Math.max(0, c.bal);
+  const cu = curOf(o), c = calc(o), sug = c.overdue > 0 ? c.overdue : c.nextPay && o.pay === 'nasiya' ? c.nextPay.rem : Math.max(0, c.bal);
   openDlg(`<form method="dialog" class="dform">${dhead('Төлем қабыллаў')}
-    <p>${esc(o.cname || '№ ' + o.no)} · қалдық <b class="num">${money(Math.max(0, c.bal))}</b></p>
+    <p>${esc(o.cname || '№ ' + o.no)} · қалдық <b class="num">${money(Math.max(0, c.bal), cu)}</b></p>
     <div class="grid">
-      <label class="f wide"><span>Сумма, сум</span><input id="d-sum" name="sum" class="mny big" inputmode="numeric" autocomplete="off" value="${sug ? esc(fmtN(sug)) : ''}" autofocus></label>
+      <label class="f wide"><span id="d-sumlab">Сумма, ${CUR[cu]}</span><input id="d-sum" name="sum" class="mny big" inputmode="decimal" autocomplete="off" value="${sug ? esc(fmtC(sug, cu)) : ''}" autofocus></label>
+      <label class="f"><span>Қайсы валютада берди</span><select id="d-pcur" name="pcur">${CURS.map(x => `<option value="${x}"${x === cu ? ' selected' : ''}>${x === 'USD' ? 'Доллар, $' : 'Сум'}</option>`).join('')}</select></label>
+      <label class="f" id="d-ratew" hidden><span>Курс: 1 $ = … сум</span><input id="d-rate" name="rate" class="mny" inputmode="numeric" autocomplete="off" value="${rate() ? esc(fmtN(rate())) : ''}"></label>
       <label class="f"><span>Күни</span><input type="date" id="d-pdate" name="date" value="${today()}"></label>
       <label class="f"><span>Қалай төленди</span><select id="d-how" name="how">${HOW.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>
       <label class="f wide"><span>Пикир</span><input id="d-pnote" name="note" autocomplete="off"></label>
     </div>
-    ${c.bal > 0 && sug !== c.bal ? `<div class="quick"><button type="button" class="chip" data-act="setsum" data-v="${c.bal}">Қалдықтың ҳәммеси: ${money(c.bal)}</button></div>` : ''}
+    <p class="hint" id="d-conv" data-cur="${cu}" hidden></p>
+    ${c.bal > 0 && sug !== c.bal ? `<div class="quick"><button type="button" class="chip" data-act="setsum" data-v="${c.bal}" data-cur="${cu}">Қалдықтың ҳәммеси: ${money(c.bal, cu)}</button></div>` : ''}
     <div class="dbar"><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red">Қабыллаў</button></div></form>`,
   async fd => {
-    const sum = n0(fd.get('sum'));
-    if (!(sum > 0)) { toast('Сумманы жазың'); return; }
+    const raw = n0(fd.get('sum')), pc = fd.get('pcur') === 'USD' ? 'USD' : 'UZS', rt = n0(fd.get('rate'));
+    if (!(raw > 0)) { toast('Сумманы жазың'); return; }
+    if (pc !== cu && !(rt > 0)) { toast('Доллар курсын жазың'); const e = $('#d-rate', dlg); if (e) e.focus(); return; }
+    const sum = payConv(raw, pc, cu, rt);
     const p = { id: uid(), date: fd.get('date') || today(), sum, how: fd.get('how') || 'naq', note: String(fd.get('note') || '').trim() };
-    closeDlg(); if (await putOrder({ ...o, pays: [...(o.pays || []), p], log: logAdd(o, 'Төлем: ' + moneyT(sum) + ' (' + HOWT[p.how] + ')') })) toast('Төлем қабылланды: ' + moneyT(sum));
+    if (pc !== cu) p.orig = { sum: raw, cur: pc, rate: rt };
+    const txt = moneyT(raw, pc) + (pc !== cu ? ' = ' + moneyT(sum, cu) : '');
+    closeDlg();
+    if (pc !== cu && rt !== rate() && !S.ro) putSettings({ rate: rt }); /* соңғы курс еслеп қалынады */
+    if (await putOrder({ ...o, pays: [...(o.pays || []), p], log: logAdd(o, 'Төлем: ' + txt + ' (' + HOWT[p.how] + ')') })) toast('Төлем қабылланды: ' + txt);
   });
 };
 const callDlg = id => {
@@ -749,7 +796,7 @@ const masterText = o => {
     o.caddr ? `Мәнзил: ${o.caddr}` : '', '',
     ...(itemLines(o).length ? ['Есиклер:', ...itemLines(o)] : []),
     '', o.note ? 'Ескертиў: ' + o.note : '',
-    '', c.bal > 0 ? `Клиенттен алынатуғын қалдық: ${moneyT(c.bal)}` : '',
+    '', c.bal > 0 ? `Клиенттен алынатуғын қалдық: ${moneyT(c.bal, curOf(o))}` : '',
   ].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
 };
 const clientText = o => {
@@ -758,8 +805,8 @@ const clientText = o => {
   return [
     `Ассалаўма әлейкум${o.cname ? ', ' + o.cname : ''}! ${S.settings.name}.`, `Буйыртпаңыз № ${o.no}:`,
     ...itemLines(o), '',
-    c.total ? `Жәми: ${moneyT(c.total)}. Төленди: ${moneyT(c.paid)}.${c.bal > 0 ? ' Қалдық: ' + moneyT(c.bal) + '.' : ''}` : '',
-    c.nextPay && o.pay === 'nasiya' ? `Кейинги төлем: ${dHuman(c.nextPay.date)} — ${moneyT(c.nextPay.rem)}.` : '',
+    c.total ? `Жәми: ${moneyT(c.total, curOf(o))}. Төленди: ${moneyT(c.paid, curOf(o))}.${c.bal > 0 ? ' Қалдық: ' + moneyT(c.bal, curOf(o)) + '.' : ''}` : '',
+    c.nextPay && o.pay === 'nasiya' ? `Кейинги төлем: ${dHuman(c.nextPay.date)} — ${moneyT(c.nextPay.rem, curOf(o))}.` : '',
     when, '', `Сораўлар болса: ${S.settings.phone}`,
   ].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
 };
@@ -790,7 +837,7 @@ const demoOrders = () => {
   return [
     mk(base, 0, { stage: 'new', cname: 'Алишер Төреев', cphone: '+998900000001', caddr: 'Нөкис, Достлық гүзары 12', src: 'Instagram', items: [it(5, 1, 4200000)], note: 'Кеште телефон қылыўды сорады' }),
     mk(base + 1, 1, { stage: 'measure', cname: 'Гүлнара Сейтова', cphone: '+998900000002', caddr: 'Нөкис, 26-киши район, 14-үй, 8-квартира', src: 'Сайт', dt: { measure: td }, tm: { measure: '15:00' }, who: { measure: 'Азамат' }, items: [it(33, 3, 1650000), it(48, 1, 1450000)], delivery: 100000, install: 600000 }),
-    mk(base + 2, 5, { stage: 'make', cname: 'Бахтияр Ережепов', cphone: '+998900000003', caddr: 'Хожели, Әмиўдәрья көшеси 40', dt: { measure: addDays(td, -4), make: addDays(td, 3) }, items: [it(12, 1, 5600000, 960, 2050, 'on')], install: 300000, pays: [{ id: uid(), date: addDays(td, -4), sum: 3000000, how: 'naq' }], payDue: addDays(td, 5) }),
+    mk(base + 2, 5, { stage: 'make', cname: 'Бахтияр Ережепов', cphone: '+998900000003', caddr: 'Хожели, Әмиўдәрья көшеси 40', dt: { measure: addDays(td, -4), make: addDays(td, 3) }, cur: 'USD', items: [it(12, 1, 450, 960, 2050, 'on')], install: 25, pays: [{ id: uid(), date: addDays(td, -4), sum: 250, how: 'naq' }], payDue: addDays(td, 5) }),
     mk(base + 3, 9, { stage: 'deliver', cname: 'Мадина Қалбаева', cphone: '+998900000004', caddr: 'Нөкис, Ерназар Алакөз 7', dt: { measure: addDays(td, -8), make: addDays(td, -1), deliver: addDays(td, 1) }, tm: { deliver: '11:00' }, who: { deliver: 'Берик' }, pay: 'nasiya', nas: { pct: 30, months: 6, start: addDays(td, -8) }, items: [it(21, 4, 1800000, 800, 2000, 'shep'), it(0, 4, 250000)].map((x, i) => (i ? { ...x, name: 'Наличник комплекти' } : x)), delivery: 150000, install: 800000, pays: [{ id: uid(), date: addDays(td, -8), sum: 2750000, how: 'karta' }] }),
     mk(base + 4, 12, { stage: 'install', cname: 'Жеңис Отарбаев', cphone: '+998900000005', caddr: 'Нөкис, Гарезсизлик 55', dt: { measure: addDays(td, -11), make: addDays(td, -5), deliver: addDays(td, -2), install: addDays(td, -1) }, tm: { install: '09:00' }, who: { install: 'Азамат' }, items: [it(8, 1, 7800000, 1300, 2100, 'on', 'Еки қанатлы')], install: 500000, pays: [{ id: uid(), date: addDays(td, -11), sum: 4000000, how: 'naq' }], call: { date: td, note: 'Қалдық төлемди еслетиў' } }),
     mk(base + 5, 70, { stage: 'done', doneAt: addDays(td, -55), cname: 'Сәўле Нурымбетова', cphone: '+998900000006', caddr: 'Нөкис, Шымбай жолы 3', pay: 'nasiya', nas: { pct: 30, months: 6, start: addDays(td, -70) }, items: [it(2, 1, 4900000, 960, 2050, 'shep'), it(60, 2, 1300000, 800, 2000, 'on')], install: 700000, pays: [{ id: uid(), date: addDays(td, -70), sum: 2460000, how: 'naq' }, { id: uid(), date: addDays(td, -38), sum: 957000, how: 'karta' }] }),
@@ -824,14 +871,15 @@ const ACT = {
   close: () => closeDlg(),
   fst: b => { S.fst = b.dataset.v; refresh(); },
   who: b => { S.who = b.dataset.v; refresh(); },
+  ffil: b => { S.ffil = b.dataset.v; refresh(); },
   week: b => { const v = +b.dataset.v; S.week = v ? S.week + v : 0; refresh(); },
   go: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const c = calc(o), n = ST[c.st.i + 1]; if (n) stageDlg(o.id, n.k, c.st.i ? c.st.go : ''); },
   stage: b => stageDlg(b.dataset.id, b.dataset.v),
   setdate: b => { const e = $('#d-date', dlg); if (e) e.value = b.dataset.v; },
-  setsum: b => { const e = $('#d-sum', dlg); if (e) e.value = fmtN(b.dataset.v); },
+  setsum: b => { const e = $('#d-sum', dlg), c = $('#d-pcur', dlg); if (!e) return; if (c) c.value = b.dataset.cur; e.value = fmtC(b.dataset.v, b.dataset.cur); payHint(); },
   pay: b => payDlg(b.dataset.id),
   paydel: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const p = (o.pays || []).find(x => x.id === b.dataset.v); if (!p) return;
-    confirmDlg('Төлемди өшириў', `${dHuman(p.date)} күнги ${moneyT(p.sum)} төлем өшириледи.`, 'Өшириў', () => putOrder({ ...o, pays: o.pays.filter(x => x.id !== p.id), log: logAdd(o, 'Төлем өширилди: ' + moneyT(p.sum)) })); },
+    confirmDlg('Төлемди өшириў', `${dHuman(p.date)} күнги ${moneyT(p.sum, curOf(o))} төлем өшириледи.`, 'Өшириў', () => putOrder({ ...o, pays: o.pays.filter(x => x.id !== p.id), log: logAdd(o, 'Төлем өширилди: ' + moneyT(p.sum, curOf(o))) })); },
   call: b => callDlg(b.dataset.id),
   callclear: b => { const o = S.orders.get(b.dataset.id); closeDlg(); if (o) { const n = { ...o }; delete n.call; putOrder(n); } },
   calldone: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const n = { ...o, log: logAdd(o, 'Телефон қылынды' + (o.call && o.call.note ? ': ' + o.call.note : '')) }; delete n.call; putOrder(n).then(ok => ok && toast('Белгиленди')); },
@@ -845,8 +893,8 @@ const ACT = {
   newfor: b => { const c = derive().clients.get(b.dataset.key); S.form = blankForm(); if (c) { S.form.cname = c.name; S.form.cphone = telFmt(c.phone) || '+998 '; S.form.caddr = c.addr; } formForce = true; location.hash = 'jana'; refresh(); },
   formclear: () => { S.form = blankForm(); formForce = true; refresh(); },
   pick: () => pickDlg(),
-  pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
-  itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '')); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
+  pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name, S.form.cur)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
+  itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '', S.form.cur)); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
   itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },
   paste: () => openDlg(`<form method="dialog" class="dform">${dhead('Сайттан келген буйыртпа')}
     <p class="hint">Онлайн дүканнан Telegram'ға келген буйыртпа текстин толық көширип, усы жерге қойың. Клиент ҳәм есиклер өзи толтырылады.</p>
@@ -863,10 +911,12 @@ document.addEventListener('click', e => {
   if (b.tagName !== 'A') e.preventDefault();
   fn(b, e);
 });
-const fmtMoneyInput = t => { const d = digits(t.value).replace(/^0+(?=\d)/, ''); const v = d ? grp(d) : ''; if (t.value !== v) t.value = v; };
+/* сумма қутысы: санлар топарланады; тийин ушын бир үтир ҳәм еки сан */
+const fmtMoneyInput = t => { const m = String(t.value).replace(/\./g, ',').match(/^([^,]*)(,?)(.*)$/), d = digits(m[1]).replace(/^0+(?=\d)/, ''); const v = (d ? grp(d) : m[2] ? '0' : '') + (m[2] ? ',' + digits(m[3]).slice(0, 2) : ''); if (t.value !== v) t.value = v; };
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('mny')) fmtMoneyInput(t);
+  if (t.id === 'd-sum' || t.id === 'd-rate') payHint();
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
   if (t.id === 'shareTxt') { const a = $('#shareTg'); if (a) a.href = tgUrl(t.value, a.dataset.phone); return; }
   if (t.dataset.q) { S[t.dataset.q] = t.value; const l = $('#vlist'), R = route(); if (l && LIST[R.r]) l.innerHTML = LIST[R.r](R); return; }
@@ -879,9 +929,10 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
+  if (t.id === 'd-pcur') return void payHint();
   if (t.id === 'impFile') { const file = t.files && t.files[0]; t.value = ''; if (file) importData(file); return; }
   if (!f || !t.closest('#oform')) return;
-  if (t.type === 'radio' && t.dataset.f === 'pay') { f.pay = t.value; formForce = true; refresh(); return; }
+  if (t.type === 'radio' && (t.dataset.f === 'pay' || t.dataset.f === 'cur')) { f[t.dataset.f] = t.value; formForce = true; refresh(); return; }
   /* таныс клиент: аты таңланса, телефоны ҳәм мәнзили өзи толады */
   if (t.dataset.f === 'cname' && digits(f.cphone).length <= 3) {
     const c = [...derive().clients.values()].find(x => x.name && norm(x.name) === norm(t.value));
@@ -895,7 +946,8 @@ document.addEventListener('submit', e => {
   if (t.id === 'sform') {
     const fd = new FormData(t);
     return void putSettings({ name: String(fd.get('name') || '').trim() || DEF.name, phone: String(fd.get('phone') || '').trim(), address: String(fd.get('address') || '').trim(), masters: String(fd.get('masters') || '').trim(),
-      nasPct: Math.min(100, Math.max(0, n0(fd.get('nasPct')))), nasMonths: Math.min(60, Math.max(1, Math.round(n0(fd.get('nasMonths'))) || 1)), startNo: Math.max(1, Math.round(n0(fd.get('startNo'))) || 1) }).then(ok => { if (ok) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toast('Сақланды'); refresh(); } });
+      nasPct: Math.min(100, Math.max(0, n0(fd.get('nasPct')))), nasMonths: Math.min(60, Math.max(1, Math.round(n0(fd.get('nasMonths'))) || 1)), startNo: Math.max(1, Math.round(n0(fd.get('startNo'))) || 1),
+      cur: fd.get('cur') === 'USD' ? 'USD' : 'UZS', rate: Math.max(0, Math.round(n0(fd.get('rate')))), filials: String(fd.get('filials') || '').trim() }).then(ok => { if (ok) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toast('Сақланды'); refresh(); } });
   }
   if (t.closest('#dlg') && dlgSubmit) dlgSubmit(new FormData(t));
 });
@@ -935,7 +987,7 @@ const startDb = d => {
 };
 const boot = data => {
   if (data && data.form && Array.isArray(data.form.items)) S.form = { ...blankForm(), ...data.form };
-  if (data) ['q', 'fst', 'cq', 'who'].forEach(k => { if (typeof data[k] === 'string') S[k] = data[k]; });
+  if (data) ['q', 'fst', 'ffil', 'cq', 'who'].forEach(k => { if (typeof data[k] === 'string') S[k] = data[k]; });
   if (!IN_CLAUDE) return useLocal();
   syncBadge(); render();
   window.claude.use('downloads').then(x => { DL = x; }, () => {});
@@ -943,6 +995,6 @@ const boot = data => {
   window.claude.use('db').then(d => (d ? startDb(d) : useLocal()), useLocal);
 };
 const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ form: S.form, q: S.q, fst: S.fst, cq: S.cq, who: S.who }));
+if (hot && hot.snapshot) hot.snapshot(() => ({ form: S.form, q: S.q, fst: S.fst, ffil: S.ffil, cq: S.cq, who: S.who }));
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data ? hot.data : {});
 }

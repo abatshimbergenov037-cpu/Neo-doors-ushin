@@ -135,6 +135,8 @@ a.tile:hover{border-color:var(--mute)}
 .tile span{font-size:13px;font-weight:600;color:var(--soft)}
 .tile b{font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
 .tile small{font-size:12.5px;color:var(--mute)}
+.tile b em{font-style:normal;font-size:.5em;font-weight:700;color:var(--soft);letter-spacing:0}
+.tile b + b{font-size:20px}
 .tile.hot{background:var(--tint);border-color:transparent}
 .tile.hot b{color:var(--redink)}
 
@@ -183,6 +185,7 @@ a.tile:hover{border-color:var(--mute)}
 .when{margin-left:auto;font-size:13px;font-weight:700;color:var(--soft)}
 .when.bad{color:var(--redink)}
 .when.warn{color:var(--warn)}
+.oc-fil{align-self:flex-start;font-size:12px;font-weight:700;color:var(--soft);padding:1px 8px;border-radius:99px;background:var(--well)}
 .oc-name{font-weight:700;font-size:16px;overflow-wrap:anywhere}
 .oc-name small{font-weight:500;color:var(--mute);font-size:13px;margin-left:4px}
 .oc-items{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
