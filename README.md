@@ -86,6 +86,9 @@ Satıwshı ushın programma (kirill jazıwında): hár klienttiń buyırtpası b
 - **Satıw** (tek sayttaǵı nusqada) — iBox-taǵı satıwlar: jámi satıw hám payda, tovarlar, klientler hám satıwshılar boyınsha; dáwir hám filial saylanadı. Tek oqıladı.
 - **Rasxodqa ruxsat bolmasa** — iBox «payda hám zıyan» esabatın kórsetpese, rasxod kassadan shıqqan aqsha boyınsha esaplanadı; qaysı baǵdar rasxod ekenin paydalanıwshı ózi belgileydi (qurılmada saqlanadı), taza payda «shama menen» dep kórsetiledi.
 - **Bir dúkan boyınsha** — iBox bólimlerinde dúkan (iBox skladı) saylanadı hám qurılmada saqlanadı; basında loginniń óz skladı yamasa «Aq dúkan». Qarızlar — usı skladtan jiberilgen, tólenbegen satıwlardan (klienttiń ulıwma qarızınan aspaydı); satıw, payda hám sklad bahası — sklad súzgisi menen; kassa — belgilengen kassalar boyınsha; rasxod — sol kassalardan shıqqan aqshadan. «Hámme dúkan (obshiy)» da bar.
+- **iBox búgin** — «Búgin» betinde búgingi satıw, payda, kassadaǵı aqsha hám qarız bir qatarda.
+- **Chekler hám tólemler** — «Satıw» betinde hár bir satıw hújjeti (kim aldı, qanshaǵa, tólendi me), «Kassa» betinde hár bir kirgen hám shıqqan tólem.
+- **Biz qarızbız** — «Qarız» betinde jetkerip beriwshilerge bizdiń qarızımız (iBox «Кредиторы»).
 - **Klient esap-kesabı** — «Qarız» betinde klient atın basqanda iBox-taǵı «Akt sverki» ashıladı: ne aldı, qansha tóledi, qaldıq (sum hám dollar bólek). Tek oqıladı.
 - **Buyırtpanı iBox-qa jiberiw** — buyırtpa betindegi «iBox-qa jiberiw» túymesi buyırtpanı iBox-ta «Zakaz» etip jaratadı (`POST document/order`): filial, sklad, status hám klient saylanadı; klient iBox-ta tabılmasa, jańadan jaratıladı (`POST outlet/client`). Hár qatar iBox tovarı bolıwı kerek. Jetkizip beriw, ornatıw haqı hám shegirme zakaz pikirine jazıladı, tólemler jiberilmeydi. Programma iBox-qa usı eki nárseden basqa hesh nárse jazbaydı.
 - **Ustaǵa wazıypa** hám **Klientke xabar** — tayın tekst, kóshirip alıw yamasa Telegram arqalı jiberiw.
