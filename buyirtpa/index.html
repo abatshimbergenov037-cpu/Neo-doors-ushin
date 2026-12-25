@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="kaa-Cyrl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo Doors буйыртпалар</title>
+<meta name="claude:search" content="Order and customer tracker for a door shop, in Karakalpak (Cyrillic). Each order moves through stages: new, measuring, being made, delivery, installation, done. A Today page lists what is due or late, a week schedule shows measuring, delivery and installation days per installer, and each order keeps its doors with sizes, its branch, payments in sum or dollars, installment plan and balance. It builds ready messages for the installer and the customer. Red header, warm light and dark themes, phone-friendly.">
+<meta name="theme-color" content="#D93A2B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=4">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#bugin" aria-label="Бас бет"><span class="neo">NEO</span><span class="doors">DOORS</span></a>
+  <span class="appname">Буйыртпалар</span>
+  <span class="grow"></span>
+  <span class="sync" id="sync" title="Мағлыўмат қай жерде сақланады"></span>
+  <claude-share></claude-share>
+  <a class="btn white sm" href="#jana" id="topNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Жаңа буйыртпа</span></a>
+</header>
+
+<nav class="nav" id="nav" aria-label="Бөлимлер">
+  <a href="#bugin" data-r="bugin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Бүгин</span><i class="cnt" id="cntToday" hidden></i></a>
+  <a href="#buyirtpalar" data-r="buyirtpalar"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z"/><path d="M15 12.5v1.5"/></svg><span>Буйыртпалар</span></a>
+  <a href="#keste" data-r="keste"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Кесте</span></a>
+  <a href="#klientler" data-r="klientler"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.7"/><path d="M4.5 20c.8-3.8 3.8-5.8 7.5-5.8s6.7 2 7.5 5.8"/></svg><span>Клиентлер</span></a>
+  <a href="#sazlaw" data-r="sazlaw"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Сазлаў</span></a>
+</nav>
+
+<div class="note" id="note" hidden></div>
+<main id="app" tabindex="-1"><div class="loading"><span class="spin"></span>Жүкленип атыр…</div></main>
+
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="katalog.js?v=4"></script>
+<script src="ibox.js?v=4"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>
