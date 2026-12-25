@@ -30,7 +30,7 @@
   // тексериў ушын: iBox-та және қандай ҳүжжет дизимлери бар екенин билиў (тек GET, ҳеш нәрсе жазылмайды)
   const PROBE = ['document/payment', 'finance/payment', 'document/purchase', 'document/supply', 'document/income', 'document/transfer', 'document/movement', 'document/return', 'document/shipment-return', 'document/write-off', 'document/inventory', 'finance/expense', 'finance/transfer', 'outlet/supplier'];
   for (const p of PROBE) READ.add(p);
-  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received', 'document/payment-made-other', 'document/payment-received-other', 'document/purchase', 'document/transfer', 'document/payment-transfer', 'document/currency-exchange']);
+  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received', 'document/payment-made-other', 'document/payment-received-other', 'document/purchase', 'document/transfer', 'document/payment-transfer', 'document/currency-exchange', 'document/inventory']);
   READ.add('document/payment-received/invoice');
   const PAY_ST = { draft: 71, pending: 72, done: 73 };
   // iBox ҳүжжет бөлимлери: дизими ҳәм бир ҳүжжеттиң өзи тек оқылады (GET)
@@ -860,6 +860,21 @@
     return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
   }
 
+  /* Инвентаризация: iBox сайтының формасы (StockAdjustmentForm, detailsKey inventory_details) жиберетуғын майданлар.
+     quantity — айырма (саналғаны − iBox-тағы қалдық), actual_quantity — саналғаны; price тек артық шыққан товарға (quantity > 0) қойылады.
+     Статуслар: 271 қаралама, 272 басланған, 273 тамамланған. */
+  const IV_ST = { draft: 271, done: 273 };
+  const r4 = v => Math.round(v * 10000) / 10000;
+  const inventoryBody = d => ({ date: d.date || new Date().toISOString(), number: null, warehouse_id: d.whId, comment: str(d.comment) || null, currency_id: d.currencyId, status: d.status,
+    inventory_details: d.lines.map(l => { const q = r4(l.actual - l.plan), t = { product_id: l.productId, actual_quantity: l.actual, extra_actual_quantity: null }; if (q > 0) t.price = l.price; t.quantity = q; t.quantity_in_extra_unit = null; t.comment = null; return t; }) });
+  async function createInventory(o, d) {
+    if (d.whId == null || d.currencyId == null || !Object.values(IV_ST).includes(d.status)) throw err('shape', 0, 'инвентаризация толық емес');
+    if (!d.lines.length || d.lines.some(l => l.productId == null || !(l.actual >= 0) || !isFinite(l.actual) || !isFinite(l.plan) || (l.actual - l.plan > 1e-9 && !(l.price > 0)))) throw err('shape', 0, 'товар қатарлары толық емес');
+    const r = await api('document/inventory', { ...o, write: true, body: inventoryBody(d), timeout: 90000 });
+    const x = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
+  }
+
   /* Валюта алмастырыў (бир кассаның ишинде): iBox сайтының CurrencyExchangeForm формасы жиберетуғын майданлар.
      total — берилетуғын сумма; exchange_rate_type 1 → алынады = total / курс, −1 → алынады = total × курс. Бул ҳүжжетте статус (қаралама) жоқ. */
   const exchangeBody = d => ({ cashbox_id: d.cashboxId, total: d.amount, from_currency_id: d.fromId, to_currency_id: d.toId, exchange_rate: d.rate, exchange_rate_type: d.rateType, comment: str(d.comment) || null, number: null, date: d.date || new Date().toISOString() });
@@ -993,5 +1008,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, MOVE, moveBody, moveDirs, createMove, PUR_ST, purchaseBody, suppliers, createPurchase, TR_ST, transferBody, createTransfer, CT_ST, cashMoveBody, createCashMove, exchangeBody, createExchange, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, MOVE, moveBody, moveDirs, createMove, PUR_ST, purchaseBody, suppliers, createPurchase, TR_ST, transferBody, createTransfer, CT_ST, cashMoveBody, createCashMove, exchangeBody, createExchange, IV_ST, inventoryBody, createInventory, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });

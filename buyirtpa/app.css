@@ -532,3 +532,9 @@ a.tile{text-decoration:none;color:inherit}
 @media (max-width:760px){.dash2{grid-template-columns:1fr}}
 #hubs > .sec + .sec,.more .sec + .sec{margin-top:18px}
 .hubq{margin:6px 0 14px}
+
+/* инвентаризация қатарлары */
+.prl li b small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.ivd{display:block;font-style:normal;font-size:13.5px;font-weight:700;color:var(--mute);margin-top:4px}
+.ivd.up{color:var(--ok)}
+.ivd.dn{color:var(--redink)}
