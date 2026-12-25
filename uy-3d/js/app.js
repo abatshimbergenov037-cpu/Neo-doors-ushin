@@ -86,7 +86,7 @@ function refurnish(ids, force) {
 /* ---------- жойбар ---------- */
 function bindBg() { const b = S.plan.bg; ed.bg = b && S.bgImg ? { img: S.bgImg, mpp: b.mpp, x: b.x, y: b.y, a: b.a } : null; $('#bgbox').hidden = !ed.bg; if (ed.bg) $('#bga').value = Math.round(b.a * 100); }
 function openPlan(plan, id, name, bgImg) {
-  S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
+  S.plan = plan; S.id = id || uid('p'); S.name = name || 'Жойбар'; S.bgImg = bgImg || null; S.orig = null; S.selP = null; S.sel3 = null; S.hist = []; S.hi = -1; S.note = '';
   plan.faces ||= {}; plan.items ||= []; plan.rooms ||= []; plan.mine ||= {};
   retopo(true); bindBg(); ed.setPlan(plan, true); pushHist(); startUI(); panel();
 }
@@ -107,7 +107,7 @@ async function loadImage(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* төмендеги жол */ }
   return new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = u; });
 }
-async function loadDrawing(file) {
+async function loadDrawing(file, opt = {}) {
   if (!file) return;
   if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|bmp|gif|heic)$/i.test(file.name)) { toast('Сүўрет файлын таңлаң (JPG ямаса PNG). PDF болса — скриншот алып жүклең'); return; }
   busy('Сызылма оқылып атыр…'); await frame();
@@ -124,10 +124,11 @@ async function loadDrawing(file) {
     const areas = T.rooms.map(r => r.area).sort((p, q) => p - q), junk = T.rooms.length > 30 || plan.walls.length > 90 || T.rooms.length > 8 && areas[areas.length >> 1] < 1.5;
     if (junk) { plan.walls = []; plan.ops = []; plan.rooms = []; }
     const id = uid('p'); S.drawing = junk || plan.walls.length < 3;
-    openPlan(plan, id, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas);
+    openPlan(plan, id, opt.name || file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Жойбар', res.canvas); S.orig = opt.orig || null;
     try { idb.put(id, res.canvas.toDataURL('image/jpeg', 0.82)); } catch (e) { /* сүўретсиз де ислейди */ }
     const nd = plan.ops.filter(o => o.type !== 'window').length, nw = plan.ops.length - nd, nr = S.T.rooms.length;
-    if (plan.walls.length < 3 || !nr) { S.note = 'bad'; setTool('wall'); toast('Дийўаллар анық танылмады. Сүўрет үстинен «Дийўал» қуралы менен сызып шығың'); }
+    if (plan.walls.length < 3 || !nr) { S.note = opt.ai ? 'bad2' : 'bad'; setTool('wall'); toast(opt.ai ? 'AI сызылмасынан да бөлмелер танылмады. Және бир рет урынып көриң' : 'Бул сүўреттен бөлмелер танылмады. AI менен сызылмаға айландырып көриң'); }
+    else if (opt.ai) { S.note = `AI сызылмасы: <b>${plan.walls.length}</b> дийўал, <b>${nr}</b> бөлме, <b>${nd}</b> есик, <b>${nw}</b> терезе. <b>AI қәте жибериўи мүмкин</b> — бөлмелерди өз сүўретиңиз бенен салыстырып, қураллар менен дүзетиң.`; setTool('select'); toast(`AI сызылмасы таяр: ${nr} бөлме. Тексерип, «3D үй» ге өтиң`); }
     else { S.note = `Табылды: <b>${plan.walls.length}</b> дийўал, <b>${nr}</b> бөлме, <b>${nd}</b> есик, <b>${nw}</b> терезе.`; setTool('select'); toast(`${nr} бөлме табылды. Өлшемин тексериң ҳәм «3D үй» ге өтиң`); }
     panel(); if (phone()) sheet(false);
   } catch (e) { console.error(e); toast('Сүўретти оқыў мүмкин болмады. Басқа сүўрет пенен байқап көриң'); }
@@ -218,13 +219,38 @@ function planPanel() {
   const has = P.walls.length > 0;
   return `<h2>Сызылма</h2><p>${has ? 'Дийўалларды тексериң. Қәте болса — қураллар менен дүзетиң.' : 'Үйдиң планын жүклең ямаса өзиңиз сызың.'}</p>
     <div class="cols"><button class="btn" data-a="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg>Жүклеў</button><button class="btn" data-a="cam"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Камера</button></div>
-    ${S.note === 'bad' ? '<div class="note warn" style="margin-top:10px">Дийўаллар анық танылмады. Сүўрет фонда тур — үстинен «Дийўал» қуралы менен сызып шығың.</div>' : S.note ? `<div class="note" style="margin-top:10px">${S.note}</div>` : ''}
+    ${S.bgImg && !(S.T && S.T.rooms.length) ? aiPlanOffer() : S.note ? `<div class="note" style="margin-top:10px">${S.note}</div>` : ''}
     ${has ? '<button class="btn wide" style="margin-top:10px" data-a="wnew">+ Дийўал сызыў</button>' : ''}
     ${has ? `<h3>Үй өлшеми</h3><div class="stack">${field('Ени', 'bw', num(b.w))}${field('Узынлығы', 'bh', num(b.h))}
       ${P.by ? `<div class="note">${{ door: 'Өлшем есик ени (0,9 м) бойынша шамаланды.', wall: 'Өлшем дийўал қалыңлығы бойынша шамаланды.', size: 'Өлшем шама менен қойылды.' }[P.by]} <b>Ҳақыйқый өлшемди жазың</b> — үй соған сай үлкейеди ямаса киширеди.</div>` : ''}
       ${field('Потолок бийиклиги', 'H', num(P.H))}</div>` : ''}
     ${S.T && S.T.rooms.length ? `<h3>Бөлмелер · ${S.T.rooms.length} · ${num(S.T.rooms.reduce((a, r) => a + r.area, 0), 1)} м²</h3><div class="rlist">${S.T.rooms.map(r => `<button data-a="psel" data-id="${r.id}"><span>${esc(TYPES[r.meta.type] || 'Бөлме')}</span><em>${num(r.area, 1)} м²</em></button>`).join('')}</div>
       <div class="sep"></div><button class="btn go big" data-a="go3d">3D үйди көриў →</button>` : has ? '<div class="note" style="margin-top:12px">Жабық бөлме жоқ. Дийўаллардың ушлары бир-бирине тутасыўы керек.</div>' : ''}`;
+}
+// бөлме танылмаған сүўрет (3D көринис, фото): AI оны тегис сызылмаға айландырады
+function aiPlanOffer() {
+  if (!aiKey()) puterLoad().catch(() => {}); // алдын ала жүклеў: түйме басылғанда киши айна бирден ашылады
+  return `<div class="note warn" style="margin-top:10px">${S.note === 'bad2' ? 'AI сызылмасынан да бөлмелер танылмады. Және бир рет урынып көриң ямаса дийўалларды өзиңиз сызың.' : 'Бул сүўреттен бөлмелер танылмады. Программа <b>үстинен қаралған тегис сызылманы</b> оқыйды. Сүўрет 3D көринис ямаса фото болса — AI оны сызылмаға айландырады.'}</div>
+    <button class="btn go wide" style="margin-top:10px" data-a="aiplan">✨ AI менен сызылмаға айландырыў</button>
+    <p class="smhint" style="margin-top:8px">20–60 секунд, интернет керек. Бүгин және ${aiLeft()} сүўрет алыўға болады. Ямаса сүўрет үстинен «Дийўал» қуралы менен өзиңиз сызың.</p>`;
+}
+async function aiPlan() {
+  if (!S.bgImg) return; const run = ++aiRun;
+  // дәслепки сүўрет: қайта урынғанда да AI сызылмасы емес, усы жибериледи
+  if (!S.orig) { const im = S.bgImg, r0 = im.width / im.height, [, r] = nearRatio(r0); let w = Math.round(Math.max(im.width, im.height * r)), h = Math.round(w / r);
+    const k = Math.min(1, 1536 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(im, (w - im.width) / 2 * k, (h - im.height) / 2 * k, im.width * k, im.height * k); S.orig = { url: c.toDataURL('image/jpeg', 0.9), ratio: r }; }
+  const orig = S.orig, name = S.name;
+  const b = modal(`<h2>AI сызылма</h2><div class="aibox"><div class="cmp"><img src="${orig.url}" alt=""><div class="aiwait"><i class="spinr"></i><b id="aipw">AI хызмети жүкленип атыр…</b></div></div></div>
+    <p class="smhint">AI сүўретиңизди үстинен қаралған тегис сызылмаға айландырады, кейин программа оннан дийўалларды оқыйды.</p><div class="mact"><button class="btn" id="mclose">Бийкарлаў</button></div>`, true);
+  const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aipw'), say = t => { if (live()) b.querySelector('#aipw').textContent = t; };
+  b.querySelector('#mclose').onclick = () => { aiRun++; closeModal(); };
+  try {
+    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+    say('AI сызылма сызып атыр… 20–60 секунд');
+    const url = await aiGenerate(orig.url, { ratio: orig.ratio, plan: true }); if (!live()) return;
+    closeModal(); await loadDrawing(new File([await blobOf(url)], 'ai-sizilma.jpg', { type: 'image/jpeg' }), { ai: true, orig, name });
+  } catch (e) { if (!live()) return; console.warn('AI сызылма', e && e.detail ? e.detail : e); closeModal(); toast(e && e.message ? e.message : 'AI сызылма шықпады — қайта урынып көриң.'); }
 }
 function opBody(o) {
   const door = o.type === 'door' || o.type === 'entry';
@@ -304,7 +330,7 @@ function addOp(w, type, at) {
 }
 const ACT = {
   back() { if (S.wm) wallMode(false); else if (S.step === 'plan') ed.select(null); else { h3.select(null, true); S.sel3 = null; panel(); } },
-  up() { $('#file').click(); }, cam() { $('#camfile').click(); }, go3d() { setStep('3d'); },
+  up() { $('#file').click(); }, aiplan() { aiPlan(); }, cam() { $('#camfile').click(); }, go3d() { setStep('3d'); },
   psel(d) { ed.select({ type: 'room', id: d.id }); },
   pop(d) { const o = addOp(selWall(), d.id); if (o) { changed('op'); ed.select({ type: 'op', id: o.id }); } },
   pdel() { const w = selWall(); if (w) ed.removeWall(w.id); },
