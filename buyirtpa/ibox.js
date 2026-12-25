@@ -30,7 +30,7 @@
   // тексериў ушын: iBox-та және қандай ҳүжжет дизимлери бар екенин билиў (тек GET, ҳеш нәрсе жазылмайды)
   const PROBE = ['document/payment', 'finance/payment', 'document/purchase', 'document/supply', 'document/income', 'document/transfer', 'document/movement', 'document/return', 'document/shipment-return', 'document/write-off', 'document/inventory', 'finance/expense', 'finance/transfer', 'outlet/supplier'];
   for (const p of PROBE) READ.add(p);
-  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received']);
+  const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received', 'document/payment-made-other', 'document/payment-received-other']);
   READ.add('document/payment-received/invoice');
   const PAY_ST = { draft: 71, pending: 72, done: 73 };
   // iBox ҳүжжет бөлимлери: дизими ҳәм бир ҳүжжеттиң өзи тек оқылады (GET)
@@ -787,6 +787,26 @@
     return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
   }
 
+  /* Расход ҳәм басқа кирис (клиентсиз ақша қозғалысы). iBox сайтының сол форманың өзи (PaymentForm) жиберетуғын майданлар:
+     клиент жоқ, cash_flow_direction_id — расход/кирис түри (шәрт), статус: расход 81 қаралама / 82 өткерилди, кирис 71 / 73. */
+  const MOVE = { out: { api: 'document/payment-made-other', dir: 'finance_cash_flow_direction_outflow', draft: 81, done: 82 }, in: { api: 'document/payment-received-other', dir: 'finance_cash_flow_direction_inflow', draft: 71, done: 73 } };
+  function moveBody(d) {
+    const b = { number: null, currency_id: d.currencyId, office_id: null, date: d.date || new Date().toISOString(), tag_id: null,
+      payment_details: [{ amount: d.amount, cashbox_id: d.cashboxId, cashbox: { id: d.cashboxId, name: str(d.cashboxName) }, currency_id: d.currencyId, currency: { id: d.currencyId, code: str(d.currencyCode) } }],
+      cash_flow_direction_id: d.directionId, status: d.status, comment: str(d.comment) || null, sales_user_id: d.userId ?? null, compensations: [] };
+    if (d.rate) { b.exchange_rate = d.rate.rate; b.exchange_rate_type = d.rate.type; }
+    return b;
+  }
+  const moveDirs = (o, kind) => dir(o, MOVE[kind].dir);
+  async function createMove(o, kind, d) {
+    const m = MOVE[kind]; if (!m) throw err('shape', 0, kind);
+    if (d.currencyId == null || d.cashboxId == null || d.directionId == null || ![m.draft, m.done].includes(d.status)) throw err('shape', 0, 'ҳүжжет толық емес');
+    if (!(d.amount > 0) || !isFinite(d.amount)) throw err('shape', 0, 'сумма надурыс');
+    const r = await api(m.api, { ...o, write: true, body: moveBody(d), timeout: 90000 });
+    const x = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    return { id: x && x.id != null ? x.id : null, number: str(x && x.number) };
+  }
+
   function orderBody(d) {
     const b = {
       number: null, comment: str(d.comment) || null, total_cashback: null, delivery_address: str(d.address) || null,
@@ -909,5 +929,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, MOVE, moveBody, moveDirs, createMove, DOC_KINDS, docRow, LISTS, flatRow, list, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
