@@ -98,6 +98,7 @@ const HOW = [['naq', 'Нақ'], ['karta', 'Карта'], ['otk', 'Өткериў
 const HOWT = Object.fromEntries(HOW);
 const SRC = ['Дүкан', 'Сайт', 'Telegram', 'Instagram', 'Таныслар', 'Басқа'];
 const SIDE = [['', '—'], ['on', 'Оңға'], ['shep', 'Шепке']];
+const SIDE_T = v => (v && (SIDE.find(x => x[0] === v) || [])[1]) || '';
 const SIDET = { on: 'оңға ашылады', shep: 'шепке ашылады' };
 
 /* ================= мағлыўмат ================= */
@@ -275,7 +276,7 @@ const empty = (t, sub, extra = '') => `<div class="empty"><b>${esc(t)}</b>${sub 
 
 const orderCard = ({ o, c }) => `<a class="ocard${c.late ? ' late' : ''}" href="#b-${esc(o.id)}">
   <span class="oc-top"><b class="num">№ ${esc(o.no)}</b>${pill(o)}${c.sdate ? `<span class="when${c.late ? ' bad' : ''}">${esc(whenTxt(c))}</span>` : c.nodate ? '<span class="when warn">Күни белгиленбеген</span>' : ''}${o.demo ? '<span class="demo">үлги</span>' : ''}</span>
-  ${o.filial ? `<span class="oc-fil">${esc(o.filial)}</span>` : ''}
+  ${o.filial || o.ibx ? `<span class="oc-tags">${o.filial ? `<span class="oc-fil">${esc(o.filial)}</span>` : ''}${o.ibx ? '<span class="oc-fil ok">iBox</span>' : ''}</span>` : ''}
   <span class="oc-name">${esc(o.cname || 'Аты жазылмаған')}${o.cphone ? ` <small class="num">${esc(telFmt(o.cphone))}</small>` : ''}</span>
   <span class="oc-items">${esc(itemsTxt(o) || 'Есик еле таңланбаған')}</span>
   <span class="oc-money"><span class="num">${money(c.total, curOf(o))}</span>${c.bal > 0 && c.total > 0 ? `<b class="debt num${c.overdue ? ' bad' : ''}">Қалдық ${money(c.bal, curOf(o))}</b>` : c.total > 0 ? '<b class="paid">Төленген</b>' : ''}</span>
@@ -457,6 +458,7 @@ const vOrder = R => {
   </section>
 
   <section class="card"><h2>Жибериў</h2>
+    ${ibxLine(o)}
     <div class="row"><button type="button" class="btn line" data-act="tomaster" data-id="${id}">${IC.send}Устаға ўазыйпа</button>
     <button type="button" class="btn line" data-act="toclient" data-id="${id}">${IC.send}Клиентке хабар</button>
     ${IN_CLAUDE ? '' : `<button type="button" class="btn line" data-act="print">${IC.print}Басып шығарыў</button>`}</div>
@@ -575,7 +577,11 @@ const saveForm = async () => {
     if (f.mDate) { o.stage = 'measure'; o.dt = { measure: f.mDate }; if (f.mTime) o.tm = { measure: f.mTime }; if (f.mWho) o.who = { measure: f.mWho }; }
   } else o.log = [...(old.log || []), { t: nowTs(), s: 'Буйыртпа өзгертилди' }].slice(-40);
   try { if (o.filial) localStorage.setItem(LKEY + '-fil', o.filial); } catch (e) { /* */ }
-  if (await putOrder(o)) { S.form = null; toast('Сақланды'); mounted = ''; location.hash = 'b-' + o.id; bump(); }
+  if (await putOrder(o)) {
+    S.form = null; toast('Сақланды'); mounted = ''; location.hash = 'b-' + o.id; bump();
+    /* жаңа буйыртпа бирден iBox-қа усынылады */
+    if (!old && ibOn() && o.items.length && o.items.every(i => i.ib)) setTimeout(() => { if (location.hash === '#b-' + o.id && !dlg.open) ibSendDlg(o.id); }, 450);
+  }
 };
 
 /* сайттағы дүканнан Telegram арқалы келген буйыртпа тексти → форма */
@@ -693,7 +699,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -820,7 +826,7 @@ const tgUrl = (text, phone) => (tel(phone) ? 'https://t.me/' + tel(phone) + '?te
 
 /* ================= iBox ================= */
 /* iBox-қа тек сайттағы нусқадан шығыўға болады: Claude ишиндеги бет басқа сайтларға жибере алмайды */
-const SITE = 'https://neodoors-uz.github.io/buyirtpa/';
+const SITE = 'https://abatshimbergenov037-cpu.github.io/Neo-doors-ushin/buyirtpa/';
 const FRAMED = (() => { try { return window.top !== window; } catch (e) { return true; } })();
 const IBX = window.IBX, IB_CAN = !IN_CLAUDE && !FRAMED && !!IBX;
 const IBK = LKEY + '-ib', IBPK = LKEY + '-ibp', IBP_TTL = 6 * 3600e3;
@@ -847,6 +853,8 @@ const ibSync = async quiet => {
     const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
     IB.user = inf.user || IB.login; IB.filials = inf.filials; IB.base = inf.base; IB.fil = def ? def.id : '';
     const [curs, cats] = await Promise.all([IBX.currencies(ibOpt()), IBX.categories(ibOpt())]);
+    if (!IB.base) IB.base = CURS.find(c => curs[c] && curs[c].base) || '';
+    if (curs.USD && IB.base !== 'USD') { try { const r = await IBX.rateNear(ibOpt(), curs.USD.id); if (r) curs.USD.rate = r.type === -1 ? 1 / r.rate : r.rate; } catch (e) { if (e.ib === 'auth') throw e; } }
     IB.curs = curs; IB.cats = cats; IB.at = Date.now(); saveIb();
     const names = inf.filials.map(f => f.name).join(', '), patch = {};
     if (names && names !== (S.settings.filials || '')) patch.filials = names;
@@ -892,7 +900,7 @@ const agoT = ms => { const d = new Date(ms); return (dstr(d) === today() ? 'бү
 const ibCard = () => {
   if (!IB_CAN) return `<section class="card"><h2>iBox</h2><p class="hint">iBox пенен байланыс тек программаның сайттағы нусқасында ислейди: Claude ишиндеги бет басқа сайтларға жибере алмайды.</p>
     <p class="hint">Сайттағы нусқа: <a href="${SITE}" target="_blank" rel="noopener">${SITE.replace('https://', '')}</a></p></section>`;
-  if (!IB.token) return `<section class="card"><h2>iBox</h2><p class="hint">iBox-қа кирсеңиз, филиаллар, товар категориялары, товарлар ҳәм баҳалар (сум ҳәм доллар) iBox-тан алынады.</p>
+  if (!IB.token) return `<section class="card"><h2>iBox</h2><p class="hint">iBox-қа кирсеңиз, филиаллар, товар категориялары, товарлар ҳәм баҳалар (сум ҳәм доллар) iBox-тан алынады, ал буйыртпаны бир түйме менен iBox-қа «Заказ» етип жибериўге болады.</p>
     <div class="row"><button type="button" class="btn dark" data-act="iblogin">iBox-қа кириў</button></div></section>`;
   const cu = IB.curs || {}, curT = CURS.filter(c => cu[c]).map(c => CUR[c] + (c === 'USD' && cu[c].rate ? ' (курс ' + fmtN(cu[c].rate) + ')' : '')).join(', ');
   return `<section class="card"><h2>iBox</h2>
@@ -905,6 +913,117 @@ const ibCard = () => {
     </dl>
     <div class="row"><button type="button" class="btn line" data-act="ibsync"${ibBusy ? ' disabled' : ''}>${ibBusy === 'sync' ? 'Алынып атыр…' : 'iBox-тан жаңалаў'}</button><button type="button" class="btn ghost" data-act="iblogout">Шығыў</button></div></section>`;
 };
+/* ---------- буйыртпаны iBox-қа жибериў («Заказ» болып) ---------- */
+const IB_ST = [[41, 'Қаралама (черновик)'], [42, 'Күтилмекте'], [43, 'Қабылланды']];
+let SND = null;
+const sndOpt = () => ({ host: IB.host, token: IB.token, filial: SND.fil });
+const itemNote = i => [i.w && i.h ? i.w + '×' + i.h + ' мм' : '', SIDE_T(i.side), i.note].filter(Boolean).join(', ');
+const ibComment = o => {
+  const cu = curOf(o), ex = [n0(o.delivery) ? 'жеткизип бериў ' + moneyT(o.delivery, cu) : '', n0(o.install) ? 'орнатыў ' + moneyT(o.install, cu) : '', n0(o.disc) ? 'шегирме ' + moneyT(o.disc, cu) : ''].filter(Boolean);
+  return ['Neo Doors буйыртпа № ' + o.no, ex.join(', '), o.pay === 'nasiya' ? 'насия' : '', o.note].filter(Boolean).join('. ');
+};
+const ibSendDlg = id => {
+  const o = S.orders.get(id); if (!o || !ibOn()) return;
+  const f = (IB.filials || []).find(x => x.name === o.filial);
+  SND = { id, fil: f ? f.id : IB.fil, load: true, err: '', fail: '', busy: false, cl: [], pick: '', st: IB.st || 41, wh: '', whs: [], inf: null, rate: null, needRate: false };
+  openDlg(`<form method="dialog" class="dform">${dhead('iBox-қа жибериў')}<div id="snd" class="snd"></div></form>`, sendGo, 'wide');
+  sendPrep();
+};
+const sendFill = () => { const e = $('#snd', dlg); if (e && SND) e.innerHTML = sendBody(); };
+const sendPrep = async () => {
+  const s = SND, o = S.orders.get(s.id), cu = curOf(o), cid = IB.curs && IB.curs[cu] ? IB.curs[cu].id : null;
+  s.load = true; s.err = ''; s.fail = ''; sendFill();
+  if (o.items.some(i => !i.ib) || cid === null) { s.load = false; return sendFill(); }
+  try {
+    const opt = sndOpt(), [inf, whs] = await Promise.all([IBX.info(opt), IBX.warehouses(opt)]);
+    if (SND !== s) return;
+    s.inf = inf; s.whs = whs;
+    s.wh = whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : '';
+    if (s.st === 42 && !inf.cfg.statuses) s.st = 41;
+    s.needRate = cu !== (inf.base || IB.base || 'UZS'); s.rate = s.needRate ? await IBX.rateNear(opt, cid) : null;
+    /* клиент: дәслеп телефоны, табылмаса аты бойынша изленеди */
+    const ph = digits(o.cphone).slice(-9), found = new Map();
+    for (const q of [ph.length === 9 ? ph : '', o.cname]) { if (!q || found.size) continue; for (const c of await IBX.clients(opt, q)) found.set(String(c.id), c); }
+    if (SND !== s) return;
+    s.cl = [...found.values()].slice(0, 8);
+    s.pick = s.cl.length === 1 ? String(s.cl[0].id) : s.cl.length ? '' : 'new';
+  } catch (e) {
+    if (SND !== s) return;
+    if (e.ib === 'auth') { SND = null; closeDlg(); return ibFail(e); }
+    s.err = ibMsg(e);
+  }
+  s.load = false; sendFill();
+};
+const sendBody = () => {
+  const s = SND, o = S.orders.get(s.id); if (!o) return '';
+  const cu = curOf(o), miss = o.items.filter(i => !i.ib), close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (!o.items.length) return `<p class="bad">Буйыртпада товар жоқ.</p><div class="dbar">${close}</div>`;
+  if (miss.length) return `<p class="bad">Бул товарлар iBox товары менен байланыспаған:</p><ul class="sndl">${miss.map(i => `<li>${esc(i.name)}</li>`).join('')}</ul>
+    <p class="hint">iBox буйыртпасында ҳәр қатар iBox товары болыўы керек. Буйыртпаны өзгертип, бул товарларды «Товар қосыў → iBox товарлары» дизиминен таңлаң.</p>
+    <div class="dbar">${close}<a class="btn dark" href="#ozgert-${esc(o.id)}">Буйыртпаны өзгертиў</a></div>`;
+  if (!(IB.curs && IB.curs[cu])) return `<p class="bad">iBox-та бул валюта табылмады: ${esc(CUR[cu])}.</p><p class="hint">«Сазлаў» бетинде «iBox-тан жаңалаў»ды басып көриң.</p><div class="dbar">${close}</div>`;
+  if (s.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
+  if (s.err) return `<p class="bad">${esc(s.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="sndretry">Қайта урыныў</button></div>`;
+  const goods = sumBy(o.items, i => n0(i.qty) * n0(i.price)), extra = n0(o.delivery) || n0(o.install) || n0(o.disc);
+  const noPerm = s.inf.access && !s.inf.admin && !s.inf.access['document.order.create'];
+  const sts = IB_ST.filter(([v]) => v !== 42 || s.inf.cfg.statuses);
+  const badRate = s.needRate && !s.rate, can = s.wh && s.pick && !badRate && !s.busy;
+  const opts = (list, sel, ph) => (ph ? `<option value="">${ph}</option>` : '') + list.map(x => `<option value="${esc(x.id)}"${String(x.id) === String(sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  return `${noPerm ? '<p class="bad">Бул логинге iBox-та заказ жаратыўға рухсат берилмеген болыўы мүмкин. Жиберип көриң; болмаса, iBox-та рольге «Заказы → создание» рухсатын қосың.</p>' : ''}
+    <div class="grid">
+      <label class="f"><span>Филиал</span><select id="snd-fil"${s.busy ? ' disabled' : ''}>${opts(IB.filials || [], s.fil)}</select></label>
+      <label class="f"><span>Склад</span><select id="snd-wh"${s.busy ? ' disabled' : ''}>${opts(s.whs, s.wh, s.whs.length === 1 ? '' : 'таңлаң')}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="snd-st"${s.busy ? ' disabled' : ''}>${sts.map(([v, t]) => `<option value="${v}"${v === s.st ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    </div>
+    <fieldset class="sndc"${s.busy ? ' disabled' : ''}><legend>Клиент</legend>
+      ${s.cl.map(c => `<label><input type="radio" name="sndcl" value="${esc(c.id)}"${String(c.id) === s.pick ? ' checked' : ''}><span><b>${esc(c.name)}</b><small>${esc([c.phone, c.addr].filter(Boolean).join(' · ') || 'iBox-та бар клиент')}</small></span></label>`).join('')}
+      <label><input type="radio" name="sndcl" value="new"${s.pick === 'new' ? ' checked' : ''}><span><b>Жаңа клиент жаратыў</b><small>${esc([o.cname, telFmt(o.cphone)].filter(Boolean).join(' · '))}</small></span></label>
+      ${s.cl.length ? '' : '<p class="hint">iBox-та бундай телефонлы ямаса атлы клиент табылмады.</p>'}
+    </fieldset>
+    <ul class="sndl">${o.items.map(i => `<li><span>${esc(i.name)}${itemNote(i) ? `<small>${esc(itemNote(i))}</small>` : ''}</span><b class="num">${n0(i.qty)} × ${fmtC(i.price, cu)} = ${money(n0(i.qty) * n0(i.price), cu)}</b></li>`).join('')}
+      <li class="tot"><span>Жәми</span><b class="num">${money(goods, cu)}</b></li></ul>
+    ${s.rate ? `<p class="hint">iBox курсы: ${s.rate.type === -1 ? '1 ' + esc(CUR[s.inf.base || IB.base] || '') + ' = ' + esc(String(s.rate.rate)) + ' ' + CUR[cu] : '1 ' + CUR[cu] + ' = ' + fmtN(s.rate.rate) + ' ' + esc(CUR[s.inf.base || IB.base] || '')}</p>` : ''}
+    ${badRate ? '<p class="bad">iBox-та бул валютаның бүгинги курсы табылмады. Курсты iBox-та киргизиң.</p>' : ''}
+    <p class="hint">${extra ? 'Жеткизип бериў, орнатыў ҳақы ҳәм шегирме iBox-қа товар қатары болып жиберилмейди — олар заказдың пикирине жазылады. ' : ''}Төлемлер iBox-қа жиберилмейди: оларды iBox-тың өзинде киргизиң.</p>
+    ${s.fail ? `<p class="bad">${esc(s.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${s.busy ? ' disabled' : ''}>Бийкарлаў</button><button type="submit" class="btn red"${can ? '' : ' disabled'}>${s.busy ? 'Жиберилип атыр…' : 'iBox-қа жибериў'}</button></div>`;
+};
+const sendGo = async () => {
+  const s = SND; if (!s || s.busy || s.load || s.err) return;
+  const o = S.orders.get(s.id); if (!o || o.ibx) return;
+  if (!s.wh) return toast('Складты таңлаң');
+  if (!s.pick) return toast('Клиентти таңлаң');
+  const opt = sndOpt(), cu = curOf(o);
+  s.busy = true; s.fail = ''; sendFill();
+  let step = 'client';
+  try {
+    if (s.pick === 'new') { /* клиент жаратылғаннан кейин қайта урынғанда екинши рет жаратылмайды */
+      const c = await IBX.createClient(opt, { name: o.cname, phone: o.cphone ? '+' + digits(o.cphone) : '', addr: o.caddr });
+      s.cl = [{ id: c.id, name: c.name, phone: telFmt(o.cphone), addr: o.caddr }, ...s.cl]; s.pick = String(c.id);
+    }
+    const cl = s.cl.find(c => String(c.id) === s.pick), wh = s.whs.find(w => String(w.id) === String(s.wh));
+    step = 'order';
+    const r = await IBX.createOrder(opt, {
+      outletId: cl.id, status: s.st, currencyId: IB.curs[cu].id, rate: s.needRate ? s.rate : null, warehouseId: wh.id, userId: s.inf.userId, reserve: s.inf.cfg.reserve,
+      comment: ibComment(o), address: o.caddr, shipDate: (o.dt && o.dt.deliver) || '',
+      lines: o.items.map(i => ({ productId: i.ib, qty: n0(i.qty), price: n0(i.price), comment: itemNote(i) })),
+    });
+    IB.st = s.st; saveIb();
+    const cur = S.orders.get(s.id) || o;
+    await putOrder({ ...cur, ibx: { id: r.id, number: r.number, at: nowTs(), host: IB.host, fil: s.fil, outlet: cl.id }, log: logAdd(cur, 'iBox-қа жиберилди' + (r.number ? ': заказ № ' + r.number : '')) });
+    SND = null; closeDlg(); toast('iBox-қа жиберилди' + (r.number ? ': заказ № ' + r.number : ''));
+  } catch (e) {
+    if (e.ib === 'auth') { SND = null; closeDlg(); return ibFail(e); }
+    s.busy = false;
+    s.fail = step === 'order' && (e.ib === 'timeout' || e.ib === 'net')
+      ? 'iBox жуўап бермеди. Қайта жибермей турып iBox-тағы «Заказы» дизимин тексериң: заказ жаратылған болыўы мүмкин.'
+      : (step === 'client' ? 'Клиент жаратылмады. ' : 'Заказ жаратылмады. ') + ibMsg(e);
+    sendFill();
+  }
+};
+const ibxLine = o => (o.ibx ? `<p class="ibx">${IC.ok}<span>iBox-қа жиберилди${o.ibx.number ? ': заказ № ' + esc(o.ibx.number) : ''} · ${esc(dHuman(String(o.ibx.at).slice(0, 10)))}<small>Буйыртпаны бул жерде өзгертсеңиз, iBox-тағысы өзгермейди.</small></span></p>`
+  : ibOn() && !S.ro && o.stage !== 'cancel' ? `<div class="row"><button type="button" class="btn dark" data-act="ibsend" data-id="${esc(o.id)}">${IC.send}iBox-қа жибериў</button></div>` : '');
+
 /* iBox товарлары: бир рет жүкленеди ҳәм 6 саатқа усы қурылмада еслеп қалынады */
 const ibProducts = async force => {
   if (!force && IBP) return IBP.rows;
@@ -1038,6 +1157,8 @@ const ACT = {
   },
   pcat: b => { S.pcat = b.dataset.v; pickFill(); },
   pkreload: () => ibPickLoad(true),
+  ibsend: b => ibSendDlg(b.dataset.id),
+  sndretry: () => { if (SND) sendPrep(); },
   iblogin: () => ibLoginDlg(),
   ibsync: () => ibSync(false),
   iblogout: () => ibLogout(),
@@ -1078,6 +1199,11 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
   if (t.id === 'd-pcur') return void payHint();
+  if (SND && t.closest('#snd')) {
+    if (t.id === 'snd-fil') { const f = (IB.filials || []).find(x => String(x.id) === t.value); SND.fil = f ? f.id : IB.fil; return void sendPrep(); }
+    if (t.id === 'snd-wh') SND.wh = t.value; else if (t.id === 'snd-st') SND.st = +t.value; else if (t.name === 'sndcl') SND.pick = t.value;
+    return void sendFill();
+  }
   if (t.name === 'psrc') { S.psrc = t.value; pickFill(); if (S.psrc === 'ib' && !IBP && !S.pload) ibPickLoad(false); return; }
   if (t.id === 'impFile') { const file = t.files && t.files[0]; t.value = ''; if (file) importData(file); return; }
   if (!f || !t.closest('#oform')) return;

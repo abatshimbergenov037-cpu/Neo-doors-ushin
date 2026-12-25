@@ -2,8 +2,11 @@
    iBox сайтының өз API-ы қолланылады (сайттағы «Склад», «Есабат» программалары сыяқлы):
      user/login → токен, user/info → филиаллар ҳәм тийкарғы валюта,
      core/currency → валюталар (сум, доллар), core/directory → товар категориялары ҳәм баҳа түрлери,
-     product/product → товарлар ҳәм сатыў баҳалары.
-   Бул файлда тек кириў (POST user/login), шығыў ҳәм оқыў (GET) бар. */
+     product/product → товарлар ҳәм сатыў баҳалары,
+     core/exchange-rate/by-near-date → валюта курсы.
+   iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
+     POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
+   Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
 (function (root, factory) {
   const m = factory();
   if (typeof module === 'object' && module.exports) module.exports = m;
@@ -13,7 +16,8 @@
 
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
-  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product']);
+  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date']);
+  const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
   const str = v => (v === undefined || v === null ? '' : String(v)).replace(/\s+/g, ' ').trim();
@@ -50,8 +54,8 @@
   }
 
   async function api(path, o = {}) {
-    const post = path === 'user/login';
-    if (!post && (o.body || !READ.has(path))) throw new Error('iBox: тек оқыў — ' + path);
+    const post = path === 'user/login' || (o.write === true && WRITE.has(path));
+    if (!post && (o.body || !READ.has(path))) throw new Error('iBox: рухсат етилмеген жол — ' + path);
     const host = o.host || DEF_HOST;
     if (!HOST_RE.test(host)) throw err('host');
     const url = new URL(`https://${host}/api/${path}`);
@@ -74,7 +78,12 @@
     } finally { clearTimeout(tm); }
     if (!res.ok) {
       const st = res.status;
-      const msg = data && typeof data.message === 'string' ? data.message.slice(0, 200) : '';
+      let msg = data && typeof data.message === 'string' ? data.message.slice(0, 200) : '';
+      // 422: {message, errors: {field: [..]}}
+      if (data && data.errors && typeof data.errors === 'object') {
+        const l = Object.entries(data.errors).map(([k, v]) => k + ': ' + (Array.isArray(v) ? v[0] : v)).slice(0, 6).join('; ');
+        if (l) msg = (msg ? msg + ' — ' : '') + l.slice(0, 400);
+      }
       throw err(st === 401 ? 'auth' : st === 403 ? 'perm' : st === 402 ? 'pay' : st === 404 ? 'none' : 'http', st, msg);
     }
     if (data && data.error && typeof data.error !== 'object') throw err('http', res.status, typeof data.error === 'string' ? data.error : '');
@@ -96,8 +105,18 @@
   async function info(o) {
     const x = await api('user/info', o);
     if (!x || typeof x !== 'object') throw err('shape', 0, 'user/info');
-    const g = x.global_config || {}, c = x.config || {};
+    const g = x.global_config || {}, c = x.config || {}, u = x.user || {};
+    const idOf = v => (v && typeof v === 'object' ? v.id : v) ?? null;
+    const on = v => v === true || v === 1 || v === '1';
     return {
+      userId: u.id ?? null, admin: on(u.is_superadmin),
+      // рухсатлар: {'document.order.create': true, …}; қатар болмаса тексерилмейди
+      access: x.access && typeof x.access === 'object' && !Array.isArray(x.access) ? x.access : null,
+      cfg: {
+        wh: idOf(c.default_warehouse), cur: idOf(c.default_currency), status: idOf(c.default_order_status),
+        statuses: on(c.use_order_statuses), reserve: c.default_order_reserve === undefined || c.default_order_reserve === null ? true : on(c.default_order_reserve),
+        ptype: idOf(c.default_sale_price_type),
+      },
       user: str(userName(x.user)),
       filials: (Array.isArray(x.filials) ? x.filials : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: str(f.name || f.id) })),
       def: x.default_filial_id,
@@ -128,8 +147,8 @@
     for (const r of rows) {
       const c = curOf(r && (r.code || r.short_name || r.name));
       if (!c || r.id == null || m[c]) continue;
-      const rt = num(r.rate ?? r.course ?? r.exchange_rate ?? (r.currency_rate && typeof r.currency_rate === 'object' ? r.currency_rate.rate : r.currency_rate) ?? null);
-      m[c] = { id: r.id, rate: rt && rt > 1 ? rt : 0 };
+      const rt = num(r.default_exchange_rate ?? r.rate ?? r.exchange_rate ?? null), ty = +r.exchange_rate_type === -1 ? -1 : 1;
+      m[c] = { id: r.id, base: r.is_base === true || r.is_base === 1, rate: rt && rt > 0 ? (ty === -1 ? 1 / rt : rt) : 0 };
     }
     return m;
   }
@@ -139,6 +158,68 @@
     return rows.filter(w => w && w.id != null && w.active !== false && w.active !== 0).map(w => ({ id: w.id, name: str(w.name || w.id) }));
   }
   const categories = o => dir(o, 'product_category');
+  const warehouses = o => dir(o, 'core_warehouse');
+  // усы күнги курс: {rate, type}; type 1 → «1 валюта = rate тийкарғы валюта», −1 → керисинше
+  async function rateNear(o, currencyId, date) {
+    const x = await api('core/exchange-rate/by-near-date', { ...o, params: { date: date || new Date().toISOString(), currency_id: currencyId } });
+    const d = x && x.rate === undefined && x.data && typeof x.data === 'object' ? x.data : x;
+    const rate = num(d && d.rate);
+    return rate && rate > 0 ? { rate, type: +d.type === -1 ? -1 : 1 } : null;
+  }
+
+  /* ---------- клиентлер ---------- */
+  // iBox-тағы клиент таңлаў қутысы сыяқлы излейди (кеминде 2 ҳәрип)
+  async function clients(o, search) {
+    const q = str(search);
+    if (q.length < 2) return [];
+    const res = await api('core/directory', { ...o, params: { data: 'outlet_client', per_page: 35, page: 1, search: q } });
+    return (rowsOf(res) || []).filter(r => r && r.id != null).map(r => ({
+      id: r.id, name: str(r.name || (r.counter_party && r.counter_party.name) || r['counter_party.name'] || r.id),
+      phone: str(r.main_phone || r.phone || ''), addr: str(r.address || ''),
+    }));
+  }
+  // жаңа клиент (жеке адам): iBox-тың клиент формасындағы әдеттеги мәнислер менен
+  async function createClient(o, c) {
+    const name = str(c.name);
+    if (!name) throw err('shape', 0, 'клиент аты жоқ');
+    const r = await api('outlet/client', { ...o, write: true, body: {
+      name, main_phone: str(c.phone) || null, address: str(c.addr) || null, as_client: true, as_supplier: false,
+      counter_party: { type: 3, name }, outlet_contacts: [], initial_balances: [], routes: [],
+      outlet_category_id: null, outlet_district_id: null, order: 0, in_black_list: false, no_cashback: false,
+    } });
+    const d = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    if (!d || d.id == null) throw err('shape', 0, 'outlet/client');
+    return { id: d.id, name: str(d.name || name) };
+  }
+
+  /* ---------- буйыртпа ---------- */
+  const ORDER_ST = { draft: 41, pending: 42, accepted: 43 };
+  const r2 = v => Math.round(v * 100) / 100;
+  // d: {outletId, date, status, currencyId, rate:{rate,type}|null, warehouseId, userId, reserve, comment, address, shipDate, lines:[{productId, qty, price, priceTypeId, comment}]}
+  function orderBody(d) {
+    const b = {
+      number: null, comment: str(d.comment) || null, total_cashback: null, delivery_address: str(d.address) || null,
+      outlet_id: d.outletId, sales_user_id: d.userId ?? null, broker_id: null, delivery_user_id: null, contract_id: null, tag_id: null, sales_channel_id: null,
+      status: d.status, payment_type_id: null, preferred_shipment_date: d.shipDate || null,
+      received_payments: [], currency_id: d.currencyId, date: d.date || new Date().toISOString(),
+      delivery_gps_lat: null, delivery_gps_lon: null, is_reserved: d.reserve !== false, promotions: [],
+      order_details: d.lines.map(l => ({
+        price_type_id: l.priceTypeId ?? null, price: l.price, product_id: l.productId, unit_id: null,
+        quantity: l.qty, total: r2(l.price * l.qty), warehouse_id: d.warehouseId, comment: str(l.comment) || null,
+      })),
+    };
+    if (d.rate) { b.exchange_rate = d.rate.rate; b.exchange_rate_type = d.rate.type; }
+    return b;
+  }
+  async function createOrder(o, d) {
+    if (d.outletId == null || d.currencyId == null || d.warehouseId == null || !Object.values(ORDER_ST).includes(d.status)) throw err('shape', 0, 'буйыртпа толық емес');
+    if (!d.lines.length || d.lines.some(l => l.productId == null || !(l.qty > 0) || !(l.price >= 0))) throw err('shape', 0, 'товар қатарлары толық емес');
+    const r = await api('document/order', { ...o, write: true, body: orderBody(d), timeout: 90000 });
+    const x = r && r.id == null && r.data && typeof r.data === 'object' ? r.data : r;
+    if (!x || x.id == null) throw err('shape', 0, 'document/order');
+    return { id: x.id, number: str(x.number) };
+  }
+
   const priceTypes = o => dir(o, 'product_price_type', { use_in_sale: 1 });
 
   /* ---------- товарлар ---------- */
@@ -192,5 +273,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, api, login, info, logout, currencies, dir, categories, priceTypes, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
