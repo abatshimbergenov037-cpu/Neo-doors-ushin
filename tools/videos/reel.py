@@ -15,7 +15,12 @@ JOB.json:
            "|" ends a subtitle; a text that ends with "+" continues in the next chunk.
            Words get their times from the chunk's length, shared by syllables.
   syll     {"308-моделдеги": 9, ...} syllables of the words that are not read as written
-  events   the cards; "at" / "to" are words of the speech (["word", 1] = its second occurrence)
+  cuts     optional [[start, end], ...]: parts of the source in the order they are shown, e.g. the
+           strongest phrase first as a hook. Picture and voice are cut together; chunk times stay
+           source times. Every cut after the first gets a short zoom "punch".
+  fade_in  seconds of fade from black at the start (default 0.4; a hook wants about 0.1)
+  events   the cards; "at" / "to" are words of the speech (["word", 1] = its second occurrence).
+           kinds: card, list, price, and hook (a big question over the first seconds, then a stamp)
   end      texts of the end card
 Needs ffmpeg with vidstab, Pillow, numpy, scipy, pyloudnorm and the Inter fonts.
 """
@@ -78,8 +83,24 @@ def syllables(word):
     return max(1, sum(c.lower() in VOWELS for c in word))
 
 
+CUTS = job.get('cuts')
+CUT_AT = []  # when each cut starts in the edited video
+for a, b in CUTS or []:
+    CUT_AT.append(CUT_AT[-1] + CUTS[len(CUT_AT) - 1][1] - CUTS[len(CUT_AT) - 1][0] if CUT_AT else 0.0)
+
+
+def edited(t0, t1):
+    """Source times of a chunk -> times in the edited video."""
+    if not CUTS:
+        return t0, t1
+    for (a, b), at in zip(CUTS, CUT_AT):
+        if a - 0.05 <= t0 and t1 <= b + 0.05:
+            return at + max(t0, a) - a, at + min(t1, b) - a
+    raise SystemExit(f'chunk {t0}-{t1} is not inside one cut')
+
+
 words, captions, cur = [], [], []  # words: [text, start, end]
-for start, end, text in job['chunks']:
+for start, end, text in sorted(([*edited(c[0], c[1]), c[2]] for c in job['chunks']), key=lambda c: c[0]):
     glue = text.rstrip().endswith('+')
     parts = text.rstrip().rstrip('+').split('|')
     toks = [(w, pi) for pi, p in enumerate(parts) for w in p.split()]
@@ -321,6 +342,7 @@ def add_list_card(ev):
 
 
 price_land = None
+FADE_IN = job.get('fade_in', 0.4)
 
 
 def add_price_card(ev):
@@ -390,11 +412,47 @@ def add_price_card(ev):
     cards.append(dict(t0=t0, t1=1e9, draw=draw, whoosh=t0 + 0.3))
 
 
+def add_hook(ev):
+    """A big question over the first seconds; a red stamp answers it when the voice does."""
+    f = font('Inter-Black', ev.get('size', 96))
+    lh, stroke = round(f.size * 1.12), f.size // 9
+    lines = []
+    for k, text in enumerate(ev['lines']):
+        text = text.upper()
+        w = round(f.getlength(text)) + 80
+        im = Image.new('RGBA', (w, lh + 60), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((w / 2, 30 + round(f.size * 0.86)), text, font=f, anchor='ms',
+                                fill=YELLOW if k == len(ev['lines']) - 1 else (255, 255, 255),
+                                stroke_width=stroke, stroke_fill=(12, 10, 9))
+        lines.append(Sprite(shadowed(im, blur=10, dy=8, strength=0.6, pad=0)))
+    fs_ = font('InterDisplay-Black', 78)
+    text = ev['stamp'].upper()
+    w = round(fs_.getlength(text)) + 90
+    st = Image.new('RGBA', (w, 128), (0, 0, 0, 0))
+    d = ImageDraw.Draw(st)
+    d.rounded_rectangle((0, 0, w - 1, 127), 26, fill=RED, outline=(255, 255, 255), width=6)
+    d.text((w / 2, 92), text, font=fs_, fill=(255, 255, 255), anchor='ms')
+    stamp = Sprite(shadowed(st.rotate(6, resample=Image.Resampling.BICUBIC, expand=True), blur=16, dy=12, strength=0.6))
+    t0, t1, ts = when(ev.get('at', 0.1)), when(ev['to']) - 0.12, when(ev['stamp_at'])
+    y0 = ev.get('y', 350)
+
+    def draw(frame, t):
+        gone = 1 - in3((t - (t1 - 0.22)) / 0.22)
+        for k, sp in enumerate(lines):
+            u = (t - t0 - 0.14 * k) / 0.3
+            if u > 0:
+                put(frame, sp, (W - sp.w) / 2, y0 - 30 + k * lh, clamp(u * 3) * gone, (0.7 + 0.3 * back(u, 2.4)) * (0.9 + 0.1 * gone))
+        u = (t - ts) / 0.32
+        if u > 0:  # the stamp lands a little too big, then settles
+            put(frame, stamp, (W - stamp.w) / 2, y0 + len(lines) * lh - 16, clamp(u * 4) * gone, 1 + 0.9 * (1 - out3(u)) + 0.06 * math.sin(math.pi * clamp(u)))
+    cards.append(dict(t0=t0, t1=t1, draw=draw, whoosh=ts + 0.05))
+
+
 for ev in job['events']:
-    {'card': add_text_card, 'list': add_list_card, 'price': add_price_card}[ev['kind']](ev)
+    {'card': add_text_card, 'list': add_list_card, 'price': add_price_card, 'hook': add_hook}[ev['kind']](ev)
 
 # ---------------------------------------------------------------- timeline
-SRC_DUR = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', SRC],
+SRC_DUR = sum(b - a for a, b in CUTS) if CUTS else float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', SRC],
                                capture_output=True, text=True).stdout)
 END0 = min(SPEECH_END + 0.15, SRC_DUR - 0.45)   # the end card starts to fade in
 END1 = END0 + 0.55                                # ... and covers the picture
@@ -457,10 +515,15 @@ def end_layers():
 # ---------------------------------------------------------------- sound
 def make_audio():
     voice = T('voice.wav')
-    sh('ffmpeg', '-v', 'error', '-y', '-i', SRC, '-vn', '-af',
+    pre = '[0:a]anull[v];'
+    if CUTS:  # the same parts as the picture, each with a tiny fade so the joins do not click
+        pre = ''.join(f'[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={b - a - 0.012:.3f}:d=0.012[c{k}];'
+                      for k, (a, b) in enumerate(CUTS))
+        pre += ''.join(f'[c{k}]' for k in range(len(CUTS))) + f'concat=n={len(CUTS)}:v=0:a=1[v];'
+    sh('ffmpeg', '-v', 'error', '-y', '-i', SRC, '-filter_complex', pre + '[v]'
        'highpass=f=90,afftdn=nr=12:nf=-42,acompressor=threshold=-21dB:ratio=3:attack=8:release=140:makeup=2,'
-       'equalizer=f=3200:t=q:w=1.2:g=2.5,loudnorm=I=-15:TP=-1.5:LRA=9', '-ar', str(SR), '-ac', '2', voice)
-    bars = ['intro'] + ['door'] * (math.ceil(DUR / 2) - 1)
+       'equalizer=f=3200:t=q:w=1.2:g=2.5,loudnorm=I=-15:TP=-1.5:LRA=9[o]', '-map', '[o]', '-ar', str(SR), '-ac', '2', voice)
+    bars = ['intro'] + ['door'] * int((DUR - 1.7) // 2)  # the last bar needs room to ring out
     k = int(END0 // 2) + (END0 % 2 > 0.6)
     bars[min(k, len(bars) - 2)] = 'section'
     bars[-1] = 'final'
@@ -509,7 +572,15 @@ def make_base():
         sh('ffmpeg', '-v', 'error', '-y', '-i', SRC, '-vf',
            f'vidstabtransform=input={trf}:smoothing=30:optzoom=1:interpol=bicubic:crop=black,{ENHANCE}',
            '-an', '-r', str(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', base)
-    return base
+    if not CUTS:
+        return base
+    edit = T('edit-' + '-'.join(f'{a:g}_{b:g}' for a, b in CUTS).replace('.', 'p') + '.mp4')
+    if not os.path.exists(edit):
+        fc = ''.join(f'[0:v]trim={a}:{b},setpts=PTS-STARTPTS[c{k}];' for k, (a, b) in enumerate(CUTS))
+        fc += ''.join(f'[c{k}]' for k in range(len(CUTS))) + f'concat=n={len(CUTS)}:v=1:a=0[o]'
+        sh('ffmpeg', '-v', 'error', '-y', '-i', base, '-filter_complex', fc, '-map', '[o]', '-r', str(FPS),
+           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', edit)
+    return edit
 
 
 def write_srt():
@@ -556,13 +627,16 @@ def render(first=0, last=None, out=None):
         else:
             frame = still.copy()  # the source is over: hold its last frame
 
-        if t < 1.1:  # intro: zoom out of the picture, fade from black
-            z = 1 + 0.13 * (1 - out3(t / 1.1))
+        z = 1 + 0.13 * (1 - out3(t / 1.1))  # intro: zoom out of the picture, fade from black
+        for at in CUT_AT[1:]:  # a short zoom "punch" on every cut
+            if 0 <= t - at < 0.35:
+                z = 1 + 0.075 * (1 - out3((t - at) / 0.35))
+        if z > 1.0005:
             cw_, ch_ = W / z, H / z
             frame = np.asarray(Image.fromarray(frame).resize((W, H), Image.Resampling.BICUBIC,
                                box=((W - cw_) / 2, (H - ch_) / 2, (W + cw_) / 2, (H + ch_) / 2))).copy()
-            if t < 0.4:
-                frame = (frame * smooth(t / 0.4)).astype(np.uint8)
+        if t < FADE_IN:
+            frame = (frame * smooth(t / FADE_IN)).astype(np.uint8)
 
         if t >= END0:  # the end card grows out of the last frames
             if end_bg is None:

@@ -37,7 +37,7 @@ Telefonǵa túsirilgen, esik haqqında sóylep berilgen videonı tayın Reels'ke
 python3 tools/videos/reel.py tools/videos/reels/308-beliy.json VIDEO.MOV neo-doors-308-reel.mp4
 ```
 
-Tekstler `tools/videos/reels/*.json` ishinde: `chunks` — sóylew (pauzadan pauzaǵa shekem, sekundları menen; `|` — subtitr bóliniwi), `events` — kartochkalar, `end` — aqırǵı bet. Subtitrdegi qáteni usı fayldan dúzetip, qayta iske túsiriw jetkilikli. Qasında `.srt` faylı da jazıladı. Kerek: ffmpeg (vidstab penen), Pillow, numpy, scipy, pyloudnorm, Inter shriftleri.
+Tekstler `tools/videos/reels/*.json` ishinde: `chunks` — sóylew (pauzadan pauzaǵa shekem, sekundları menen; `|` — subtitr bóliniwi), `events` — kartochkalar, `end` — aqırǵı bet. `cuts` — videonıń bólimlerin basqa tártipte qoyıw (mısalı eń kúshli gáp basında — xuk): `308-beliy-hook.json` usılay islengen, basında «Altın lenta túsip qala ma?» sorawı hám «Túspeydi!» belgisi shıǵadı. Subtitrdegi qáteni usı fayldan dúzetip, qayta iske túsiriw jetkilikli. Qasında `.srt` faylı da jazıladı. Kerek: ffmpeg (vidstab penen), Pillow, numpy, scipy, pyloudnorm, Inter shriftleri.
 
 ## Onlayn dúkan (`dukan/`)
 
