@@ -61,6 +61,15 @@
     sp.append(key, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
   }
 
+  // кириў белгиси еле жарамлы ма: user/info жуўап берсе — аўа (бир ўақытта келген сораўлар ушын 3 секунд есте турады)
+  const live = new Map();
+  function alive(host, token) {
+    const k = host + '|' + token, c = live.get(k);
+    if (c && Date.now() - c.at < 3000) return c.p;
+    const p = api('user/info', { host, token, timeout: 20000 }).then(() => true, e => e.ib !== 'auth');
+    live.set(k, { at: Date.now(), p });
+    return p;
+  }
   async function api(path, o = {}) {
     const post = path === 'user/login' || (o.write === true && WRITE.has(path));
     if (!post && (o.body || !READ.has(path))) throw new Error('iBox: рухсат етилмеген жол — ' + path);
@@ -94,6 +103,8 @@
         const l = Object.entries(data.errors).map(([k, v]) => k + ': ' + (Array.isArray(v) ? v[0] : v)).slice(0, 6).join('; ');
         if (l) msg = (msg ? msg + ' — ' : '') + l.slice(0, 400);
       }
+      // 401 еки түрли болады: кириў ескирген ямаса тек усы бетке рухсат жоқ. user/info ислесе — кириў тири.
+      if (st === 401 && o.token && path !== 'user/info' && path !== 'user/login' && path !== 'user/logout' && await alive(host, o.token)) throw err('perm', st, msg);
       throw err(st === 401 ? 'auth' : st === 403 ? 'perm' : st === 402 ? 'pay' : st === 404 ? 'none' : 'http', st, msg);
     }
     if (data && data.error && typeof data.error !== 'object') throw err('http', res.status, typeof data.error === 'string' ? data.error : '');
