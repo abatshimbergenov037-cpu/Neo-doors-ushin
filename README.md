@@ -77,6 +77,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
    - «Ústinen» — úydi aylandırıp qaraw; «Ishinde 360°» — bólme ishinde júriw hám hár tárepke qaraw
    - diywalǵa basıw: reńi/oboy/panel/kafel, diywaldı jıljıtıw, esik-tereze qosıw, diywaldı alıp taslaw
    - «Bambuk panel» qaplamaları: NEO Studio katalogındaǵı 56 dekor (reyka, aǵash, mramor, metalik, mishkavina, tekstil, bir reńli, shagren, perlamutr) hám «Bambuk panel» stili
+   - «Bambuk panel smetası»: hár diywalǵa hám pútkil úyge neshe panel/reyka ketetuǵını (raskroy, esik-tereze alıp taslanadı, +10% zapas), montaj jelimi, stik; baxalar qolda jazıladı (brauzerde saqlanadı), tekstin kóshiriw hám PDF
    - «+ Diywal»: 3D kórinistiń ózinde polda eki noqat basıladı — jańa diywal qoyıladı (bar diywallarǵa jabısadı, uzınlıǵın keyin jazıwǵa boladı)
    - polǵa basıw: pol hám potolok qaplaması, bólme túri, mebel qosıw; mebeldi súyrep jıljıtıw, burıw, óshiriw
    - «Súwret», «360° foto» (galereya hám Facebook 360° panorama dep tanıydı), «Real foto» (nurlar haqıyqıy esaplanadı — path tracing)
@@ -88,6 +89,7 @@ Joybarlar brauzerde saqlanadı (`localStorage`, sızılma súwreti — `IndexedD
 - `uy-3d/js/detect.js` — súwretten diywal, esik, terezelerdi tanıw
 - `uy-3d/js/editor.js` — 2D redaktor
 - `uy-3d/js/house3d.js` — 3D kórinis, 360° kamera, real foto
+- `uy-3d/js/smeta.js` — bambuk panel sanı hám smeta (qaǵıydalar `studio/model.js` penen birdey)
 - `uy-3d/js/furnish.js` — bólme túrleri, stiller, mebeldi avtomat jaylastırıw
 - `uy-3d/js/tex.js`, `props.js`, `models.js` — qaplamalar, as úy/vanna zatları hám esikler, mebel modelleri
 - `uy-3d/bambuk/` — bambuk panel súwretleri (`studio/tex/` penen birdey; jańa dekor qosılsa, `js/tex.js` tegi `WALLS` dizimine de qosıladı), `bambuk/m/` — menyu ushın kishi úlgiler
