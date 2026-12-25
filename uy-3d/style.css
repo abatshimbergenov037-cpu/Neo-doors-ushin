@@ -76,7 +76,18 @@ body[data-step="plan"] #vplan,body[data-step="3d"] #v3d{display:block}
 .hud>*{pointer-events:auto}
 .hud.top{top:0;justify-content:space-between}
 .hud.bot{bottom:0;justify-content:center;padding-bottom:14px}
-.hudr{display:flex;gap:6px}
+.hudr{display:flex;gap:6px;align-items:center}
+#wallbtn{border-radius:10px;min-height:38px;gap:4px;padding:0 12px 0 8px;font-weight:800}
+#wallbtn svg{width:18px;height:18px}
+body.wm #wallbtn{background:var(--red)}
+body.wm .hud.bot,body.wm .rooms,body.wm .pad{display:none}
+.wbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(22,20,18,.88);color:#fff;font-weight:600;font-size:13.5px;z-index:5;width:max-content;max-width:calc(100% - 16px);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#wbt{display:flex;align-items:center;gap:8px;min-width:0}
+.wbar i{flex:none;font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:800;font-size:12px}
+.wbar b{font-weight:800}.wbar em{font-style:normal;font-weight:800;color:var(--brass)}
+.wbar .btn{flex:none}
+.how{margin:10px 0 12px;padding-left:20px;display:grid;gap:6px;color:#5c5148;font-size:13.5px}
+.how b{color:var(--ink)}
 .seg{display:flex;background:rgba(22,20,18,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:3px}
 .seg button{padding:8px 15px;border-radius:999px;color:#e5ddd2;font-weight:800;font-size:13px;white-space:nowrap}
 .seg button.on{background:#fff;color:var(--ink)}
@@ -184,6 +195,8 @@ body[data-step="plan"] #vplan,body[data-step="3d"] #v3d{display:block}
   .chipbar{top:10px;right:8px}
   .hud{padding:10px 8px}
   .hud.bot{padding-bottom:24px}
+  .wbar{bottom:26px;font-size:12.5px;gap:8px;padding-left:10px}
+  #wallbtn{min-height:36px;padding:0 10px 0 6px}
   .hud.bot .btn{padding:0 12px;font-size:12.5px;min-height:42px}
   .seg button{padding:8px 12px;font-size:12.5px}
   .rooms{top:56px;padding:0 8px}
