@@ -93,6 +93,7 @@ Joybarlar brauzerde saqlanadı (`localStorage`, sızılma súwreti — `IndexedD
 - `uy-3d/js/editor.js` — 2D redaktor
 - `uy-3d/js/house3d.js` — 3D kórinis, 360° kamera, real foto
 - `uy-3d/js/smeta.js` — bambuk panel sanı hám smeta (qaǵıydalar `studio/model.js` penen birdey)
+- `tools/uy3d-stamp.py` — gh-pages ke shıǵarıwdan aldın sayt kóshirmesine versiya belgisin qoyadı (`?v=…`), brauzer eski fayllardı kórsetip turmawı ushın
 - `uy-3d/tayhu/` — TAYHU panel súwretleri (`tayhu-3d/panels/` den kóshirme; katalog dizimi `uy-3d/js/tex.js` te `TAYHU_L`)
 - `uy-3d/js/ai.js` — AI foto (Puter.js / Google AI); kalit faylǵa jazılmaydı
 - `uy-3d/js/furnish.js` — bólme túrleri, stiller, mebeldi avtomat jaylastırıw
