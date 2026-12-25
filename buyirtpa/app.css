@@ -399,6 +399,9 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 .dl-s{color:var(--redink);font-weight:800;text-align:right}
 @media (max-width:560px){.dlist li{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.dl-s{grid-column:1;grid-row:2;text-align:left}.dlist .ib{grid-column:2;grid-row:1 / span 2}}
 @media (max-width:899px){.nav a{font-size:10px;letter-spacing:-.2px;padding-left:0;padding-right:0}.nav a span{overflow:visible}}
+.nav .sm{display:none}
+@media (max-width:899px){.nav .lg{display:none}.nav .sm{display:inline}.nav svg{width:22px;height:22px}}
+@media (max-width:380px){.nav a{font-size:9.5px;letter-spacing:-.3px}}
 
 /* касса, расход, пайда */
 .topset{display:none;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.14)}
@@ -424,3 +427,21 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 .bar i{display:block;height:100%;border-radius:99px;background:var(--red)}
 .sums div > span{min-width:0}
 .sums div > b{flex:none;white-space:nowrap;text-align:right}
+
+/* склад */
+.slist{display:flex;flex-direction:column;gap:8px;list-style:none;padding:0;margin:0}
+.slist li{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.sl-n{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;overflow-wrap:anywhere}
+.sl-n small,.sl-v small{color:var(--mute);font-size:13px}
+.sl-w{display:flex;flex-wrap:wrap;gap:4px 6px}
+.sl-w i{font-style:normal;padding:1px 8px;border-radius:99px;background:var(--well)}
+.sl-w b{color:var(--ink);font-weight:700}
+.sl-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;text-align:right}
+.sl-v > b{font-size:17px;font-weight:800;white-space:nowrap}
+.sl-v > b.low{color:var(--warn)}
+.chip.warn{background:var(--warnbg);border-color:transparent;color:var(--warn)}
+@media (max-width:899px){.tiles:not(.two):not(.three){grid-template-columns:1fr 1fr}}
+.tile{min-width:0}
+.tile b{overflow-wrap:anywhere}
+@media (max-width:560px){.tile{padding:12px 13px}.tile b{font-size:21px;letter-spacing:-.02em}.tile b + b{font-size:17px}.tiles.three .tile:first-child b:first-of-type,.tiles.two .tile b:first-of-type{font-size:24px}}
+.tile b.num{white-space:normal}
