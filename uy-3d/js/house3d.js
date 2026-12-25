@@ -58,7 +58,7 @@ export class House3D {
     R.debug.checkShaderErrors = false;
     /* Жеңил ислеў: көринис қозғалып турғанда кадр жеңил сызылады (AO сыз, кишкене өлшемде), тоқтағанда — толық сапада.
        mode: 'auto' (әсте болса өзи жеңил режимге өтеди) | 'low' (жеңил) | 'high' (толық). */
-    this.mode = ['low', 'high'].includes(hooks.quality) ? hooks.quality : 'auto'; this.low = this.mode === 'low' || (this.mode === 'auto' && !!hooks.slow);
+    this.qmode = ['low', 'high'].includes(hooks.quality) ? hooks.quality : 'auto'; this.low = this.qmode === 'low' || (this.qmode === 'auto' && !!hooks.slow);
     this.hot = false; this.held = false; this.calm = false; this.shT = 0; this.cost = [];
     this.prSet();
     R.setPixelRatio(this.prFull);
@@ -152,7 +152,7 @@ export class House3D {
       if (R.getPixelRatio() !== this.prFast) R.setPixelRatio(this.prFast);
       if (R.shadowMap.needsUpdate) { if (this.low || now - this.shT < 260) { R.shadowMap.needsUpdate = false; this.shLater = true; } else this.shT = now; }
       R.render(this.scene, this.cam);
-      if (this.mode === 'auto' && !this.low) requestAnimationFrame(() => this.measure(performance.now() - now));
+      if (this.qmode === 'auto' && !this.low) requestAnimationFrame(() => this.measure(performance.now() - now));
       clearTimeout(this.stillT); this.stillT = setTimeout(() => { this.calm = true; this.draw(); }, this.held ? 700 : 190); // басылып турғанда толық кадр кешигип сызылады
     } else {
       if (R.getPixelRatio() !== this.prFull) R.setPixelRatio(this.prFull);
@@ -166,12 +166,12 @@ export class House3D {
   prSet() { const d = window.devicePixelRatio || 1; this.prFull = Math.min(d, this.low ? 1 : 1.5); this.prFast = Math.min(d, this.low ? 0.8 : 1); }
   // жеңил кадрдың өзи де әсте болса (16 кадрдың орташасы 45 мс тен көп) — жеңил режимге өтеди
   measure(ms) {
-    if (this.low || this.mode !== 'auto') return; const c = this.cost; c.push(ms); if (c.length < 16) return;
+    if (this.low || this.qmode !== 'auto') return; const c = this.cost; c.push(ms); if (c.length < 16) return;
     const mid = c.slice().sort((a, b) => a - b)[8]; c.length = 0;
     if (mid > 45) { this.setQuality('auto', true); if (this.hooks.onSlow) this.hooks.onSlow(); }
   }
   setQuality(mode, slow) {
-    this.mode = mode; const low = mode === 'low' || (mode === 'auto' && !!slow); this.cost.length = 0;
+    this.qmode = mode; const low = mode === 'low' || (mode === 'auto' && !!slow); this.cost.length = 0;
     if (low !== this.low) {
       this.low = low; this.prSet(); if (this.fx) this.fx.setPixelRatio(this.prFull); const s = this.sun.shadow, ms = this.lite ? (low ? 1024 : 2048) : low ? 2048 : 4096;
       if (s.mapSize.x !== ms) { s.mapSize.set(ms, ms); if (s.map) { s.map.dispose(); s.map = null; } }
