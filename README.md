@@ -80,6 +80,7 @@ Satıwshı ushın programma (kirill jazıwında): hár klienttiń buyırtpası b
 - **Sum hám dollar** — hár buyırtpa sumda yamasa dollarda; klient basqa valyutada tólese, tólem kurs penen esaplanadı (kurs «Sazlaw» betinde). Jámiler hár valyutada bólek kórinedi.
 - **Filiallar** — «Sazlaw» betinde jazıladı; buyırtpada saylanadı, dizimde filial boyınsha súzgi bar.
 - **iBox** (tek sayttaǵı nusqada) — «Sazlaw» betinde iBox-qa kirseńiz, filiallar, valyutalar (sum, dollar hám kurs), tovar kategoriyaları, tovarlar hám bahalar iBox-tan alınadı; buyırtpaǵa tovar iBox diziminen saylanadı. Parol saqlanbaydı, qurılmada tek kiriw belgisi (token) qaladı. Kod: `buyirtpa/ibox.js`.
+- **Qarızlar** (tek sayttaǵı nusqada) — iBox-taǵı «Dolzhniki» dizimi: qarızı bar klientler, jámi qarız sumda hám dollarda bólek, filial boyınsha, izlew hám klientke esletpe teksti. Tek oqıladı (`GET outlet/client/debtors`).
 - **Buyırtpanı iBox-qa jiberiw** — buyırtpa betindegi «iBox-qa jiberiw» túymesi buyırtpanı iBox-ta «Zakaz» etip jaratadı (`POST document/order`): filial, sklad, status hám klient saylanadı; klient iBox-ta tabılmasa, jańadan jaratıladı (`POST outlet/client`). Hár qatar iBox tovarı bolıwı kerek. Jetkizip beriw, ornatıw haqı hám shegirme zakaz pikirine jazıladı, tólemler jiberilmeydi. Programma iBox-qa usı eki nárseden basqa hesh nárse jazbaydı.
 - **Ustaǵa wazıypa** hám **Klientke xabar** — tayın tekst, kóshirip alıw yamasa Telegram arqalı jiberiw.
 - **Sayttan kelgen buyırtpa** — onlayn dúkannan Telegramǵa kelgen tekstti qoysańız, klient hám esikler ózi toltırıladı.

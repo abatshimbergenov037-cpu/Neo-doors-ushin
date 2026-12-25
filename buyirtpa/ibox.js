@@ -3,7 +3,8 @@
      user/login → токен, user/info → филиаллар ҳәм тийкарғы валюта,
      core/currency → валюталар (сум, доллар), core/directory → товар категориялары ҳәм баҳа түрлери,
      product/product → товарлар ҳәм сатыў баҳалары,
-     core/exchange-rate/by-near-date → валюта курсы.
+     core/exchange-rate/by-near-date → валюта курсы,
+     outlet/client/debtors → клиентлердиң қарызлары («Должники»).
    iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
      POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
    Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
@@ -16,7 +17,7 @@
 
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
-  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date']);
+  const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors']);
   const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -60,6 +61,8 @@
     if (!HOST_RE.test(host)) throw err('host');
     const url = new URL(`https://${host}/api/${path}`);
     for (const [k, v] of Object.entries(o.params || {})) addParams(url.searchParams, v, k);
+    // дизим сүзгишлери iBox сайтындағыдай JSON қатар болып жибериледи
+    for (const [k, v] of Object.entries(o.json || {})) if (v !== undefined && v !== null) url.searchParams.set(k, JSON.stringify(v));
     const headers = { Accept: 'application/json' };
     if (post) headers['Content-Type'] = 'application/json';
     if (o.token) headers.Authorization = 'Bearer ' + o.token;
@@ -127,10 +130,10 @@
 
   /* ---------- анықламалар ---------- */
   // бетлеп оқыў (iBox сайтындағыдай: per_page ≤ 500)
-  async function pages(path, o, params, per, max = 100) {
+  async function pages(path, o, params, per, max = 100, json) {
     let rows = [];
     for (let pg = 1; pg <= max; pg++) {
-      const res = await api(path, { ...o, params: { ...params, per_page: per, page: pg } });
+      const res = await api(path, { ...o, params: { ...params, per_page: per, page: pg }, json });
       const r = rowsOf(res);
       if (!r) throw err('shape', 0, path + ': ' + (res && typeof res === 'object' ? Object.keys(res).join(', ') : typeof res));
       if (pg > 1 && r.length && rows.length && r[0] && r[0].id !== undefined && r[0].id === rows[0].id) break; // бетлеў жоқ: сол беттиң өзи қайтты
@@ -165,6 +168,52 @@
     const d = x && x.rate === undefined && x.data && typeof x.data === 'object' ? x.data : x;
     const rate = num(d && d.rate);
     return rate && rate > 0 ? { rate, type: +d.type === -1 ? -1 : 1 } : null;
+  }
+
+  /* ---------- қарызлар ---------- */
+  // қалдық: [{balance, currency_code}], «-1 500 000 UZS, -200 USD» тексти, сан ямаса {UZS: n}
+  function balances(v, cur) {
+    const out = {};
+    const add = (n, c) => { if (n) { c = curOf(c) || cur || ''; out[c] = (out[c] || 0) + n; } };
+    if (Array.isArray(v)) for (const x of v) { if (x && typeof x === 'object') add(num(x.balance ?? x.amount ?? x.total), x.currency_code ?? x.code ?? x.currency); }
+    else if (typeof v === 'string') for (const part of v.split(/,\s+|;\s*/)) { const m = part.trim().match(/^([+\-−–]?[\d\s\u00a0.,]+)\s*(.*)$/); if (m) add(num(m[1]), m[2]); }
+    else if (typeof v === 'number') add(v, cur);
+    else if (v && typeof v === 'object') for (const [c, n] of Object.entries(v)) add(num(n), c);
+    return out;
+  }
+  // «Должники» қатарлары → [{id, name, phone, date, bal: {UZS, USD}}]; bal оң болса — клиент бизге қарыз
+  function debtRows(rows, cur) {
+    // iBox-та бизге қарыз көбинесе минус пенен келеди: көпшилик белгиге қарап оңға аўдарамыз
+    let pos = 0, neg = 0;
+    const raw = [];
+    for (const r of rows || []) {
+      if (!r || typeof r !== 'object') continue;
+      const cp = r.counter_party && typeof r.counter_party === 'object' ? r.counter_party : {};
+      const name = str(r.name || r.counter_party_name || cp.name);
+      if (!name) continue;
+      const bal = balances(r.total ?? r.balances ?? r.balance, curOf(r.currency_code) || cur);
+      const sg = Object.values(bal).reduce((a, n) => a + Math.sign(n), 0);
+      if (sg > 0) pos++; else if (sg < 0) neg++;
+      const ph = r.main_phone ?? r.phone ?? r.phone_number ?? (Array.isArray(r.phones) ? r.phones[0] : r.phones) ?? cp.phone;
+      const dt = str(r.last_payment_date || r.last_transaction_date || '').match(/^(\d{4}-\d{2}-\d{2})/);
+      raw.push({ id: r.id ?? null, name, phone: str(ph && typeof ph === 'object' ? ph.phone || ph.number : ph), date: dt ? dt[1] : '', bal });
+    }
+    const k = neg > pos ? -1 : 1, seen = new Set(), out = [];
+    for (const d of raw) {
+      if (d.id != null) { if (seen.has(d.id)) continue; seen.add(d.id); }
+      for (const c of Object.keys(d.bal)) { d.bal[c] *= k; if (!(d.bal[c] > 0.004)) delete d.bal[c]; }
+      if (Object.keys(d.bal).length) out.push(d);
+    }
+    return out;
+  }
+  async function debtors(o, cur) {
+    let rows = null, e1 = null;
+    // iBox «Должники» бети сыяқлы: қарым-қатнас 1 клиент, 2 поставщик, 4 екеўи де
+    try { rows = await pages('outlet/client/debtors', o, { sort_by: 'counter_party.due_date', available: 1 }, 500, 100, { filters: { relation_types: [1, 2, 4] } }); } catch (e) { if (e.ib === 'auth') throw e; e1 = e; }
+    if (!rows || !rows.length) {
+      try { const r2 = await pages('outlet/client/debtors', o, {}, 500, 100); if (r2.length || !rows) rows = r2; } catch (e) { if (e.ib === 'auth' || !rows) throw e.ib === 'auth' ? e : e1 || e; }
+    }
+    return debtRows(rows, cur);
   }
 
   /* ---------- клиентлер ---------- */
@@ -273,5 +322,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, balances, debtRows, debtors, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });

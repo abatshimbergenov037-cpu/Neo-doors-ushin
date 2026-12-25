@@ -388,3 +388,14 @@ dialog::backdrop{background:rgba(20,17,16,.55)}
 .ibx small{font-weight:500;color:var(--mute);font-size:13px}
 .oc-tags{display:flex;flex-wrap:wrap;gap:6px}
 .oc-fil.ok{color:var(--ok)}
+
+/* iBox қарызлары */
+.tiles.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dlist{display:flex;flex-direction:column;gap:8px;list-style:none;padding:0;margin:0}
+.dlist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.dl-n{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.dl-n small{color:var(--mute);font-size:13px}
+.dl-n a{color:inherit}
+.dl-s{color:var(--redink);font-weight:800;text-align:right}
+@media (max-width:560px){.dlist li{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.dl-s{grid-column:1;grid-row:2;text-align:left}.dlist .ib{grid-column:2;grid-row:1 / span 2}}
+@media (max-width:899px){.nav a{font-size:10px;letter-spacing:-.2px;padding-left:0;padding-right:0}.nav a span{overflow:visible}}

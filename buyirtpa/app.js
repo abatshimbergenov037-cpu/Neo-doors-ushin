@@ -106,7 +106,7 @@ const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөки�
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
-  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', psrc: '', pcat: '', pload: false, perr: '',
+  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', dq: '', dfil: '', psrc: '', pcat: '', pload: false, perr: '',
 };
 let DB = null, DL = null;
 
@@ -645,15 +645,15 @@ const vSettings = () => {
 };
 
 /* ================= бетлер ҳәм сүўретлеў ================= */
-const VIEW = { bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
-const LIST = { buyirtpalar: lOrders, klientler: lClients };
+const VIEW = { qarizlar: () => vDebts(), bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
+const LIST = { buyirtpalar: lOrders, klientler: lClients, qarizlar: () => lDebts() };
 const route = () => {
   const h = location.hash.slice(1); let m;
   if ((m = h.match(/^b-([a-z0-9]+)$/))) return { r: 'order', id: m[1], nav: 'buyirtpalar' };
   if ((m = h.match(/^k-([a-z0-9]+)$/))) return { r: 'client', key: m[1], nav: 'klientler' };
   if ((m = h.match(/^ozgert-([a-z0-9]+)$/))) return { r: 'form', id: m[1], nav: 'buyirtpalar' };
   if (h === 'jana') return { r: 'form', id: null, nav: 'buyirtpalar' };
-  if (['buyirtpalar', 'keste', 'klientler', 'sazlaw'].includes(h)) return { r: h, nav: h };
+  if (['buyirtpalar', 'keste', 'klientler', 'qarizlar', 'sazlaw'].includes(h)) return { r: h, nav: h };
   return { r: 'bugin', nav: 'bugin' };
 };
 let mounted = '', raf = 0, formForce = false;
@@ -887,14 +887,15 @@ const ibLoginDlg = () => {
     try {
       const token = await IBX.login(host, login, password);
       IB = { host, login, token }; IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
-      saveIb(); closeDlg(); toast('iBox-қа кирилди'); ibSync();
+      IBD = null; ibdErr = ''; try { localStorage.removeItem(IBDK); } catch (e) { /* */ }
+      saveIb(); closeDlg(); toast('iBox-қа кирилди'); mounted = ''; ibSync();
     } catch (e) { if (go.isConnected) { fail(ibMsg(e)); go.disabled = false; go.textContent = 'Кириў'; } }
   });
 };
 const ibLogout = () => confirmDlg('iBox-тан шығыў', 'Усы қурылмада iBox кириўи өшириледи. Буйыртпалар ҳәм филиал атлары программада қалады.', 'Шығыў', async () => {
   if (IB.token) IBX.logout(ibOpt());
-  IB = { host: IB.host, login: IB.login }; IBP = null; saveIb(); try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
-  toast('iBox-тан шығылды'); refresh();
+  IB = { host: IB.host, login: IB.login }; IBP = null; IBD = null; saveIb(); try { localStorage.removeItem(IBPK); localStorage.removeItem(IBDK); } catch (e) { /* */ }
+  toast('iBox-тан шығылды'); mounted = ''; refresh();
 });
 const agoT = ms => { const d = new Date(ms); return (dstr(d) === today() ? 'бүгин ' : dHuman(dstr(d)) + ', ') + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const ibCard = () => {
@@ -913,6 +914,59 @@ const ibCard = () => {
     </dl>
     <div class="row"><button type="button" class="btn line" data-act="ibsync"${ibBusy ? ' disabled' : ''}>${ibBusy === 'sync' ? 'Алынып атыр…' : 'iBox-тан жаңалаў'}</button><button type="button" class="btn ghost" data-act="iblogout">Шығыў</button></div></section>`;
 };
+/* ---------- iBox қарызлары: клиентлердиң бизге қарызы («Должники») ---------- */
+const IBDK = LKEY + '-ibd', IBD_TTL = 10 * 60e3;
+let IBD = (() => { try { const x = JSON.parse(localStorage.getItem(IBDK) || 'null'); return x && Array.isArray(x.list) ? x : null; } catch (e) { return null; } })();
+let ibdBusy = false, ibdErr = '';
+const debtFil = () => { const f = (IB.filials || []).find(x => String(x.id) === String(S.dfil)); return f ? f.id : IB.fil; };
+const debtOk = () => !!IBD && IBD.host === IB.host && String(IBD.fil) === String(debtFil());
+const ibDebts = async () => {
+  if (!ibOn() || ibdBusy) return;
+  const fil = debtFil();
+  ibdBusy = true; ibdErr = ''; refresh();
+  try {
+    const list = await IBX.debtors({ host: IB.host, token: IB.token, filial: fil }, IB.base || 'UZS');
+    IBD = { host: IB.host, fil, at: Date.now(), list };
+    try { localStorage.setItem(IBDK, JSON.stringify(IBD)); } catch (e) { /* */ }
+  } catch (e) { if (e.ib === 'auth') { ibdBusy = false; return ibFail(e); } ibdErr = ibMsg(e); }
+  ibdBusy = false; mounted = ''; refresh();
+};
+const debtW = d => n0(d.bal.UZS) + n0(d.bal.USD) * (rate() || 12800);
+const debtSum = l => l.reduce((m, d) => { for (const c in d.bal) addCur(m, c, d.bal[c]); return m; }, {});
+const debtT = d => Object.keys(d.bal).sort((a, b) => (a === 'USD') - (b === 'USD')).map(c => moneyT(d.bal[c], c === 'USD' ? 'USD' : 'UZS') + (CUR[c] ? '' : ' ' + c)).join(' · ');
+const lDebts = () => {
+  if (!debtOk()) return ibdBusy ? '<p class="none"><span class="spin"></span> iBox-тан қарызлар алынып атыр…</p>' : '';
+  const l = IBD.list.filter(d => match(d.name + ' ' + d.phone + ' ' + digits(d.phone), S.dq)).sort((a, b) => debtW(b) - debtW(a));
+  if (!IBD.list.length) return empty('Қарыз жоқ', 'iBox-та бул филиалда қарызы бар клиент табылмады.');
+  if (!l.length) return '<p class="none">Табылмады.</p>';
+  return `<ul class="dlist">${l.map((d, i) => `<li>
+    <span class="dl-n"><b>${esc(d.name)}</b><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
+    <b class="dl-s num">${esc(debtT(d))}</b>
+    <button type="button" class="ib" data-act="debtmsg" data-v="${esc(d.id ?? 'i' + i)}" title="Клиентке еслетпе жазыў" aria-label="Клиентке еслетпе жазыў">${IC.send}</button></li>`).join('')}</ul>`;
+};
+const vDebts = () => {
+  const head = sub => `<div class="head"><div><h1>iBox қарызлары</h1><p>${sub}</p></div>`;
+  if (!IB_CAN) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Қарызларды көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#qarizlar" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`)}`;
+  if (!IB.token) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, қарызы бар клиентлер усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>')}`;
+  const ok = debtOk();
+  if (!ibdBusy && !ibdErr && (!ok || Date.now() - IBD.at > IBD_TTL)) setTimeout(ibDebts, 0);
+  const fl = IB.filials || [], sum = ok ? debtSum(IBD.list) : {};
+  return `${head(ok ? 'Клиентлердиң бизге қарызы · жаңаланды ' + esc(agoT(IBD.at)) : 'Клиентлердиң бизге қарызы')}<div class="acts"><button type="button" class="btn line" data-act="ibdebts"${ibdBusy ? ' disabled' : ''}>${ibdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
+  ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button></div></div>` : ''}
+  ${ok ? `<div class="tiles two"><div class="tile hot"><span>Жәми қарыз</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
+  <div class="vhead">
+    ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${ok && IBD.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Клиент аты ямаса телефоны" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
+  </div>
+  <div id="vlist">${lDebts()}</div>
+  ${ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
+};
+const debtMsg = v => {
+  const d = debtOk() && IBD.list.find((x, i) => String(x.id ?? 'i' + i) === v); if (!d) return;
+  const s = S.settings;
+  shareDlg('Клиентке еслетпе', [`Ассалаўма әлейкум, ${d.name}! ${s.name}.`, `Сизиң қарызыңыз: ${debtT(d)}.`, 'Төлеп қойыўыңызды сораймыз.', '', s.phone ? 'Сораўлар болса: ' + s.phone : ''].filter((x, i, a) => x || (i && a[i - 1])).join('\n').trim(), d.phone);
+};
+
 /* ---------- буйыртпаны iBox-қа жибериў («Заказ» болып) ---------- */
 const IB_ST = [[41, 'Қаралама (черновик)'], [42, 'Күтилмекте'], [43, 'Қабылланды']];
 let SND = null;
@@ -1159,6 +1213,9 @@ const ACT = {
   pkreload: () => ibPickLoad(true),
   ibsend: b => ibSendDlg(b.dataset.id),
   sndretry: () => { if (SND) sendPrep(); },
+  ibdebts: () => ibDebts(),
+  dfil: b => { S.dfil = b.dataset.v; S.dq = ''; ibdErr = ''; mounted = ''; refresh(); },
+  debtmsg: b => debtMsg(b.dataset.v),
   iblogin: () => ibLoginDlg(),
   ibsync: () => ibSync(false),
   iblogout: () => ibLogout(),
