@@ -6,7 +6,8 @@
      core/exchange-rate/by-near-date → валюта курсы,
      outlet/client/debtors → клиентлердиң қарызлары («Должники»),
      dashboard/dashboard/cashbox-stock ҳәм report/by-payment/movement-by-cashbox → касса қалдығы ҳәм кирим-шығымы,
-     report/profit-and-loss/v2 → шығынлар ҳәм таза пайда, report/profitability → сатыў ҳәм пайда.
+     report/profit-and-loss/v2 → шығынлар ҳәм таза пайда, report/profitability → сатыў ҳәм пайда,
+     report/days-in-stock/by-product → склад қалдығының өзине түсер баҳасы.
    iBox-қа тек еки нәрсе жазылады, екеўи де пайдаланыўшы «Жибериў» түймесин басқанда ғана:
      POST document/order → клиент буйыртпасы («Заказ»), POST outlet/client → жаңа клиент.
    Буйыртпа денеси iBox сайтының өз «Заказ» формасы жиберетуғын денедей дүзилген. */
@@ -20,7 +21,7 @@
   const DEF_HOST = 'neodoors.ibox.io';
   const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(ibox\.io|iboxteam\.uz)$/;
   const READ = new Set(['user/info', 'user/logout', 'core/directory', 'core/currency', 'product/product', 'core/exchange-rate/by-near-date', 'outlet/client/debtors',
-    'dashboard/dashboard/cashbox-stock', 'report/by-cashbox/stock', 'report/by-payment/movement-by-cashbox', 'report/profit-and-loss/v2', 'report/profitability', 'report/profitability/share']);
+    'dashboard/dashboard/cashbox-stock', 'report/by-cashbox/stock', 'report/by-payment/movement-by-cashbox', 'report/profit-and-loss/v2', 'report/profitability', 'report/profitability/share', 'report/days-in-stock/by-product']);
   const WRITE = new Set(['document/order', 'outlet/client']);
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
@@ -427,6 +428,46 @@
     return out;
   }
   const pick = (r, keys) => { for (const k of keys) { let v = r; for (const p of k.split('.')) v = v && typeof v === 'object' ? v[p] : undefined; if (v !== undefined && v !== null && v !== '') return v; } return ''; };
+  // «Детализация остатков»: «Склад 1: 10 шт, Склад 2: 5 шт» ямаса [{warehouse, quantity}]
+  function stockDetail(v) {
+    const out = [];
+    if (!v) return out;
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        if (!x || typeof x !== 'object') continue;
+        const w = str(nm(x.warehouse) ?? x.warehouse_name ?? x.name ?? '');
+        const q = numLead(x.quantity ?? x.stock ?? x.value ?? '');
+        if (w && q !== null) out.push([w, q]);
+      }
+      return out;
+    }
+    if (typeof v !== 'string') return out;
+    for (const e of v.split(', ')) {
+      const i = e.lastIndexOf(': ');
+      if (i < 0) continue;
+      const w = e.slice(0, i).trim(), q = numLead(e.slice(i + 2));
+      if (w && q !== null) out.push([w, q]);
+    }
+    return out;
+  }
+  // склад есабаты: ҳәр товардың өзине түсер баҳасы ҳәм сатылса түсетуғын ақша
+  async function stockReport(o, cur) {
+    const res = await api('report/days-in-stock/by-product', { ...o, params: { desc: 1 }, json: { filters: {} } });
+    const rows = rowsOf(res);
+    if (!rows) throw err('shape', 0, 'days-in-stock');
+    const byId = {}, cost = {}, rev = {};
+    const add = (m, c, n) => { if (n) m[c] = (m[c] || 0) + n; };
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const id = r.id ?? r.product_id, rc = curOf(r.currency_code) || cur || '';
+      const tc = num(r.total_cost) || 0, ei = num(r.expected_income) || 0, avg = num(r.avg_cost) || 0;
+      add(cost, rc, tc); add(rev, rc, ei);
+      if (id == null) continue;
+      const x = byId[id] || (byId[id] = { cost: {}, avg: 0, cur: cur || rc });
+      add(x.cost, rc, tc); if (avg && !x.avg) x.avg = avg;
+    }
+    return { byId, cost, rev, n: rows.length };
+  }
   function product(r, base) {
     if (!r || typeof r !== 'object' || r.id == null) return null;
     const name = str(r.name).replace(/\s*\n\s*/g, ' ');
@@ -438,6 +479,7 @@
       catId: pick(r, ['product_category_id', 'product_category.id', 'category.id']),
       unit: str(pick(r, ['storage_unit.short_name', 'default_unit.short_name', 'unit_short_name', 'storage_unit.name'])),
       qty: q === null ? null : q,
+      wh: stockDetail(r.stock_detail),
       prices: salePrices(r.sale_price ?? r.sale_prices, base),
     };
   }
@@ -447,5 +489,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, range, cashbox, pnl, profit, pnlExp, boxBalances, balances, debtRows, debtors, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, pnlExp, boxBalances, balances, debtRows, debtors, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });
