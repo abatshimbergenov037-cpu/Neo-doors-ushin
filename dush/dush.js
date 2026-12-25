@@ -37,12 +37,32 @@
   };
   const GLASS = { clear: 'móldir', matte: 'mat', bronze: 'bronza', grey: 'grafit' };
   const METAL = { chrome: 'xrom', black: 'qara', gold: 'altın reń' };
+  /* The room around the cabin, for the picture only: none of it enters the cut list or the price.
+     A tile: t — name; kind — 'vein' marble, 'cloud' concrete, 'plain' glazed, 'wood' planks; nx × ny tiles on 1.2 × 1.2 m;
+     base, vein and joint colours; amp — how strong the veins are, sharp — how thin; rough — 0 mirror-smooth … 1 dull. */
+  const WALLS = {
+    marble: { t: 'Aq mramor', kind: 'vein', nx: 2, ny: 1, base: '#e9e3d9', vein: '#b9ad9e', joint: '#cfc7ba', seed: 3, rough: .42 },
+    bej: { t: 'Bej', kind: 'vein', nx: 2, ny: 1, base: '#dccdb5', vein: '#b3986f', joint: '#c2b196', seed: 5, amp: .24, rough: .46 },
+    beton: { t: 'Kúlreń beton', kind: 'cloud', nx: 2, ny: 1, base: '#bbb9b4', vein: '#93918c', joint: '#9a9893', seed: 8, grain: 6, rough: .72 },
+    graf: { t: 'Grafit', kind: 'cloud', nx: 2, ny: 1, base: '#5d5e62', vein: '#434447', joint: '#3a3b3e', seed: 12, grain: 5, rough: .55 },
+    black: { t: 'Qara mramor', kind: 'vein', nx: 2, ny: 1, base: '#242427', vein: '#e2ddd4', joint: '#161618', seed: 15, amp: .5, sharp: 260, rough: .24 },
+    white: { t: 'Aq kafel 30×60', kind: 'plain', nx: 2, ny: 4, base: '#f4f2ed', vein: '#e2dfd8', joint: '#c4c1ba', seed: 18, rough: .16 }
+  };
+  const FLOORS = {
+    grey: { t: 'Kúlreń', kind: 'vein', nx: 2, ny: 2, base: '#b6aea2', vein: '#8f8679', joint: '#948b7f', seed: 21, grain: 7, rough: .55 },
+    marble: { t: 'Aq mramor', kind: 'vein', nx: 2, ny: 2, base: '#e6e0d6', vein: '#a99d8e', joint: '#c6beb1', seed: 31, amp: .2, rough: .34 },
+    bej: { t: 'Bej', kind: 'vein', nx: 2, ny: 2, base: '#d2c1a7', vein: '#a58c69', joint: '#b3a288', seed: 35, amp: .22, rough: .5 },
+    graf: { t: 'Grafit', kind: 'cloud', nx: 2, ny: 2, base: '#55565a', vein: '#3e3f42', joint: '#343538', seed: 41, grain: 6, rough: .6 },
+    black: { t: 'Qara mramor', kind: 'vein', nx: 2, ny: 2, base: '#232325', vein: '#dcd7ce', joint: '#141415', seed: 45, amp: .5, sharp: 260, rough: .26 },
+    wood: { t: 'Aǵash túsli', kind: 'wood', nx: 1, ny: 6, base: '#b89268', vein: '#7a583a', joint: '#6a4e35', seed: 51, grain: 5, rough: .6 }
+  };
+  const CEIL = { mat: 'mat', satin: 'satin', gloss: 'jıltır' };
   const PRESETS = {
     ekran: [[90, 90], [100, 90], [120, 90], [140, 100]],
     nisha: [[80, 80], [90, 90], [120, 80], [140, 90]],
     muyesh: [[80, 80], [90, 90], [100, 80], [120, 80], [120, 90]]
   };
-  const DEF = { type: 'muyesh', w: 100, d: 80, h: 200, door: 65, doorKind: 'hinge', flip: false, thick: 8, glass: 'clear', metal: 'black', install: true, decor: true, qty: 1, name: '', phone: '', note: '' };
+  const DEF = { type: 'muyesh', w: 100, d: 80, h: 200, door: 65, doorKind: 'hinge', flip: false, thick: 8, glass: 'clear', metal: 'black', install: true, decor: true, wall: 'marble', floor: 'grey', ceil: 'gloss', qty: 1, name: '', phone: '', note: '' };
   const LIM = { w: [40, 300], d: [50, 250], h: [150, 250], door: [45, 110], qty: [1, 50] };
   const WMIN = { ekran: 40, nisha: 55, muyesh: 60 };
   const lim = (s, f) => f === 'w' ? [WMIN[s.type], LIM.w[1]] : f === 'door' ? [LIM.door[0], Math.max(LIM.door[0], Math.min(LIM.door[1], s.w))] : LIM[f];
@@ -55,6 +75,9 @@
     if (!TYPES[s.type]) s.type = DEF.type;
     if (!GLASS[s.glass]) s.glass = DEF.glass;
     if (!METAL[s.metal]) s.metal = DEF.metal;
+    if (!WALLS[s.wall]) s.wall = DEF.wall;
+    if (!FLOORS[s.floor]) s.floor = DEF.floor;
+    if (!CEIL[s.ceil]) s.ceil = DEF.ceil;
     s.doorKind = s.doorKind === 'slide' ? 'slide' : 'hinge';
     s.thick = [6, 8, 10].includes(+s.thick) ? +s.thick : DEF.thick;
     s.flip = !!s.flip; s.install = !!s.install; s.decor = s.decor !== false;
@@ -551,7 +574,7 @@
     bathState = 1;
     import('./room3d.js').then(m => {
       host.classList.add('g3');
-      bath = new m.Bath3D(host, { sm, hinges: () => (calc.hw.find(h => h.k === 'hinge') || { q: 2 }).q, onMove: leavePhoto });
+      bath = new m.Bath3D(host, { sm, hinges: () => (calc.hw.find(h => h.k === 'hinge') || { q: 2 }).q, onMove: leavePhoto, tiles: { wall: WALLS, floor: FLOORS } });
       bathState = 2;
       bath.set(state, calc.L);
       $('#vbar').hidden = host.hidden;
@@ -648,6 +671,17 @@
   const parse = v => { const x = parseFloat(String(v).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(x) ? x : NaN; };
 
   function bind() {
+    // tile swatches: built from the tables, painted through the style object (a page under a strict policy takes no inline styles)
+    [['wall', WALLS, '#swWall'], ['floor', FLOORS, '#swFloor']].forEach(([name, T, box]) => {
+      $(box).innerHTML = Object.keys(T).map(k => `<label><input type="radio" name="${name}" value="${k}" id="f-${name}-${k}"><span><i></i>${T[k].t}</span></label>`).join('');
+      $$(box + ' i').forEach((el, n) => {
+        const o = T[Object.keys(T)[n]];
+        el.style.background = o.kind === 'vein' ? `linear-gradient(125deg, ${o.base} 0 42%, ${o.vein} 47% 50%, ${o.base} 56%)`
+          : o.kind === 'cloud' ? `linear-gradient(135deg, ${o.base}, ${o.vein})`
+          : o.kind === 'wood' ? `repeating-linear-gradient(90deg, ${o.base} 0 5px, ${o.vein} 5px 6px)`
+          : `linear-gradient(${o.joint}, ${o.joint}) center / 100% 1.5px no-repeat, ${o.base}`;
+      });
+    });
     $('#types').innerHTML = Object.keys(TYPES).map(k => `<label class="type"><input type="radio" name="type" value="${k}" id="fType-${k}"><span><svg viewBox="0 0 48 34" aria-hidden="true">${TYPES[k].ic}</svg><b>${TYPES[k].t}</b><small>${TYPES[k].d}</small></span></label>`).join('');
     const form = $('#form');
     form.addEventListener('submit', e => e.preventDefault());

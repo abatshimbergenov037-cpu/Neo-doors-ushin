@@ -47,19 +47,37 @@ function tex(cv, srgb = true) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-// porcelain slabs with faint veins; nx × ny tiles on one canvas, each with its own veins, a thin joint around each
-function tileCanvas(S, nx, ny, base, vein, joint, seed, grain) {
-  const B = rgb(base), V = rgb(vein), J = rgb(joint), jx = 1.4 / S * nx, jy = 1.4 / S * ny;
+// tiles: o.nx × o.ny of them on one canvas (1.2 × 1.2 m), a thin joint around each, each with its own pattern.
+// kind: 'vein' marble, 'cloud' concrete, 'plain' glazed, 'wood' planks with the grain along u
+function tileCanvas(S, o) {
+  const nx = o.nx, ny = o.ny, seed = o.seed || 1, amp = o.amp === undefined ? 0.16 : o.amp, grain = o.grain || 0, kind = o.kind || 'vein';
+  const B = rgb(o.base), V = rgb(o.vein), J = rgb(o.joint), jx = 1.4 / S * nx, jy = 1.4 / S * ny;
   return paint(S, S, (u, v) => {
     const tx = Math.floor(u * nx), ty = Math.floor(v * ny), lu = u * nx - tx, lv = v * ny - ty, k = seed + tx * 31 + ty * 57;
     if (lu < jx || lu > 1 - jx || lv < jy || lv > 1 - jy) return J;
-    const cloud = fbm(lu * 3, lv * 3, 3, k, 4), warp = fbm(lu * 2, lv * 2, 2, k + 5, 3) * 2.2;
-    const ridge = 1 - Math.abs(2 * fbm(lu * 2 + warp, lv * 2 - warp * 0.6, 2, k + 9, 4) - 1);
-    let c = mix(B, V, Math.pow(ridge, 60) * 0.16 + (cloud - 0.5) * 0.045);
-    if (grain) { const s = (hash(Math.floor(u * S), Math.floor(v * S), seed) - 0.5) * grain; c = [c[0] + s, c[1] + s, c[2] + s]; }
+    let t;
+    if (kind === 'wood') {
+      const w = fbm(lu * 2, lv * 2, 2, k, 3), r = 0.5 + 0.5 * Math.sin((lv * 5 + w * 5) * PI * 2), f = fbm(lu * 6, lv * 28, 6, k + 4, 3);
+      t = Math.min(1, Math.max(0, r * 0.22 + f * 0.55 + (hash(tx, ty, seed) - 0.5) * 0.3));
+    } else {
+      const cloud = fbm(lu * 3, lv * 3, 3, k, 4);
+      if (kind === 'vein') {
+        const warp = fbm(lu * 2, lv * 2, 2, k + 5, 3) * 2.2, ridge = 1 - Math.abs(2 * fbm(lu * 2 + warp, lv * 2 - warp * 0.6, 2, k + 9, 4) - 1);
+        t = Math.pow(ridge, o.sharp || 60) * amp + (cloud - 0.5) * 0.045;
+      } else t = (cloud - 0.5) * (kind === 'cloud' ? 0.9 : 0.12) + (kind === 'cloud' ? 0.25 : 0);
+    }
+    let c = mix(B, V, t);
+    if (grain) { const n = (hash(Math.floor(u * S), Math.floor(v * S), seed) - 0.5) * grain; c = [c[0] + n, c[1] + n, c[2] + n]; }
     return c;
   });
 }
+// what the room wears when the page names no tile of its own
+const TILES = {
+  wall: { kind: 'vein', nx: 2, ny: 1, base: '#e9e3d9', vein: '#b9ad9e', joint: '#cfc7ba', seed: 3, rough: 0.42 },
+  floor: { kind: 'vein', nx: 2, ny: 2, base: '#b6aea2', vein: '#8f8679', joint: '#948b7f', seed: 21, grain: 7, rough: 0.55 }
+};
+// stretch ceiling: how rough the film is in the live view and in the photo
+const CEILS = { mat: [0.95, 0.95], satin: [0.34, 0.3], gloss: [0.5, 0.035] };
 const woodCanvas = S => { // walnut, grain along u
   const A = rgb('#86603f'), B = rgb('#5b3c26');
   return paint(S, S, (u, v) => { const w = fbm(u * 2, v * 6, 2, 3, 4), r = 0.5 + 0.5 * Math.sin((v * 22 + w * 9) * PI * 2), f = fbm(u * 4, v * 96, 4, 11, 3); return mix(A, B, Math.min(1, Math.max(0, r * 0.2 + f * 0.62 + (w - 0.5) * 0.5))); });
@@ -147,18 +165,31 @@ class Mirror {
       fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec4 vP; void main() { gl_FragColor = vec4( texture2DProj( map, vP ).rgb * tint, 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
     });
   }
-  // z: the glass stands in the plane z = const and faces +z
+  // a glossy film overhead: the same picture laid over the lit ceiling, stronger the flatter one looks along it
+  sheen() {
+    this.down = true;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: this.rt.texture }, tm: { value: this.tm }, tint: { value: new THREE.Color('#f4f3f0') } },
+      transparent: true, depthWrite: false,
+      vertexShader: 'uniform mat4 tm; varying vec4 vP; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; vP = tm * vec4( position, 1.0 ); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec4 vP; varying vec3 vW; void main() { float c = abs( normalize( cameraPosition - vW ).y ); float f = 0.2 + 0.72 * pow( 1.0 - c, 3.0 ); gl_FragColor = vec4( texture2DProj( map, vP ).rgb * tint, f );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+    });
+    return this;
+  }
+  // z: the glass stands in the plane z = const and faces +z; a ceiling film lies in the plane y = z and faces down
   update(R, S, cam, mesh, z, w, h) {
-    if (cam.position.z <= z + 0.01) return;
+    const dn = this.down, a = dn ? 'y' : 'z';
+    if (dn ? cam.position.y >= z - 0.01 : cam.position.z <= z + 0.01) return;
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     const v = this.cam, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).add(cam.position);
-    v.position.set(cam.position.x, cam.position.y, 2 * z - cam.position.z);
-    v.up.set(0, 1, 0).applyQuaternion(cam.quaternion); v.up.z *= -1;
-    v.lookAt(f.x, f.y, 2 * z - f.z);
+    v.position.copy(cam.position); v.position[a] = 2 * z - cam.position[a];
+    v.up.set(0, 1, 0).applyQuaternion(cam.quaternion); v.up[a] *= -1;
+    f[a] = 2 * z - f[a];
+    v.lookAt(f);
     v.updateMatrixWorld();
     v.projectionMatrix.copy(cam.projectionMatrix); v.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     this.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse).multiply(mesh.matrixWorld);
-    this.plane.set(new THREE.Vector3(0, 0, 1), -z - 0.002);
+    if (dn) this.plane.set(new THREE.Vector3(0, -1, 0), z - 0.002); else this.plane.set(new THREE.Vector3(0, 0, 1), -z - 0.002);
     const vis = mesh.visible, rt = R.getRenderTarget();
     mesh.visible = false; R.clippingPlanes = [this.plane];
     R.setRenderTarget(this.rt); R.clear(); R.render(S, v);
@@ -233,6 +264,7 @@ export class Bath3D {
 
     this.mats();
     this.mirror = new Mirror(this.lite);
+    this.gloss = new Mirror(true).sheen();
     this.clearMeshes = [];
     this.geos = [];
     this.group = null;
@@ -244,14 +276,12 @@ export class Bath3D {
   mats() {
     const lite = this.lite, S = lite ? 512 : 1024;
     const std = o => new THREE.MeshStandardMaterial(o);
-    const wall = tex(tileCanvas(S, 2, 1, '#e9e3d9', '#b9ad9e', '#cfc7ba', 3)); // 2 slabs of 60 × 120 cm on 1.2 × 1.2 m
-    const floor = tex(tileCanvas(S, 2, 2, '#b6aea2', '#8f8679', '#948b7f', 21, 7)); // 4 tiles of 60 × 60 cm
     const wood = tex(woodCanvas(512));
     const weave = tex(weaveCanvas(128));
     this.M = {
-      wall: std({ map: wall, roughness: 0.42 }),
-      floor: std({ map: floor, roughness: 0.55 }),
-      ceil: std({ color: '#f6f4f0', roughness: 0.95 }),
+      wall: std({ roughness: 0.42 }), // their tiles come with the order: skin()
+      floor: std({ roughness: 0.55 }),
+      ceil: new THREE.MeshPhysicalMaterial({ color: '#f6f4f0', roughness: 0.95, ior: 1.6 }),
       green: std({ color: '#66735b', roughness: 0.72 }),
       wood: std({ map: wood, roughness: 0.5 }),
       stone: std({ color: '#f1efea', roughness: 0.28 }),
@@ -272,6 +302,21 @@ export class Bath3D {
       edge: std({ color: '#6fb59d', roughness: 0.25 })
     };
     this.M.glass.castShadow = false; // read by the photo tracer: lamps shine through the glass without a detour
+  }
+
+  // wall and floor tiles and the ceiling film; a tile is painted once and kept
+  skin(s) {
+    const M = this.M, T = this.hooks.tiles || {};
+    this.skins = this.skins || {};
+    [['wall', s.wall], ['floor', s.floor]].forEach(([part, key]) => {
+      const o = (T[part] && T[part][key]) || TILES[part], id = part + ':' + (T[part] && T[part][key] ? key : '');
+      const t = this.skins[id] || (this.skins[id] = tex(tileCanvas(this.lite ? 512 : 1024, o)));
+      if (M[part].map !== t) { M[part].needsUpdate = !M[part].map; M[part].map = t; }
+      M[part].roughness = o.rough;
+    });
+    this.ceil = CEILS[s.ceil] ? s.ceil : 'mat';
+    M.ceil.roughness = CEILS[this.ceil][0];
+    if (this.film) this.film.visible = this.ceil === 'gloss';
   }
 
   // the look of glass and metal follows the order
@@ -305,11 +350,11 @@ export class Bath3D {
 
   /* ---------- the room ---------- */
   set(s, L) {
-    const shape = JSON.stringify([s.type, s.flip, s.thick, L, this.hooks.hinges ? this.hooks.hinges() : 2]), look = shape + [s.glass, s.metal, s.decor];
+    const shape = JSON.stringify([s.type, s.flip, s.thick, L, this.hooks.hinges ? this.hooks.hinges() : 2]), look = shape + [s.glass, s.metal, s.decor, s.wall, s.floor, s.ceil];
     if (look === this.look) return false; // nothing that shows has changed
     if (this.stopPhoto) this.stopPhoto(false);
     this.look = look; this.s = s; this.L = L;
-    this.tint(s);
+    this.tint(s); this.skin(s);
     if (shape !== this.key) { this.key = shape; this.build(); this.frame(); } else this.marks();
     this.r.shadowMap.needsUpdate = true;
     this.bake();
@@ -352,6 +397,8 @@ export class Bath3D {
     quad([[0, 0, 0], [Rw, 0, 0], [Rw, Rh, 0], [0, Rh, 0]], M.wall, p => [p[0] / tile, p[1] / tile]);
     quad([[0, Rh, 0], [Rw, Rh, 0], [Rw, Rh, Rd + EXT], [0, Rh, Rd + EXT]], M.ceil, null, top);
     box(0, Rw, Rh - 0.09, Rh, 0.16, Rd + EXT, M.ceil, { to: top, cast: false });
+    const film = this.film = quad([[0, Rh - 0.0905, 0.16], [Rw, Rh - 0.0905, 0.16], [Rw, Rh - 0.0905, Rd + EXT], [0, Rh - 0.0905, Rd + EXT]], this.gloss.mat, null, top);
+    film.receiveShadow = false; film.visible = this.ceil === 'gloss'; this.dims.yc = Rh - 0.0905;
     box(0.05, Rw - 0.05, Rh - 0.07, Rh - 0.02, 0.145, 0.16, M.light, { to: top, cast: false });
     const wash = quad([[0, Rh - 0.75, 0.003], [Rw, Rh - 0.75, 0.003], [Rw, Rh, 0.003], [0, Rh, 0.003]], M.wash, p => [p[0] / Rw, (p[1] - Rh + 0.75) / 0.75], top);
     wash.userData.fake = true; wash.receiveShadow = false;
@@ -474,6 +521,7 @@ export class Bath3D {
     this.marks();
 
     G.traverse(o => { if (o.isMesh && o.material === M.glass) this.clearMeshes.push(o); });
+    this.clearMeshes.push(this.film); // nor does the film's picture belong in the room's own reflection
     G.scale.x = s.flip ? -1 : 1; G.position.x = s.flip ? Rw : 0;
     LG.visible = false;
     S.add(G, LG);
@@ -686,6 +734,11 @@ export class Bath3D {
       if (this.photoing || !this.group) return;
       this.cut();
       const sz = this.r.getDrawingBufferSize(new THREE.Vector2());
+      if (this.film.visible && this.roof.visible) {
+        this.mir.material = this.M.mirror;
+        this.gloss.update(this.r, this.scene, this.cam, this.film, this.dims.yc, Math.round(sz.x * 0.5), Math.round(sz.y * 0.5));
+        this.mir.material = this.mirror.mat;
+      }
       this.mirror.update(this.r, this.scene, this.cam, this.mir, MZ, Math.round(sz.x * 0.75), Math.round(sz.y * 0.75));
       if (this.fx) this.fx.render(); else this.r.render(this.scene, this.cam);
       this.overlay();
@@ -710,6 +763,7 @@ export class Bath3D {
       R.toneMappingExposure = keep.exp; M.light.emissiveIntensity = keep.li; M.bulb.emissiveIntensity = keep.bu;
       this.glassMode(keep.through);
       this.mir.material = this.mirror.mat;
+      M.ceil.roughness = CEILS[this.ceil][0];
       R.setPixelRatio(keep.pr);
       this.photoing = false; this.stopPhoto = null;
       this.size();
@@ -731,6 +785,8 @@ export class Bath3D {
       M.light.emissiveIntensity = 1.3; M.bulb.emissiveIntensity = 1.3; // small bright things only add speckles: the lamps proper do the lighting
       this.glassMode(true);
       this.mir.material = M.mirror;
+      if (this.film.visible) hide(this.film);
+      M.ceil.roughness = CEILS[this.ceil][1];
       S.traverse(o => { const m = o.isMesh && o.material; if (m && m.side === THREE.FrontSide && !sided.includes(m)) { m.side = THREE.DoubleSide; sided.push(m); } });
       R.toneMappingExposure = PHOTO.exp;
       if (!this.skyEnv) { // the open side of the room: a large soft light, as in a photo studio
