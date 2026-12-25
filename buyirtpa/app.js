@@ -735,7 +735,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; TRS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1386,6 +1386,109 @@ const prGo = async () => {
   }
 };
 
+/* ---------- iBox-қа товар көшириўди жазыў (складтан складқа) ---------- */
+let TRS = null;
+const trFill = () => { const e = $('#tr', dlg); if (e && TRS) e.innerHTML = trBody(); };
+const trOpt = () => ({ host: IB.host, token: IB.token, filial: TRS.fil });
+const trDlg = () => {
+  if (!ibOn()) return;
+  TRS = { fil: skFil(), load: true, err: '', fail: '', busy: false, done: null, whs: [], from: '', to: '', draft: false, note: '', q: '', prods: [], lines: [], inf: null };
+  openDlg(`<form method="dialog" class="dform">${dhead('Товар көшириў')}<div id="tr" class="snd"></div></form>`, trGo, 'wide');
+  trPrep();
+};
+const trPrep = async () => {
+  const p = TRS;
+  p.load = true; p.err = ''; p.fail = ''; trFill();
+  try {
+    const opt = trOpt();
+    await whEnsure(opt, p.fil);
+    const [inf, prods] = await Promise.all([IBX.info(opt), ibProducts()]);
+    if (TRS !== p) return;
+    p.inf = inf; p.prods = prods; p.whs = whList(p.fil);
+    const cw = whObj(p.fil); p.from = String((cw || {}).id ?? '');
+    if (p.whs.length === 2 && p.from) p.to = String(p.whs.find(w => String(w.id) !== p.from).id);
+  } catch (e) {
+    if (TRS !== p) return;
+    if (e.ib === 'auth') { TRS = null; closeDlg(); return ibFail(e); }
+    p.err = ibMsg(e);
+  }
+  if (TRS !== p) return;
+  p.load = false; trFill();
+};
+const trRead = () => {
+  const p = TRS, g = id => $('#' + id, dlg); if (!p) return;
+  if (g('tr-from')) p.from = g('tr-from').value; if (g('tr-to')) p.to = g('tr-to').value; if (g('tr-note')) p.note = g('tr-note').value; if (g('tr-st')) p.draft = g('tr-st').value === 'd'; if (g('tr-q')) p.q = g('tr-q').value;
+  for (const l of p.lines) { const q = $(`[data-tq="${l.id}"]`, dlg); if (q) l.qty = q.value; }
+};
+/* товардың «қайсы складтан» складындағы қалдығы (iBox склад бойынша берген болса) */
+const trHave = x => { const w = TRS.whs.find(y => String(y.id) === TRS.from); if (!w || !x.wh || !x.wh.length) return null; const r = x.wh.find(y => norm(y[0]) === norm(w.name)); return r ? r[1] : 0; };
+const trRes = () => {
+  const p = TRS, q = p.q.trim(); if (q.length < 2) return '<p class="hint">Товар атынан кеминде 2 ҳәрип жазың.</p>';
+  const have = new Set(p.lines.map(l => String(l.id))), l = p.prods.filter(x => match(x.name + ' ' + x.sku, q)).slice(0, 8);
+  return l.length ? `<ul class="prres">${l.map(x => { const h = trHave(x); return `<li><span>${esc(x.name)}<small>${esc([x.sku, h !== null ? 'усы складта ' + qtyT(h, x.unit) : x.qty !== null ? 'жәми қалдық ' + qtyT(x.qty, x.unit) : ''].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn line" data-act="tradd" data-v="${esc(x.id)}"${have.has(String(x.id)) ? ' disabled' : ''}>${have.has(String(x.id)) ? 'Қосылған' : '+ Қосыў'}</button></li>`; }).join('')}</ul>` : '<p class="hint">Бундай товар iBox-та табылмады.</p>';
+};
+const trSum = () => {
+  const p = TRS, n = p.lines.length, cnt = p.lines.reduce((a, l) => a + ipNum(l.qty), 0), f = p.whs.find(x => String(x.id) === p.from), t = p.whs.find(x => String(x.id) === p.to);
+  const over = p.lines.filter(l => { const x = p.prods.find(y => String(y.id) === String(l.id)), h = x ? trHave(x) : null; return h !== null && ipNum(l.qty) > h + 1e-9; });
+  return `${p.from && p.from === p.to ? '<p class="bad">Еки склад бирдей — басқа складты таңлаң.</p>' : ''}${over.length ? `<p class="bad">«${esc(f ? f.name : '')}» складында жетпейди: ${esc(over.map(l => l.name).join(', '))}. iBox қабылламаўы мүмкин.</p>` : ''}
+    <div class="card note"><p><b>iBox-қа жазылады:</b> ${n ? n + ' түрли товар, жәми ' + esc(qtyT(cnt)) + ' дана' : 'товар қосылмаған'}${f && t ? ' — «' + esc(f.name) + '» → «' + esc(t.name) + '»' : ''}.</p><p class="hint">${p.draft ? 'Қаралама болып сақланады: iBox-та көринеди, бирақ складлар өзгермейди.' : 'Товар биринши складта кемейеди, екиншисинде көбейеди. Қәте жазылса, оны iBox-тағы «Перемещения» дизиминен өширесиз.'}</p></div>`;
+};
+const trLines = () => (TRS.lines.length ? `<ul class="prl">${TRS.lines.map(l => `<li><b>${esc(l.name)}</b><div><label><span>Саны</span><input type="text" inputmode="decimal" data-tq="${esc(l.id)}" value="${esc(l.qty)}" autocomplete="off"></label><button type="button" class="btn line" data-act="trdel" data-v="${esc(l.id)}" aria-label="Өшириў">×</button></div></li>`).join('')}</ul>` : '');
+const trBody = () => {
+  const p = TRS, close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (p.done) return `<p><b>Көшириў iBox-қа жазылды${p.done.number ? ' — № ' + esc(p.done.number) : ''}.</b></p><p class="hint">${esc(p.done.txt)}</p><div class="dbar">${close}</div>`;
+  if (p.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
+  if (p.err) return `<p class="bad">${esc(p.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="trretry">Қайта урыныў</button></div>`;
+  if (p.whs.length < 2) return `<p class="bad">Көшириў ушын iBox-та кеминде еки склад керек${p.whs.length ? ' — бул логин тек «' + esc(p.whs[0].name) + '» складын көреди' : ''}.</p><div class="dbar">${close}</div>`;
+  const dis = p.busy ? ' disabled' : '';
+  const opts = (list, sel) => '<option value="">таңлаң</option>' + list.map(x => `<option value="${esc(x.id)}"${String(x.id) === String(sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  return `<fieldset class="prf"${dis}><div class="grid">
+      <label class="f"><span>Қайсы складтан</span><select id="tr-from">${opts(p.whs, p.from)}</select></label>
+      <label class="f"><span>Қайсы складқа</span><select id="tr-to">${opts(p.whs, p.to)}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="tr-st"><option value="o"${p.draft ? '' : ' selected'}>Қабылланды — складлар өзгереди</option><option value="d"${p.draft ? ' selected' : ''}>Қаралама — тексериў ушын, складлар өзгермейди</option></select></label>
+    </div>
+    <label class="f"><span>Товар қосыў</span><input type="search" id="tr-q" value="${esc(p.q)}" placeholder="Товар аты ямаса артикулы" autocomplete="off"></label>
+    <div id="tr-res">${trRes()}</div>
+    <div id="tr-lines">${trLines()}</div>
+    <label class="f"><span>Пикир (шәрт емес)</span><input type="text" id="tr-note" value="${esc(p.note)}" maxlength="200" autocomplete="off"></label></fieldset>
+    <div id="tr-sum">${trSum()}</div>
+    ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${dis}>Бийкарлаў</button><button type="submit" class="btn red"${dis}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
+};
+const trAdd = id => {
+  const p = TRS; if (!p || p.busy) return; trRead();
+  const x = p.prods.find(y => String(y.id) === String(id)); if (!x || p.lines.some(l => String(l.id) === String(id))) return;
+  p.lines.push({ id: x.id, name: x.name, qty: '1' });
+  p.q = ''; trFill(); const q = $(`[data-tq="${x.id}"]`, dlg); if (q) q.select();
+};
+const trDel = id => { const p = TRS; if (!p || p.busy) return; trRead(); p.lines = p.lines.filter(l => String(l.id) !== String(id)); trFill(); };
+const trGo = async () => {
+  const p = TRS; if (!p || p.busy || p.load || p.err || p.done) return;
+  trRead();
+  const f = p.whs.find(x => String(x.id) === p.from), t = p.whs.find(x => String(x.id) === p.to), lines = p.lines.map(l => ({ productId: l.id, qty: ipNum(l.qty), name: l.name }));
+  if (!f) return toast('Қайсы складтан екенин таңлаң');
+  if (!t) return toast('Қайсы складқа екенин таңлаң');
+  if (p.from === p.to) return toast('Еки склад бирдей болмаўы керек');
+  if (!lines.length) return toast('Кеминде бир товар қосың');
+  const bad = lines.find(l => !(l.qty > 0));
+  if (bad) return toast('«' + bad.name + '»: санын жазың');
+  p.busy = true; p.fail = ''; trFill();
+  try {
+    const r = await IBX.createTransfer(trOpt(), { fromId: f.id, toId: t.id, status: p.draft ? IBX.TR_ST.draft : IBX.TR_ST.done, comment: p.note, userId: p.inf.userId, lines });
+    if (TRS !== p) return;
+    p.busy = false; p.done = { number: r.number, txt: lines.length + ' түрли товар — «' + f.name + '» → «' + t.name + '»' + (p.draft ? ' (қаралама)' : '') + '.' };
+    SK.clear(); DC.clear(); IBP = null; try { localStorage.removeItem(IBPK); } catch (e) { /* */ }
+    trFill();
+  } catch (e) {
+    if (TRS !== p) return;
+    p.busy = false;
+    if (e.ib === 'auth') { TRS = null; closeDlg(); return ibFail(e); }
+    /* жуўап келмесе, ҳүжжет жазылған болыўы мүмкин: еки рет жазылмаўы ушын алдын тексериў керек */
+    p.fail = e.ib === 'net' || e.ib === 'timeout' ? 'iBox-тан жуўап келмеди. Көшириў жазылған болыўы мүмкин — қайта жазбастан бурын iBox-тағы «Перемещения» дизимин тексериң.' : 'Жазылмады. ' + ibMsg(e);
+    trFill();
+  }
+};
+
 /* ---------- iBox-қа расход ҳәм кирис жазыў (клиентсиз ақша қозғалысы) ---------- */
 const MV_T = { out: { h: 'Расход жазыў', dirL: 'Расход түри', boxL: 'Қайсы кассадан', ok: 'Расход iBox-қа жазылды', eff: 'Кассадағы ақша азаяды ҳәм расход есабатқа түседи. Қәте жазылса, оны iBox-тағы «Расход» дизиминен өширесиз.', lst: '«Расход»', kind: 'payment-made-other' },
   in: { h: 'Кирис жазыў', dirL: 'Кирис түри', boxL: 'Қайсы кассаға', ok: 'Кирис iBox-қа жазылды', eff: 'Кассадағы ақша көбейеди. Бул клиент төлеми емес — клиент төлемин «Қарыз» бетинен қабыллаң. Қәте жазылса, оны iBox-тағы «Приход» дизиминен өширесиз.', lst: '«Приход»', kind: 'payment-received-other' } };
@@ -1560,7 +1663,7 @@ const vSklad = () => {
   if (!IB.token) return head('iBox-тағы товар қалдықлары') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, складтағы товарлар усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
   const d = SK.get(skKey()), busy = !!skBusy, fl = IB.filials || [];
   if (!skBusy && (!d || (!d.err && Date.now() - d.at > SK_TTL))) setTimeout(skLoad, 0);
-  const act = `<div class="acts"><button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
+  const act = `<div class="acts"><button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button><button type="button" class="btn line" data-act="trdlg">⇄ Товар көшириў</button><button type="button" class="btn line" data-act="skreload"${skBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`;
   const fils = fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(skFil()) ? ' on' : ''}" data-act="sfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : '';
   if (!d) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><p class="none"><span class="spin"></span> iBox-тан товарлар алынып атыр…</p>`;
   if (d.err) return head('iBox-тағы товар қалдықлары', act) + `<div class="vhead">${fils}</div><div class="card"><p class="bad">${esc(d.err)}</p><div class="row"><button type="button" class="btn dark" data-act="skreload">Қайта урыныў</button></div></div>`;
@@ -1740,10 +1843,10 @@ const vIbox = R => {
   if (!t) return `${head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет бир жерде — бөлимди басың')}
     <section class="sec"><h2>Тез өтиў</h2><div class="hub">${[['#satiw', 'Сатыў ҳәм пайда'], ['#qarizlar', 'Қарызлар'], ['#kassa', 'Касса'], ['#rasxod', 'Расход'], ['#sklad', 'Склад қалдығы']].map(([h, n]) => `<a href="${h}"><b>${n}</b></a>`).join('')}</div></section>
     ${[...DOCS, ...GLS].map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([kk, n, sub]) => `<a href="#ibox-${kk}"><b>${n}</b><small>${sub}</small></a>`).join('')}</div></section>`).join('')}
-    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход ҳәм кирис жазыў («Касса» бетинде), товар келиўин жазыў («Склад» бетинде).</p>`;
+    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход ҳәм кирис жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
   const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
   if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
-  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   <div class="vhead">
     ${gl && !rp ? '' : `<div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([kk, tt]) => `<button type="button" class="chip${S.kper === kk ? ' on' : ''}" data-act="kper" data-v="${kk}" aria-pressed="${S.kper === kk}">${tt}</button>`).join('')}</div>`}
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -2170,6 +2273,10 @@ const ACT = {
   paydlg: b => ipDlg(b.dataset.v),
   mvdlg: b => mvDlg(b.dataset.v),
   prdlg: () => prDlg(),
+  trdlg: () => trDlg(),
+  trretry: () => trPrep(),
+  tradd: b => trAdd(b.dataset.v),
+  trdel: b => trDel(b.dataset.v),
   prretry: () => prPrep(),
   pradd: b => prAdd(b.dataset.v),
   prdel: b => prDel(b.dataset.v),
@@ -2208,6 +2315,10 @@ document.addEventListener('input', e => {
     if (t.id === 'pr-q') { PRS.q = t.value; const r = $('#pr-res', dlg); if (r) r.innerHTML = prRes(); return; }
     if (t.dataset.pq !== undefined || t.dataset.pp !== undefined) { prRead(); const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum(); return; }
   }
+  if (TRS && t.closest('#tr')) {
+    if (t.id === 'tr-q') { TRS.q = t.value; const r = $('#tr-res', dlg); if (r) r.innerHTML = trRes(); return; }
+    if (t.dataset.tq !== undefined) { trRead(); const m = $('#tr-sum', dlg); if (m) m.innerHTML = trSum(); return; }
+  }
   if (t.id === 'mv-amt' && MVS) { MVS.amt = t.value; const m = $('#mv-sum', dlg); if (m) m.innerHTML = mvSum(); }
   if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
@@ -2238,6 +2349,12 @@ document.addEventListener('change', e => {
       return void prRate().catch(e => { if (PRS !== p) return; if (e.ib === 'auth') { PRS = null; closeDlg(); return ibFail(e); } p.err = ibMsg(e); }).then(() => { if (PRS === p) { p.load = false; prFill(); } });
     }
     const m = $('#pr-sum', dlg); if (m) m.innerHTML = prSum();
+    return;
+  }
+  if (TRS && t.closest('#tr')) {
+    trRead();
+    if (t.id === 'tr-from') { const r = $('#tr-res', dlg); if (r) r.innerHTML = trRes(); }
+    const m = $('#tr-sum', dlg); if (m) m.innerHTML = trSum();
     return;
   }
   if (MVS && t.closest('#mv')) {
