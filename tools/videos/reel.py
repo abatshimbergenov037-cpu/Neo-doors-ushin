@@ -18,6 +18,10 @@ JOB.json:
   cuts     optional [[start, end], ...]: parts of the source in the order they are shown, e.g. the
            strongest phrase first as a hook. Picture and voice are cut together; chunk times stay
            source times. Every cut after the first gets a short zoom "punch".
+           [start, end, seconds] stretches the part to that many seconds (slow motion).
+  voice    optional narration file (next to the job) that replaces the sound of the source; chunk
+           times are then times in the narration. voice.py makes one in the speaker's own voice.
+  end_at   optional word or time where the end card starts (default: when the speech ends)
   fade_in  seconds of fade from black at the start (default 0.4; a hook wants about 0.1)
   events   the cards; "at" / "to" are words of the speech (["word", 1] = its second occurrence).
            kinds: card, list, price, and hook (a big question over the first seconds, then a stamp)
@@ -85,15 +89,17 @@ def syllables(word):
 
 CUTS = job.get('cuts')
 CUT_AT = []  # when each cut starts in the edited video
-for a, b in CUTS or []:
-    CUT_AT.append(CUT_AT[-1] + CUTS[len(CUT_AT) - 1][1] - CUTS[len(CUT_AT) - 1][0] if CUT_AT else 0.0)
+CUT_LEN = [c[2] if len(c) > 2 else c[1] - c[0] for c in CUTS or []]  # seconds each cut is shown
+for k in range(len(CUT_LEN)):
+    CUT_AT.append(sum(CUT_LEN[:k]))
+VOICE = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), job['voice']) if job.get('voice') else None
 
 
 def edited(t0, t1):
     """Source times of a chunk -> times in the edited video."""
-    if not CUTS:
+    if not CUTS or VOICE:
         return t0, t1
-    for (a, b), at in zip(CUTS, CUT_AT):
+    for (a, b, *_), at in zip(CUTS, CUT_AT):
         if a - 0.05 <= t0 and t1 <= b + 0.05:
             return at + max(t0, a) - a, at + min(t1, b) - a
     raise SystemExit(f'chunk {t0}-{t1} is not inside one cut')
@@ -452,11 +458,11 @@ for ev in job['events']:
     {'card': add_text_card, 'list': add_list_card, 'price': add_price_card, 'hook': add_hook}[ev['kind']](ev)
 
 # ---------------------------------------------------------------- timeline
-SRC_DUR = sum(b - a for a, b in CUTS) if CUTS else float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', SRC],
+SRC_DUR = sum(CUT_LEN) if CUTS else float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', SRC],
                                capture_output=True, text=True).stdout)
-END0 = min(SPEECH_END + 0.15, SRC_DUR - 0.45)   # the end card starts to fade in
+END0 = min(when(job['end_at']) - 0.1 if 'end_at' in job else SPEECH_END + 0.15, SRC_DUR - 0.45)   # the end card starts to fade in
 END1 = END0 + 0.55                                # ... and covers the picture
-DUR = round(END0 + job['end'].get('length', 4.6), 2)
+DUR = round(max(END0 + job['end'].get('length', 4.6), SPEECH_END + 0.8), 2)
 N = round(DUR * FPS)
 
 
@@ -515,13 +521,15 @@ def end_layers():
 # ---------------------------------------------------------------- sound
 def make_audio():
     voice = T('voice.wav')
-    pre = '[0:a]anull[v];'
-    if CUTS:  # the same parts as the picture, each with a tiny fade so the joins do not click
+    pre, clean = '[0:a]anull[v];', 'highpass=f=90,afftdn=nr=12:nf=-42,'
+    if VOICE:  # a narration: nothing to denoise, a little air on top instead
+        clean = 'highpass=f=90,treble=g=3:f=4500,'
+    elif CUTS:  # the same parts as the picture, each with a tiny fade so the joins do not click
         pre = ''.join(f'[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={b - a - 0.012:.3f}:d=0.012[c{k}];'
-                      for k, (a, b) in enumerate(CUTS))
+                      for k, (a, b, *_) in enumerate(CUTS))
         pre += ''.join(f'[c{k}]' for k in range(len(CUTS))) + f'concat=n={len(CUTS)}:v=0:a=1[v];'
-    sh('ffmpeg', '-v', 'error', '-y', '-i', SRC, '-filter_complex', pre + '[v]'
-       'highpass=f=90,afftdn=nr=12:nf=-42,acompressor=threshold=-21dB:ratio=3:attack=8:release=140:makeup=2,'
+    sh('ffmpeg', '-v', 'error', '-y', '-i', VOICE or SRC, '-filter_complex', pre + '[v]' + clean +
+       'acompressor=threshold=-21dB:ratio=3:attack=8:release=140:makeup=2,'
        'equalizer=f=3200:t=q:w=1.2:g=2.5,loudnorm=I=-15:TP=-1.5:LRA=9[o]', '-map', '[o]', '-ar', str(SR), '-ac', '2', voice)
     bars = ['intro'] + ['door'] * int((DUR - 1.7) // 2)  # the last bar needs room to ring out
     k = int(END0 // 2) + (END0 % 2 > 0.6)
@@ -538,11 +546,11 @@ def make_audio():
     mix = np.zeros((n, 2))
     v, m = read(voice), read(T('music.wav'))
     fade = int(0.25 * SR)
-    v = v[:min(len(v), int((END1 + 0.2) * SR))]
+    v = v[:min(len(v), int((max(END1, SPEECH_END + 0.2) + 0.2) * SR))]
     v[-fade:] *= np.linspace(1, 0, fade)[:, None]
     mix[:len(v)] += v
     t = np.arange(min(n, len(m))) / SR
-    gain = 0.15 + 0.5 * np.clip((t - END0) / 0.8, 0, 1) ** 2 + 0.1 * np.clip(1 - t / 0.8, 0, 1)
+    gain = 0.15 + 0.5 * np.clip((t - max(END0, SPEECH_END)) / 0.8, 0, 1) ** 2 + 0.1 * np.clip(1 - t / 0.8, 0, 1)  # louder once the voice is done
     mix[:len(t)] += m[:len(t)] * gain[:, None]
     if price_land:  # a small bell when the price lands
         tb = np.arange(int(1.2 * SR)) / SR
@@ -574,9 +582,10 @@ def make_base():
            '-an', '-r', str(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', base)
     if not CUTS:
         return base
-    edit = T('edit-' + '-'.join(f'{a:g}_{b:g}' for a, b in CUTS).replace('.', 'p') + '.mp4')
+    edit = T('edit-' + '-'.join('_'.join(f'{v:g}' for v in c) for c in CUTS).replace('.', 'p') + '.mp4')
     if not os.path.exists(edit):
-        fc = ''.join(f'[0:v]trim={a}:{b},setpts=PTS-STARTPTS[c{k}];' for k, (a, b) in enumerate(CUTS))
+        fc = ''.join(f'[0:v]trim={c[0]}:{c[1]},setpts=(PTS-STARTPTS)*{CUT_LEN[k] / (c[1] - c[0]):.5f},fps={FPS}[c{k}];'
+                     for k, c in enumerate(CUTS))
         fc += ''.join(f'[c{k}]' for k in range(len(CUTS))) + f'concat=n={len(CUTS)}:v=1:a=0[o]'
         sh('ffmpeg', '-v', 'error', '-y', '-i', base, '-filter_complex', fc, '-map', '[o]', '-r', str(FPS),
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', '-pix_fmt', 'yuv420p', edit)
