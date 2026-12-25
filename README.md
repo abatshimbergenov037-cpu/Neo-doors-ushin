@@ -28,6 +28,8 @@ Telefon, mánzil, jumıs waqtı, jetkizip beriw hám nasiya `dukan/config.js` fa
 
 ## Flipbook katalog (`katalog.html`)
 
+Betleri bas bet hám dúkan menen bir stilde: sirtqi esikler qarańǵı bette, ishki esikler ashıq bette, atlar serifli shriftte, bet nomerleri kursiv, muqabada «Úy esikten baslanadı». Kirill jazıwlı model atları ushın Playfair Display shrifti qosılǵan (Fraunces te kirill háripleri joq).
+
 Betleri kitaptaǵıday aylanatuǵın onlayn katalog. Ishinde [neodoorsl.netlify.app](https://neodoorsl.netlify.app/) saytındaǵı barlıq 71 model bar:
 
 - **Sirtqi esikler** — 20 model

@@ -7,7 +7,7 @@
   --line:#E4DBCD; --line2:#D2C6B4; --bg2:#EFE8DC; --paper:#FBF9F4; --cream:#F5F0E7;
   --chalk:#EFE8DC; --dim:#A59C90; --edge:rgba(239,232,220,.16);
   --led:#F6E3C4; --brass:#C9A56B; --gold:#F6E3C4;
-  --serif:'Fraunces', Georgia, 'Times New Roman', serif;
+  --serif:'Fraunces', 'Playfair Display', Georgia, 'Times New Roman', serif;
   --sans:'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --wrap:1240px; --hh:152px;
   --ease:cubic-bezier(.2,.7,.2,1);

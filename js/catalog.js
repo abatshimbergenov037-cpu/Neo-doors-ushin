@@ -81,10 +81,11 @@
       cls: 'dk cover', hard: 1,
       html: `<div class="bg"><img src="${byN(19).img}" alt="" style="object-position:50% 40%"></div>
       <div class="cv">
-        <div class="row"><img src="img/logo.webp" alt="Neo Doors"><div class="yr"><b>2026</b>Katalog</div></div>
-        <h1>Úyińiz ushın esikler</h1>
+        <div class="row"><img src="img/logo.webp" alt="Neo Doors"><div class="yr">Katalog<b>2026</b></div></div>
+        <div class="ey">Nókis · Aǵash Bazar</div>
+        <h1>Úy esikten <em>baslanadı</em></h1>
         <div class="sub">Sirtqi hám ishki esikler · ${IT.length} model</div>
-        <div class="bt"><span>Nókis · Aǵash Bazar</span><b>${PH[0][0]}</b></div>
+        <div class="bt"><span>Sapalı. Bekkem. Esikler.</span><b>${PH[0][0]}</b></div>
       </div>`
     }),
     about: n => ({
@@ -92,7 +93,7 @@
       html: `<div class="ab-img"><img src="${byN(1).img}" alt="${esc(byN(1).name)}"></div>
       <div class="ab">
         <div class="ey">Neo Doors · Nókis</div>
-        <h2>Esik – úyińizdiń birinshi tásiri</h2>
+        <h2>Esik — úyińizdiń <em>birinshi tásiri</em></h2>
         <p>Biz siz ushın isenimli, sapalı hám kórkem esiklerdi usınamız. Bul katalogta bar bolǵan modellerdiń bir bólimi — tolıq katalogtı shou-rumda kóriwińiz múmkin.</p>
         <div class="facts"><div><b>150+</b><span>katalogta model</span></div><div><b>1–2</b><span>kúnde jetkiziw</span></div><div><b>Kepillik</b><span>barlıq ónimge</span></div></div>
         <div class="svc">
@@ -119,8 +120,8 @@
     idx: (n, pg) => {
       const L = pg.items, c = L.length > 12 ? 5 : L.length > 8 ? 5 : L.length > 6 ? 4 : L.length > 4 ? 3 : 2;
       const head = pg.ent
-        ? `<div class="cnt">${L.length} model · ${range(L)} betler</div><h2>Sirtqi esikler</h2><p>Úyińizdi qorǵaytuǵın bekkem metall esikler — zamanagóy hám klassikalıq dizaynda.</p>`
-        : `<div class="cnt">${L.length} model · ${range(L)} betler</div><h2>${esc(pg.s.t)}</h2><p>${esc(pg.s.d)}. Modeldi basıń — óz betine ótesiz.</p>`;
+        ? `<div class="ey">${L.length} model · ${range(L)} betler</div><h2>Sirtqi <em>esikler</em></h2><span class="led"></span><p>Úyińizdi qorǵaytuǵın bekkem metall esikler — zamanagóy hám klassikalıq dizaynda.</p>`
+        : `<div class="ey">${L.length} model · ${range(L)} betler</div><h2>${esc(pg.s.t)}</h2><span class="led"></span><p>${esc(pg.s.d)}. Modeldi basıń — óz betine ótesiz.</p>`;
       return {
         cls: pg.ent ? 'dk' : 'cr',
         html: `<div class="ix">${wm}${head}</div>
@@ -139,10 +140,10 @@
         <button class="ph pc" type="button" data-n="${i.n}" aria-label="${esc(i.name)} — úlken súwret"><img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async"><span class="zoom">${IC.zoom}</span></button>
         <button class="vb" type="button" data-v="${i.n}" aria-label="${esc(i.code)} — videosı">${IC.play}<span>Video</span></button>
         <div class="tx">
-          <span class="rb"><span>${esc(typeT(i))}</span></span>
-          <span class="mk">Model · № ${pad(i.n)}</span>
+          <span class="ey">${esc(typeT(i))} · № ${pad(i.n)}</span>
           <h3 class="${titleSize(i.code)}">${esc(i.code)}</h3>
-          <span class="pill">${esc(serT(i))}</span>
+          ${dark ? '' : `<span class="sr">${esc(serT(i))}</span>`}
+          <span class="led"></span>
           <p class="ds">${esc(desc)}</p>
           <dl>
             <div><dt>Kodı</dt><dd>${esc(i.code)}</dd></div>
@@ -159,15 +160,16 @@
       cls: 'dk dv',
       html: `<div class="bg"><img src="${byN(31).img}" alt="" style="object-position:50% 30%"></div>
       <div class="dvc">${wm}
-        <div class="cnt">${inter.length} model · ${SER.length} seriya</div>
-        <h2>Ishki esikler</h2>
+        <div class="ey">${inter.length} model · ${SER.length} seriya</div>
+        <h2>Ishki <em>esikler</em></h2>
+        <span class="led"></span>
         <div class="sl">${SER.map(s => tocRow(s.t, s.items.length + ' model', s.p0)).join('')}</div>
         ${ft(n)}
       </div>`
     }),
     steps: n => ({
       cls: 'cr',
-      html: `<div class="st"><h2>Buyırtpa beriw ańsat</h2>
+      html: `<div class="st"><h2>Buyırtpa beriw <em>ańsat</em></h2>
         <p class="lead">Katalogtan unaǵan modeldi belgileń — qalǵanın biz isleymiz.</p>
         <div class="steps">
           <div><em>1</em><p style="margin:0"><b>Modeldi saylań</b><span>Usı katalogtan esikti saylań yamasa shou-rumǵa kelip tiri kóriń.</span></p></div>
@@ -195,6 +197,7 @@
       cls: 'dk back', hard: 1,
       html: `<img class="lg" src="img/logo.webp" alt="Neo Doors">
       <p class="tg">Sapalı. Bekkem. Esikler.</p>
+      <span class="led"></span>
       <div class="bk">${tel()}<span>${HOURS}</span><span>Nókis · Aǵash Bazar · «Neo Doors» dúkanı</span></div>
       <div class="cp">© 2026 Neo Doors</div>`
     })
