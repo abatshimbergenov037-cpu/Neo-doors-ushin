@@ -4,7 +4,7 @@ import { detect, toPlan, guessScale } from './detect.js';
 import { Editor } from './editor.js';
 import { House3D } from './house3d.js';
 import { TYPES, NAMES, CATALOG, STYLES, guessTypes, applyStyle, furnish, addItem } from './furnish.js';
-import { WALLS, WALL_GROUPS, FLOORS, CEILS, swatch } from './tex.js';
+import { WALLS, WALL_GROUPS, BAMBUK, FLOORS, CEILS, swatch } from './tex.js';
 import { DOORS, KITCHEN } from './props.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -15,7 +15,7 @@ const phone = () => matchMedia('(max-width:860px)').matches;
 const OPN = { door: 'Есик', entry: 'Кириў есиги', arch: 'Арка (есиксиз)', window: 'Терезе' };
 const KN = { aq: 'Ақ', grafit: 'Графит', jasil: 'Жасыл', agash: 'Ағаш', kok: 'Көк' };
 
-const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', note: '', view: 'orbit' };
+const S = { plan: null, id: null, name: '', step: 'plan', hist: [], hi: -1, selP: null, sel3: null, T: null, bgImg: null, wtab: 'boyaw', btab: 'reyka', note: '', view: 'orbit' };
 let ed, h3;
 
 /* ---------- сақлаў ---------- */
@@ -187,7 +187,7 @@ function onDraw(p, tap) {
 function pick3(sel) { S.sel3 = sel; panel(); if (sel && phone()) sheet(true); }
 
 /* ---------- панель ---------- */
-const swList = (kind, tab, cur, act, filter) => `<div class="sw">${Object.entries(tab).filter(([, o]) => !filter || o.g === filter).map(([id, o]) => `<button data-a="${act}" data-id="${id}" class="${cur === id ? 'on' : ''}" title="${esc(o.n)}"><i style="background:${swatch(kind, id)}"></i>${esc(o.n)}</button>`).join('')}</div>`;
+const swList = (kind, tab, cur, act, filter) => `<div class="sw">${Object.entries(tab).filter(([, o]) => !filter || (typeof filter === 'function' ? filter(o) : o.g === filter)).map(([id, o]) => `<button data-a="${act}" data-id="${id}" class="${cur === id ? 'on' : ''}" title="${esc(o.n)}"><i style="background:${swatch(kind, id)}"></i>${esc(o.n)}</button>`).join('')}</div>`;
 const head = (t, sub) => `<div class="head"><button class="back" data-a="back" aria-label="Артқа"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><div><h2>${t}</h2>${sub ? `<p>${sub}</p>` : ''}</div></div>`;
 const field = (label, key, v, unit = 'м', extra = '') => `<label class="field"><span>${label}</span><input inputmode="decimal" data-f="${key}" value="${v}" ${extra}><em>${unit}</em></label>`;
 const typeChips = (cur, act) => `<div class="chips">${Object.entries(TYPES).map(([k, n]) => `<button data-a="${act}" data-id="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
@@ -242,7 +242,7 @@ function threePanel() {
     const r = s.room && room(s.room), cur = P.faces[s.key] || (r ? r.meta.wall : P.out || 'sut'), w = P.walls.find(q => q.id === s.wall), inner = w && S.T.edges.some(e => e.wall === w && e.L !== null && e.R !== null);
     return head('Дийўал', r ? `${TYPES[r.meta.type] || 'Бөлме'} · усы жүзи` : 'Үйдиң сырты') + `
       <div class="tabs">${WALL_GROUPS.map(([g, n]) => `<button data-a="wtab" data-id="${g}" class="${S.wtab === g ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${swList('wall', WALLS, cur, 'wfin', S.wtab)}
+      ${S.wtab === 'bambuk' ? `<div class="chips sub">${BAMBUK.map(([g, n]) => `<button data-a="btab" data-id="${g}" class="${S.btab === g ? 'on' : ''}">${n}</button>`).join('')}</div>${swList('wall', WALLS, cur, 'wfin', o => o.sg === S.btab)}` : swList('wall', WALLS, cur, 'wfin', S.wtab)}
       <button class="btn wide" style="margin-top:12px" data-a="wall-all">${r ? 'Бөлмениң ҳәмме дийўалына' : 'Сырттың ҳәммесине'}</button>
       <h3>Дийўалды өзгертиў</h3>
       <div class="cols3"><button class="btn sm" data-a="wadd" data-id="door">+ Есик</button><button class="btn sm" data-a="wadd" data-id="window">+ Терезе</button><button class="btn sm" data-a="wadd" data-id="arch">+ Арка</button></div>
@@ -311,6 +311,7 @@ const ACT = {
   odel() { const o = selOp(); if (!o) return; S.plan.ops = S.plan.ops.filter(q => q !== o); if (S.step === '3d') { h3.select(null, true); S.sel3 = null; rebuild(); } else { ed.sel = null; S.selP = null; changed('op'); } },
   // 3D: қаплама
   wtab(d) { S.wtab = d.id; panel(); },
+  btab(d) { S.btab = d.id; panel(); },
   wfin(d) { const s = S.sel3; S.plan.faces[s.key] = d.id; S.plan.mine[s.key] = 1; h3.paintFace(s.key, d.id); pushHist(); panel(); },
   'wall-all'() {
     const s = S.sel3, r = s.room && room(s.room), id = S.plan.faces[s.key] || (r ? r.meta.wall : S.plan.out);

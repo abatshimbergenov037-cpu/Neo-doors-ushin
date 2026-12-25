@@ -76,6 +76,7 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 2. **3D úy** — bólmeler ózi tabıladı, túrine qaray (zal, jataq, asxana, vanna, dáliz...) mebel avtomat qoyıladı. 6 dizayn stili bar.
    - «Ústinen» — úydi aylandırıp qaraw; «Ishinde 360°» — bólme ishinde júriw hám hár tárepke qaraw
    - diywalǵa basıw: reńi/oboy/panel/kafel, diywaldı jıljıtıw, esik-tereze qosıw, diywaldı alıp taslaw
+   - «Bambuk panel» qaplamaları: NEO Studio katalogındaǵı 56 dekor (reyka, aǵash, mramor, metalik, mishkavina, tekstil, bir reńli, shagren, perlamutr) hám «Bambuk panel» stili
    - «+ Diywal»: 3D kórinistiń ózinde polda eki noqat basıladı — jańa diywal qoyıladı (bar diywallarǵa jabısadı, uzınlıǵın keyin jazıwǵa boladı)
    - polǵa basıw: pol hám potolok qaplaması, bólme túri, mebel qosıw; mebeldi súyrep jıljıtıw, burıw, óshiriw
    - «Súwret», «360° foto» (galereya hám Facebook 360° panorama dep tanıydı), «Real foto» (nurlar haqıyqıy esaplanadı — path tracing)
@@ -89,6 +90,7 @@ Joybarlar brauzerde saqlanadı (`localStorage`, sızılma súwreti — `IndexedD
 - `uy-3d/js/house3d.js` — 3D kórinis, 360° kamera, real foto
 - `uy-3d/js/furnish.js` — bólme túrleri, stiller, mebeldi avtomat jaylastırıw
 - `uy-3d/js/tex.js`, `props.js`, `models.js` — qaplamalar, as úy/vanna zatları hám esikler, mebel modelleri
+- `uy-3d/bambuk/` — bambuk panel súwretleri (`studio/tex/` penen birdey; jańa dekor qosılsa, `js/tex.js` tegi `WALLS` dizimine de qosıladı), `bambuk/m/` — menyu ushın kishi úlgiler
 - `uy-3d/vendor/` — three.js hám three-gpu-pathtracer (MIT); `uy-3d/mebel/`, `uy-3d/floors/` — modeller hám teksturalar (TAYHU 3D menen birdey)
 
 Jergilikli kóriw: `python3 -m http.server` → `http://localhost:8000/uy-3d/`. Úlgi úy: `uy-3d/?demo=1`.
