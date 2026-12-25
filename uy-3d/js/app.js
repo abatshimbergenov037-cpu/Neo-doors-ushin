@@ -247,7 +247,7 @@ async function aiPlan() {
   const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aipw'), say = t => { if (live()) b.querySelector('#aipw').textContent = t; };
   b.querySelector('#mclose').onclick = () => { aiRun++; closeModal(); };
   try {
-    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+    if (!aiKey()) { await puterLoad(); if (!live()) return; if (!puterIn()) { say('Ашылған киши айнада кириў күтилип атыр… Айнада қызыл қәте шықса — «Sign up with Google» ди басып, Google аккаунтыңызды таңлаң'); await puterSignIn(); if (!live()) return; } }
     say('AI сызылма сызып атыр… 20–60 секунд');
     const url = await aiGenerate(orig.url, { ratio: orig.ratio, plan: true }); if (!live()) return;
     closeModal(); await loadDrawing(new File([await blobOf(url)], 'ai-sizilma.jpg', { type: 'image/jpeg' }), { ai: true, orig, name });
@@ -535,7 +535,7 @@ async function photoMenu() {
     <div class="aikey" id="aikey" hidden><label class="field"><span>Google AI гилти</span><input id="aikeyin" style="width:58%;text-align:left" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
       <p>Гилт aistudio.google.com сайтынан алынады ҳәм тек усы браузерде сақланады. Бос қалдырсаңыз, гилтсиз (бийпул) хызмет исленеди.</p><div class="cols"><button class="btn sm ink" id="aikeysave">Сақлаў</button><button class="btn sm" id="aikeyoff">Жабыў</button></div></div>`, true);
   const live = () => run === aiRun && !$('#modal').hidden && b.querySelector('#aibox'), q = s => b.querySelector(s);
-  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
+  const hint = () => { q('#aihint').innerHTML = `AI фото: 20–60 секунд, интернет керек. ${aiKey() ? 'Өз Google гилтиңиз бенен исленеди.' : 'Биринши рет киши айна ашылады — онда бийпул аккаунт өзи жасалады; жасалмаса, сол айнада «Sign up with Google» ди басың.'} Бүгин және ${aiLeft()} сүўрет алыўға болады. <button class="lnkb" id="aikeybtn">${aiKey() ? 'Гилтти өзгертиў' : 'Өз Google гилтим бар'}</button>`; q('#aikeybtn').onclick = () => { q('#aikey').hidden = false; q('#aikeyin').value = aiKey(); q('#aikeyin').focus(); }; };
   const draw = (state, text) => {
     const box = q('#aibox'), act = q('#aiact'); q('#aimsg').textContent = state === 'err' ? text : ''; q('#aimsg').hidden = state !== 'err'; q('#ailight').hidden = state === 'wait';
     if (state === 'ok') {
@@ -556,7 +556,7 @@ async function photoMenu() {
   async function go() {
     if (busy) return; busy = true;
     try {
-      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр…'); await puterSignIn(); if (!live()) return; } }
+      if (!aiKey()) { draw('wait', 'AI хызмети жүкленип атыр…'); await puterLoad(); if (!live()) return; if (!puterIn()) { draw('wait', 'Ашылған киши айнада кириў күтилип атыр… Айнада қызыл қәте шықса — «Sign up with Google» ди басып, Google аккаунтыңызды таңлаң'); await puterSignIn(); if (!live()) return; } }
       draw('wait', 'AI сүўрет салып атыр… 20–60 секунд');
       const url = await aiGenerate(shot.url, { ratio: shot.ratio, evening: eve, house, alt: n > 0 }); if (!live()) return;
       ai = url; n++; busy = false; draw('ok');
