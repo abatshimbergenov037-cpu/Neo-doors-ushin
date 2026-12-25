@@ -106,7 +106,7 @@ const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөки�
 const LKEY = 'neo-buyirtpa-v1';
 const S = {
   mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
-  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', dq: '', dfil: '', dside: 'c', kper: 'd', kfil: '', sq: '', stab: 'prod', slq: '', scat: '', swh: '', sst: 'in', sfil: '', psrc: '', pcat: '', pload: false, perr: '',
+  q: '', fst: 'open', ffil: '', cq: '', week: 0, who: '', form: null, pq: '', dq: '', dfil: '', dside: 'c', kper: 'd', kfil: '', sq: '', stab: 'prod', slq: '', dkq: '', scat: '', swh: '', sst: 'in', sfil: '', psrc: '', pcat: '', pload: false, perr: '',
 };
 let DB = null, DL = null;
 
@@ -338,16 +338,17 @@ const ibToday = () => {
     <a class="tile" href="#qarizlar"><span>Бизге қарыз</span>${debt ? tileSum(debt) : '<b>→</b>'}<small>${debt ? IBD.list.length + ' клиент' : 'көриў ушын басың'}</small></a>
   </div><p class="hint">Жаңаланды ${esc(agoT(TD.at))} · <button type="button" class="lnk" data-act="tdreload">жаңалаў</button></p></section>`;
 };
+const ibHub = () => (IB_CAN ? '<div class="row hubrow"><a class="btn line" href="#ibox">iBox-тың ҳәмме бөлими →</a></div>' : '');
 const vToday = () => {
   const d = derive(), td = d.day, tm = addDays(td, 1);
-  if (!d.list.length) return `<div class="head"><div><h1>Бүгин</h1><p>${esc(dLong(td))}</p></div></div>` + ibToday() + empty('Еле буйыртпа жоқ', 'Биринши буйыртпаны қосың: клиент, есиклер ҳәм өлшеў күни. Қалғанын программа еслетип турады.',
+  if (!d.list.length) return `<div class="head"><div><h1>Бүгин</h1><p>${esc(dLong(td))}</p></div></div>` + ibToday() + ibHub() + empty('Еле буйыртпа жоқ', 'Биринши буйыртпаны қосың: клиент, есиклер ҳәм өлшеў күни. Қалғанын программа еслетип турады.',
     S.ro ? '' : `<div class="row"><a class="btn red" href="#jana">${IC.plus}Жаңа буйыртпа</a><button type="button" class="btn line" data-act="demo">Үлги буйыртпаларды көриў</button></div>`);
   const tom = d.events.filter(e => e.date === tm);
   const fresh = d.list.filter(x => x.o.stage === 'new');
   const nodate = d.list.filter(x => x.c.nodate);
   return `<div class="head"><div><h1>Бүгин</h1><p>${esc(dLong(td))}</p></div></div>
   ${demoBar(d)}
-  ${ibToday()}
+  ${ibToday()}${ibHub()}
   <div class="tiles">
     <a class="tile${d.tasks ? ' hot' : ''}" href="#keste"><span>Бүгинги ислер</span><b class="num">${d.tasks}</b><small>${d.late.length ? esc(d.late.length + ' кешиккен') : 'кешиккени жоқ'}</small></a>
     <a class="tile" href="#buyirtpalar" data-act="fst" data-v="open"><span>Ашық буйыртпалар</span><b class="num">${d.counts.open}</b><small>${esc(d.counts.new + ' жаңа')}</small></a>
@@ -678,8 +679,8 @@ const vSettings = () => {
 };
 
 /* ================= бетлер ҳәм сүўретлеў ================= */
-const VIEW = { satiw: () => vSales(), sklad: () => vSklad(), qarizlar: () => vDebts(), kassa: R => vKassa(R), bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
-const LIST = { buyirtpalar: lOrders, klientler: lClients, qarizlar: () => lDebts(), sklad: () => lSklad(), satiw: () => lSales() };
+const VIEW = { ibox: R => vIbox(R), satiw: () => vSales(), sklad: () => vSklad(), qarizlar: () => vDebts(), kassa: R => vKassa(R), bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
+const LIST = { ibox: R => lDocList(R.kind), buyirtpalar: lOrders, klientler: lClients, qarizlar: () => lDebts(), sklad: () => lSklad(), satiw: () => lSales() };
 const route = () => {
   const h = location.hash.slice(1); let m;
   if ((m = h.match(/^b-([a-z0-9]+)$/))) return { r: 'order', id: m[1], nav: 'buyirtpalar' };
@@ -688,6 +689,7 @@ const route = () => {
   if (h === 'jana') return { r: 'form', id: null, nav: 'buyirtpalar' };
   if (['buyirtpalar', 'keste', 'klientler', 'qarizlar', 'sklad', 'satiw', 'sazlaw'].includes(h)) return { r: h, nav: h };
   if (['kassa', 'rasxod', 'payda'].includes(h)) return { r: 'kassa', tab: h, nav: 'kassa' };
+  if ((m = h.match(/^ibox(?:-([a-z-]+))?$/))) return { r: 'ibox', kind: m[1] || '', nav: 'ibox' };
   return { r: 'bugin', nav: 'bugin' };
 };
 let mounted = '', raf = 0, formForce = false;
@@ -733,7 +735,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1432,6 +1434,90 @@ const vSales = () => {
   <p class="foot">Санлар iBox-тағы «Рентабельность» есабатынан алынады (қайтарылған товарлар алып тасланған) ҳәм iBox-тың тийкарғы валютасында (${CUR[cu]}) көрсетиледи. Программа iBox-та бул жерде ҳеш нәрсе өзгертпейди.</p>`}`;
 };
 
+/* ---------- iBox бөлимлери: ҳәр бир ҳүжжет түриниң дизими ҳәм ҳүжжеттиң өзи (тек оқыў) ---------- */
+const DOCS = [
+  ['Сатыў', [['order', 'Заказлар', 'Клиентлерден қабылланған заказлар'], ['shipment', 'Сатыўлар', 'Клиентке жиберилген товар («Отгрузки»)'], ['return', 'Клиент қайтарған товар', 'Қайтарыўлар («Возвраты»)'], ['installment', 'Бөлип төлеў', 'Бөлип төлеўге сатылған товар']]],
+  ['Сатып алыў', [['purchase-order', 'Жеткерип бериўшиге заказ', 'Заводқа берилген заказлар'], ['purchase', 'Товар келиўи', 'Складқа келген товар («Приход»)'], ['supplier-return', 'Жеткерип бериўшиге қайтарыў', 'Заводқа қайтарылған товар']]],
+  ['Ақша', [['payment-received', 'Кирген төлемлер', 'Кассаға кирген ақша'], ['payment-made', 'Шыққан төлемлер', 'Кассадан шыққан ақша'], ['payment-transfer', 'Кассалар арасы өткериў', 'Бир кассадан екиншисине'], ['currency-exchange', 'Валюта алмастырыў', 'Сум ↔ доллар'], ['salary', 'Айлық', 'Есапланған айлықлар']]],
+  ['Склад', [['transfer', 'Товар көшириў', 'Бир складтан екиншисине'], ['inventory', 'Инвентаризация', 'Товарды санап шығыў'], ['stock-adjustment', 'Қалдықты дүзетиў', 'Артық ҳәм кем шыққан товар']]],
+];
+const DOC_T = Object.fromEntries(DOCS.flatMap(g => g[1].map(x => [x[0], x])));
+const DOC_STT = { 21: 'қаралама', 25: 'бийкар етилген', 41: 'қаралама', 42: 'күтилмекте', 43: 'қабылланды', 71: 'қаралама', 72: 'күтилмекте', 73: 'өткерилди', 74: 'бийкар етилген', 81: 'қаралама', 82: 'өткерилди', 83: 'күтилмекте', 161: 'қаралама', 162: 'жиберилди', 163: 'қабылланбады', 164: 'қабылланды', 171: 'қаралама', 172: 'күтилмекте', 173: 'қабылланбады', 174: 'қабылланды', 311: 'қаралама', 312: 'исленип атыр', 313: 'питти' };
+const DC = new Map();
+let dcBusy = '', DOCD = null;
+const dcKey = k => IB.host + '|' + kFil() + '|' + whCur(kFil()) + '|' + S.kper + '|' + k;
+const dcLoad = async k => {
+  if (!ibOn() || dcBusy || !DOC_T[k]) return;
+  const fil = kFil(), o = { host: IB.host, token: IB.token, filial: fil }, per = IBX.range(S.kper);
+  dcBusy = k; refresh();
+  try {
+    await whEnsure(o, fil);
+    const key = dcKey(k), wh = whObj(fil);
+    let v = null, e1 = '';
+    try { v = await IBX.docs(o, k, per, wh && wh.id, bcur()); } catch (e) { if (e.ib === 'auth') throw e; e1 = ibMsg(e); }
+    DC.set(key, { at: Date.now(), per: per.label, v, e: e1, wh: wh ? wh.name : '' });
+  } catch (e) { dcBusy = ''; return ibFail(e); }
+  dcBusy = ''; mounted = ''; refresh();
+};
+const lDocList = k => {
+  const d = DC.get(dcKey(k)); if (!d) return '';
+  if (d.e) return `<div class="card"><p class="bad">${esc(d.e)}</p><p class="hint">Бул бөлимди көриў ушын iBox логинине рухсат керек болыўы мүмкин.</p><div class="row"><button type="button" class="btn dark" data-act="dcreload" data-v="${esc(k)}">Қайта урыныў</button></div></div>`;
+  const all = d.v.rows, l = all.filter(r => match([r.party, r.no, r.where, r.who, r.note].join(' '), S.dkq));
+  if (!all.length) return `<div class="card"><p class="none">Усы дәўирде бул бөлимде ҳүжжет жоқ.</p>${d.v.raw ? `<p class="hint">iBox ${d.v.raw} қатар берди, бирақ олар таңланған дәўирге ямаса дүканға туўра келмеди.</p>` : ''}</div>`;
+  if (!l.length) return '<p class="none">Излеў бойынша ҳеш нәрсе табылмады.</p>';
+  const sum = mapSum(l.filter(r => r.total !== null), r => ({ [r.cur]: r.total }));
+  return `<p class="hint">${l.length} ҳүжжет${mapHas(sum) ? ' · жәми ' + esc(sumsT(sum)) : ''}</p>
+    <ul class="slist">${l.slice(0, SL_MAX).map(r => `<li><span class="sl-n">${r.id != null ? `<button type="button" class="dl-b" data-act="docopen" data-k="${esc(k)}" data-v="${esc(r.id)}">${esc(r.party || r.where || (r.no ? '№ ' + r.no : 'Ҳүжжет'))}</button>` : `<b>${esc(r.party || r.where || 'Ҳүжжет')}</b>`}
+      <small>${esc([r.no ? '№ ' + r.no : '', r.date ? dHuman(r.date) + (r.tm ? ' ' + r.tm : '') : '', r.party ? r.where : '', DOC_STT[r.status] || '', r.who, r.note].filter(Boolean).join(' · '))}</small></span>
+      <span class="sl-v">${r.total !== null ? `<b class="num">${esc(moneyT(r.total, r.cur))}</b>` : ''}${r.un > 0.005 ? `<small class="num bad">қарыз ${esc(moneyT(r.un, r.cur))}</small>` : ''}</span></li>`).join('')}</ul>
+    ${l.length > SL_MAX ? `<p class="none">Және ${l.length - SL_MAX} ҳүжжет бар — излеў менен анықлаң.</p>` : ''}${d.v.partial ? '<p class="hint">Ҳүжжетлер жүдә көп: дизим толық емес. Қысқарақ дәўир таңлаң.</p>' : ''}`;
+};
+const vIbox = R => {
+  const head = (t, sub, act = '') => `<div class="head"><div><h1>${t}</h1><p>${sub}</p></div>${act}</div>`;
+  if (!IB_CAN) return head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет') + empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады.', `<div class="row"><a class="btn red" href="${SITE}#ibox" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`);
+  if (!IB.token) return head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет') + empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, ҳәмме бөлим усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>');
+  const k = R.kind, t = DOC_T[k];
+  if (!t) return `${head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет бир жерде — бөлимди басың')}
+    <section class="sec"><h2>Тез өтиў</h2><div class="hub">${[['#satiw', 'Сатыў ҳәм пайда'], ['#qarizlar', 'Қарызлар'], ['#kassa', 'Касса'], ['#rasxod', 'Расход'], ['#sklad', 'Склад қалдығы']].map(([h, n]) => `<a href="${h}"><b>${n}</b></a>`).join('')}</div></section>
+    ${DOCS.map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([kk, n, sub]) => `<a href="#ibox-${kk}"><b>${n}</b><small>${sub}</small></a>`).join('')}</div></section>`).join('')}
+    <p class="foot">Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде) ҳәм төлем қабыллаў («Қарыз» бетинде).</p>`;
+  const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
+  if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
+  return `${head(t[1], (d && d.wh ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a><button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  <div class="vhead">
+    <div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([kk, tt]) => `<button type="button" class="chip${S.kper === kk ? ' on' : ''}" data-act="kper" data-v="${kk}" aria-pressed="${S.kper === kk}">${tt}</button>`).join('')}</div>
+    ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+    ${shopChips(kFil())}
+    ${d && d.v && d.v.rows.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dkq" data-q="dkq" value="${esc(S.dkq)}" placeholder="Аты, номери ямаса пикири" autocomplete="off" aria-label="Излеў"></label>` : ''}
+  </div>
+  <div id="vlist">${!d ? '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>' : lDocList(k)}</div>
+  ${d && d.v ? `<p class="foot">Дизим iBox-тан тек оқылады. Ҳүжжетте склад көрсетилген болса, тек таңланған дүканның ҳүжжетлери қалдырылады; склад көрсетилмеген ҳүжжетлер (мысалы, төлемлер) пүткил филиал бойынша шығады.</p>` : ''}`;
+};
+/* бир ҳүжжет: ишиндеги товарлар ҳәм төлемлер */
+const docFill = () => {
+  const b = $('#doc-body'); if (!b || !DOCD) return;
+  if (DOCD.busy) { b.innerHTML = '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>'; return; }
+  if (DOCD.err) { b.innerHTML = `<p class="bad">${esc(DOCD.err)}</p>`; return; }
+  const x = DOCD.v, r = x.row, c = r.cur || DOCD.cur;
+  b.innerHTML = `<dl class="kv">${[['Номери', r.no], ['Күни', r.date ? dHuman(r.date) + (r.tm ? ' ' + r.tm : '') : ''], ['Ким менен', r.party], ['Қай жерде', r.where], ['Статусы', DOC_STT[r.status] || ''], ['Жазған', r.who], ['Пикир', r.note]].filter(y => y[1]).map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${x.lines.length ? `<ul class="sndl">${x.lines.map(i => `<li><span>${esc(i.name)}${i.wh ? `<small>${esc(i.wh)}</small>` : ''}</span><b class="num">${i.qty !== null ? esc(qtyT(i.qty)) + (i.unit ? ' ' + esc(i.unit) : '') : ''}${i.price !== null ? ' × ' + esc(fmtC(i.price, c)) : ''}${i.total !== null ? ' = ' + esc(moneyT(i.total, c)) : ''}</b></li>`).join('')}
+      ${r.total !== null ? `<li class="tot"><span>Жәми</span><b class="num">${esc(moneyT(r.total, c))}</b></li>` : ''}</ul>` : r.total !== null ? `<p><b class="num">Жәми: ${esc(moneyT(r.total, c))}</b></p>` : ''}
+    ${x.pays.length ? `<p class="hint">Төлем: ${esc(x.pays.map(p => moneyT(p.amount, p.cur || c) + (p.box ? ' («' + p.box + '»)' : '')).join(', '))}</p>` : ''}
+    ${r.un > 0.005 ? `<p class="bad">Төленбеген: ${esc(moneyT(r.un, c))}</p>` : ''}
+    ${!x.lines.length && !x.pays.length && r.total === null ? '<p class="hint">iBox бул ҳүжжеттиң ишки қатарларын бермеди.</p>' : ''}`;
+};
+const docDlg = async (k, id) => {
+  const t = DOC_T[k]; if (!t || !ibOn()) return;
+  const d = DC.get(dcKey(k)), row = d && d.v ? d.v.rows.find(r => String(r.id) === String(id)) : null;
+  const me = DOCD = { busy: true, err: '', v: null, cur: row ? row.cur : bcur() };
+  openDlg(`<div class="dform">${dhead(t[1] + (row && row.no ? ' № ' + row.no : ''))}<div id="doc-body"></div><div class="dbar"><button type="button" class="btn line" data-act="close">Жабыў</button></div></div>`, null, 'wide');
+  docFill();
+  try { me.v = await IBX.docOne({ host: IB.host, token: IB.token, filial: kFil() }, k, id); }
+  catch (e) { if (DOCD !== me) return; me.busy = false; if (e.ib === 'auth') { closeDlg(); return ibFail(e); } me.err = ibMsg(e); return docFill(); }
+  if (DOCD !== me) return;
+  me.busy = false; docFill();
+};
+
 /* ---------- iBox касса, расход ҳәм пайда ---------- */
 const K_PER = [['d', 'Бүгин'], ['d-1', 'Кеше'], ['mf', 'Усы ай'], ['m-1', 'Өткен ай']];
 const K_TAB = [['kassa', 'Касса'], ['rasxod', 'Расход'], ['payda', 'Пайда']];
@@ -1808,6 +1894,8 @@ const ACT = {
   swh: b => { S.swh = b.dataset.v; S.swhT = true; mounted = ''; refresh(); },
   kreload: () => { KR.delete(kKey()); kLoad(); },
   kper: b => { S.kper = b.dataset.v; mounted = ''; refresh(); },
+  dcreload: b => { DC.delete(dcKey(b.dataset.v)); dcLoad(b.dataset.v); },
+  docopen: b => docDlg(b.dataset.k, b.dataset.v),
   kfil: b => { S.kfil = b.dataset.v; mounted = ''; refresh(); },
   ibdebts: () => ibDebts(),
   dwh: b => { IB.dwh = { ...(IB.dwh || {}), [b.dataset.f]: b.dataset.v }; saveIb(); S.dq = ''; S.slq = ''; S.swhT = false; S.swh = ''; ibdErr = ''; mounted = ''; refresh(); },

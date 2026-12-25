@@ -33,6 +33,10 @@
   const WRITE = new Set(['document/order', 'outlet/client', 'document/payment-received']);
   READ.add('document/payment-received/invoice');
   const PAY_ST = { draft: 71, pending: 72, done: 73 };
+  // iBox ҳүжжет бөлимлери: дизими ҳәм бир ҳүжжеттиң өзи тек оқылады (GET)
+  const DOC_KINDS = ['order', 'shipment', 'return', 'installment', 'purchase-order', 'purchase', 'supplier-return', 'payment-received', 'payment-made', 'payment-transfer', 'currency-exchange', 'salary', 'transfer', 'inventory', 'stock-adjustment'];
+  for (const k of DOC_KINDS) READ.add('document/' + k);
+  const DOC_RE = new RegExp('^document/(' + DOC_KINDS.join('|') + ')(/detail)?/\\d+$');
 
   const err = (code, status, info) => Object.assign(new Error('iBox: ' + code), { ib: code, status, info });
   const str = v => (v === undefined || v === null ? '' : String(v)).replace(/\s+/g, ' ').trim();
@@ -79,7 +83,7 @@
   }
   async function api(path, o = {}) {
     const post = path === 'user/login' || (o.write === true && WRITE.has(path));
-    if (!post && (o.body || !READ.has(path))) throw new Error('iBox: рухсат етилмеген жол — ' + path);
+    if (!post && (o.body || !(READ.has(path) || DOC_RE.test(path)))) throw new Error('iBox: рухсат етилмеген жол — ' + path);
     const host = o.host || DEF_HOST;
     if (!HOST_RE.test(host)) throw err('host');
     const url = new URL(`https://${host}/api/${path}`);
@@ -378,6 +382,76 @@
     }
     return by;
   }
+  /* ---------- iBox ҳүжжетлери: қәлеген бөлимниң дизими ҳәм бир ҳүжжеттиң ишки қатарлары ---------- */
+  const nameOf = v => (v && typeof v === 'object' ? str(v.name || (v.counter_party && v.counter_party.name) || userName(v) || '') : '');
+  // ҳүжжетте аталған складлар: {id → аты}
+  function docWhs(r) {
+    const out = new Map(), add = w => { if (w && typeof w === 'object' && w.id != null) out.set(String(w.id), str(w.name)); };
+    for (const k of Object.keys(r)) {
+      const v = r[k];
+      if (/warehouse/.test(k)) { if (v && typeof v === 'object' && !Array.isArray(v)) add(v); else if (v != null && v !== '' && /_id$/.test(k) && typeof v !== 'object') out.set(String(v), out.get(String(v)) || ''); }
+      else if (/_details$/.test(k) && Array.isArray(v)) for (const d of v) if (d && typeof d === 'object') { add(d.warehouse); if (d.warehouse_id != null && !d.warehouse) out.set(String(d.warehouse_id), ''); }
+    }
+    return out;
+  }
+  function docRow(r, cur) {
+    let dv = r.date;
+    if (dv == null) for (const k of Object.keys(r)) if (/_date$/.test(k) && !/^(created|updated|deleted|due|preferred|closing)/.test(k) && r[k]) { dv = r[k]; break; }
+    const w = whenOf(dv ?? r.created_at), whs = docWhs(r);
+    const ft = [nameOf(r.from_warehouse) || nameOf(r.warehouse_from) || nameOf(r.from_cashbox) || nameOf(r.cashbox_from), nameOf(r.to_warehouse) || nameOf(r.warehouse_to) || nameOf(r.to_cashbox) || nameOf(r.cashbox_to)].filter(Boolean).join(' → ');
+    const pd = Array.isArray(r.payment_details) ? [...new Set(r.payment_details.map(p => nameOf(p && p.cashbox)).filter(Boolean))].join(', ') : '';
+    const un = num(r.unpaid_total);
+    return { id: r.id ?? null, no: str(r.number), date: w[0], tm: w[1], status: +r.status || null,
+      party: nameOf(r.outlet) || str(r.outlet_name) || nameOf(r.supplier) || str(r.supplier_name) || nameOf(r.counter_party) || nameOf(r.employee) || '',
+      where: ft || pd || nameOf(r.cashbox) || [...whs.values()].filter(Boolean).join(', '), whs: [...whs.keys()],
+      cur: curOf(fld(r, 'currency.code') || r.currency_code) || cur, total: num(r.total ?? r.amount ?? r.payment_total ?? r.sum), un: un > 0 ? un : 0,
+      who: shipWho(r), note: str(r.comment || r.description || '') };
+  }
+  async function docs(o, kind, per, whId, cur) {
+    if (!DOC_KINDS.includes(kind)) throw err('shape', 0, kind);
+    const has = whId != null && whId !== '', f = { date: { from: per.from, to: per.to } }, MAXP = 6, path = 'document/' + kind;
+    if (has && kind === 'shipment') f['shipment_details.warehouse.id'] = [whId];
+    const base = kind === 'shipment' ? { available: 1 } : {};
+    let rows;
+    // ең жаңасы биринши; iBox бул тәртипти қабылламаса — тәртипсиз сораймыз
+    try { rows = await pages(path, o, { ...base, sort_by: 'date', desc: 1 }, 500, MAXP, { filters: f }); }
+    catch (e) { if (e.ib === 'auth' || e.ib === 'perm' || (e.status !== 422 && e.status !== 400 && e.status !== 500)) throw e; rows = await pages(path, o, base, 500, MAXP, { filters: f }); }
+    const out = [], ids = new Set(), d0 = whenOf(per.from)[0], d1 = whenOf(per.to)[0];
+    let keys = null;
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      if (r.id != null) { if (ids.has(r.id)) continue; ids.add(r.id); }
+      if (!keys) keys = Object.keys(r).slice(0, 60);
+      const x = docRow(r, cur);
+      if (x.date && (x.date < d0 || x.date > d1)) continue; // iBox сүзгини елестирмесе де — тек усы дәўир
+      if (has && x.whs.length && !x.whs.includes(String(whId))) continue;
+      out.push(x);
+    }
+    out.sort((a, b) => (a.date + a.tm < b.date + b.tm ? 1 : a.date + a.tm > b.date + b.tm ? -1 : 0));
+    return { rows: out, partial: rows.length >= 500 * MAXP, keys: keys || [], raw: rows.length };
+  }
+  // бир ҳүжжет: товар қатарлары ҳәм төлем қатарлары
+  async function docOne(o, kind, id) {
+    if (!DOC_KINDS.includes(kind) || !/^\d+$/.test(String(id))) throw err('shape', 0, kind);
+    let res;
+    try { res = await api('document/' + kind + '/detail/' + id, o); }
+    catch (e) { if (e.ib === 'auth') throw e; res = await api('document/' + kind + '/' + id, o); }
+    const x = res && res.id == null && res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : res;
+    if (!x || typeof x !== 'object') throw err('shape', 0, 'document/' + kind);
+    const lines = [], pays = [];
+    for (const k of Object.keys(x)) {
+      if (!/_details$|^details$|^products$|^items$/.test(k) || !Array.isArray(x[k])) continue;
+      for (const d of x[k]) {
+        if (!d || typeof d !== 'object') continue;
+        if (k === 'payment_details') { const a = num(d.amount); if (a) pays.push({ box: nameOf(d.cashbox), cur: curOf(fld(d, 'currency.code') || d.currency_code) || '', amount: a }); continue; }
+        const name = nameOf(d.product) || str(d.product_name || d.name), qty = num(d.quantity ?? d.qty), price = num(d.price);
+        if (!name && qty === null) continue;
+        lines.push({ name: name || '—', qty, price, total: num(d.total) ?? (qty !== null && price !== null ? r2(qty * price) : null), unit: nameOf(d.unit) || str(d.unit_name), wh: nameOf(d.warehouse) });
+      }
+    }
+    return { row: docRow(x, ''), lines, pays };
+  }
+
   // сатыў ҳүжжетлери (iBox «Отгрузки»): таңланған дәўир ҳәм склад бойынша ҳәр бир чек
   async function sales(o, per, whId, cur) {
     const has = whId != null && whId !== '', f = { date: { from: per.from, to: per.to } }, MAXP = 10;
@@ -779,5 +853,5 @@
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
-  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
+  return { DEF_HOST, HOST_RE, ORDER_ST, api, login, info, logout, currencies, dir, categories, priceTypes, warehouses, rateNear, stockDetail, stockReport, range, cashbox, pnl, profit, party, pnlExp, boxBalances, balances, DOC_KINDS, docRow, docs, docOne, PAY_ST, payInvoices, payAlloc, payBody, createPayment, debtRows, debtors, creditors, actRows, act, diag, probe, sales, whenOf, shapeOf, shipRows, shopFit, shopDebts, clients, createClient, orderBody, createOrder, products, salePrices, product, curOf, num };
 });

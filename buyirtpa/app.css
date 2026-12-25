@@ -489,3 +489,13 @@ mark{background:var(--warnbg);color:var(--warn);font-weight:700;padding:0 4px;bo
 .lnk{all:unset;cursor:pointer;color:var(--red);text-decoration:underline;text-underline-offset:3px}
 .lnk:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:4px}
 a.tile{text-decoration:none;color:inherit}
+
+/* iBox бөлимлери: бөлим карточкалары */
+.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.hub a{display:flex;flex-direction:column;gap:3px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink)}
+.hub a:hover{border-color:var(--mute)}
+.hub a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.hub small{color:var(--mute);font-size:13px}
+@media (max-width:560px){.hub{grid-template-columns:1fr 1fr}.hub a{padding:12px}}
+@media (max-width:899px){.nav a[data-r="ibox"]{display:none}}
+.hubrow{margin:0 0 18px}
