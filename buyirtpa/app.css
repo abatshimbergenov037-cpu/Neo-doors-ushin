@@ -499,3 +499,8 @@ a.tile{text-decoration:none;color:inherit}
 @media (max-width:560px){.hub{grid-template-columns:1fr 1fr}.hub a{padding:12px}}
 @media (max-width:899px){.nav a[data-r="ibox"]{display:none}}
 .hubrow{margin:0 0 18px}
+
+/* қарызды басқаша бөлиў: территория, категория, офис, сатыўшы */
+.spl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.spl label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--soft)}
+.spl select{font:inherit;font-size:14px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:220px}
