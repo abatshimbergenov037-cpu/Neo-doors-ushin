@@ -599,7 +599,8 @@
     h: `<div class="wrap"><div class="phead"><h1>Katalog</h1><span class="muted">${IT.length} model</span></div>
       <div class="klist">${CATS.map(c => `<a class="krow ${c.parent ? 'sub' : ''}" href="#/c/${c.k}"><img src="${c.img}" alt="" loading="lazy"><span><b>${esc(c.t)}</b><small>${c.items.length} model</small></span>${IC.right}</a>`).join('')}</div>
       <a class="krow flipk" href="../katalog.html"><span><b>Flipbook katalog</b><small>Betleri aylanatuǵın katalog</small></span>${IC.right}</a>
-      <a class="krow flipk" href="../"><span><b>Neo Doors saytı</b><small>Dúkan haqqında, nasiya hám baylanıs</small></span>${IC.right}</a></div>`
+      <a class="krow flipk" href="../"><span><b>Neo Doors saytı</b><small>Dúkan haqqında, nasiya hám baylanıs</small></span>${IC.right}</a>
+      ${C.instagram ? `<a class="krow flipk" href="https://www.instagram.com/${encodeURIComponent(C.instagram)}/" target="_blank" rel="noopener"><span><b>Instagram</b><small>@${esc(C.instagram)}</small></span>${IC.right}</a>` : ''}</div>`
   });
 
   V.how = () => ({
@@ -808,7 +809,7 @@
   $('#fHours').textContent = HOURS;
   $('#fYear').textContent = new Date().getFullYear();
   $('#fCats').innerHTML = CATS.filter(c => !c.parent).concat(CATS.filter(c => c.parent)).map(c => `<a href="#/c/${c.k}">${esc(c.t)}</a>`).join('');
-  if (C.instagram) $('#fIg').href = 'https://www.instagram.com/' + encodeURIComponent(C.instagram) + '/'; else $('#fIg').hidden = true;
+  ['#fIg', '#tlIg'].forEach(q => { if (C.instagram) $(q).href = 'https://www.instagram.com/' + encodeURIComponent(C.instagram) + '/'; else $(q).hidden = true; });
   if (TG) { $('#fTg').href = tgBase(); $('#fTg').hidden = false; }
 
   counts();

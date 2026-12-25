@@ -61,6 +61,7 @@ svg.fillic{fill:currentColor;stroke:none}
 .topline b{color:var(--chalk);font-weight:700}
 .topline a{transition:color .2s}
 .topline a:hover{color:#fff}
+.topline a[hidden]{display:none}
 .topline svg{width:16px;height:16px}
 #tlPhone{color:var(--chalk);font-weight:700}
 #tlPhone svg{color:var(--led)}
@@ -379,6 +380,7 @@ svg.fillic{fill:currentColor;stroke:none}
 .krow.sub b{font-weight:600}
 .krow>svg{color:var(--mute)}
 .flipk{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 14px}
+.krow.flipk:last-child{border-bottom:1px solid var(--line)}
 
 /* ---------- footer, tab bar, toast, viewer ---------- */
 .foot{background:#0f0e0d;color:#CFC6B9;margin-top:24px;padding:52px 0 26px}
