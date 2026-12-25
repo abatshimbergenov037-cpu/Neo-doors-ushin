@@ -80,6 +80,10 @@ Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
    - «Bambuk panel smetası»: hár diywalǵa hám pútkil úyge neshe panel/reyka ketetuǵını (raskroy, esik-tereze alıp taslanadı, +10% zapas), montaj jelimi, stik; baxalar qolda jazıladı (brauzerde saqlanadı), tekstin kóshiriw hám PDF
    - «TAYHU panel»: dúkandaǵı haqıyqıy TAYHU katalogı (74 dekor, 1,22 × 3 m; TAYHU 3D menen birdey) — diywal qaplaması, «TAYHU panel» stili, smetada sanaladı
    - «Dizayn túri» (TAYHU 3D daǵıday): panel qoyılǵan diywalda «Panel + reyka», «Eki panel», «3D portal» (diywaldan 10 sm shıǵıp turadı, LED penen), profil reńi (altın, gúmis, qara), ortasınıń eni; smeta bóleklerdi bólek sanaydı
+   - «Bóleklep» (TAYHU 3D daǵıday): diywal erkin bóleklerge bólinedi, hár bólekke óz paneli, reykası yamasa boyawı; enleri «1,22 + 1,22 + 2» túrinde jazıladı; 3D de hár bólektiń nomeri hám ólshemi (mm) kórinedi
+   - Potolok: ápiwayı, natyajnoy (TAYHU 3D daǵı 10 úlgi: jarıq ramka, trek, sızıqlar, dóńgelek, tolqın…; lyustra, shetki jarıq, polotno reńi), panel yamasa reyka; smetaǵa túsedi
+   - «Kesiw kartası» (TAYHU 3D daǵı esap penen): hár diywaldıń bólekleri nomeri menen, listlerge jaylastırılıwı, ara izi hám zapas; basıp shıǵarıladı
+   - «Ózim» panelleri: súwretten óz panelin qosıw hám óshiriw (usı brauzerde saqlanadı); TAYHU 3D de qosılǵan óz paneller hám skladtaǵı san (usı brauzerde bolsa) oqıladı
    - «AI menen sızılmaǵa aylandırıw»: júklengen súwretten bólme tanılmasa (3D kórinis, foto) — AI onı ústinen qaralǵan tegis sızılmaǵa aylandıradı, keyin programma onnan diywallardı oqıydı
    - «Real foto» → «AI foto»: házirgi 3D kórinis AI arqalı tiri fotoday qayta sızıladı (NEO Studio menen birdey xızmet: kalitsiz Puter.js yamasa paydalanıwshınıń óz Google AI kaliti; kúnine 30 súwret), aldın/keyin salıstırıw; AI-sız esaplaw (path tracing) da qaldı
    - «+ Diywal»: 3D kórinistiń ózinde polda eki noqat basıladı — jańa diywal qoyıladı (bar diywallarǵa jabısadı, uzınlıǵın keyin jazıwǵa boladı)
@@ -97,6 +101,9 @@ Joybarlar brauzerde saqlanadı (`localStorage`, sızılma súwreti — `IndexedD
 - `tools/uy3d-stamp.py` — gh-pages ke shıǵarıwdan aldın sayt kóshirmesine versiya belgisin qoyadı (`?v=…`), brauzer eski fayllardı kórsetip turmawı ushın
 - `uy-3d/tayhu/` — TAYHU panel súwretleri (`tayhu-3d/panels/` den kóshirme; katalog dizimi `uy-3d/js/tex.js` te `TAYHU_L`)
 - `uy-3d/js/mix.js` — diywal dizaynı túrleri: júzdiń bólekleri (3D hám smeta ushın ortaq taza esap), `plan.mix`
+- `uy-3d/js/ceil.js` — natyajnoy potolok úlgileri (`tayhu-3d/js/ceil.js` tiń ózgerissiz kóshirmesi); `uy-3d/js/stretch.js` — onı bólmege baylaw hám esabı
+- `uy-3d/js/cutmap.js` — kesiw kartasınıń esabı (`tayhu-3d/js/map.js` tiń taza esap bólegi) hám joybardan diywallar dizimi
+- `uy-3d/js/mine.js` — óz paneller (IndexedDB «uy3d-p»; TAYHU 3D diń «tayhu3d-p» bazası hám «tayhu3d-kassa» skladı tek oqıladı)
 - `uy-3d/js/ai.js` — AI foto (Puter.js / Google AI); kalit faylǵa jazılmaydı
 - `uy-3d/js/furnish.js` — bólme túrleri, stiller, mebeldi avtomat jaylastırıw
 - `uy-3d/js/tex.js`, `props.js`, `models.js` — qaplamalar, as úy/vanna zatları hám esikler, mebel modelleri
