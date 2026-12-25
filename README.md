@@ -29,6 +29,16 @@ Katalog 84 betten turadı. **Hár bir bette bir esik**: úlken súwret, jaqınna
 - Joqarıdaǵı «Videolar» hám «PDF júklep alıw» túymeleri
 - Hár bettiń óz siltemesi bar: `index.html#bet-16`
 
+## Dúkanda túsirilgen videodan Reels (`tools/videos/reel.py`)
+
+Telefonǵa túsirilgen, esik haqqında sóylep berilgen videonı tayın Reels'ke aylandıradı: súwret stabilizaciyalanadı hám anıqlanadı, sózler subtitr bolıp shıǵadı (aytılıp atırǵan sóz sarı), joqarıda kartochkalar (model, ózgeshelikleri, komplekt, baxa animaciyası), aqırında logotip, baxa, telefon hám mánzil. Dawıs tazalanadı, astında áste muzıka.
+
+```
+python3 tools/videos/reel.py tools/videos/reels/308-beliy.json VIDEO.MOV neo-doors-308-reel.mp4
+```
+
+Tekstler `tools/videos/reels/*.json` ishinde: `chunks` — sóylew (pauzadan pauzaǵa shekem, sekundları menen; `|` — subtitr bóliniwi), `events` — kartochkalar, `end` — aqırǵı bet. Subtitrdegi qáteni usı fayldan dúzetip, qayta iske túsiriw jetkilikli. Qasında `.srt` faylı da jazıladı. Kerek: ffmpeg (vidstab penen), Pillow, numpy, scipy, pyloudnorm, Inter shriftleri.
+
 ## Onlayn dúkan (`dukan/`)
 
 Marketpleys sıyaqlı dúkan beti: kategoriyalar, izlew (latın hám kirill háripleri menen), saylanǵanlar, sebet hám buyırtpa beriw. Klient esikti saylaydı (ólshemin jazıwı yamasa «ólshewshi ólshep beredi» dep qaldırıwı múmkin), atın, telefonın hám mánzilin jazadı hám **«Telegram arqalı jiberiw»** túymesin basadı. Telegram dúkannıń akkauntı menen ashıladı, buyırtpa teksti (nomeri, esikler, siltemeleri, ólshemi, klient maǵlıwmatları) tayın jazılıp turadı — klient tek «Jiberiw» basadı.
