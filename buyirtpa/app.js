@@ -735,7 +735,7 @@ const openDlg = (html, onSubmit, cls = '') => {
   if (!dlg.open) dlg.showModal();
   const f = $('[autofocus]', dlg); if (f) f.focus();
 };
-const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; TRS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+const closeDlg = () => { dlgSubmit = null; SND = null; DG = null; CACT = null; IPY = null; DOCD = null; MVS = null; PRS = null; TRS = null; CTS = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
 const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
@@ -1489,6 +1489,87 @@ const trGo = async () => {
   }
 };
 
+/* ---------- iBox-қа кассалар арасы ақша өткериўди жазыў ---------- */
+let CTS = null;
+const ctFill = () => { const e = $('#ct', dlg); if (e && CTS) e.innerHTML = ctBody(); };
+const ctOpt = () => ({ host: IB.host, token: IB.token, filial: CTS.fil });
+const ctDlg = () => {
+  if (!ibOn()) return;
+  CTS = { fil: kFil(), load: true, err: '', fail: '', busy: false, done: null, boxes: [], from: '', to: '', cur: bcur(), amt: '', draft: false, note: '' };
+  openDlg(`<form method="dialog" class="dform">${dhead('Кассалар арасы өткериў')}<div id="ct" class="snd"></div></form>`, ctGo, 'wide');
+  ctPrep();
+};
+const ctPrep = async () => {
+  const p = CTS;
+  p.load = true; p.err = ''; p.fail = ''; ctFill();
+  try {
+    const opt = ctOpt();
+    await whEnsure(opt, p.fil);
+    const boxes = await IBX.dir(opt, 'finance_cashbox');
+    if (CTS !== p) return;
+    p.boxes = boxes;
+    const wh = whObj(p.fil), saved = (IB.pbox || {})[p.fil], byName = wh ? boxes.find(b => norm(b.name).includes(norm(wh.name))) : null;
+    p.from = String((boxes.find(b => String(b.id) === String(saved)) || byName || {}).id ?? '');
+    if (boxes.length === 2 && p.from) p.to = String(boxes.find(b => String(b.id) !== p.from).id);
+  } catch (e) {
+    if (CTS !== p) return;
+    if (e.ib === 'auth') { CTS = null; closeDlg(); return ibFail(e); }
+    p.err = ibMsg(e);
+  }
+  if (CTS !== p) return;
+  p.load = false; ctFill();
+};
+const ctRead = () => { const p = CTS, g = id => $('#' + id, dlg); if (!p) return; if (g('ct-amt')) p.amt = g('ct-amt').value; if (g('ct-note')) p.note = g('ct-note').value; if (g('ct-from')) p.from = g('ct-from').value; if (g('ct-to')) p.to = g('ct-to').value; if (g('ct-cur')) p.cur = g('ct-cur').value; if (g('ct-st')) p.draft = g('ct-st').value === 'd'; };
+const ctSum = () => {
+  const p = CTS, amt = ipNum(p.amt), f = p.boxes.find(b => String(b.id) === p.from), t = p.boxes.find(b => String(b.id) === p.to);
+  return `${p.from && p.from === p.to ? '<p class="bad">Еки касса бирдей — басқа кассаны таңлаң.</p>' : ''}
+    <div class="card note"><p><b>iBox-қа жазылады:</b> ${amt > 0 ? esc(moneyT(amt, p.cur)) : 'сумма жоқ'}${f && t ? ' — «' + esc(f.name) + '» → «' + esc(t.name) + '»' : ''}.</p><p class="hint">${p.draft ? 'Қаралама болып сақланады: iBox-та көринеди, бирақ кассалар өзгермейди.' : 'Биринши кассадағы ақша азаяды, екиншисинде көбейеди. Бул расход емес — улыўма ақша өзгермейди. Қәте жазылса, оны iBox-тағы «Перемещение денег» дизиминен өширесиз.'}</p></div>`;
+};
+const ctBody = () => {
+  const p = CTS, close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
+  if (p.done) return `<p><b>Өткериў iBox-қа жазылды${p.done.number ? ' — № ' + esc(p.done.number) : ''}.</b></p><p class="hint">${esc(p.done.txt)}</p><div class="dbar">${close}</div>`;
+  if (p.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
+  if (p.err) return `<p class="bad">${esc(p.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="ctretry">Қайта урыныў</button></div>`;
+  if (p.boxes.length < 2) return `<p class="bad">Өткериў ушын iBox-та кеминде еки касса керек${p.boxes.length ? ' — бул логин тек «' + esc(p.boxes[0].name) + '» кассасын көреди' : ''}.</p><div class="dbar">${close}</div>`;
+  const curs = CURS.filter(c => (IB.curs || {})[c] && IB.curs[c].id != null), dis = p.busy ? ' disabled' : '';
+  const opts = (list, sel) => '<option value="">таңлаң</option>' + list.map(x => `<option value="${esc(x.id)}"${String(x.id) === String(sel) ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  return `<div class="grid">
+      <label class="f"><span>Қайсы кассадан</span><select id="ct-from"${dis}>${opts(p.boxes, p.from)}</select></label>
+      <label class="f"><span>Қайсы кассаға</span><select id="ct-to"${dis}>${opts(p.boxes, p.to)}</select></label>
+      <label class="f"><span>Сумма</span><input type="text" inputmode="decimal" id="ct-amt" value="${esc(p.amt)}" autocomplete="off"${dis}></label>
+      <label class="f"><span>Валюта</span><select id="ct-cur"${p.busy || curs.length < 2 ? ' disabled' : ''}>${curs.map(c => `<option value="${c}"${c === p.cur ? ' selected' : ''}>${CUR[c]}</option>`).join('')}</select></label>
+      <label class="f"><span>iBox-тағы статусы</span><select id="ct-st"${dis}><option value="o"${p.draft ? '' : ' selected'}>Өткерилди — кассалар өзгереди</option><option value="d"${p.draft ? ' selected' : ''}>Қаралама — тексериў ушын, кассалар өзгермейди</option></select></label>
+      <label class="f"><span>Пикир (шәрт емес)</span><input type="text" id="ct-note" value="${esc(p.note)}" maxlength="200" autocomplete="off"${dis}></label>
+    </div>
+    <div id="ct-sum">${ctSum()}</div>
+    ${p.fail ? `<p class="bad">${esc(p.fail)}</p>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close"${dis}>Бийкарлаў</button><button type="submit" class="btn red"${dis}>${p.busy ? 'Жазылып атыр…' : 'iBox-қа жазыў'}</button></div>`;
+};
+const ctGo = async () => {
+  const p = CTS; if (!p || p.busy || p.load || p.err || p.done) return;
+  ctRead();
+  const amt = ipNum(p.amt), ci = (IB.curs || {})[p.cur], f = p.boxes.find(b => String(b.id) === p.from), t = p.boxes.find(b => String(b.id) === p.to);
+  if (!f) return toast('Қайсы кассадан екенин таңлаң');
+  if (!t) return toast('Қайсы кассаға екенин таңлаң');
+  if (p.from === p.to) return toast('Еки касса бирдей болмаўы керек');
+  if (!(amt > 0)) return toast('Сумманы жазың');
+  if (!ci || ci.id == null) return;
+  p.busy = true; p.fail = ''; ctFill();
+  try {
+    const r = await IBX.createCashMove(ctOpt(), { fromId: f.id, toId: t.id, currencyId: ci.id, amount: amt, status: p.draft ? IBX.CT_ST.draft : IBX.CT_ST.done, comment: p.note });
+    if (CTS !== p) return;
+    p.busy = false; p.done = { number: r.number, txt: moneyT(amt, p.cur) + ' — «' + f.name + '» → «' + t.name + '»' + (p.draft ? ' (қаралама)' : '') + '.' };
+    KR.clear(); TD = null; DC.clear(); ctFill();
+  } catch (e) {
+    if (CTS !== p) return;
+    p.busy = false;
+    if (e.ib === 'auth') { CTS = null; closeDlg(); return ibFail(e); }
+    /* жуўап келмесе, ҳүжжет жазылған болыўы мүмкин: еки рет жазылмаўы ушын алдын тексериў керек */
+    p.fail = e.ib === 'net' || e.ib === 'timeout' ? 'iBox-тан жуўап келмеди. Өткериў жазылған болыўы мүмкин — қайта жазбастан бурын iBox-тағы «Перемещение денег» дизимин тексериң.' : 'Жазылмады. ' + ibMsg(e);
+    ctFill();
+  }
+};
+
 /* ---------- iBox-қа расход ҳәм кирис жазыў (клиентсиз ақша қозғалысы) ---------- */
 const MV_T = { out: { h: 'Расход жазыў', dirL: 'Расход түри', boxL: 'Қайсы кассадан', ok: 'Расход iBox-қа жазылды', eff: 'Кассадағы ақша азаяды ҳәм расход есабатқа түседи. Қәте жазылса, оны iBox-тағы «Расход» дизиминен өширесиз.', lst: '«Расход»', kind: 'payment-made-other' },
   in: { h: 'Кирис жазыў', dirL: 'Кирис түри', boxL: 'Қайсы кассаға', ok: 'Кирис iBox-қа жазылды', eff: 'Кассадағы ақша көбейеди. Бул клиент төлеми емес — клиент төлемин «Қарыз» бетинен қабыллаң. Қәте жазылса, оны iBox-тағы «Приход» дизиминен өширесиз.', lst: '«Приход»', kind: 'payment-received-other' } };
@@ -1580,7 +1661,7 @@ const mvGo = async () => {
     mvFill();
   }
 };
-const mvBtns = () => '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button><button type="button" class="btn line" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>';
+const mvBtns = () => '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button><button type="button" class="btn line" data-act="mvdlg" data-v="in">+ Кирис жазыў</button><button type="button" class="btn line" data-act="ctdlg">⇄ Кассалар арасы</button>';
 const ipGo = async () => {
   const p = IPY; if (!p || p.busy || p.load || p.err || p.done) return;
   ipRead();
@@ -1843,10 +1924,10 @@ const vIbox = R => {
   if (!t) return `${head('iBox бөлимлери', 'iBox-тағы ҳәмме ҳүжжет бир жерде — бөлимди басың')}
     <section class="sec"><h2>Тез өтиў</h2><div class="hub">${[['#satiw', 'Сатыў ҳәм пайда'], ['#qarizlar', 'Қарызлар'], ['#kassa', 'Касса'], ['#rasxod', 'Расход'], ['#sklad', 'Склад қалдығы']].map(([h, n]) => `<a href="${h}"><b>${n}</b></a>`).join('')}</div></section>
     ${[...DOCS, ...GLS].map(([g, l]) => `<section class="sec"><h2>${g}</h2><div class="hub">${l.map(([kk, n, sub]) => `<a href="#ibox-${kk}"><b>${n}</b><small>${sub}</small></a>`).join('')}</div></section>`).join('')}
-    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход ҳәм кирис жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
+    <p class="foot">Жәми ${DOCS.concat(GLS).reduce((n, g) => n + g[1].length, 0)} бөлим. Бул бөлимлер iBox-тан тек оқылады. iBox-қа жазылатуғынлары: буйыртпаны жибериў (буйыртпа бетинде), төлем қабыллаў («Қарыз» бетинде), расход, кирис ҳәм кассалар арасы өткериўди жазыў («Касса» бетинде), товар келиўин ҳәм товар көшириўди жазыў («Склад» бетинде).</p>`;
   const d = DC.get(dcKey(k)), busy = dcBusy === k, fl = IB.filials || [];
   if (!dcBusy && (!d || Date.now() - d.at > K_TTL)) setTimeout(() => dcLoad(k), 0);
-  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
+  return `${head(t[1], (d && d.wh && !gl ? '«' + esc(d.wh) + '» · ' : '') + esc(t[2]) + (d ? (gl && !rp ? '' : ' · ' + esc(d.per.from === d.per.to ? d.per.from : d.per.from + ' – ' + d.per.to)) + ' · жаңаланды ' + esc(agoT(d.at)) : ''), `<div class="acts"><a class="btn line" href="#ibox">← Бөлимлер</a>${k === 'payment-transfer' ? '<button type="button" class="btn dark" data-act="ctdlg">⇄ Кассалар арасы өткериў</button>' : k === 'transfer' ? '<button type="button" class="btn dark" data-act="trdlg">⇄ Товар көшириў</button>' : k === 'purchase' ? '<button type="button" class="btn dark" data-act="prdlg">+ Товар келиўин жазыў</button>' : k === 'payment-made-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="out">− Расход жазыў</button>' : k === 'payment-received-other' ? '<button type="button" class="btn dark" data-act="mvdlg" data-v="in">+ Кирис жазыў</button>' : ''}<button type="button" class="btn line" data-act="dcreload" data-v="${esc(k)}"${dcBusy ? ' disabled' : ''}>${busy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div>`)}
   <div class="vhead">
     ${gl && !rp ? '' : `<div class="chips" role="group" aria-label="Дәўир">${K_PER.map(([kk, tt]) => `<button type="button" class="chip${S.kper === kk ? ' on' : ''}" data-act="kper" data-v="${kk}" aria-pressed="${S.kper === kk}">${tt}</button>`).join('')}</div>`}
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(kFil()) ? ' on' : ''}" data-act="kfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -2272,6 +2353,8 @@ const ACT = {
   debtact: b => debtActDlg(b.dataset.v),
   paydlg: b => ipDlg(b.dataset.v),
   mvdlg: b => mvDlg(b.dataset.v),
+  ctdlg: () => ctDlg(),
+  ctretry: () => ctPrep(),
   prdlg: () => prDlg(),
   trdlg: () => trDlg(),
   trretry: () => trPrep(),
@@ -2319,6 +2402,7 @@ document.addEventListener('input', e => {
     if (t.id === 'tr-q') { TRS.q = t.value; const r = $('#tr-res', dlg); if (r) r.innerHTML = trRes(); return; }
     if (t.dataset.tq !== undefined) { trRead(); const m = $('#tr-sum', dlg); if (m) m.innerHTML = trSum(); return; }
   }
+  if (t.id === 'ct-amt' && CTS) { CTS.amt = t.value; const m = $('#ct-sum', dlg); if (m) m.innerHTML = ctSum(); }
   if (t.id === 'mv-amt' && MVS) { MVS.amt = t.value; const m = $('#mv-sum', dlg); if (m) m.innerHTML = mvSum(); }
   if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
@@ -2357,6 +2441,7 @@ document.addEventListener('change', e => {
     const m = $('#tr-sum', dlg); if (m) m.innerHTML = trSum();
     return;
   }
+  if (CTS && t.closest('#ct')) { ctRead(); const m = $('#ct-sum', dlg); if (m) m.innerHTML = ctSum(); return; }
   if (MVS && t.closest('#mv')) {
     mvRead();
     if (t.id === 'mv-cur') {
