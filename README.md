@@ -68,6 +68,24 @@ Bot jalǵansa, klient Telegramǵa ótpeydi — «Buyırtpanı jiberiw» basqanda
 
 Bot jalǵanbaǵansha dúkan ózi Telegram siltemesi rejiminde isleydi.
 
+## Buyırtpalar programması (`buyirtpa/`)
+
+Satıwshı ushın programma (kirill jazıwında): hár klienttiń buyırtpası bir jerde, basqıshları menen — **Jańa → Ólshew → Tayarlaw → Jetkiziw → Ornatıw → Pitti**.
+
+- **Búgin** — búgingi hám keshikken isler: ólshew, jetkiziw, ornatıw, telefon eslepteleri, nasiya tólemleri. «✓» basılsa, buyırtpa keyingi basqıshqa ótedi hám kúni soraladı.
+- **Buyırtpalar** — izlew (latın hám kirill), basqısh boyınsha súzgi, «Qarızı bar» dizimi.
+- **Keste** — hápteniń kúnleri boyınsha isler, usta boyınsha súzgi.
+- **Klientler** — buyırtpalardan ózi jıynaladı: neshe buyırtpa, qansha satıp alǵan, qarızı.
+- Buyırtpa beti: katalogtan súwreti menen esik saylaw, ólshemi (eni × biyikligi, ashılıwı), jetkiziw / ornatıw / shegirme, tólemler, nasiya kestesi (aldınnan % hám aylıq tólemler), eslepte, tariyx.
+- **Ustaǵa wazıypa** hám **Klientke xabar** — tayın tekst, kóshirip alıw yamasa Telegram arqalı jiberiw.
+- **Sayttan kelgen buyırtpa** — onlayn dúkannan Telegramǵa kelgen tekstti qoysańız, klient hám esikler ózi toltırıladı.
+- Rezerv nusqa alıw hám qayta tiklew («Sazlaw» beti).
+
+Maǵlıwmat Claude artefaktı ishinde bulıtta (qálegen qurılmadan birdey), saytta — sol brauzerdiń ózinde saqlanadı.
+
+- `buyirtpa/index.html`, `buyirtpa/app.css`, `buyirtpa/app.js` — programma
+- `buyirtpa/katalog.js` — 71 modeldiń dizimi (`js/items.js` tan alınǵan; jańa model qosılsa, usı jerge de qosıń). Súwretler `img/thumbs/` papkasınan alınadı.
+
 ## Islep shıǵarıw
 
 Sayt statik, tek buyırtpa ushın bir Netlify funkciyası bar. **Diqqat:** [app.netlify.com/drop](https://app.netlify.com/drop) betine súyrep taslaǵanda funkciya júklenbeydi — buyırtpa Telegramǵa barmay qaladı. Sonıń ushın Netlify CLI menen jaylastırıń:

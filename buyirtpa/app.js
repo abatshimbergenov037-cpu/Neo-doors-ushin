@@ -1,0 +1,948 @@
+/* Neo Doors — Буйыртпалар: буйыртпа, өлшеў, жеткизиў, орнатыў, төлем ҳәм клиентлер.
+   Мағлыўмат Claude артефакты ишинде бултта (db), басқа жерде усы браузерде (localStorage) сақланады. */
+{
+'use strict';
+
+/* ================= жәрдемши функциялар ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = v => { const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.')); return isFinite(x) ? x : 0; };
+const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const fmtN = v => { const r = Math.round(n0(v)); return (r < 0 ? '−' : '') + grp(String(Math.abs(r))); };
+const moneyT = v => fmtN(v) + '\u00a0сум';
+const money = v => esc(moneyT(v));
+const sumBy = (a, f) => (a || []).reduce((s, x) => s + n0(f(x)), 0);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const digits = s => String(s || '').replace(/\D/g, '');
+const clean = o => JSON.parse(JSON.stringify(o));
+
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => dstr(new Date());
+const nowTs = () => { const d = new Date(); return dstr(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+const parseD = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return dstr(d); };
+const addMonths = (s, n) => { const d = parseD(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return dstr(d); };
+const dayDiff = (a, b) => Math.round((parseD(a) - parseD(b)) / 864e5);
+const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const WD = ['Жексенби', 'Дүйсенби', 'Сейсенби', 'Сәрсенби', 'Бейсенби', 'Жума', 'Сенби'];
+const dHuman = s => { if (!s) return ''; const d = parseD(s); return d.getDate() + '-' + MON[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''); };
+const dLong = s => WD[parseD(s).getDay()] + ', ' + dHuman(s);
+/* «бүгин», «ертең», «3 күн кешикти» */
+const rel = s => { const n = dayDiff(s, today()); return n === 0 ? 'Бүгин' : n === 1 ? 'Ертең' : n === -1 ? 'Кеше' : n < 0 ? -n + ' күн кешикти' : dHuman(s); };
+
+/* излеў: латын ҳәм кирилл ҳәриплери бирдей табылады */
+const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'q', л: 'l', м: 'm', н: 'n', ң: 'n', о: 'o', ө: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ў: 'w', ф: 'f', х: 'x', ҳ: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ә: 'a', і: 'i' };
+const norm = s => String(s ?? '').toLowerCase()
+  .replace(/[а-яёғқңөүўҳәі]/g, c => CYR[c] ?? c)
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+const match = (hay, q) => { const w = norm(q).split(' ').filter(Boolean); if (!w.length) return true; const h = ' ' + norm(hay) + ' '; return w.every(x => h.includes(x)); };
+const hash36 = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+
+/* телефон: +998901234567 түринде сақланады, +998 90 123 45 67 түринде көрсетиледи */
+const tel = p => { const d = digits(p); if (d.length < 7) return ''; return d.length === 9 ? '+998' + d : '+' + d; };
+const telFmt = p => { const t = tel(p); return t ? t.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, '+998 $1 $2 $3 $4') : ''; };
+
+const IC = {
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+  phone: '<svg viewBox="0 0 24 24"><path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/></svg>',
+  tg: '<svg viewBox="0 0 24 24"><path d="M21 4.5L2.8 11.4c-1 .4-1 1.1.1 1.4l4.6 1.4 1.8 5.4c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L22.9 5.6c.3-1.3-.5-1.9-1.9-1.1z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.2 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
+  left: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>',
+  door: '<svg viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z"/><path d="M15 12.5v1.5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M20.5 3.5L3.5 10.5l6.5 3 3 6.5z"/><path d="M10 13.5l4.5-4.5"/></svg>',
+  print: '<svg viewBox="0 0 24 24"><path d="M7 8V3.5h10V8M7 17H4.5V9.5h15V17H17"/><path d="M7 14h10v6.5H7z"/></svg>',
+  money: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/></svg>',
+};
+
+const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
+const TH = IN_CLAUDE ? 'img/thumbs/' : '../img/thumbs/';
+const KAT = Array.isArray(window.NEO_KATALOG) ? window.NEO_KATALOG : [];
+const thumb = n => (n ? `<img class="th" src="${TH}${pad(n)}.jpg" alt="" loading="lazy" width="48" height="72">` : `<span class="th none">${IC.door}</span>`);
+
+/* басқышлар: буйыртпа усы жол менен жүреди */
+const ST = [
+  { k: 'new', t: 'Жаңа', go: 'Өлшеўге жазыў' },
+  { k: 'measure', t: 'Өлшеў', dl: 'Өлшеў күни', who: 'Өлшеўши', go: 'Өлшенди' },
+  { k: 'make', t: 'Таярлаў', dl: 'Таяр болатуғын күн', go: 'Есик таяр' },
+  { k: 'deliver', t: 'Жеткизиў', dl: 'Жеткизиў күни', who: 'Жеткизиўши', go: 'Жеткизилди' },
+  { k: 'install', t: 'Орнатыў', dl: 'Орнатыў күни', who: 'Уста', go: 'Орнатылды' },
+  { k: 'done', t: 'Питти' },
+];
+ST.forEach((s, i) => { s.i = i; });
+const STK = Object.fromEntries(ST.map(s => [s.k, s]));
+const stName = k => (k === 'cancel' ? 'Бийкар етилди' : (STK[k] || STK.new).t);
+const KIND = { measure: 'Өлшеў', make: 'Таяр болады', deliver: 'Жеткизиў', install: 'Орнатыў', call: 'Телефон', pay: 'Төлем' };
+const HOW = [['naq', 'Нақ'], ['karta', 'Карта'], ['otk', 'Өткериў']];
+const HOWT = Object.fromEntries(HOW);
+const SRC = ['Дүкан', 'Сайт', 'Telegram', 'Instagram', 'Таныслар', 'Басқа'];
+const SIDE = [['', '—'], ['on', 'Оңға'], ['shep', 'Шепке']];
+const SIDET = { on: 'оңға ашылады', shep: 'шепке ашылады' };
+
+/* ================= мағлыўмат ================= */
+const DEF = { name: 'Neo Doors', phone: '+998 90 897 33 77', address: 'Нөкис қаласы, Ағаш Базар', masters: '', nasPct: 30, nasMonths: 6, startNo: 1 };
+const LKEY = 'neo-buyirtpa-v1';
+const S = {
+  mode: 'boot', loaded: false, ro: false, ver: 0, settings: { ...DEF }, orders: new Map(),
+  q: '', fst: 'open', cq: '', week: 0, who: '', form: null, pq: '',
+};
+let DB = null, DL = null;
+
+const local = {
+  works: true,
+  load() {
+    try {
+      const raw = localStorage.getItem(LKEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        (d.orders || []).forEach(r => { if (r && r.id) S.orders.set(r.id, r); });
+        S.settings = { ...DEF, ...(d.settings || {}) };
+      }
+      localStorage.setItem(LKEY + '-t', '1'); localStorage.removeItem(LKEY + '-t');
+    } catch (e) { this.works = false; }
+  },
+  save() {
+    if (!this.works) return;
+    try { localStorage.setItem(LKEY, JSON.stringify({ v: 1, settings: S.settings, orders: [...S.orders.values()] })); }
+    catch (e) { this.works = false; note('Браузер мағлыўматты сақламады (орын жоқ ямаса жасырын режим). «Сазлаў» бетинен резерв нусқа алың.'); }
+  },
+};
+
+const dbWrite = async fn => {
+  try { await fn(); return true; } catch (e) {
+    let err = e;
+    if (err && err.code === 'unavailable') {
+      await sleep(600 + Math.random() * 900);
+      try { await fn(); return true; } catch (e2) { err = e2; }
+    }
+    const c = err && err.code;
+    if (c === 'invalid_argument' || c === 'permission_denied') setRO();
+    else if (c === 'quota_exceeded') note('База толып қалды: жаңа жазыў сақланбады. «Сазлаў» бетинен резерв нусқа алып, ески буйыртпаларды өшириң.');
+    else toast('Сақланбады — интернет байланысын тексериң');
+    return false;
+  }
+};
+const putOrder = async o => {
+  if (S.ro) { toast('Сизде өзгертиў ҳуқықы жоқ'); return false; }
+  o = clean({ ...o, upd: nowTs() });
+  S.orders.set(o.id, o); bump();
+  if (S.mode === 'db') return dbWrite(() => DB.collection('orders').doc(o.id).set(o));
+  local.save(); return true;
+};
+const delOrder = async id => {
+  if (S.ro) { toast('Сизде өзгертиў ҳуқықы жоқ'); return false; }
+  S.orders.delete(id); bump();
+  if (S.mode === 'db') return dbWrite(() => DB.collection('orders').doc(id).delete());
+  local.save(); return true;
+};
+const putSettings = async s => {
+  if (S.ro) { toast('Сизде өзгертиў ҳуқықы жоқ'); return false; }
+  S.settings = { ...S.settings, ...s }; bump();
+  if (S.mode === 'db') return dbWrite(() => DB.doc('config/settings').set(clean(S.settings)));
+  local.save(); return true;
+};
+/* көп жазыў: бир ўақытта 4 жазыўдан */
+const putMany = async jobs => {
+  let ok = true;
+  const next = async () => { while (jobs.length) { const j = jobs.shift(); if (!(await j())) ok = false; } };
+  await Promise.all([next(), next(), next(), next()]);
+  return ok;
+};
+const setRO = () => {
+  if (S.ro) return;
+  S.ro = true; bump();
+  note('Сизде бул программада өзгертиў ҳуқықы жоқ — тек көриў мүмкин. Ийесинен «Contributor» (ямаса Editor) ҳуқықын сораң.');
+};
+const masters = () => String(S.settings.masters || '').split(/[,\n;]+/).map(x => x.trim()).filter(Boolean);
+
+/* ================= есаплаў ================= */
+const itemsTxt = o => (o.items || []).map(i => i.name + (n0(i.qty) > 1 ? ' ×' + n0(i.qty) : '')).join(', ');
+const doorCount = o => sumBy(o.items, i => i.qty);
+const ckey = o => { const d = digits(tel(o.cphone)); return d.length >= 7 ? d : 'n' + hash36(norm(o.cname)); };
+
+/* төлем кестеси: насияда дәслепки төлем ҳәм айлық төлемлер, толық төлеўде — бир мүддет */
+const calc = o => {
+  const goods = sumBy(o.items, i => n0(i.qty) * n0(i.price));
+  const total = Math.max(0, goods + n0(o.delivery) + n0(o.install) - n0(o.disc));
+  const paid = sumBy(o.pays, p => p.sum);
+  const bal = total - paid;
+  const td = today();
+  let rows = [];
+  if (o.pay === 'nasiya' && total > 0) {
+    const pct = Math.min(100, Math.max(0, n0(o.nas && o.nas.pct))), m = Math.max(1, Math.round(n0(o.nas && o.nas.months)) || 1);
+    const start = (o.nas && o.nas.start) || String(o.created || td).slice(0, 10);
+    const first = Math.round(total * pct / 100), rest = total - first, per = Math.round(rest / m);
+    if (first > 0) rows.push({ t: 'Дәслепки төлем', date: start, sum: first });
+    for (let i = 1; i <= m; i++) rows.push({ t: i + '-ай', date: addMonths(start, i), sum: i === m ? rest - per * (m - 1) : per });
+  } else if (bal > 0 && o.payDue) rows.push({ t: 'Қалдық', date: o.payDue, sum: total });
+  let left = paid, overdue = 0, nextPay = null;
+  rows = rows.map(r => {
+    const got = Math.min(r.sum, Math.max(0, left)); left -= got;
+    const rem = r.sum - got, late = rem > 0 && r.date < td;
+    if (late) overdue += rem;
+    const x = { ...r, got, rem, late };
+    if (rem > 0 && !nextPay) nextPay = x;
+    return x;
+  });
+  const active = o.stage !== 'done' && o.stage !== 'cancel';
+  const st = STK[o.stage] || STK.new;
+  const sdate = active && st.dl ? (o.dt && o.dt[st.k]) || '' : '';
+  return {
+    goods, total, paid, bal, rows, overdue, nextPay, active, st,
+    sdate, stime: (sdate && o.tm && o.tm[st.k]) || '', swho: (o.who && o.who[st.k]) || '',
+    late: !!sdate && sdate < td, nodate: active && !!st.dl && !sdate,
+  };
+};
+
+let D = null, Dver = -1;
+const derive = () => {
+  const td = today();
+  if (D && Dver === S.ver && D.day === td) return D;
+  const list = [...S.orders.values()].map(o => ({ o, c: calc(o) }));
+  list.sort((a, b) => String(b.o.created || '').localeCompare(String(a.o.created || '')));
+  const events = [], clients = new Map(), counts = { open: 0, debt: 0, done: 0, cancel: 0, all: list.length };
+  ST.forEach(s => { counts[s.k] = counts[s.k] || 0; });
+  let debtSum = 0, monthIn = 0, demo = 0;
+  const ym = td.slice(0, 7);
+  for (const x of list) {
+    const { o, c } = x;
+    if (o.demo) demo++;
+    counts[o.stage === 'cancel' ? 'cancel' : c.st.k]++;
+    if (c.active) counts.open++;
+    for (const p of o.pays || []) if (String(p.date).slice(0, 7) === ym) monthIn += n0(p.sum);
+    if (o.stage !== 'cancel') {
+      const k = ckey(o);
+      let cl = clients.get(k);
+      if (!cl) clients.set(k, cl = { key: k, name: '', phone: '', addr: '', orders: [], total: 0, paid: 0, bal: 0, last: '' });
+      if (!cl.name && o.cname) cl.name = o.cname;
+      if (!cl.phone && o.cphone) cl.phone = o.cphone;
+      if (!cl.addr && o.caddr) cl.addr = o.caddr;
+      cl.orders.push(x); cl.total += c.total; cl.paid += c.paid; cl.bal += Math.max(0, c.bal);
+      if (String(o.created || '') > cl.last) cl.last = String(o.created || '');
+      if (c.bal > 0) { counts.debt++; debtSum += c.bal; }
+    }
+    if (o.stage === 'cancel') continue;
+    /* усы басқыштың ҳәм алдағы басқышлардың күнлери */
+    if (c.active) ST.forEach(s => {
+      const d = s.dl && o.dt && o.dt[s.k];
+      if (d && s.i >= c.st.i) events.push({ kind: s.k, date: d, time: (o.tm && o.tm[s.k]) || '', who: (o.who && o.who[s.k]) || '', x, future: s.i > c.st.i });
+    });
+    if (o.call && o.call.date) events.push({ kind: 'call', date: o.call.date, time: '', who: '', note: o.call.note || '', x });
+    if (c.nextPay && c.bal > 0) events.push({ kind: 'pay', date: c.nextPay.date, time: '', who: '', sum: c.overdue || c.nextPay.rem, x });
+  }
+  events.sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+  const late = events.filter(e => e.date < td && !e.future);
+  const now = events.filter(e => e.date === td);
+  D = { day: td, list, events, clients, counts, debtSum, monthIn, demo, late, now, tasks: late.length + now.length };
+  Dver = S.ver;
+  return D;
+};
+const lastPrice = n => { if (!n) return ''; for (const { o } of derive().list) for (const i of o.items || []) if (i.n === n && n0(i.price) > 0) return n0(i.price); return ''; };
+const nextNo = () => Math.max(n0(S.settings.startNo) - 1, 0, ...[...S.orders.values()].map(o => n0(o.no))) + 1;
+
+/* ================= көринис бөлеклери ================= */
+const pill = o => `<span class="pill st-${esc(o.stage === 'cancel' ? 'cancel' : (STK[o.stage] || STK.new).k)}">${esc(stName(o.stage))}</span>`;
+const whenTxt = c => (c.sdate ? rel(c.sdate) + (c.stime ? ', ' + c.stime : '') : '');
+const empty = (t, sub, extra = '') => `<div class="empty"><b>${esc(t)}</b>${sub ? `<p>${esc(sub)}</p>` : ''}${extra}</div>`;
+
+const orderCard = ({ o, c }) => `<a class="ocard${c.late ? ' late' : ''}" href="#b-${esc(o.id)}">
+  <span class="oc-top"><b class="num">№ ${esc(o.no)}</b>${pill(o)}${c.sdate ? `<span class="when${c.late ? ' bad' : ''}">${esc(whenTxt(c))}</span>` : c.nodate ? '<span class="when warn">Күни белгиленбеген</span>' : ''}${o.demo ? '<span class="demo">үлги</span>' : ''}</span>
+  <span class="oc-name">${esc(o.cname || 'Аты жазылмаған')}${o.cphone ? ` <small class="num">${esc(telFmt(o.cphone))}</small>` : ''}</span>
+  <span class="oc-items">${esc(itemsTxt(o) || 'Есик еле таңланбаған')}</span>
+  <span class="oc-money"><span class="num">${money(c.total)}</span>${c.bal > 0 && c.total > 0 ? `<b class="debt num${c.overdue ? ' bad' : ''}">Қалдық ${money(c.bal)}</b>` : c.total > 0 ? '<b class="paid">Төленген</b>' : ''}</span>
+</a>`;
+
+const evRow = e => {
+  const { o, c } = e.x, td = today(), late = e.date < td && !e.future;
+  const sub = e.kind === 'pay' ? (late ? 'Кешиккен төлем: ' : 'Төлем: ') + moneyT(e.sum)
+    : e.kind === 'call' ? (e.note || 'Клиентке телефон қылыў')
+    : [o.caddr, itemsTxt(o)].filter(Boolean).join(' · ');
+  const act = S.ro ? '' : e.kind === 'pay' ? `<button type="button" class="ib ok" data-act="pay" data-id="${esc(o.id)}" title="Төлем қабыллаў" aria-label="Төлем қабыллаў">${IC.money}</button>`
+    : e.kind === 'call' ? `<button type="button" class="ib ok" data-act="calldone" data-id="${esc(o.id)}" title="Телефон қылынды" aria-label="Телефон қылынды">${IC.ok}</button>`
+    : !e.future ? `<button type="button" class="ib ok" data-act="go" data-id="${esc(o.id)}" title="${esc(STK[e.kind].go)}" aria-label="${esc(STK[e.kind].go)}">${IC.ok}</button>` : '';
+  return `<div class="ev k-${e.kind}${late ? ' late' : ''}">
+    <span class="ev-t num${e.time ? '' : ' no'}">${e.time ? esc(e.time) : '<i>—</i>'}</span>
+    <a class="ev-main" href="#b-${esc(o.id)}">
+      <span class="ev-h"><span class="tag k-${e.kind}">${esc(KIND[e.kind])}</span><b>${esc(o.cname || '№ ' + o.no)}</b>${e.who ? `<span class="who">${esc(e.who)}</span>` : ''}${late ? `<span class="bad">${esc(rel(e.date))}</span>` : ''}</span>
+      <small>${esc(sub)}</small>
+    </a>
+    ${o.cphone ? `<a class="ib" href="tel:${esc(tel(o.cphone))}" title="${esc(telFmt(o.cphone))}" aria-label="Телефон қылыў: ${esc(telFmt(o.cphone))}">${IC.phone}</a>` : ''}
+    ${act}
+  </div>`;
+};
+const evList = (list, none) => (list.length ? `<div class="evs">${list.map(evRow).join('')}</div>` : none ? `<p class="none">${esc(none)}</p>` : '');
+const demoBar = d => (d.demo && !S.ro ? `<div class="demobar"><span><b>Булар үлги буйыртпалар.</b> Программа қалай ислейтуғынын көрип шығың, кейин өширип таслаң.</span><button type="button" class="btn line sm" data-act="demodel">Үлгилерди өшириў</button></div>` : '');
+
+/* ================= Бүгин ================= */
+const vToday = () => {
+  const d = derive(), td = d.day, tm = addDays(td, 1);
+  if (!d.list.length) return `<div class="head"><div><h1>Бүгин</h1><p>${esc(dLong(td))}</p></div></div>` + empty('Еле буйыртпа жоқ', 'Биринши буйыртпаны қосың: клиент, есиклер ҳәм өлшеў күни. Қалғанын программа еслетип турады.',
+    S.ro ? '' : `<div class="row"><a class="btn red" href="#jana">${IC.plus}Жаңа буйыртпа</a><button type="button" class="btn line" data-act="demo">Үлги буйыртпаларды көриў</button></div>`);
+  const tom = d.events.filter(e => e.date === tm);
+  const fresh = d.list.filter(x => x.o.stage === 'new');
+  const nodate = d.list.filter(x => x.c.nodate);
+  return `<div class="head"><div><h1>Бүгин</h1><p>${esc(dLong(td))}</p></div></div>
+  ${demoBar(d)}
+  <div class="tiles">
+    <a class="tile${d.tasks ? ' hot' : ''}" href="#keste"><span>Бүгинги ислер</span><b class="num">${d.tasks}</b><small>${d.late.length ? esc(d.late.length + ' кешиккен') : 'кешиккени жоқ'}</small></a>
+    <a class="tile" href="#buyirtpalar" data-act="fst" data-v="open"><span>Ашық буйыртпалар</span><b class="num">${d.counts.open}</b><small>${esc(d.counts.new + ' жаңа')}</small></a>
+    <a class="tile" href="#buyirtpalar" data-act="fst" data-v="debt"><span>Алынатуғын қалдық</span><b class="num">${fmtN(d.debtSum)}</b><small>${esc(d.counts.debt + ' буйыртпа, сум')}</small></a>
+    <div class="tile"><span>Усы айда түскен</span><b class="num">${fmtN(d.monthIn)}</b><small>сум, ${esc(MON[parseD(td).getMonth()])}</small></div>
+  </div>
+  ${d.late.length ? `<section class="sec bad"><h2>Кешиккен <i>${d.late.length}</i></h2>${evList(d.late)}</section>` : ''}
+  <section class="sec"><h2>Бүгин <i>${d.now.length}</i></h2>${evList(d.now, 'Бүгинге белгиленген ис жоқ.')}</section>
+  ${fresh.length ? `<section class="sec"><h2>Жаңа буйыртпалар <i>${fresh.length}</i></h2><p class="hint">Клиент пенен сөйлесип, өлшеў күнин белгилең.</p><div class="ocards">${fresh.map(orderCard).join('')}</div></section>` : ''}
+  ${nodate.length ? `<section class="sec"><h2>Күни белгиленбеген <i>${nodate.length}</i></h2><div class="ocards">${nodate.map(orderCard).join('')}</div></section>` : ''}
+  <section class="sec"><h2>Ертең <i>${tom.length}</i></h2>${evList(tom, 'Ертеңге белгиленген ис жоқ.')}</section>`;
+};
+
+/* ================= Буйыртпалар ================= */
+const FST = [['open', 'Ашық'], ...ST.slice(0, 5).map(s => [s.k, s.t]), ['debt', 'Қарызы бар'], ['done', 'Питти'], ['cancel', 'Бийкар'], ['all', 'Ҳәммеси']];
+const lOrders = () => {
+  const d = derive(), f = S.fst;
+  const list = d.list.filter(({ o, c }) => (f === 'all' ? true : f === 'open' ? c.active : f === 'debt' ? c.bal > 0 && o.stage !== 'cancel' : o.stage === f)
+    && match([o.no, o.cname, o.cphone, digits(o.cphone), o.caddr, itemsTxt(o), o.note].join(' '), S.q));
+  if (!list.length) return empty(d.list.length ? 'Табылмады' : 'Еле буйыртпа жоқ', d.list.length ? 'Излеў сөзин ямаса сүзгини өзгертиң.' : 'Жоқарыдағы «Жаңа буйыртпа» түймесин басың.');
+  return `<div class="ocards">${list.map(orderCard).join('')}</div>`;
+};
+const vOrders = () => {
+  const d = derive();
+  return `<div class="head"><div><h1>Буйыртпалар</h1><p>${d.counts.all} буйыртпа, соннан ${d.counts.open} ашық</p></div>${S.ro ? '' : `<div class="acts"><a class="btn red" href="#jana">${IC.plus}Жаңа буйыртпа</a></div>`}</div>
+  ${demoBar(d)}
+  <div class="vhead">
+    <label class="search">${IC.search}<input type="search" id="q" data-q="q" value="${esc(S.q)}" placeholder="Аты, телефон, № ямаса есик" autocomplete="off" aria-label="Буйыртпа излеў"></label>
+    <div class="chips" role="group" aria-label="Сүзги">${FST.map(([k, t]) => `<button type="button" class="chip${S.fst === k ? ' on' : ''}" data-act="fst" data-v="${k}" aria-pressed="${S.fst === k}">${esc(t)}${d.counts[k] ? ` <i>${d.counts[k]}</i>` : ''}</button>`).join('')}</div>
+  </div>
+  <div id="vlist">${lOrders()}</div>`;
+};
+
+/* ================= Кесте (ҳәпте) ================= */
+const vWeek = () => {
+  const d = derive(), start = addDays(d.day, S.week * 7), end = addDays(start, 6);
+  const whos = [...new Set(d.events.map(e => e.who).filter(Boolean))].sort();
+  if (S.who && !whos.includes(S.who)) S.who = '';
+  const evs = d.events.filter(e => e.date >= start && e.date <= end && (!S.who || e.who === S.who));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return `<div class="head"><div><h1>Кесте</h1><p>${esc(dHuman(start))} — ${esc(dHuman(end))}</p></div>
+    <div class="acts"><button type="button" class="btn line sm" data-act="week" data-v="-1" aria-label="Алдыңғы ҳәпте">${IC.left}</button>
+    <button type="button" class="btn line sm" data-act="week" data-v="0"${S.week ? '' : ' disabled'}>Бүгин</button>
+    <button type="button" class="btn line sm" data-act="week" data-v="1" aria-label="Кейинги ҳәпте">${IC.right}</button></div></div>
+  ${whos.length ? `<div class="chips" role="group" aria-label="Уста бойынша">${['', ...whos].map(w => `<button type="button" class="chip${S.who === w ? ' on' : ''}" data-act="who" data-v="${esc(w)}" aria-pressed="${S.who === w}">${esc(w || 'Ҳәмме')}</button>`).join('')}</div>` : ''}
+  ${!S.week && d.late.length ? `<section class="sec bad"><h2>Кешиккен <i>${d.late.length}</i></h2>${evList(d.late.filter(e => !S.who || e.who === S.who))}</section>` : ''}
+  <div class="days">${days.map(day => {
+    const l = evs.filter(e => e.date === day);
+    return `<section class="day${day === d.day ? ' today' : ''}${l.length ? '' : ' free'}"><h2><b>${esc(WD[parseD(day).getDay()])}</b><span>${esc(dHuman(day))}</span>${day === d.day ? '<em>бүгин</em>' : ''}${l.length ? `<i>${l.length}</i>` : ''}</h2>${evList(l, 'Ис жоқ')}</section>`;
+  }).join('')}</div>`;
+};
+
+/* ================= Клиентлер ================= */
+const lClients = () => {
+  const d = derive();
+  const list = [...d.clients.values()].filter(c => match([c.name, c.phone, digits(c.phone), c.addr].join(' '), S.cq)).sort((a, b) => b.last.localeCompare(a.last));
+  if (!list.length) return empty(d.clients.size ? 'Табылмады' : 'Еле клиент жоқ', d.clients.size ? 'Излеў сөзин өзгертиң.' : 'Клиентлер буйыртпалардан өзи жыйналады.');
+  return `<div class="clist">${list.map(c => `<a class="crow" href="#k-${esc(c.key)}">
+    <span class="av" aria-hidden="true">${esc((c.name || '?').trim().charAt(0).toUpperCase())}</span>
+    <span class="cr-main"><b>${esc(c.name || 'Аты жазылмаған')}</b><small class="num">${esc(telFmt(c.phone) || 'телефон жоқ')}</small></span>
+    <span class="cr-n"><b class="num">${c.orders.length}</b><small>буйыртпа</small></span>
+    <span class="cr-sum"><b class="num">${money(c.total)}</b>${c.bal > 0 ? `<small class="bad num">қарыз ${money(c.bal)}</small>` : '<small>қарызы жоқ</small>'}</span>
+  </a>`).join('')}</div>`;
+};
+const vClients = () => {
+  const d = derive();
+  return `<div class="head"><div><h1>Клиентлер</h1><p>${d.clients.size} клиент${d.debtSum > 0 ? ', улыўма қарыз ' + money(d.debtSum) : ''}</p></div></div>
+  <div class="vhead"><label class="search">${IC.search}<input type="search" id="cq" data-q="cq" value="${esc(S.cq)}" placeholder="Аты ямаса телефон" autocomplete="off" aria-label="Клиент излеў"></label></div>
+  <div id="vlist">${lClients()}</div>`;
+};
+const contactBtns = (phone, addr) => `${phone ? `<a class="btn line sm" href="tel:${esc(tel(phone))}">${IC.phone}<span class="num">${esc(telFmt(phone))}</span></a>
+    <a class="btn line sm" href="https://t.me/${esc(tel(phone))}" target="_blank" rel="noopener">${IC.tg}Telegram</a>` : ''}
+  ${addr ? `<a class="btn line sm" href="https://yandex.uz/maps/?text=${encodeURIComponent(addr)}" target="_blank" rel="noopener">${IC.pin}Картада</a>` : ''}`;
+const vClient = R => {
+  const c = derive().clients.get(R.key);
+  if (!c) return empty('Клиент табылмады', '', '<div class="row"><a class="btn line" href="#klientler">Клиентлер дизими</a></div>');
+  return `<a class="back" href="#klientler">${IC.left}Клиентлер</a>
+  <div class="head"><div><h1>${esc(c.name || 'Аты жазылмаған')}</h1>${c.addr ? `<p>${esc(c.addr)}</p>` : ''}</div>${S.ro ? '' : `<div class="acts"><button type="button" class="btn red" data-act="newfor" data-key="${esc(c.key)}">${IC.plus}Жаңа буйыртпа</button></div>`}</div>
+  <div class="row">${contactBtns(c.phone, c.addr)}</div>
+  <div class="tiles three">
+    <div class="tile"><span>Буйыртпалар</span><b class="num">${c.orders.length}</b></div>
+    <div class="tile"><span>Жәми сатып алған</span><b class="num">${fmtN(c.total)}</b><small>сум</small></div>
+    <div class="tile${c.bal > 0 ? ' hot' : ''}"><span>Қарызы</span><b class="num">${fmtN(c.bal)}</b><small>сум</small></div>
+  </div>
+  <section class="sec"><h2>Буйыртпалары</h2><div class="ocards">${c.orders.map(orderCard).join('')}</div></section>`;
+};
+
+/* ================= бир буйыртпа ================= */
+const vOrder = R => {
+  const o = S.orders.get(R.id);
+  if (!o) return empty('Буйыртпа табылмады', 'Ол өширилген болыўы мүмкин.', '<div class="row"><a class="btn line" href="#buyirtpalar">Буйыртпалар дизими</a></div>');
+  const c = calc(o), ro = S.ro, cancel = o.stage === 'cancel', id = esc(o.id);
+  const nxt = c.active ? ST[c.st.i + 1] : null;
+  const step = s => {
+    const d = o.dt && o.dt[s.k], t = o.tm && o.tm[s.k], w = o.who && o.who[s.k];
+    const cls = cancel ? '' : s.i < c.st.i ? ' was' : s.i === c.st.i ? ' now' : '';
+    return `<li class="${cls.trim()}"><button type="button" data-act="stage" data-id="${id}" data-v="${s.k}"${ro || cancel ? ' disabled' : ''}>
+      <i>${s.i < c.st.i && !cancel ? IC.ok : s.i + 1}</i><b>${esc(s.t)}</b><small>${d ? esc(dHuman(d) + (t ? ', ' + t : '')) : s.k === 'done' && o.doneAt ? esc(dHuman(o.doneAt)) : s.dl ? '—' : ''}${w ? '<br>' + esc(w) : ''}</small></button></li>`;
+  };
+  const items = (o.items || []).map(i => `<li>${thumb(i.n)}<span class="it-main"><b>${esc(i.name)}</b><small>${esc([n0(i.w) && n0(i.h) ? n0(i.w) + '×' + n0(i.h) + ' мм' : 'өлшеми еле жоқ', SIDET[i.side], i.note].filter(Boolean).join(' · '))}</small></span>
+    <span class="it-sum"><b class="num">${money(n0(i.qty) * n0(i.price))}</b><small class="num">${n0(i.qty)} дана × ${fmtN(i.price)}</small></span></li>`).join('');
+  const pays = (o.pays || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return `<a class="back" href="#buyirtpalar">${IC.left}Буйыртпалар</a>
+  <div class="head ohead"><div><h1><span class="num">№ ${esc(o.no)}</span> ${pill(o)}${o.demo ? '<span class="demo">үлги</span>' : ''}</h1><p>${esc(dHuman(String(o.created || '').slice(0, 10)))} күни қабыл етилген${o.src ? ' · ' + esc(o.src) : ''}</p></div>
+    ${ro ? '' : `<div class="acts"><a class="btn line sm" href="#ozgert-${id}">${IC.edit}Өзгертиў</a></div>`}</div>
+
+  <section class="card client"><div><h2>${esc(o.cname || 'Аты жазылмаған')}</h2>${o.caddr ? `<p>${IC.pin}${esc(o.caddr)}</p>` : ''}</div>
+    <div class="row">${contactBtns(o.cphone, o.caddr)}${o.cphone || o.cname ? `<a class="btn line sm" href="#k-${esc(ckey(o))}">Клиент бети</a>` : ''}</div></section>
+
+  <section class="card"><ol class="steps">${ST.map(step).join('')}</ol>
+    ${cancel ? `<div class="row"><span class="bad">Буйыртпа бийкар етилген.</span>${ro ? '' : `<button type="button" class="btn line sm" data-act="restore" data-id="${id}">Қайта ашыў</button>`}</div>`
+    : nxt && !ro ? `<div class="row"><button type="button" class="btn red" data-act="go" data-id="${id}">${IC.ok}${esc(c.st.go)}${nxt.k === 'done' ? ' — буйыртпаны жабыў' : ''}</button>
+        ${c.st.dl ? `<button type="button" class="btn line" data-act="stage" data-id="${id}" data-v="${c.st.k}">${IC.cal}${c.sdate ? 'Күнин өзгертиў' : 'Күнин белгилеў'}</button>` : ''}</div>
+        ${c.late ? `<p class="bad">${esc(c.st.dl)} өтип кетти: ${esc(rel(c.sdate))}.</p>` : c.nodate ? `<p class="warn">${esc(c.st.dl)} еле белгиленбеген.</p>` : ''}` : ''}
+  </section>
+
+  <section class="card"><h2>Есиклер <i>${doorCount(o)}</i></h2>
+    ${items ? `<ul class="items">${items}</ul>` : '<p class="none">Есик еле таңланбаған.</p>'}
+    <dl class="sums">
+      ${n0(o.delivery) || n0(o.install) || n0(o.disc) ? `<div><dt>Есиклер</dt><dd class="num">${money(c.goods)}</dd></div>` : ''}
+      ${n0(o.delivery) ? `<div><dt>Жеткизип бериў</dt><dd class="num">${money(o.delivery)}</dd></div>` : ''}
+      ${n0(o.install) ? `<div><dt>Орнатыў</dt><dd class="num">${money(o.install)}</dd></div>` : ''}
+      ${n0(o.disc) ? `<div><dt>Шегирме</dt><dd class="num">−${money(o.disc)}</dd></div>` : ''}
+      <div class="tot"><dt>Жәми</dt><dd class="num">${money(c.total)}</dd></div>
+      <div><dt>Төленди</dt><dd class="num">${money(c.paid)}</dd></div>
+      <div class="${c.bal > 0 ? 'bal' : 'okk'}"><dt>${c.bal < 0 ? 'Артық төленген' : 'Қалдық'}</dt><dd class="num">${money(Math.abs(c.bal))}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card"><div class="chead"><h2>Төлемлер${o.pay === 'nasiya' ? ' <span class="pill nas">Насия</span>' : ''}</h2>${ro || cancel ? '' : `<button type="button" class="btn red sm" data-act="pay" data-id="${id}">${IC.plus}Төлем қабыллаў</button>`}</div>
+    ${pays.length ? `<ul class="pays">${pays.map(p => `<li><span>${esc(dHuman(p.date))}<small>${esc(HOWT[p.how] || '')}${p.note ? ' · ' + esc(p.note) : ''}</small></span><b class="num">${money(p.sum)}</b>${ro ? '' : `<button type="button" class="ib sm" data-act="paydel" data-id="${id}" data-v="${esc(p.id)}" title="Төлемди өшириў" aria-label="Төлемди өшириў">${IC.trash}</button>`}</li>`).join('')}</ul>` : '<p class="none">Еле төлем жоқ.</p>'}
+    ${c.rows.length ? `<h3>${o.pay === 'nasiya' ? 'Насия кестеси' : 'Төлеў мүддети'}</h3><div class="scroll"><table class="plan"><tbody>${c.rows.map(r => `<tr class="${r.rem <= 0 ? 'done' : r.late ? 'late' : ''}"><td>${esc(r.t)}</td><td>${esc(dHuman(r.date))}</td><td class="num">${money(r.sum)}</td><td>${r.rem <= 0 ? 'төленди' : r.late ? 'кешикти: ' + money(r.rem) : r.got > 0 ? 'қалды: ' + money(r.rem) : 'күтилмекте'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${c.overdue > 0 ? `<p class="bad">Кешиккен төлем: <b class="num">${money(c.overdue)}</b></p>` : ''}
+  </section>
+
+  <section class="card"><div class="chead"><h2>Еслетпе</h2>${ro ? '' : `<button type="button" class="btn line sm" data-act="call" data-id="${id}">${IC.bell}${o.call && o.call.date ? 'Өзгертиў' : 'Еслетпе қойыў'}</button>`}</div>
+    ${o.call && o.call.date ? `<p class="${o.call.date < today() ? 'bad' : ''}"><b>${esc(rel(o.call.date))}</b> (${esc(dHuman(o.call.date))}): ${esc(o.call.note || 'клиентке телефон қылыў')}</p>` : '<p class="none">Клиентке қашан телефон қылыў кереклигин белгилең — сол күни «Бүгин» бетинде шығады.</p>'}
+    ${o.note ? `<h3>Ескертиў</h3><p class="pre">${esc(o.note)}</p>` : ''}
+  </section>
+
+  <section class="card"><h2>Жибериў</h2>
+    <div class="row"><button type="button" class="btn line" data-act="tomaster" data-id="${id}">${IC.send}Устаға ўазыйпа</button>
+    <button type="button" class="btn line" data-act="toclient" data-id="${id}">${IC.send}Клиентке хабар</button>
+    ${IN_CLAUDE ? '' : `<button type="button" class="btn line" data-act="print">${IC.print}Басып шығарыў</button>`}</div>
+  </section>
+
+  ${(o.log || []).length ? `<details class="card log"><summary>Тарийх <i>${o.log.length}</i></summary><ul>${o.log.slice().reverse().map(l => `<li><small class="num">${esc(dHuman(String(l.t).slice(0, 10)))}, ${esc(String(l.t).slice(11, 16))}</small>${esc(l.s)}</li>`).join('')}</ul></details>` : ''}
+
+  ${ro ? '' : `<div class="row danger">${cancel ? '' : `<button type="button" class="btn ghost sm" data-act="cancel" data-id="${id}">Буйыртпаны бийкар етиў</button>`}<button type="button" class="btn ghost sm" data-act="del" data-id="${id}">${IC.trash}Өшириў</button></div>`}`;
+};
+
+/* ================= буйыртпа формасы ================= */
+const blankItem = (n, name) => ({ id: uid(), n: n || 0, name: name || '', qty: '1', price: n ? (lastPrice(n) ? fmtN(lastPrice(n)) : '') : '', w: '', h: '', side: '', note: '' });
+const blankForm = () => ({ id: null, cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
+const formOf = o => ({
+  id: o.id, cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
+  items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtN(i.price) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
+  delivery: n0(o.delivery) ? fmtN(o.delivery) : '', install: n0(o.install) ? fmtN(o.install) : '', disc: n0(o.disc) ? fmtN(o.disc) : '',
+  pay: o.pay === 'nasiya' ? 'nasiya' : 'naq', nasPct: String((o.nas && o.nas.pct) ?? S.settings.nasPct), nasMonths: String((o.nas && o.nas.months) ?? S.settings.nasMonths),
+  prepay: '', prepayHow: 'naq', payDue: o.payDue || '', mDate: '', mTime: '', mWho: '', note: o.note || '',
+});
+const formDirty = f => !!(f && (f.cname.trim() || digits(f.cphone).length > 3 || f.caddr.trim() || f.items.length || f.note.trim()));
+const formCalc = f => {
+  const goods = sumBy(f.items, i => (n0(i.qty) || 0) * n0(i.price));
+  const total = Math.max(0, goods + n0(f.delivery) + n0(f.install) - n0(f.disc));
+  const first = Math.round(total * Math.min(100, Math.max(0, n0(f.nasPct))) / 100), m = Math.max(1, Math.round(n0(f.nasMonths)) || 1);
+  return { goods, total, first, per: Math.round((total - first) / m), m };
+};
+const updTotals = () => {
+  const f = S.form; if (!f) return;
+  const c = formCalc(f), set = (id, t) => { const e = $(id); if (e) e.textContent = t; };
+  set('#fGoods', moneyT(c.goods)); set('#fTotal', moneyT(c.total)); set('#fTotal2', moneyT(c.total));
+  set('#fNas', c.total ? `Дәслепки төлем ${moneyT(c.first)}, кейин ${c.m} ай даўамында айына ${moneyT(c.per)}` : 'Есиклердиң баҳасын жазың — төлемлер өзи есапланады.');
+  f.items.forEach((i, k) => set('#fIt' + k, moneyT((n0(i.qty) || 0) * n0(i.price))));
+};
+const optMasters = sel => ['', ...new Set([...masters(), sel].filter(Boolean))].map(m => `<option value="${esc(m)}"${m === (sel || '') ? ' selected' : ''}>${esc(m || 'таңланбаған')}</option>`).join('');
+const vForm = () => {
+  const f = S.form, isNew = !f.id, o = f.id ? S.orders.get(f.id) : null;
+  const fld = (k, label, attrs = '', cls = '') => `<label class="f ${cls}"><span>${label}</span><input id="f-${k}" data-f="${k}" value="${esc(f[k])}" ${attrs}></label>`;
+  const item = (i, k) => `<li class="fit">
+    ${thumb(i.n)}
+    <div class="fit-b">
+      <label class="f wide"><span>Аты</span><input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Мысалы: добор 100 мм, наличник, қулып" autocomplete="off"></label>
+      <label class="f"><span>Саны</span><input id="fi-${k}-qty" data-i="${k}" data-f="qty" value="${esc(i.qty)}" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>Баҳасы, сум</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="f"><span>Ени, мм</span><input id="fi-${k}-w" data-i="${k}" data-f="w" value="${esc(i.w)}" inputmode="numeric" autocomplete="off" placeholder="900"></label>
+      <label class="f"><span>Бийиклиги, мм</span><input id="fi-${k}-h" data-i="${k}" data-f="h" value="${esc(i.h)}" inputmode="numeric" autocomplete="off" placeholder="2050"></label>
+      <label class="f"><span>Ашылыўы</span><select id="fi-${k}-side" data-i="${k}" data-f="side">${SIDE.map(([v, t]) => `<option value="${v}"${i.side === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label class="f wide"><span>Пикир</span><input id="fi-${k}-note" data-i="${k}" data-f="note" value="${esc(i.note)}" placeholder="Реңи, добор, наличник…" autocomplete="off"></label>
+    </div>
+    <div class="fit-s"><b class="num" id="fIt${k}"></b><button type="button" class="ib sm" data-act="itdel" data-v="${k}" title="Алып таслаў" aria-label="${esc(i.name || 'Қатарды')} алып таслаў">${IC.trash}</button></div>
+  </li>`;
+  return `<a class="back" href="${o ? '#b-' + esc(o.id) : '#buyirtpalar'}">${IC.left}${o ? '№ ' + esc(o.no) : 'Буйыртпалар'}</a>
+  <div class="head"><div><h1>${isNew ? 'Жаңа буйыртпа' : 'Буйыртпаны өзгертиў'}</h1>${isNew ? '<p>Тек клиенттиң аты ямаса телефоны жеткиликли — қалғанын кейин толтырыўға болады.</p>' : ''}</div>
+    ${isNew ? `<div class="acts"><button type="button" class="btn line sm" data-act="paste">Сайттан келген буйыртпа</button>${formDirty(f) ? '<button type="button" class="btn ghost sm" data-act="formclear">Тазалаў</button>' : ''}</div>` : ''}</div>
+  <form id="oform" class="form" novalidate>
+    <section class="card"><h2>Клиент</h2><div class="grid">
+      ${fld('cname', 'Аты', 'autocomplete="off" list="clNames" placeholder="Аты-фамилиясы"')}
+      ${fld('cphone', 'Телефон', 'type="tel" inputmode="tel" autocomplete="off" placeholder="+998 90 123 45 67"')}
+      ${fld('caddr', 'Мәнзил', 'autocomplete="off" placeholder="Қала, көше, үй"', 'wide')}
+      <label class="f"><span>Қайдан келди</span><select id="f-src" data-f="src">${[...new Set([...SRC, f.src])].map(s => `<option${s === f.src ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+    </div><datalist id="clNames">${[...derive().clients.values()].filter(c => c.name).slice(0, 300).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist></section>
+
+    <section class="card"><h2>Есиклер <i>${f.items.length}</i></h2>
+      ${f.items.length ? `<ul class="fits">${f.items.map(item).join('')}</ul>` : '<p class="none">Каталогтан есик таңлаң ямаса басқа товар қосың (добор, наличник, қулып).</p>'}
+      <div class="row"><button type="button" class="btn dark" data-act="pick">${IC.door}Каталогтан есик қосыў</button><button type="button" class="btn line" data-act="itadd">${IC.plus}Басқа товар</button></div>
+    </section>
+
+    <section class="card"><h2>Баҳа</h2><div class="grid">
+      ${fld('delivery', 'Жеткизип бериў, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+      ${fld('install', 'Орнатыў, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+      ${fld('disc', 'Шегирме, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
+    </div>
+    <dl class="sums"><div><dt>Есиклер</dt><dd class="num" id="fGoods"></dd></div><div class="tot"><dt>Жәми</dt><dd class="num" id="fTotal"></dd></div></dl></section>
+
+    <section class="card"><h2>Төлеў</h2>
+      <div class="seg" role="radiogroup" aria-label="Төлеў түри">
+        <label><input type="radio" name="pay" id="f-pay-naq" data-f="pay" value="naq"${f.pay === 'naq' ? ' checked' : ''}><span>Толық төлеў</span></label>
+        <label><input type="radio" name="pay" id="f-pay-nasiya" data-f="pay" value="nasiya"${f.pay === 'nasiya' ? ' checked' : ''}><span>Насия</span></label>
+      </div>
+      <div class="grid">
+      ${f.pay === 'nasiya' ? fld('nasPct', 'Дәслепки төлем, %', 'inputmode="numeric" autocomplete="off"') + fld('nasMonths', 'Неше айға', 'inputmode="numeric" autocomplete="off"')
+        : fld('payDue', 'Қалдықты төлеў мүддети', 'type="date"')}
+      ${isNew ? fld('prepay', 'Ҳәзир төленди, сум', 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"') + `<label class="f"><span>Қалай төленди</span><select id="f-prepayHow" data-f="prepayHow">${HOW.map(([v, t]) => `<option value="${v}"${f.prepayHow === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+      </div>
+      ${f.pay === 'nasiya' ? '<p class="hint" id="fNas"></p>' : ''}
+    </section>
+
+    ${isNew ? `<section class="card"><h2>Өлшеў</h2><p class="hint">Күни белгили болса жазың — буйыртпа бирден «Өлшеў» басқышына өтеди.</p><div class="grid">
+      ${fld('mDate', 'Өлшеў күни', 'type="date"')}${fld('mTime', 'Саат', 'type="time"')}
+      <label class="f"><span>Өлшеўши</span><select id="f-mWho" data-f="mWho">${optMasters(f.mWho)}</select></label>
+    </div></section>` : ''}
+
+    <section class="card"><label class="f wide"><span>Ескертиў</span><textarea id="f-note" data-f="note" rows="3" placeholder="Клиенттиң тилеклери, жол көрсетиў ҳ.т.б.">${esc(f.note)}</textarea></label></section>
+
+    <div class="fbar"><span>Жәми <b class="num" id="fTotal2"></b></span><span class="grow"></span>
+      <a class="btn line" href="${o ? '#b-' + esc(o.id) : '#buyirtpalar'}">Артқа</a><button type="submit" class="btn red">${IC.ok}Сақлаў</button></div>
+  </form>`;
+};
+const saveForm = async () => {
+  const f = S.form; if (!f) return;
+  if (!f.cname.trim() && !tel(f.cphone.replace(/^\+998\s*$/, ''))) { toast('Клиенттиң атын ямаса телефонын жазың'); const e = $('#f-cname'); if (e) e.focus(); return; }
+  const old = f.id ? S.orders.get(f.id) : null;
+  if (f.id && !old) { toast('Буйыртпа табылмады'); return; }
+  const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.max(1, Math.round(n0(i.qty)) || 1), price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim() }));
+  const ph = digits(f.cphone);
+  const o = old ? { ...old } : { id: uid(), no: nextNo(), created: nowTs(), stage: 'new', dt: {}, tm: {}, who: {}, pays: [], log: [{ t: nowTs(), s: 'Буйыртпа қабыл етилди' }] };
+  Object.assign(o, { cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
+  if (o.pay === 'nasiya') { o.nas = { pct: Math.min(100, Math.max(0, n0(f.nasPct))), months: Math.min(60, Math.max(1, Math.round(n0(f.nasMonths)) || 1)), start: (old && old.nas && old.nas.start) || today() }; o.payDue = ''; }
+  else { delete o.nas; o.payDue = f.payDue || ''; }
+  if (!old) {
+    if (n0(f.prepay) > 0) o.pays = [{ id: uid(), date: today(), sum: n0(f.prepay), how: f.prepayHow }];
+    if (f.mDate) { o.stage = 'measure'; o.dt = { measure: f.mDate }; if (f.mTime) o.tm = { measure: f.mTime }; if (f.mWho) o.who = { measure: f.mWho }; }
+  } else o.log = [...(old.log || []), { t: nowTs(), s: 'Буйыртпа өзгертилди' }].slice(-40);
+  if (await putOrder(o)) { S.form = null; toast('Сақланды'); mounted = ''; location.hash = 'b-' + o.id; bump(); }
+};
+
+/* сайттағы дүканнан Telegram арқалы келген буйыртпа тексти → форма */
+const parseShopText = txt => {
+  const f = blankForm(); f.src = 'Сайт';
+  const notes = []; let last = null;
+  for (const raw of String(txt).split(/\r?\n/)) {
+    const l = raw.trim(); let m;
+    if ((m = l.match(/^\d+[.)]\s*(.+?)\s*(?:\(([^)]*)\))?\s*[—–-]\s*(\d+)\s*dana(?:\s*,\s*[oó]lshemi\s*:\s*(.*))?$/i))) {
+      last = blankItem(0, m[1]); last.qty = m[3];
+      const sz = String(m[4] || '').match(/(\d{3,4})\D+(\d{3,4})/);
+      if (sz) { last.w = sz[1]; last.h = sz[2]; } else if (m[4] && !/[oó]lshe/i.test(m[4])) last.note = m[4].trim();
+      f.items.push(last);
+    } else if (last && (m = l.match(/#\/p\/(\d+)\s*$/))) {
+      const k = KAT.find(x => x.n === +m[1]);
+      if (k) { last.n = k.n; last.name = k.name; const p = lastPrice(k.n); if (p) last.price = fmtN(p); }
+    } else if ((m = l.match(/^At[ıi]m\s*:\s*(.*)$/i))) f.cname = m[1].trim();
+    else if ((m = l.match(/^Telefon\s*:\s*(.*)$/i))) f.cphone = telFmt(m[1]) || m[1].trim();
+    else if ((m = l.match(/^Al[ıi]w\s*:\s*(.*)$/i))) { const a = m[1].match(/[—–-]\s*(.+)$/); if (/jetkiz/i.test(m[1]) && a) f.caddr = a[1].trim(); else notes.push('Дүканнан өзи алып кетеди'); }
+    else if ((m = l.match(/^Ornat[ıi]w\s*:\s*(.*)$/i))) notes.push(/emes/i.test(m[1]) ? 'Орнатыў керек емес' : 'Орнатыў керек');
+    else if ((m = l.match(/^T[oó]lew\s*:\s*(.*)$/i))) { if (/nasiya/i.test(m[1])) f.pay = 'nasiya'; }
+    else if ((m = l.match(/^Pikir\s*:\s*(.*)$/i))) notes.push(m[1].trim());
+    else if ((m = l.match(/buy[ıi]rtpa\s*№\s*([\w-]+)/i))) notes.unshift('Сайттағы буйыртпа № ' + m[1]);
+  }
+  f.note = notes.filter(Boolean).join('. ');
+  return f.items.length || f.cname || digits(f.cphone).length > 3 ? f : null;
+};
+
+/* ================= Сазлаў ================= */
+const vSettings = () => {
+  const s = S.settings, d = derive(), ro = S.ro ? ' disabled' : '';
+  return `<div class="head"><div><h1>Сазлаў</h1><p>${S.mode === 'db' ? 'Мағлыўмат бултта сақланады: қәлеген қурылмадан ашсаңыз да бирдей.' : 'Мағлыўмат усы қурылманың браузеринде сақланады. Резерв нусқа алып турың.'}</p></div></div>
+  <form id="sform" class="form" novalidate>
+    <section class="card"><h2>Дүкан</h2><div class="grid">
+      <label class="f"><span>Аты</span><input id="s-name" name="name" value="${esc(s.name)}"${ro} autocomplete="off"></label>
+      <label class="f"><span>Телефон</span><input id="s-phone" name="phone" value="${esc(s.phone)}"${ro} autocomplete="off"></label>
+      <label class="f wide"><span>Мәнзил</span><input id="s-address" name="address" value="${esc(s.address)}"${ro} autocomplete="off"></label>
+    </div></section>
+    <section class="card"><h2>Усталар</h2><p class="hint">Өлшеўши, жеткизиўши ҳәм орнатыўшы усталардың атларын үтир менен ажыратып жазың. Олар күн белгилегенде дизимде шығады.</p>
+      <label class="f wide"><span>Атлары</span><input id="s-masters" name="masters" value="${esc(s.masters)}"${ro} placeholder="Азамат, Берик, Жеңис" autocomplete="off"></label></section>
+    <section class="card"><h2>Насия шәртлери</h2><p class="hint">Жаңа буйыртпада усы шәртлер турады, ҳәр буйыртпада өзгертиўге болады.</p><div class="grid">
+      <label class="f"><span>Дәслепки төлем, %</span><input id="s-nasPct" name="nasPct" value="${esc(s.nasPct)}"${ro} inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>Неше айға</span><input id="s-nasMonths" name="nasMonths" value="${esc(s.nasMonths)}"${ro} inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>Буйыртпа номери неден басланады</span><input id="s-startNo" name="startNo" value="${esc(s.startNo)}"${ro} inputmode="numeric" autocomplete="off"></label>
+    </div></section>
+    ${S.ro ? '' : `<div class="row"><button type="submit" class="btn red">${IC.ok}Сақлаў</button></div>`}
+  </form>
+  <section class="card"><h2>Резерв нусқа</h2><p class="hint">Барлық буйыртпалар бир файлға жазылады. Оны Telegram'да «Сақланғанлар»ға жиберип қойыңыз.</p>
+    <div class="row"><button type="button" class="btn line" data-act="export">${IC.dl}Нусқа алыў (${d.counts.all} буйыртпа)</button>
+    ${S.ro ? '' : `<label class="btn line">${IC.up}Нусқадан қайта тиклеў<input type="file" id="impFile" accept=".json,application/json" hidden></label>`}</div>
+  </section>
+  ${S.ro ? '' : `<section class="card"><h2>Үлги</h2><p class="hint">Программаны сынап көриў ушын бир неше үлги буйыртпа қосыўға болады. Олар «үлги» деп белгиленеди ҳәм бир түйме менен өшириледи.</p>
+    <div class="row">${d.demo ? `<button type="button" class="btn line" data-act="demodel">Үлгилерди өшириў (${d.demo})</button>` : '<button type="button" class="btn line" data-act="demo">Үлги буйыртпаларды қосыў</button>'}</div></section>`}
+  <p class="foot">Neo Doors · Буйыртпалар. Каталог ҳәм онлайн дүкан: <a href="https://neodoors-uz.github.io/" target="_blank" rel="noopener">neodoors-uz.github.io</a></p>`;
+};
+
+/* ================= бетлер ҳәм сүўретлеў ================= */
+const VIEW = { bugin: vToday, buyirtpalar: vOrders, keste: vWeek, klientler: vClients, client: vClient, order: vOrder, form: vForm, sazlaw: vSettings };
+const LIST = { buyirtpalar: lOrders, klientler: lClients };
+const route = () => {
+  const h = location.hash.slice(1); let m;
+  if ((m = h.match(/^b-([a-z0-9]+)$/))) return { r: 'order', id: m[1], nav: 'buyirtpalar' };
+  if ((m = h.match(/^k-([a-z0-9]+)$/))) return { r: 'client', key: m[1], nav: 'klientler' };
+  if ((m = h.match(/^ozgert-([a-z0-9]+)$/))) return { r: 'form', id: m[1], nav: 'buyirtpalar' };
+  if (h === 'jana') return { r: 'form', id: null, nav: 'buyirtpalar' };
+  if (['buyirtpalar', 'keste', 'klientler', 'sazlaw'].includes(h)) return { r: h, nav: h };
+  return { r: 'bugin', nav: 'bugin' };
+};
+let mounted = '', raf = 0, formForce = false;
+const bump = () => { S.ver++; if (!raf) raf = requestAnimationFrame(render); };
+const refresh = () => { if (!raf) raf = requestAnimationFrame(render); };
+const render = () => {
+  raf = 0;
+  const R = route(), key = location.hash || '#bugin', app = $('#app');
+  $$('#nav a').forEach(a => { const on = a.dataset.r === R.nav; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $('#topNew').hidden = S.ro || R.r === 'form';
+  if (!S.loaded) { app.innerHTML = '<div class="loading"><span class="spin"></span>Жүкленип атыр…</div>'; mounted = ''; return; }
+  const d = derive(), cnt = $('#cntToday');
+  cnt.hidden = !d.tasks; cnt.textContent = d.tasks; cnt.classList.toggle('bad', d.late.length > 0);
+  if (R.r === 'form') {
+    if (S.ro) { location.hash = 'buyirtpalar'; return; }
+    if (R.id) { const o = S.orders.get(R.id); if (!o) { app.innerHTML = empty('Буйыртпа табылмады', ''); mounted = key; return; } if (!S.form || S.form.id !== R.id) { S.form = formOf(o); formForce = true; } }
+    else if (!S.form || S.form.id) { S.form = blankForm(); formForce = true; }
+    if (mounted === key && !formForce) return; /* жазып атырғанда форма қайта сызылмайды */
+    const keep = mounted === key ? scrollY : 0;
+    app.innerHTML = vForm(); mounted = key; formForce = false; updTotals(); scrollTo(0, keep);
+    return;
+  }
+  const ae = document.activeElement;
+  if (mounted === key && ae && app.contains(ae)) {
+    if (ae.matches('[data-q]') && LIST[R.r]) { const l = $('#vlist'); if (l) { l.innerHTML = LIST[R.r](R); return; } }
+    if (R.r === 'sazlaw' && ae.matches('input,textarea,select')) return;
+  }
+  const same = mounted === key;
+  app.innerHTML = VIEW[R.r](R);
+  if (!same) scrollTo(0, 0);
+  mounted = key;
+};
+
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
+const note = t => { const e = $('#note'); e.textContent = t || ''; e.hidden = !t; };
+const syncBadge = () => { const e = $('#sync'); e.textContent = S.mode === 'db' ? 'Бултта' : S.mode === 'local' ? 'Усы қурылмада' : ''; e.className = 'sync ' + S.mode; };
+
+/* ================= диалоглар ================= */
+const dlg = $('#dlg');
+let dlgSubmit = null;
+const openDlg = (html, onSubmit, cls = '') => {
+  dlg.className = cls; dlg.innerHTML = html; dlgSubmit = onSubmit || null;
+  if (!dlg.open) dlg.showModal();
+  const f = $('[autofocus]', dlg); if (f) f.focus();
+};
+const closeDlg = () => { dlgSubmit = null; if (dlg.open) dlg.close(); dlg.innerHTML = ''; };
+dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+dlg.addEventListener('close', () => { dlgSubmit = null; dlg.innerHTML = ''; });
+const dhead = t => `<div class="dh"><h2>${esc(t)}</h2><button type="button" class="ib" data-act="close" aria-label="Жабыў">${IC.x}</button></div>`;
+const confirmDlg = (title, text, okLabel, fn, danger = true) => openDlg(`<form method="dialog" class="dform">${dhead(title)}${text ? `<p>${esc(text)}</p>` : ''}
+  <div class="dbar"><button type="button" class="btn line" data-act="close">Жоқ</button><button type="submit" class="btn ${danger ? 'red' : 'dark'}" autofocus>${esc(okLabel)}</button></div></form>`, async () => { closeDlg(); await fn(); });
+
+const logAdd = (o, s) => [...(o.log || []), { t: nowTs(), s }].slice(-40);
+/* басқышты өзгертиў: күни, сааты ҳәм ким баратуғыны */
+const stageDlg = (id, k, done) => {
+  const o = S.orders.get(id); if (!o) return;
+  const s = STK[k]; if (!s) return;
+  const c = calc(o);
+  if (k === 'done') {
+    return confirmDlg('Буйыртпаны жабыў', (done ? done + '. ' : '') + (c.bal > 0 ? 'Дыққат: клиенттиң еле ' + moneyT(c.bal) + ' қалдығы бар — ол «Қарызы бар» дизиминде қалады. ' : '') + 'Буйыртпа «Питти» деп белгиленеди.', 'Питти', () =>
+      putOrder({ ...o, stage: 'done', doneAt: today(), log: logAdd(o, 'Буйыртпа питти') }), false);
+  }
+  if (k === 'new') return confirmDlg('«Жаңа» басқышына қайтарыў', 'Буйыртпа қайтадан «Жаңа» дизимине түседи. Белгиленген күнлер сақланады.', 'Қайтарыў', () => putOrder({ ...o, stage: 'new', log: logAdd(o, 'Басқыш: Жаңа') }), false);
+  const cur = (o.dt && o.dt[k]) || '', same = o.stage === k;
+  openDlg(`<form method="dialog" class="dform">${dhead(same ? s.dl : 'Басқыш: ' + s.t)}
+    ${done ? `<p class="okline">${IC.ok}${esc(done)}. Енди кейинги басқыш — «${esc(s.t)}».</p>` : !same ? `<p>Буйыртпа «${esc(s.t)}» басқышына өтеди.</p>` : ''}
+    <div class="grid">
+      <label class="f"><span>${esc(s.dl)}</span><input type="date" id="d-date" name="date" value="${esc(cur)}" autofocus></label>
+      ${k === 'make' ? '' : `<label class="f"><span>Саат</span><input type="time" id="d-time" name="time" value="${esc((o.tm && o.tm[k]) || '')}"></label>`}
+      ${s.who ? `<label class="f wide"><span>${esc(s.who)}</span><select id="d-who" name="who">${optMasters(o.who && o.who[k])}</select></label>` : ''}
+    </div>
+    <div class="quick">${[[0, 'Бүгин'], [1, 'Ертең'], [2, 'Бүрсигүни'], [7, 'Бир ҳәптеден']].map(([n, t]) => `<button type="button" class="chip" data-act="setdate" data-v="${addDays(today(), n)}">${t}</button>`).join('')}</div>
+    ${s.who && !masters().length ? '<p class="hint">Усталардың атларын «Сазлаў» бетинде жазып қойсаңыз, усы жерде таңлаўға болады.</p>' : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red">Сақлаў</button></div></form>`,
+  async fd => {
+    const n = { ...o, stage: k, dt: { ...(o.dt || {}) }, tm: { ...(o.tm || {}) }, who: { ...(o.who || {}) } };
+    const date = fd.get('date') || '', time = fd.get('time') || '', who = fd.get('who') || '';
+    if (date) n.dt[k] = date; else delete n.dt[k];
+    if (time && date) n.tm[k] = time; else delete n.tm[k];
+    if (who) n.who[k] = who; else delete n.who[k];
+    n.log = logAdd(o, (same ? s.dl : 'Басқыш: ' + s.t) + (date ? ' — ' + dHuman(date) + (time ? ', ' + time : '') : '') + (who ? ' (' + who + ')' : ''));
+    closeDlg(); if (await putOrder(n)) toast(date ? s.t + ': ' + rel(date).toLowerCase() : 'Сақланды');
+  });
+};
+const payDlg = id => {
+  const o = S.orders.get(id); if (!o) return;
+  const c = calc(o), sug = c.overdue > 0 ? c.overdue : c.nextPay && o.pay === 'nasiya' ? c.nextPay.rem : Math.max(0, c.bal);
+  openDlg(`<form method="dialog" class="dform">${dhead('Төлем қабыллаў')}
+    <p>${esc(o.cname || '№ ' + o.no)} · қалдық <b class="num">${money(Math.max(0, c.bal))}</b></p>
+    <div class="grid">
+      <label class="f wide"><span>Сумма, сум</span><input id="d-sum" name="sum" class="mny big" inputmode="numeric" autocomplete="off" value="${sug ? esc(fmtN(sug)) : ''}" autofocus></label>
+      <label class="f"><span>Күни</span><input type="date" id="d-pdate" name="date" value="${today()}"></label>
+      <label class="f"><span>Қалай төленди</span><select id="d-how" name="how">${HOW.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label>
+      <label class="f wide"><span>Пикир</span><input id="d-pnote" name="note" autocomplete="off"></label>
+    </div>
+    ${c.bal > 0 && sug !== c.bal ? `<div class="quick"><button type="button" class="chip" data-act="setsum" data-v="${c.bal}">Қалдықтың ҳәммеси: ${money(c.bal)}</button></div>` : ''}
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red">Қабыллаў</button></div></form>`,
+  async fd => {
+    const sum = n0(fd.get('sum'));
+    if (!(sum > 0)) { toast('Сумманы жазың'); return; }
+    const p = { id: uid(), date: fd.get('date') || today(), sum, how: fd.get('how') || 'naq', note: String(fd.get('note') || '').trim() };
+    closeDlg(); if (await putOrder({ ...o, pays: [...(o.pays || []), p], log: logAdd(o, 'Төлем: ' + moneyT(sum) + ' (' + HOWT[p.how] + ')') })) toast('Төлем қабылланды: ' + moneyT(sum));
+  });
+};
+const callDlg = id => {
+  const o = S.orders.get(id); if (!o) return;
+  const has = o.call && o.call.date;
+  openDlg(`<form method="dialog" class="dform">${dhead('Еслетпе')}
+    <div class="grid">
+      <label class="f wide"><span>Қашан еслетиў</span><input type="date" id="d-date" name="date" value="${esc(has ? o.call.date : addDays(today(), 1))}" autofocus></label>
+      <label class="f wide"><span>Не ушын</span><input id="d-cnote" name="note" value="${esc((o.call && o.call.note) || '')}" placeholder="Мысалы: баҳаны айтыў, төлемди еслетиў" autocomplete="off"></label>
+    </div>
+    <div class="quick">${[[0, 'Бүгин'], [1, 'Ертең'], [3, '3 күннен'], [7, 'Бир ҳәптеден']].map(([n, t]) => `<button type="button" class="chip" data-act="setdate" data-v="${addDays(today(), n)}">${t}</button>`).join('')}</div>
+    <div class="dbar">${has ? '<button type="button" class="btn ghost" data-act="callclear" data-id="' + esc(id) + '">Алып таслаў</button>' : ''}<span class="grow"></span><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red">Сақлаў</button></div></form>`,
+  async fd => {
+    const date = fd.get('date'); if (!date) { toast('Күнин таңлаң'); return; }
+    closeDlg(); if (await putOrder({ ...o, call: { date, note: String(fd.get('note') || '').trim() } })) toast('Еслетпе: ' + rel(date).toLowerCase());
+  });
+};
+
+/* устаға ҳәм клиентке таяр текст */
+const itemLines = o => (o.items || []).map((i, k) => `${k + 1}. ${i.name} — ${n0(i.qty)} дана${n0(i.w) && n0(i.h) ? ', ' + n0(i.w) + '×' + n0(i.h) + ' мм' : ''}${SIDET[i.side] ? ', ' + SIDET[i.side] : ''}${i.note ? ' (' + i.note + ')' : ''}`);
+const masterText = o => {
+  const c = calc(o), k = c.st.dl ? c.st.k : 'install', s = STK[k], d = o.dt && o.dt[k], t = o.tm && o.tm[k];
+  return [
+    `${S.settings.name} — ${s.t.toLowerCase()}`, `Буйыртпа № ${o.no}`,
+    d ? `Күни: ${dLong(d)}${t ? ', саат ' + t : ''}` : 'Күни: еле белгиленбеген',
+    `Клиент: ${o.cname || '—'}${o.cphone ? ', ' + telFmt(o.cphone) : ''}`,
+    o.caddr ? `Мәнзил: ${o.caddr}` : '', '',
+    ...(itemLines(o).length ? ['Есиклер:', ...itemLines(o)] : []),
+    '', o.note ? 'Ескертиў: ' + o.note : '',
+    '', c.bal > 0 ? `Клиенттен алынатуғын қалдық: ${moneyT(c.bal)}` : '',
+  ].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
+};
+const clientText = o => {
+  const c = calc(o), s = c.st;
+  const when = c.sdate ? `${s.dl}: ${dLong(c.sdate)}${c.stime ? ', саат ' + c.stime : ''}.` : '';
+  return [
+    `Ассалаўма әлейкум${o.cname ? ', ' + o.cname : ''}! ${S.settings.name}.`, `Буйыртпаңыз № ${o.no}:`,
+    ...itemLines(o), '',
+    c.total ? `Жәми: ${moneyT(c.total)}. Төленди: ${moneyT(c.paid)}.${c.bal > 0 ? ' Қалдық: ' + moneyT(c.bal) + '.' : ''}` : '',
+    c.nextPay && o.pay === 'nasiya' ? `Кейинги төлем: ${dHuman(c.nextPay.date)} — ${moneyT(c.nextPay.rem)}.` : '',
+    when, '', `Сораўлар болса: ${S.settings.phone}`,
+  ].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
+};
+const shareDlg = (title, text, phone) => openDlg(`<div class="dform">${dhead(title)}
+  <textarea id="shareTxt" rows="11" aria-label="Хабар тексти">${esc(text)}</textarea>
+  <p class="hint">Текстти өзгертиўге болады. Көширип алып, Telegram ямаса WhatsApp'қа қойың.</p>
+  <div class="dbar"><button type="button" class="btn red" data-act="copy">${IC.copy}Көширип алыў</button>
+  <a class="btn line" id="shareTg" data-phone="${esc(tel(phone))}" href="${esc(tgUrl(text, phone))}" target="_blank" rel="noopener">${IC.tg}Telegram${phone ? '' : ' арқалы'}</a></div></div>`);
+const tgUrl = (text, phone) => (tel(phone) ? 'https://t.me/' + tel(phone) + '?text=' + encodeURIComponent(text) : 'https://t.me/share/url?url=' + encodeURIComponent(S.settings.name) + '&text=' + encodeURIComponent(text));
+
+/* каталогтан есик таңлаў */
+const pickList = () => {
+  const l = KAT.filter(k => match(k.name + ' ' + k.cat + ' ' + k.n, S.pq));
+  if (!l.length) return '<p class="none">Табылмады. «Басқа товар» арқалы қолдан жазыўға болады.</p>';
+  let cat = '';
+  return l.map(k => `${k.cat !== cat ? `<h3>${esc(cat = k.cat)}</h3>` : ''}<button type="button" class="pk" data-act="pickone" data-v="${k.n}">${thumb(k.n)}<span>${esc(k.name)}</span></button>`).join('');
+};
+const pickDlg = () => { S.pq = ''; openDlg(`<div class="dform pick">${dhead('Каталогтан есик таңлаў')}
+  <label class="search">${IC.search}<input type="search" id="pq" value="" placeholder="Модель аты ямаса номери" autocomplete="off" aria-label="Есик излеў" autofocus></label>
+  <div class="pks" id="pks">${pickList()}</div></div>`, null, 'wide'); };
+
+/* ================= үлги мағлыўмат ================= */
+const demoOrders = () => {
+  const td = today(), kn = n => (KAT.find(k => k.n === n) || { name: 'Есик ' + n }).name;
+  const it = (n, qty, price, w, h, side, note) => ({ id: uid(), n, name: kn(n), qty, price, w: w || '', h: h || '', side: side || '', note: note || '' });
+  const mk = (no, back, o) => ({ id: uid(), no, created: addDays(td, -back) + 'T10:00:00', demo: true, dt: {}, tm: {}, who: {}, pays: [], log: [{ t: addDays(td, -back) + 'T10:00:00', s: 'Буйыртпа қабыл етилди' }], src: 'Дүкан', delivery: 0, install: 0, disc: 0, pay: 'naq', note: '', ...o });
+  const base = nextNo();
+  return [
+    mk(base, 0, { stage: 'new', cname: 'Алишер Төреев', cphone: '+998900000001', caddr: 'Нөкис, Достлық гүзары 12', src: 'Instagram', items: [it(5, 1, 4200000)], note: 'Кеште телефон қылыўды сорады' }),
+    mk(base + 1, 1, { stage: 'measure', cname: 'Гүлнара Сейтова', cphone: '+998900000002', caddr: 'Нөкис, 26-киши район, 14-үй, 8-квартира', src: 'Сайт', dt: { measure: td }, tm: { measure: '15:00' }, who: { measure: 'Азамат' }, items: [it(33, 3, 1650000), it(48, 1, 1450000)], delivery: 100000, install: 600000 }),
+    mk(base + 2, 5, { stage: 'make', cname: 'Бахтияр Ережепов', cphone: '+998900000003', caddr: 'Хожели, Әмиўдәрья көшеси 40', dt: { measure: addDays(td, -4), make: addDays(td, 3) }, items: [it(12, 1, 5600000, 960, 2050, 'on')], install: 300000, pays: [{ id: uid(), date: addDays(td, -4), sum: 3000000, how: 'naq' }], payDue: addDays(td, 5) }),
+    mk(base + 3, 9, { stage: 'deliver', cname: 'Мадина Қалбаева', cphone: '+998900000004', caddr: 'Нөкис, Ерназар Алакөз 7', dt: { measure: addDays(td, -8), make: addDays(td, -1), deliver: addDays(td, 1) }, tm: { deliver: '11:00' }, who: { deliver: 'Берик' }, pay: 'nasiya', nas: { pct: 30, months: 6, start: addDays(td, -8) }, items: [it(21, 4, 1800000, 800, 2000, 'shep'), it(0, 4, 250000)].map((x, i) => (i ? { ...x, name: 'Наличник комплекти' } : x)), delivery: 150000, install: 800000, pays: [{ id: uid(), date: addDays(td, -8), sum: 2750000, how: 'karta' }] }),
+    mk(base + 4, 12, { stage: 'install', cname: 'Жеңис Отарбаев', cphone: '+998900000005', caddr: 'Нөкис, Гарезсизлик 55', dt: { measure: addDays(td, -11), make: addDays(td, -5), deliver: addDays(td, -2), install: addDays(td, -1) }, tm: { install: '09:00' }, who: { install: 'Азамат' }, items: [it(8, 1, 7800000, 1300, 2100, 'on', 'Еки қанатлы')], install: 500000, pays: [{ id: uid(), date: addDays(td, -11), sum: 4000000, how: 'naq' }], call: { date: td, note: 'Қалдық төлемди еслетиў' } }),
+    mk(base + 5, 70, { stage: 'done', doneAt: addDays(td, -55), cname: 'Сәўле Нурымбетова', cphone: '+998900000006', caddr: 'Нөкис, Шымбай жолы 3', pay: 'nasiya', nas: { pct: 30, months: 6, start: addDays(td, -70) }, items: [it(2, 1, 4900000, 960, 2050, 'shep'), it(60, 2, 1300000, 800, 2000, 'on')], install: 700000, pays: [{ id: uid(), date: addDays(td, -70), sum: 2460000, how: 'naq' }, { id: uid(), date: addDays(td, -38), sum: 957000, how: 'karta' }] }),
+  ];
+};
+
+/* ================= резерв нусқа ================= */
+const exportData = async () => {
+  const data = JSON.stringify({ app: 'neo-buyirtpa', v: 1, at: nowTs(), settings: S.settings, orders: [...S.orders.values()] }, null, 1);
+  const filename = 'neo-doors-buyirtpalar-' + today() + '.json';
+  if (DL) { try { await DL.save({ filename, data }); toast('Нусқа сақланды'); return; } catch (e) { /* төменде басқа жол */ } }
+  else if (!IN_CLAUDE) {
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Файл жүклеп алынды'); return; } catch (e) { /* */ }
+  }
+  shareDlg('Резерв нусқа', data, '');
+};
+const importData = async file => {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { toast('Бул файл оқылмады'); return; }
+  const list = d && Array.isArray(d.orders) ? d.orders.filter(o => o && typeof o.id === 'string' && /^[a-z0-9]+$/.test(o.id)) : null;
+  if (!list || d.app !== 'neo-buyirtpa') { toast('Бул Neo Doors буйыртпалар нусқасы емес'); return; }
+  confirmDlg('Нусқадан қайта тиклеў', `Файлда ${list.length} буйыртпа бар (${dHuman(String(d.at || '').slice(0, 10))}). Номери бирдей буйыртпалар файлдағысы менен алмасады, қалғанлары өзгермейди.`, 'Қайта тиклеў', async () => {
+    const ok = await putMany(list.map(o => () => putOrder(o)));
+    if (d.settings && typeof d.settings === 'object') await putSettings({ ...DEF, ...d.settings });
+    toast(ok ? list.length + ' буйыртпа тикленди' : 'Айырым буйыртпалар сақланбады');
+  }, false);
+};
+
+/* ================= ўақыялар ================= */
+const ACT = {
+  close: () => closeDlg(),
+  fst: b => { S.fst = b.dataset.v; refresh(); },
+  who: b => { S.who = b.dataset.v; refresh(); },
+  week: b => { const v = +b.dataset.v; S.week = v ? S.week + v : 0; refresh(); },
+  go: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const c = calc(o), n = ST[c.st.i + 1]; if (n) stageDlg(o.id, n.k, c.st.i ? c.st.go : ''); },
+  stage: b => stageDlg(b.dataset.id, b.dataset.v),
+  setdate: b => { const e = $('#d-date', dlg); if (e) e.value = b.dataset.v; },
+  setsum: b => { const e = $('#d-sum', dlg); if (e) e.value = fmtN(b.dataset.v); },
+  pay: b => payDlg(b.dataset.id),
+  paydel: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const p = (o.pays || []).find(x => x.id === b.dataset.v); if (!p) return;
+    confirmDlg('Төлемди өшириў', `${dHuman(p.date)} күнги ${moneyT(p.sum)} төлем өшириледи.`, 'Өшириў', () => putOrder({ ...o, pays: o.pays.filter(x => x.id !== p.id), log: logAdd(o, 'Төлем өширилди: ' + moneyT(p.sum)) })); },
+  call: b => callDlg(b.dataset.id),
+  callclear: b => { const o = S.orders.get(b.dataset.id); closeDlg(); if (o) { const n = { ...o }; delete n.call; putOrder(n); } },
+  calldone: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const n = { ...o, log: logAdd(o, 'Телефон қылынды' + (o.call && o.call.note ? ': ' + o.call.note : '')) }; delete n.call; putOrder(n).then(ok => ok && toast('Белгиленди')); },
+  cancel: b => { const o = S.orders.get(b.dataset.id); if (!o) return; confirmDlg('Буйыртпаны бийкар етиў', 'Буйыртпа «Бийкар» дизимине өтеди, кестеде шықпайды. Кейин қайта ашыўға болады.', 'Бийкар етиў', () => putOrder({ ...o, stage: 'cancel', was: o.stage, log: logAdd(o, 'Буйыртпа бийкар етилди') })); },
+  restore: b => { const o = S.orders.get(b.dataset.id); if (!o) return; const n = { ...o, stage: STK[o.was] ? o.was : 'new', log: logAdd(o, 'Буйыртпа қайта ашылды') }; delete n.was; putOrder(n); },
+  del: b => { const o = S.orders.get(b.dataset.id); if (!o) return; confirmDlg('Буйыртпаны өшириў', `№ ${o.no} буйыртпа төлемлери менен бирге пүткиллей өшириледи. Оны қайтарып болмайды.`, 'Өшириў', async () => { if (await delOrder(o.id)) { toast('Өширилди'); location.hash = 'buyirtpalar'; } }); },
+  tomaster: b => { const o = S.orders.get(b.dataset.id); if (o) shareDlg('Устаға ўазыйпа', masterText(o), ''); },
+  toclient: b => { const o = S.orders.get(b.dataset.id); if (o) shareDlg('Клиентке хабар', clientText(o), o.cphone); },
+  copy: async () => { const e = $('#shareTxt'); if (!e) return; try { await navigator.clipboard.writeText(e.value); toast('Көширип алынды'); } catch (x) { e.focus(); e.select(); toast('Текст белгиленди — «Көшириў»ди басың'); } },
+  print: () => { try { window.print(); } catch (e) { /* */ } },
+  newfor: b => { const c = derive().clients.get(b.dataset.key); S.form = blankForm(); if (c) { S.form.cname = c.name; S.form.cphone = telFmt(c.phone) || '+998 '; S.form.caddr = c.addr; } formForce = true; location.hash = 'jana'; refresh(); },
+  formclear: () => { S.form = blankForm(); formForce = true; refresh(); },
+  pick: () => pickDlg(),
+  pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
+  itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '')); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
+  itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },
+  paste: () => openDlg(`<form method="dialog" class="dform">${dhead('Сайттан келген буйыртпа')}
+    <p class="hint">Онлайн дүканнан Telegram'ға келген буйыртпа текстин толық көширип, усы жерге қойың. Клиент ҳәм есиклер өзи толтырылады.</p>
+    <textarea id="pasteTxt" name="txt" rows="9" placeholder="Sálem! Neo Doors saytınan buyırtpa № …" aria-label="Буйыртпа тексти" autofocus></textarea>
+    <div class="dbar"><button type="button" class="btn line" data-act="close">Бийкарлаў</button><button type="submit" class="btn red">Толтырыў</button></div></form>`,
+  fd => { const f = parseShopText(fd.get('txt')); if (!f) { toast('Бул тексттен буйыртпа табылмады'); return; } closeDlg(); S.form = f; formForce = true; refresh(); toast('Толтырылды — тексерип, сақлаң'); }),
+  export: () => exportData(),
+  demo: async () => { const ok = await putMany(demoOrders().map(o => () => putOrder(o))); if (!String(S.settings.masters || '').trim()) await putSettings({ masters: 'Азамат, Берик' }); toast(ok ? 'Үлги буйыртпалар қосылды' : 'Үлгилер толық қосылмады'); },
+  demodel: () => { const ids = [...S.orders.values()].filter(o => o.demo).map(o => o.id); confirmDlg('Үлгилерди өшириў', ids.length + ' үлги буйыртпа өшириледи. Өзиңиз қосқан буйыртпаларға тиймейди.', 'Өшириў', async () => { await putMany(ids.map(id => () => delOrder(id))); toast('Үлгилер өширилди'); }); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const fn = ACT[b.dataset.act]; if (!fn) return;
+  if (b.tagName !== 'A') e.preventDefault();
+  fn(b, e);
+});
+const fmtMoneyInput = t => { const d = digits(t.value).replace(/^0+(?=\d)/, ''); const v = d ? grp(d) : ''; if (t.value !== v) t.value = v; };
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.classList.contains('mny')) fmtMoneyInput(t);
+  if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
+  if (t.id === 'shareTxt') { const a = $('#shareTg'); if (a) a.href = tgUrl(t.value, a.dataset.phone); return; }
+  if (t.dataset.q) { S[t.dataset.q] = t.value; const l = $('#vlist'), R = route(); if (l && LIST[R.r]) l.innerHTML = LIST[R.r](R); return; }
+  const f = S.form;
+  if (f && t.dataset.f && t.closest('#oform')) {
+    if (t.type === 'radio') return;
+    if (t.dataset.i != null) { const it = f.items[+t.dataset.i]; if (it) it[t.dataset.f] = t.value; } else f[t.dataset.f] = t.value;
+    updTotals();
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target, f = S.form;
+  if (t.id === 'impFile') { const file = t.files && t.files[0]; t.value = ''; if (file) importData(file); return; }
+  if (!f || !t.closest('#oform')) return;
+  if (t.type === 'radio' && t.dataset.f === 'pay') { f.pay = t.value; formForce = true; refresh(); return; }
+  /* таныс клиент: аты таңланса, телефоны ҳәм мәнзили өзи толады */
+  if (t.dataset.f === 'cname' && digits(f.cphone).length <= 3) {
+    const c = [...derive().clients.values()].find(x => x.name && norm(x.name) === norm(t.value));
+    if (c) { f.cphone = telFmt(c.phone) || f.cphone; if (!f.caddr.trim()) f.caddr = c.addr; formForce = true; refresh(); }
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const t = e.target;
+  if (t.id === 'oform') return void saveForm();
+  if (t.id === 'sform') {
+    const fd = new FormData(t);
+    return void putSettings({ name: String(fd.get('name') || '').trim() || DEF.name, phone: String(fd.get('phone') || '').trim(), address: String(fd.get('address') || '').trim(), masters: String(fd.get('masters') || '').trim(),
+      nasPct: Math.min(100, Math.max(0, n0(fd.get('nasPct')))), nasMonths: Math.min(60, Math.max(1, Math.round(n0(fd.get('nasMonths'))) || 1)), startNo: Math.max(1, Math.round(n0(fd.get('startNo'))) || 1) }).then(ok => { if (ok) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); toast('Сақланды'); refresh(); } });
+  }
+  if (t.closest('#dlg') && dlgSubmit) dlgSubmit(new FormData(t));
+});
+/* Enter формада қәте сақлап жибермесин: тек «Сақлаў» түймеси сақлайды */
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('#oform input')) e.preventDefault(); });
+addEventListener('hashchange', () => { if (dlg.open) closeDlg(); refresh(); });
+/* түн ортасынан кейин «бүгин» жаңаланады */
+setInterval(() => { if (D && D.day !== today()) refresh(); }, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D && D.day !== today()) refresh(); });
+
+/* ================= иске түсириў ================= */
+const useLocal = () => {
+  S.mode = 'local'; local.load(); syncBadge();
+  if (!local.works) note('Бул жерде мағлыўмат сақланбайды: бет жабылса жоғалады. «Сазлаў» бетинен резерв нусқа алып турың.');
+  S.loaded = true; bump();
+};
+const startDb = d => {
+  DB = d; S.mode = 'db'; syncBadge();
+  const wait = new Set(['orders', 'settings']), fresh = new Set();
+  const timer = setTimeout(() => {
+    if (fresh.size < 2) note('Булт базасы менен байланыс әсте — көрсетилген мағлыўмат ески болыўы мүмкин.');
+    if (!S.loaded) { S.loaded = true; bump(); }
+  }, 10000);
+  const got = (k, snap) => {
+    wait.delete(k);
+    if (snap && !snap.metadata.fromCache) fresh.add(k);
+    if (fresh.size === 2) { clearTimeout(timer); if ($('#note').textContent.startsWith('Булт')) note(''); }
+    if (!wait.size) S.loaded = true;
+    bump();
+  };
+  const fail = k => e => {
+    note(e && e.code === 'revoked' ? 'База менен байланыс үзилди. Бетти қайта ашың.' : 'Базадан мағлыўмат алынбады. Бетти қайта ашып көриң.');
+    got(k, null);
+  };
+  d.collection('orders').onSnapshot(snap => { S.orders = new Map(snap.docs.map(x => [x.id, { ...x.data(), id: x.id }])); got('orders', snap); }, fail('orders'));
+  d.doc('config/settings').onSnapshot(snap => { S.settings = { ...DEF, ...(snap.exists ? snap.data() : {}) }; got('settings', snap); }, fail('settings'));
+};
+const boot = data => {
+  if (data && data.form && Array.isArray(data.form.items)) S.form = { ...blankForm(), ...data.form };
+  if (data) ['q', 'fst', 'cq', 'who'].forEach(k => { if (typeof data[k] === 'string') S[k] = data[k]; });
+  if (!IN_CLAUDE) return useLocal();
+  syncBadge(); render();
+  window.claude.use('downloads').then(x => { DL = x; }, () => {});
+  window.claude.use('user').then(u => (u && u.can ? u.can('data.write') : null)).then(w => { if (w === false) setRO(); }, () => {});
+  window.claude.use('db').then(d => (d ? startDb(d) : useLocal()), useLocal);
+};
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ form: S.form, q: S.q, fst: S.fst, cq: S.cq, who: S.who }));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data ? hot.data : {});
+}
