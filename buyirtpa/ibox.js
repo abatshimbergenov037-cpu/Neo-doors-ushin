@@ -658,7 +658,11 @@
   }
   // актив товарлар; filters — мысалы {product_category_id: [12]}
   async function products(o, filters, base) {
-    const rows = await pages('product/product', o, { filters: { active: [true], ...(filters || {}) }, sort_by: 'order', desc: 1 }, 500, 200);
+    const f = { active: [true], ...(filters || {}) };
+    let rows;
+    // iBox сүзгини JSON қатар етип күтеди; ески нусқалары filters[active][]=1 түринде қабыллаған
+    try { rows = await pages('product/product', o, { sort_by: 'order', desc: 1 }, 500, 200, { filters: f }); }
+    catch (e) { if (e.status !== 422 && e.status !== 400) throw e; rows = await pages('product/product', o, { filters: f, sort_by: 'order', desc: 1 }, 500, 200); }
     return rows.map(r => product(r, base)).filter(Boolean);
   }
 
