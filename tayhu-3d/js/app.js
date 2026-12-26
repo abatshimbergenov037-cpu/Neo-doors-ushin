@@ -856,8 +856,33 @@ $('kassa').addEventListener('close', () => ui());   // склад өзгерге
 // телефонға орнатыў (бас экран белгиси): Android браузери усынса түйме шығады; iPhone-да — Safari «Бөлисиў → Бас экранға»
 // kompyuterde de usı túyme: Chrome/Edge programmanı bólek ayna qılıp ornatadı hám rabochiy stolǵa belgisin qoyadı
 const PC = !matchMedia('(pointer: coarse)').matches;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); const b = $('inst'); b.textContent = PC ? 'Компьютерге орнатыў' : 'Телефонға орнатыў'; b.title = PC ? 'Программа рабочий столда белги болып турады' : ''; b.hidden = false; b.onclick = async () => { b.hidden = true; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === 'dismissed') b.hidden = false; }; });
-addEventListener('appinstalled', () => { $('inst').hidden = true; toast(PC ? 'Орнатылды. TAYHU 3D белгиси рабочий столда турады.' : 'Орнатылды. TAYHU 3D белгиси бас экранда турады.'); });
+// рабочий столға / бас экранға шығарыў: түйме барқулла бар; браузер өзи сорай алмаса — қалай шығарыў керек екени көрсетиледи
+const HOME = PC ? 'рабочий стол' : 'бас экран', ALONE = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, INSTK = 'tayhu3d-inst';
+let instE = null;
+function instSteps() {
+  const u = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(u) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  if (ios) return /CriOS|FxiOS|EdgiOS|YaBrowser/.test(u) ? ['Бул бетти Safari браузеринде ашың.', 'Төмендеги «Поделиться» (төртмүйештен шыққан стрелка) белгисин басың.', '«На экран „Домой“» ди таңлаң, соң «Добавить» ти басың.'] : ['Төмендеги «Поделиться» (төртмүйештен шыққан стрелка) белгисин басың.', 'Дизимди төменге айландырып, «На экран „Домой“» ди таңлаң.', 'Жоқарыдағы «Добавить» ти басың.'];
+  if (/SamsungBrowser/.test(u)) return ['Төмендеги ≡ (үш сызық) менюди басың.', '«Добавить страницу в» ди таңлаң.', '«Главный экран» ды басың, соң «Добавить».'];
+  if (/Android/.test(u) || !PC) return /YaBrowser/.test(u) ? ['Төмендеги ⋮ (үш ноқат) менюди басың.', '«Добавить ярлык» ты таңлаң.', '«Добавить» ти басың.'] : /Firefox/.test(u) ? ['Жоқарыдағы ⋮ (үш ноқат) менюди басың.', '«Добавить на домашний экран» ды таңлаң.', '«Добавить» ти басың.'] : ['Жоқарыдағы ⋮ (үш ноқат) менюди басың.', '«Добавить на гл. экран» ды таңлаң.', '«Установить» ды басың.'];
+  if (/Firefox/.test(u)) return ['Firefox программаны рабочий столға шығара алмайды.', 'Бул бетти Google Chrome ямаса Microsoft Edge браузеринде ашың.', 'Сол жерде усы түймени қайта басың.'];
+  if (/Edg\//.test(u)) return ['Жоқарыдағы ⋯ (үш ноқат) менюди басың.', '«Приложения» → «Установить этот сайт как приложение» ни таңлаң.', '«Установить» ды басың. Соң «Создать ярлык на рабочем столе» ге белги қойың.'];
+  if (/YaBrowser|OPR\//.test(u)) return ['Бул браузер программаны толық орната алмайды.', 'Бул бетти Google Chrome ямаса Microsoft Edge браузеринде ашың.', 'Сол жерде усы түймени қайта басың.'];
+  return ['Мәнзил қатарының оң жағындағы «Установить» (экран ҳәм стрелка) белгисин басың.', 'Ол жоқ болса: ⋮ (үш ноқат) → «Трансляция, сохранение и общий доступ» → «Установить страницу как приложение».', '«Установить» ды басың — белги рабочий столда пайда болады.'];
+}
+function instUI() {
+  const b = $('inst'), hid = ALONE(); b.hidden = hid; b.textContent = PC ? 'Рабочий столға шығарыў' : 'Бас экранға шығарыў'; let seen = false; try { seen = !!localStorage.getItem(INSTK); } catch { seen = true; }
+  $('instbar').hidden = hid || seen || !instE || document.querySelector('dialog[open]') != null; $('instbt').textContent = `TAYHU 3D программасын ${HOME}ға шығарыў`;
+}
+const instOff = () => { try { localStorage.setItem(INSTK, '1'); } catch { /* jeke rejim */ } $('instbar').hidden = true; };
+async function instGo() {
+  instOff(); const e = instE;
+  if (e) { instE = null; try { e.prompt(); await e.userChoice; return; } catch (x) { console.warn(x); } }   // сораў бир рет ғана шығады; кейинги басыўда — қол менен шығарыў жолы
+  $('insth2').textContent = `Программаны ${HOME}ға шығарыў`; $('instol').replaceChildren(...instSteps().map(t => el('li', {}, t))); $('insth').showModal();
+}
+$('inst').onclick = $('instgo').onclick = instGo; $('instx').onclick = instOff; $('instclose').onclick = () => $('insth').close();
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instE = e; instUI(); });
+addEventListener('appinstalled', () => { instE = null; $('inst').hidden = true; instOff(); toast(PC ? 'Орнатылды. TAYHU 3D белгиси рабочий столда турады.' : 'Орнатылды. TAYHU 3D белгиси бас экранда турады.'); });
+matchMedia('(display-mode: standalone)').addEventListener('change', instUI); instUI();
 // складтағы сан iBox-тан өзи алынады: бет ашылғанда, бетке қайтқанда ҳәм ашық турғанда ҳәр 5 минутта (iBox-қа кирилген болса)
 const ibSync = () => { if (!document.hidden) KS.sync().then(n => { if (n) ui(); }); };
 setTimeout(ibSync, 1500); setInterval(ibSync, 300000); document.addEventListener('visibilitychange', ibSync);
