@@ -889,7 +889,7 @@
   function orderBody(d) {
     const b = {
       number: null, comment: str(d.comment) || null, total_cashback: null, delivery_address: str(d.address) || null,
-      outlet_id: d.outletId, sales_user_id: d.userId ?? null, broker_id: null, delivery_user_id: null, contract_id: null, tag_id: null, sales_channel_id: null,
+      outlet_id: d.outletId, office_id: d.officeId ?? null, sales_user_id: d.userId ?? null, broker_id: null, delivery_user_id: null, contract_id: null, tag_id: null, sales_channel_id: null,
       status: d.status, payment_type_id: null, preferred_shipment_date: d.shipDate || null,
       received_payments: [], currency_id: d.currencyId, date: d.date || new Date().toISOString(),
       delivery_gps_lat: null, delivery_gps_lon: null, is_reserved: d.reserve !== false, promotions: [],

@@ -504,6 +504,27 @@ const vOrder = R => {
 };
 
 /* ================= буйыртпа формасы ================= */
+/* товарды жазып қосыў (iBox-тағы «Товар» қатары сыяқлы): iBox товарлары, болмаса каталог; табылмаса — қолдан */
+const OQ_MAX = 8;
+let oqBusy = false;
+const oqList = q => {
+  const f = S.form; q = q.trim(); if (!f || q.length < 2) return '';
+  const free = `<button type="button" class="oqr free" data-act="oqfree">${IC.plus}<span>«${esc(q)}» деп қолдан қосыў</span></button>`;
+  if (ibOn()) {
+    if (!IBP) { if (!oqBusy) { oqBusy = true; ibProducts().catch(e => { if (e.ib === 'auth') ibFail(e); }).then(() => { oqBusy = false; oqFill(); }); } return '<p class="none"><span class="spin"></span> iBox товарлары алынып атыр…</p>' + free; }
+    const l = IBP.rows.filter(p => match(p.name + ' ' + p.sku, q)).slice(0, OQ_MAX);
+    return l.map(p => { const pr = ibPrice(p, f.cur), st = p.qty !== null && p.qty !== undefined ? qtyT(p.qty, p.unit || 'шт') : ''; return `<button type="button" class="oqr" data-act="oqib" data-v="${esc(p.id)}"><span>${esc(p.name)}<small>${esc([p.sku ? 'Артикул: ' + p.sku : '', pr.v ? moneyT(pr.v, f.cur) : ''].filter(Boolean).join(' · '))}</small></span><b class="num${p.qty !== null && p.qty <= 0 ? ' bad' : ''}">${esc(st)}</b></button>`; }).join('') + (l.length ? '' : '<p class="none">iBox-та бундай товар табылмады.</p>') + free;
+  }
+  const l = KAT.filter(k => match(k.name + ' ' + k.cat + ' ' + k.n, q)).slice(0, OQ_MAX);
+  return l.map(k => `<button type="button" class="oqr" data-act="oqkat" data-v="${k.n}"><span>${esc(k.name)}<small>${esc(k.cat)}</small></span></button>`).join('') + free;
+};
+const oqFill = () => { const i = $('#oq'), r = $('#oq-res'); if (!i || !r) return; const h = oqList(i.value); r.innerHTML = h; r.hidden = !h; };
+/* қатар қосылғаннан кейин: форма қайта сызылады ҳәм жаңа қатардың «Саны» қутысы белгиленеди */
+const oqAdd = it => {
+  const f = S.form; if (!f) return;
+  f.items.push(it); formForce = true; refresh();
+  requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (f.items.length - 1) + '-qty'); if (e) { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } }));
+};
 const blankItem = (n, name, cur) => ({ id: uid(), n: n || 0, ib: '', name: name || '', qty: '1', price: n && lastPrice(n, cur) ? fmtC(lastPrice(n, cur), cur) : '', w: '', h: '', side: '', note: '' });
 const lastFil = () => { try { const v = localStorage.getItem(LKEY + '-fil') || ''; return filials().includes(v) ? v : ''; } catch (e) { return ''; } };
 const blankForm = () => ({ id: null, cur: S.settings.cur === 'USD' ? 'USD' : 'UZS', filial: lastFil() || (filials().length === 1 ? filials()[0] : ''), cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
@@ -527,24 +548,33 @@ const updTotals = () => {
   set('#fGoods', moneyT(c.goods, f.cur)); set('#fTotal', moneyT(c.total, f.cur)); set('#fTotal2', moneyT(c.total, f.cur));
   set('#fNas', c.total ? `Дәслепки төлем ${moneyT(c.first, f.cur)}, кейин ${c.m} ай даўамында айына ${moneyT(c.per, f.cur)}` : 'Есиклердиң баҳасын жазың — төлемлер өзи есапланады.');
   f.items.forEach((i, k) => set('#fIt' + k, moneyT((n0(i.qty) || 0) * n0(i.price), f.cur)));
+  set('#fCnt', f.items.length + ' түрли товар · саны ' + qtyT(sumBy(f.items, i => n0(i.qty) || 0))); set('#fGoods2', moneyT(c.goods, f.cur));
 };
 const optMasters = sel => ['', ...new Set([...masters(), sel].filter(Boolean))].map(m => `<option value="${esc(m)}"${m === (sel || '') ? ' selected' : ''}>${esc(m || 'таңланбаған')}</option>`).join('');
 const vForm = () => {
   const f = S.form, isNew = !f.id, o = f.id ? S.orders.get(f.id) : null, cn = CUR[f.cur], fl = [...new Set([...filials(), f.filial].filter(Boolean))];
   const fld = (k, label, attrs = '', cls = '') => `<label class="f ${cls}"><span>${label}</span><input id="f-${k}" data-f="${k}" value="${esc(f[k])}" ${attrs}></label>`;
-  const item = (i, k) => `<li class="fit">
-    ${thumb(i.n)}
-    <div class="fit-b">
-      <label class="f wide"><span>Аты</span><input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Мысалы: добор 100 мм, наличник, қулып" autocomplete="off"></label>
-      <label class="f"><span>Саны</span><input id="fi-${k}-qty" data-i="${k}" data-f="qty" value="${esc(i.qty)}" inputmode="numeric" autocomplete="off"></label>
-      <label class="f"><span>Баҳасы, ${cn}</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+  /* товар қатары iBox-тағы заказ кестесиндей: аты, қалдық, саны, баҳа, сумма; өлшем ҳәм пикир «⋮» астында */
+  const ibRows = (IBP && IBP.rows) || [];
+  const item = (i, k) => {
+    const p = i.ib ? ibRows.find(x => String(x.id) === String(i.ib)) : null, more = i.open || i.w || i.h || i.side || i.note;
+    const st = p && p.qty !== null && p.qty !== undefined ? qtyT(p.qty, p.unit || 'шт') : '';
+    return `<li class="otr">
+    <span class="otn">${k + 1}</span>
+    <div class="otname"><input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Товар аты" autocomplete="off" aria-label="Товар аты">${p && (p.sku || st) ? `<small>${esc([p.sku ? 'Артикул: ' + p.sku : '', st ? 'қалдық ' + st : ''].filter(Boolean).join(' · '))}</small>` : ''}</div>
+    <span class="otst num${p && p.qty !== null && p.qty <= 0 ? ' bad' : ''}">${esc(st || '—')}</span>
+    <label class="otq"><span>Саны</span><input id="fi-${k}-qty" data-i="${k}" data-f="qty" value="${esc(i.qty)}" inputmode="decimal" autocomplete="off" aria-label="Саны"></label>
+    <label class="otp"><span>Баҳасы, ${cn}</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Баҳасы"></label>
+    <b class="num ots" id="fIt${k}"></b>
+    <span class="ota"><button type="button" class="ib sm" data-act="itmore" data-v="${k}" title="Өлшем ҳәм пикир" aria-label="Өлшем ҳәм пикир" aria-expanded="${more ? 'true' : 'false'}">⋮</button><button type="button" class="ib sm" data-act="itdel" data-v="${k}" title="Алып таслаў" aria-label="${esc(i.name || 'Қатарды')} алып таслаў">${IC.trash}</button></span>
+    ${more ? `<div class="otx">
       <label class="f"><span>Ени, мм</span><input id="fi-${k}-w" data-i="${k}" data-f="w" value="${esc(i.w)}" inputmode="numeric" autocomplete="off" placeholder="900"></label>
       <label class="f"><span>Бийиклиги, мм</span><input id="fi-${k}-h" data-i="${k}" data-f="h" value="${esc(i.h)}" inputmode="numeric" autocomplete="off" placeholder="2050"></label>
       <label class="f"><span>Ашылыўы</span><select id="fi-${k}-side" data-i="${k}" data-f="side">${SIDE.map(([v, t]) => `<option value="${v}"${i.side === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <label class="f wide"><span>Пикир</span><input id="fi-${k}-note" data-i="${k}" data-f="note" value="${esc(i.note)}" placeholder="Реңи, добор, наличник…" autocomplete="off"></label>
-    </div>
-    <div class="fit-s"><b class="num" id="fIt${k}"></b><button type="button" class="ib sm" data-act="itdel" data-v="${k}" title="Алып таслаў" aria-label="${esc(i.name || 'Қатарды')} алып таслаў">${IC.trash}</button></div>
+    </div>` : ''}
   </li>`;
+  };
   return `<a class="back" href="${o ? '#b-' + esc(o.id) : '#buyirtpalar'}">${IC.left}${o ? '№ ' + esc(o.no) : 'Буйыртпалар'}</a>
   <div class="head"><div><h1>${isNew ? 'Жаңа буйыртпа' : 'Буйыртпаны өзгертиў'}</h1>${isNew ? '<p>Тек клиенттиң аты ямаса телефоны жеткиликли — қалғанын кейин толтырыўға болады.</p>' : ''}</div>
     ${isNew ? `<div class="acts"><button type="button" class="btn line sm" data-act="paste">Сайттан келген буйыртпа</button>${formDirty(f) ? '<button type="button" class="btn ghost sm" data-act="formclear">Тазалаў</button>' : ''}</div>` : ''}</div>
@@ -557,9 +587,12 @@ const vForm = () => {
       ${fl.length ? `<label class="f"><span>Филиал</span><select id="f-filial" data-f="filial"><option value="">таңланбаған</option>${fl.map(x => `<option${x === f.filial ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : ''}
     </div><datalist id="clNames">${[...derive().clients.values()].filter(c => c.name).slice(0, 300).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist></section>
 
-    <section class="card"><h2>Есиклер <i>${f.items.length}</i></h2>
-      ${f.items.length ? `<ul class="fits">${f.items.map(item).join('')}</ul>` : '<p class="none">Каталогтан есик таңлаң ямаса басқа товар қосың (добор, наличник, қулып).</p>'}
-      <div class="row"><button type="button" class="btn dark" data-act="pick">${IC.door}${ibOn() ? 'Товар қосыў' : 'Каталогтан есик қосыў'}</button><button type="button" class="btn line" data-act="itadd">${IC.plus}Басқа товар</button></div>
+    <section class="card"><h2>Товарлар <i>${f.items.length}</i></h2>
+      ${f.items.length ? `<ul class="otb"><li class="oth"><span>#</span><span>Товар</span><span>Қалдық</span><span>Саны</span><span>Баҳасы, ${cn}</span><span>Сумма</span><span></span></li>${f.items.map(item).join('')}</ul>
+        <p class="otsum"><span id="fCnt"></span><b class="num" id="fGoods2"></b></p>` : ''}
+      <div class="oadd"><label class="search">${IC.search}<input type="search" id="oq" value="" placeholder="Товар атын ямаса артикулын жазың — дизимнен таңлаң" autocomplete="off" aria-label="Товар қосыў"></label><div id="oq-res" hidden></div></div>
+      <p class="hint">Товарды таңлағаннан кейин санын жазып Enter басың — келеси товарды жазыўға өтеди. Өлшем (ени, бийиклиги) ҳәм пикир қатардағы «⋮» түймесинде.</p>
+      <div class="row"><button type="button" class="btn line sm" data-act="pick">${IC.door}${ibOn() ? 'Категория бойынша таңлаў' : 'Каталогтан таңлаў'}</button><button type="button" class="btn line sm" data-act="itadd">${IC.plus}Бос қатар</button></div>
     </section>
 
     <section class="card"><div class="chead"><h2>Баҳа</h2>
@@ -569,7 +602,7 @@ const vForm = () => {
       ${fld('install', 'Орнатыў, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
       ${fld('disc', 'Шегирме, ' + cn, 'class="mny" inputmode="numeric" autocomplete="off" placeholder="0"')}
     </div>
-    <dl class="sums"><div><dt>Есиклер</dt><dd class="num" id="fGoods"></dd></div><div class="tot"><dt>Жәми</dt><dd class="num" id="fTotal"></dd></div></dl></section>
+    <dl class="sums"><div><dt>Товарлар</dt><dd class="num" id="fGoods"></dd></div><div class="tot"><dt>Жәми</dt><dd class="num" id="fTotal"></dd></div></dl></section>
 
     <section class="card"><h2>Төлеў</h2>
       <div class="seg" role="radiogroup" aria-label="Төлеў түри">
@@ -600,7 +633,7 @@ const saveForm = async () => {
   if (!f.cname.trim() && !tel(f.cphone.replace(/^\+998\s*$/, ''))) { toast('Клиенттиң атын ямаса телефонын жазың'); const e = $('#f-cname'); if (e) e.focus(); return; }
   const old = f.id ? S.orders.get(f.id) : null;
   if (f.id && !old) { toast('Буйыртпа табылмады'); return; }
-  const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.max(1, Math.round(n0(i.qty)) || 1), price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim(), ...(i.ib ? { ib: i.ib } : {}) }));
+  const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.round(n0(i.qty) * 100) / 100 > 0 ? Math.round(n0(i.qty) * 100) / 100 : 1, price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim(), ...(i.ib ? { ib: i.ib } : {}) }));
   const ph = digits(f.cphone);
   const o = old ? { ...old } : { id: uid(), no: nextNo(), created: nowTs(), stage: 'new', dt: {}, tm: {}, who: {}, pays: [], log: [{ t: nowTs(), s: 'Буйыртпа қабыл етилди' }] };
   Object.assign(o, { cur: f.cur === 'USD' ? 'USD' : 'UZS', filial: f.filial || '', cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
@@ -2413,7 +2446,7 @@ const ibComment = o => {
 const ibSendDlg = id => {
   const o = S.orders.get(id); if (!o || !ibOn()) return;
   const f = (IB.filials || []).find(x => x.name === o.filial);
-  SND = { id, fil: f ? f.id : IB.fil, load: true, err: '', fail: '', busy: false, cl: [], pick: '', st: IB.st || 41, wh: '', whs: [], inf: null, rate: null, needRate: false };
+  SND = { id, fil: f ? f.id : IB.fil, load: true, err: '', fail: '', busy: false, cl: [], pick: '', st: IB.st || 41, wh: '', whs: [], off: '', offs: [], inf: null, rate: null, needRate: false };
   openDlg(`<form method="dialog" class="dform">${dhead('iBox-қа жибериў')}<div id="snd" class="snd"></div></form>`, sendGo, 'wide');
   sendPrep();
 };
@@ -2427,6 +2460,10 @@ const sendPrep = async () => {
     if (SND !== s) return;
     s.inf = inf; s.whs = whs;
     s.wh = whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : String((whs.find(w => MY_SHOP.test(w.name)) || {}).id ?? '');
+    /* iBox заказында «Филиал» майданы (АК ДУКАН ҳ.т.б.) миннетли: офислер дизиминен алынады */
+    s.offs = await IBX.dir(opt, 'filial_office').catch(e => { if (e.ib === 'auth') throw e; return []; });
+    if (SND !== s) return;
+    s.off = String((s.offs.find(x => norm(x.name) === norm(o.filial)) || s.offs.find(x => MY_SHOP.test(x.name)) || (s.offs.length === 1 ? s.offs[0] : {})).id ?? '');
     if (s.st === 42 && !inf.cfg.statuses) s.st = 41;
     s.needRate = cu !== (inf.base || IB.base || 'UZS'); s.rate = s.needRate ? await IBX.rateNear(opt, cid) : null;
     /* клиент: дәслеп телефоны, табылмаса аты бойынша изленеди */
@@ -2460,6 +2497,7 @@ const sendBody = () => {
   return `${noPerm ? '<p class="bad">Бул логинге iBox-та заказ жаратыўға рухсат берилмеген болыўы мүмкин. Жиберип көриң; болмаса, iBox-та рольге «Заказы → создание» рухсатын қосың.</p>' : ''}
     <div class="grid">
       <label class="f"><span>Филиал</span><select id="snd-fil"${s.busy ? ' disabled' : ''}>${opts(IB.filials || [], s.fil)}</select></label>
+      ${s.offs.length ? `<label class="f"><span>Филиал (iBox-тағы «Филиал»)</span><select id="snd-off"${s.busy ? ' disabled' : ''}>${opts(s.offs, s.off, s.offs.length === 1 ? '' : 'таңлаң')}</select></label>` : ''}
       <label class="f"><span>Склад</span><select id="snd-wh"${s.busy ? ' disabled' : ''}>${opts(s.whs, s.wh, s.whs.length === 1 ? '' : 'таңлаң')}</select></label>
       <label class="f"><span>iBox-тағы статусы</span><select id="snd-st"${s.busy ? ' disabled' : ''}>${sts.map(([v, t]) => `<option value="${v}"${v === s.st ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
@@ -2479,6 +2517,7 @@ const sendBody = () => {
 const sendGo = async () => {
   const s = SND; if (!s || s.busy || s.load || s.err) return;
   const o = S.orders.get(s.id); if (!o || o.ibx) return;
+  if (s.offs.length && !s.off) return toast('Филиалды таңлаң');
   if (!s.wh) return toast('Складты таңлаң');
   if (!s.pick) return toast('Клиентти таңлаң');
   const opt = sndOpt(), cu = curOf(o);
@@ -2492,7 +2531,7 @@ const sendGo = async () => {
     const cl = s.cl.find(c => String(c.id) === s.pick), wh = s.whs.find(w => String(w.id) === String(s.wh));
     step = 'order';
     const r = await IBX.createOrder(opt, {
-      outletId: cl.id, status: s.st, currencyId: IB.curs[cu].id, rate: s.needRate ? s.rate : null, warehouseId: wh.id, userId: s.inf.userId, reserve: s.inf.cfg.reserve,
+      outletId: cl.id, status: s.st, currencyId: IB.curs[cu].id, rate: s.needRate ? s.rate : null, warehouseId: wh.id, officeId: s.off ? (s.offs.find(x => String(x.id) === String(s.off)) || {}).id ?? null : null, userId: s.inf.userId, reserve: s.inf.cfg.reserve,
       comment: ibComment(o), address: o.caddr, shipDate: (o.dt && o.dt.deliver) || '',
       lines: o.items.map(i => ({ productId: i.ib, qty: n0(i.qty), price: n0(i.price), comment: itemNote(i) })),
     });
@@ -2697,6 +2736,10 @@ const ACT = {
   iblogout: () => ibLogout(),
   ibdiag: () => ibDiagDlg(),
   pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name, S.form.cur)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
+  oqib: b => { const p = ((IBP && IBP.rows) || []).find(x => String(x.id) === b.dataset.v), f = S.form; if (!p || !f) return; const it = blankItem(0, p.name, f.cur), pr = ibPrice(p, f.cur); it.ib = p.id; if (pr.v) it.price = fmtC(pr.v, f.cur); oqAdd(it); },
+  oqkat: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (k && S.form) oqAdd(blankItem(k.n, k.name, S.form.cur)); },
+  oqfree: () => { const i = $('#oq'); if (i && i.value.trim() && S.form) oqAdd(blankItem(0, i.value.trim(), S.form.cur)); },
+  itmore: b => { const it = S.form && S.form.items[+b.dataset.v]; if (!it) return; it.open = !(it.open || it.w || it.h || it.side || it.note); if (!it.open) { it.w = ''; it.h = ''; it.side = ''; it.note = ''; } formForce = true; refresh(); },
   itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '', S.form.cur)); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
   itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },
   paste: () => openDlg(`<form method="dialog" class="dform">${dhead('Сайттан келген буйыртпа')}
@@ -2745,6 +2788,7 @@ document.addEventListener('input', e => {
   if (t.id === 'ct-amt' && CTS) { CTS.amt = t.value; const m = $('#ct-sum', dlg); if (m) m.innerHTML = ctSum(); }
   if (t.id === 'mv-amt' && MVS) { MVS.amt = t.value; const m = $('#mv-sum', dlg); if (m) m.innerHTML = mvSum(); }
   if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
+  if (t.id === 'oq') return void oqFill();
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
   if (t.id === 'shareTxt') { const a = $('#shareTg'); if (a) a.href = tgUrl(t.value, a.dataset.phone); return; }
   if (t.dataset.q) { S[t.dataset.q] = t.value; const l = $('#vlist'), R = route(); if (l && LIST[R.r]) l.innerHTML = LIST[R.r](R); return; }
@@ -2812,7 +2856,7 @@ document.addEventListener('change', e => {
   }
   if (SND && t.closest('#snd')) {
     if (t.id === 'snd-fil') { const f = (IB.filials || []).find(x => String(x.id) === t.value); SND.fil = f ? f.id : IB.fil; return void sendPrep(); }
-    if (t.id === 'snd-wh') SND.wh = t.value; else if (t.id === 'snd-st') SND.st = +t.value; else if (t.name === 'sndcl') SND.pick = t.value;
+    if (t.id === 'snd-off') SND.off = t.value; else if (t.id === 'snd-wh') SND.wh = t.value; else if (t.id === 'snd-st') SND.st = +t.value; else if (t.name === 'sndcl') SND.pick = t.value;
     return void sendFill();
   }
   if (t.name === 'psrc') { S.psrc = t.value; pickFill(); if (S.psrc === 'ib' && !IBP && !S.pload) ibPickLoad(false); return; }
@@ -2838,7 +2882,13 @@ document.addEventListener('submit', e => {
   if (t.closest('#dlg') && dlgSubmit) dlgSubmit(new FormData(t));
 });
 /* Enter формада қәте сақлап жибермесин: тек «Сақлаў» түймеси сақлайды */
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('#oform input')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  const t = e.target; if (e.key !== 'Enter' || !t.matches || !t.matches('#oform input')) return;
+  e.preventDefault();
+  /* iBox-тағыдай тез толтырыў: излеўде Enter — биринши товар; «Саны»да Enter — келеси товарды жазыўға */
+  if (t.id === 'oq') { const b = $('#oq-res .oqr'); if (b) b.click(); return; }
+  if (t.dataset.i != null && (t.dataset.f === 'qty' || t.dataset.f === 'price')) { const q = $('#oq'); if (q) { q.focus(); q.scrollIntoView({ block: 'center' }); } }
+});
 addEventListener('hashchange', () => { if (dlg.open) closeDlg(); refresh(); });
 /* түн ортасынан кейин «бүгин» жаңаланады */
 setInterval(() => { if (D && D.day !== today()) refresh(); }, 60e3);

@@ -541,3 +541,50 @@ a.tile{text-decoration:none;color:inherit}
 
 /* Сазлаў → Түймелер */
 .btng{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px;margin:8px 0 6px}
+
+/* буйыртпа формасы: iBox-тағыдай товар кестеси */
+.otb{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.oth,.otr{display:grid;grid-template-columns:30px minmax(0,1fr) 84px 84px 150px 130px 78px;gap:8px;align-items:center;padding:8px 10px}
+.oth{background:var(--ink);color:#fff;font-size:12.5px;font-weight:700}
+.oth span:nth-child(n+3){text-align:right}
+.otr{border-top:1px solid var(--line);background:var(--card)}
+.otr:nth-child(odd){background:var(--bg)}
+.otn{font-size:13px;color:var(--mute);text-align:center}
+.otname{min-width:0;display:flex;flex-direction:column;gap:2px}
+.otname small{font-size:12px;color:var(--mute);padding-left:10px}
+.otr input,.otr select{font:inherit;width:100%;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink)}
+.otr input:hover,.otr select:hover{border-color:var(--line)}
+.otr input:focus,.otr select:focus{border-color:var(--red);background:var(--card);outline:none}
+.otname input{font-weight:600}
+.otq input,.otp input{text-align:right;border-color:var(--line);background:var(--card)}
+.otq span,.otp span{display:none}
+.otst{text-align:right;font-size:13.5px;color:var(--soft)}
+.otst.bad,.oqr b.bad{color:var(--redink)}
+.ots{text-align:right;white-space:nowrap}
+.ota{display:flex;gap:4px;justify-content:flex-end}
+.otx{grid-column:2 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:4px 0 6px}
+.otx .f input,.otx .f select{border-color:var(--line);background:var(--card)}
+.otsum{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin:8px 4px 0;font-size:14px;color:var(--soft)}
+.otsum b{font-size:17px;color:var(--ink)}
+.oadd{margin-top:12px}
+#oq-res{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--card)}
+#oq-res[hidden]{display:none}
+.oqr{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:var(--ink);cursor:pointer}
+.oqr:first-child{border-top:0}
+.oqr:hover,.oqr:focus-visible{background:var(--tint);outline:none}
+.oqr span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.oqr small{font-size:12.5px;color:var(--mute)}
+.oqr b{flex:none;font-weight:700;font-size:14px;white-space:nowrap}
+.oqr.free{justify-content:flex-start;gap:8px;color:var(--redink);font-weight:600}
+.oqr.free svg{width:18px;height:18px;flex:none}
+#oq-res .none{padding:10px 12px;margin:0}
+@media (max-width:760px){
+  .oth{display:none}
+  .otr{grid-template-columns:22px minmax(0,1fr) minmax(0,1.4fr) auto;grid-template-areas:"n name name act" ". qty price sum" ". x x x";row-gap:6px;padding:10px}
+  .otr:first-of-type{border-top:0}
+  .otn{grid-area:n}.otname{grid-area:name}.ota{grid-area:act}.otq{grid-area:qty}.otp{grid-area:price}.ots{grid-area:sum;align-self:end;padding-bottom:9px;font-size:14px}.otx{grid-area:x}
+  .otst{display:none}
+  .otq,.otp{display:flex;flex-direction:column;gap:2px}
+  .otq span,.otp span{display:block;font-size:11.5px;color:var(--mute)}
+  .otname input{padding-left:4px}.otname small{padding-left:4px}
+}
