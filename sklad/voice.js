@@ -98,6 +98,7 @@
     сколько есть ли осталось остаток остатки остатке остатка на в во всех всего общий общее общая у нас скажи покажи найди мне сейчас
     по из них это этот эта эти там тут еще ещё и а да нет же ну вот привет салам ассалаўма алейкум рахмет рақмет спасибо
     qancha nechta necha bor bormi qoldi qolgan jami hammasi dona ayt korsat top menga hozir va
+    қоймада қойма нешеуі қаншасы барма екенин айтыңыз айтшы көрсетші көрсетиң тұр жатыр атыр шабар чебар
     джарвис жарвис jarvis жарвиз`);
   const STOP_PRE = pre('склад филиал дукан дүкан магазин неше канша скольк остат');
   // «баҳасы қанша?» — баҳа сорап атыр
@@ -105,7 +106,7 @@
   const PRICE_PRE = pre('баҳа баға нарх стоим');
   // «қандай реңлери бар?» — дизимди сорап атыр
   const LIST = set(`қандай кандай қайсы қайсылары какие какой какая каких qanday qaysi
-    түрлери түри түрин реңлери реңи рең цветлери светлери цвета цвет цветов түси түслери түсте ranglari rangi
+    түрлери түри түрин түрлері реңлери реңи рең реңдері цветлери светлери цвета цвет цветов түси түслери түстері түсте ranglari rangi
     өлшемлери өлшеми размерлери размеры размер razmerlari моделлери модели модел вариантлары варианты`);
   // «оның ишинде…» — алдыңғы сораўды даўам еттирип атыр
   const CONT = set('оның соның онын ишинде ишинен олардан булардан оннан соннан солардан shundan ichida');
@@ -259,10 +260,11 @@
       }
       cand.push({ t, h });
     }
-    const used = cand.filter(c => c.h.size), dropped = cand.filter(c => !c.h.size).map(c => c.t.raw);
+    // ҳеш бир товарда жоқ сөзлер: қысқалары (1–2 ҳәрип) есапқа алынбайды — таныўшы сораў сөзлерин бузып жазыўы мүмкин («не шабар»)
+    const used = cand.filter(c => c.h.size), dropped = cand.filter(c => !c.h.size && (c.t.n !== undefined || c.t.w[0].length > 2)).map(c => c.t.raw);
     const res = { hits: [], partial: false, used: used.map(c => c.t.raw), dropped, wh: [...new Set(wh)] };
-    // сөзлердиң көбиси ҳеш бир товарда жоқ — басқа товар сорап атыр («наличник мардан ақ» → тек «ақ» табылса, жуўап бермеймиз)
-    if (!used.length || dropped.length > used.length) return res;
+    // табылған сөзлер тек сан ямаса рең болса, ал қалғаны ҳеш бир товарда жоқ — басқа товар сорап атыр («наличник мардан ақ» → тек «ақ»): жуўап бермеймиз
+    if (!used.length || (dropped.length && used.every(c => c.t.n !== undefined || c.t.x))) return res;
     // ҳәр товар қайсы сөзлерге сәйкес келди (бит маска) ҳәм балы
     const N = idx.items.length || 1;
     const wt = used.map(c => Math.log(1 + N / c.h.size)); // сийрек сөз — салмақлырақ
@@ -273,7 +275,7 @@
     // ҳәмме сөзге сәйкес товар болмаса — ең көп (ҳәм ең сийрек) сөзлерге сәйкес келген топар алынады
     let pick = 0;
     for (const m of new Set(sig.values())) if (bits(m) > bits(pick) || (bits(m) === bits(pick) && weight(m) > weight(pick))) pick = m;
-    res.partial = bits(pick) < used.length || dropped.length === used.length;
+    res.partial = bits(pick) < used.length || dropped.length >= used.length;
     if (res.partial && bits(pick) < Math.ceil(used.length / 2)) return res; // сөзлердиң ярымы да сәйкес келмесе — табылмады
     if (bits(pick) < used.length) {
       res.used = used.filter((c, k) => pick & (1 << k)).map(c => c.t.raw);

@@ -90,4 +90,10 @@ assert.deepEqual(names('плинтус сосна ақ'), []);
 a = V.ask(idx, ['бамбук самолёт'], { whs });
 assert.equal(a.r.partial, true); assert.deepEqual(a.r.hits.map(h => h.it.sku), ['B-1']); assert.deepEqual(a.r.dropped, ['самолёт']);
 
+// таныўшы сораў сөзлерин бузып жазса да («неше бар» → «не шабар»), товар табылады
+assert.deepEqual(names('ламинат не шабар'), ['L-1233', 'L-832-1', 'L-832-2']);
+assert.deepEqual(names('қоймада наличник нешеуі бар'), ['N-1']);
+a = V.ask(idx, ['наличник пластик алюминий'], { whs });
+assert.equal(a.r.partial, true); assert.deepEqual(a.r.hits.map(h => h.it.sku), ['N-1']);
+
 console.log('sklad voice: OK');

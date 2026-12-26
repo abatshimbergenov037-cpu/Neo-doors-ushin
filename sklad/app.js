@@ -205,8 +205,10 @@
       dl_ok: 'Жүклеп алынды — программа экранда «{a}» белгиси болып тур.', dl_app: 'басқа қосымша',
       v_btn: 'Даўыс пенен излеў', v_title: 'Даўыслы излеў', v_idle: 'Микрофонды басып, товарды сораң', v_listen: 'Тыңлап атырман…',
       v_ph: 'Ямаса жазың: ламинат 8 32 неше бар', v_type: 'Сораўды жазың', v_go: 'Сораў', v_ex: 'Мысалы:', v_ex1: '{c} неше бар?', v_heard: 'Сораў',
-      v_lang: 'Сөйлеў тили', v_l_kk: 'Қазақша', v_l_ru: 'Русский', v_l_uz: 'Oʻzbekcha',
-      v_lang_h: 'Қарақалпақша сөйлесеңиз «Қазақша»ны таңлаң. Сөзлерди дурыс танымаса — басқа тилди қойып көриң.',
+      v_lang: 'Сөйлеў тили', v_l_kaa: 'Қарақалпақша', v_l_kk: 'Қазақша', v_l_ru: 'Русский', v_l_uz: 'Oʻzbekcha',
+      v_lang_h: 'Телефонлардың өзинде қарақалпақ тилин таныў жоқ, сонлықтан «Қарақалпақша» ең жақын тил арқалы ислейди. Сөзлерди қәте таныса — «Русский» ямаса «Oʻzbekcha»ны қойып көриң.',
+      v_via: 'таныў: {l}', v_e_inapp: '{a} ишинде микрофон ислемейди. Бетти Chrome (Android) ямаса Safari (iPhone) браузеринде ашың ямаса сораўды жазың.',
+      v_inapp_any: 'Бул қосымша',
       v_sound_on: 'Жуўапты даўыс пенен айтыў: қосылған', v_sound_off: 'Жуўапты даўыс пенен айтыў: өширилген',
       v_none: '«{q}» бойынша ҳеш нәрсе табылмады.', v_what: 'Товар атын айтың. Мысалы: «ламинат неше бар?»', v_nodata: 'Товарлар еле жүкленбеген.',
       v_one: '{n} — {q}.', v_one_out: '{n} — жоқ, таўсылған.', v_price: 'Баҳасы {p}.', v_noprice: 'Баҳасы көрсетилмеген.',
@@ -390,8 +392,10 @@
       dl_ok: 'Скачано — программа на экране, иконка «{a}».', dl_app: 'другого приложения',
       v_btn: 'Голосовой поиск', v_title: 'Голосовой поиск', v_idle: 'Нажмите на микрофон и спросите про товар', v_listen: 'Слушаю…',
       v_ph: 'Или напишите: ламинат 8 32 сколько есть', v_type: 'Напишите вопрос', v_go: 'Спросить', v_ex: 'Например:', v_ex1: '{c} сколько есть?', v_heard: 'Вопрос',
-      v_lang: 'Язык речи', v_l_kk: 'Қазақша', v_l_ru: 'Русский', v_l_uz: 'Oʻzbekcha',
-      v_lang_h: 'Если говорите по-каракалпакски — выберите «Қазақша». Если слова распознаются плохо — попробуйте другой язык.',
+      v_lang: 'Язык речи', v_l_kaa: 'Қарақалпақша', v_l_kk: 'Қазақша', v_l_ru: 'Русский', v_l_uz: 'Oʻzbekcha',
+      v_lang_h: 'Телефоны сами не распознают каракалпакский, поэтому «Қарақалпақша» работает через самый близкий язык. Если слова распознаются плохо — попробуйте «Русский» или «Oʻzbekcha».',
+      v_via: 'распознавание: {l}', v_e_inapp: 'Внутри приложения {a} микрофон не работает. Откройте страницу в Chrome (Android) или Safari (iPhone) или напишите вопрос.',
+      v_inapp_any: 'этого приложения',
       v_sound_on: 'Ответ голосом: включён', v_sound_off: 'Ответ голосом: выключен',
       v_none: 'По запросу «{q}» ничего не найдено.', v_what: 'Назовите товар. Например: «ламинат сколько есть?»', v_nodata: 'Товары ещё не загружены.',
       v_one: '{n} — {q}.', v_one_out: '{n} — нет в наличии.', v_price: 'Цена {p}.', v_noprice: 'Цена не указана.',
@@ -1598,9 +1602,13 @@
   const VO = window.SkladVoice || null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   const TTS = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-  const VLANGS = [['kk-KZ', 'v_l_kk'], ['ru-RU', 'v_l_ru'], ['uz-UZ', 'v_l_uz']];
+  // «Қарақалпақша»: браузерлерде қарақалпақ тилин таныў жоқ — ең жақын тил алынады (қурылма оны да танымаса, келесиси)
+  const VLANGS = [['kaa', 'v_l_kaa'], ['kk-KZ', 'v_l_kk'], ['ru-RU', 'v_l_ru'], ['uz-UZ', 'v_l_uz']];
+  const KAA_VIA = ['kk-KZ', 'uz-UZ', 'ru-RU'];
   const vc = { rec: null, on: false, ctx: null, res: null, idx: null, idxKey: '', mute: LS('vmute', false) === true, primed: false, seq: 0 };
-  const vLang = () => { const l = LS('vlang', ''); return VLANGS.some(x => x[0] === l) ? l : cfg.lang === 'ru' ? 'ru-RU' : 'kk-KZ'; };
+  const vLang = () => { const l = LS('vlang', ''); return VLANGS.some(x => x[0] === l) ? l : cfg.lang === 'ru' ? 'ru-RU' : 'kaa'; };
+  const vKaaI = () => { const i = +LS('vkaa', 0); return i >= 0 && i < KAA_VIA.length ? i : 0; };
+  const vRecLang = () => (vLang() === 'kaa' ? KAA_VIA[vKaaI()] : vLang());
   const vOpen = () => dlg.open && !!$('#vans');
   // қайсы товарлар ишинен: «Барлық товарлар» ҳәм «Склад» — ҳәмме товарлар (ҳәр складтағы саны менен); басқа бетлерде — сол беттеги товарлар
   const vAllWh = () => whMode() && (ALL || !DOOR);
@@ -1634,36 +1642,72 @@
     if (hits.length) vc.ctx = { toks: p.toks, whc: p.whc };
     return { text: p.text, q: (hits.length ? r.used : p.toks.map(x => x.raw)).join(' ') || p.text, hits, wh, intent: p.intent, partial: r.partial, dropped: r.dropped, empty: !p.toks.length };
   }
-  const vQty = (n, u) => fmt(r3(n), 3) + (u ? '\u00a0' + u : '');
+  // сан қарақалпақша сөз бенен (телефон даўысы санды басқа тилде оқымасын): 226 → «еки жүз жигирма алты»
+  const KN1 = ['', 'бир', 'еки', 'үш', 'төрт', 'бес', 'алты', 'жети', 'сегиз', 'тоғыз'];
+  const KN10 = ['', 'он', 'жигирма', 'отыз', 'қырық', 'елиў', 'алпыс', 'жетпис', 'сексен', 'тоқсан'];
+  function kaaInt(n) {
+    n = Math.floor(Math.abs(n));
+    if (!n) return 'нол';
+    if (n >= 1e9) return String(n);
+    const h3 = x => [Math.floor(x / 100) > 1 ? KN1[Math.floor(x / 100)] + ' жүз' : x >= 100 ? 'жүз' : '', KN10[Math.floor(x % 100 / 10)], KN1[x % 10]].filter(Boolean).join(' ');
+    const mil = Math.floor(n / 1e6), th = Math.floor(n % 1e6 / 1000), r = n % 1000;
+    return [mil ? h3(mil) + ' миллион' : '', th ? (th > 1 ? h3(th) + ' ' : '') + 'мың' : '', r ? h3(r) : ''].filter(Boolean).join(' ');
+  }
+  function kaaNum(n) { // 184.5 → «жүз сексен төрт ярым», 744.05 → «жети жүз қырық төрт пүтин жүзден бес»
+    n = r3(Math.abs(n));
+    const i = Math.floor(n);
+    let f = Math.round((n - i) * 1000);
+    if (!f) return kaaInt(i);
+    if (f === 500) return i ? kaaInt(i) + ' ярым' : 'ярым';
+    let den = 'мыңнан';
+    if (f % 100 === 0) { f /= 100; den = 'оннан'; } else if (f % 10 === 0) { f /= 10; den = 'жүзден'; }
+    return `${kaaInt(i)} пүтин ${den} ${kaaInt(f)}`;
+  }
+  // жуўапты жазыў усыллары: экранда — санлар цифр менен; даўыс ушын — бирликлер ҳәм валюта сөз бенен, қарақалпақшада санлар да сөз бенен
+  const V_UNIT = [[/^шт/, 'дана', 'штук'], [/^(м2|м²|кв)/, 'квадрат метр', 'квадратных метров'], [/^(пог|п\.?\s?м)/, 'метр', 'погонных метров'], [/^м\.?$/, 'метр', 'метров'],
+    [/^упак?/, 'упаковка', 'упаковок'], [/^пач/, 'пачка', 'пачек'], [/^компл?/, 'комплект', 'комплектов'], [/^рул/, 'рулон', 'рулонов'], [/^кг/, 'килограмм', 'килограмм'], [/^л\.?$/, 'литр', 'литров']];
+  const F_SCREEN = { num: n => fmt(r3(n), 3), qty: (n, u) => fmt(r3(n), 3) + (u ? '\u00a0' + u : ''), name: x => x, money: m => moneyText(m) };
+  function vSayF(lg) {
+    const kaa = lg === 'kk';
+    const num = n => (kaa ? kaaNum(n) : String(r3(n)).replace('.', ','));
+    const unit = u => { const k = unitKey(u), x = V_UNIT.find(y => y[0].test(k)); return x ? x[kaa ? 1 : 2] : u || ''; };
+    return {
+      num,
+      qty: (n, u) => `${num(n)} ${unit(u)}`.trim(),
+      // товар аты: «8*32» → «8 на 32»; қарақалпақшада ишиндеги санлар да сөз бенен («66.64» — еки сан)
+      name: x => { x = String(x).toLowerCase().replace(/(\d)\s*[x×х*]\s*(?=\d)/g, kaa ? '$1, ' : '$1 на '); return kaa ? x.replace(/(\d)[.,](?=\d)/g, '$1 ').replace(/\d+/g, d => (d.length > 7 ? d : ' ' + kaaInt(+d) + ' ')).replace(/\s+/g, ' ').replace(/ ,/g, ',').trim() : x; },
+      money: m => curs(m).map(c => `${num(m[c])} ${c === 'UZS' ? 'сум' : c === 'USD' ? (kaa ? 'доллар' : 'долларов') : c === 'RUB' ? (kaa ? 'рубль' : 'рублей') : c.toLowerCase()}`.trim()).join(kaa ? ', ' : ' и '),
+    };
+  }
   // жуўап тексти (lg тилинде): бир товар — саны, складлар бойынша ҳәм баҳасы; бир нешеў — жәми ҳәм ең көплери
-  function vText(res, lg, brief) {
+  function vText(res, lg, F = F_SCREEN, brief = false) {
     const T = (k, v) => tl(lg, k, v);
     if (!S.data) return T('v_nodata');
     if (res.empty) return T('v_what');
     const hs = res.hits, out = [];
     if (!hs.length) return T('v_none', { q: res.q });
-    if (res.wh) out.push(T('v_wh', { w: res.wh.join(', ') }));
+    if (res.wh) out.push(T('v_wh', { w: res.wh.map(F.name).join(', ') }));
     if (res.partial) out.push(T('v_part', { q: res.q }));
-    const priceOf = it => (it.price ? moneyText(it.price) : '');
+    const priceOf = it => (it.price ? F.money(it.price) : '');
     if (hs.length === 1) {
       const h = hs[0], per = h.per.filter(x => x.qty > 0);
-      out.push(h.qty > 0 ? T('v_one', { n: h.it.name, q: vQty(h.qty, h.it.unit) }) : T('v_one_out', { n: h.it.name }));
-      if (!res.wh && h.qty > 0 && per.length && (S.data.whs || []).length > 1) out.push(per.slice(0, 6).map(x => `${x.store} — ${fmt(x.qty, 3)}`).join(', ') + '.');
+      out.push(h.qty > 0 ? T('v_one', { n: F.name(h.it.name), q: F.qty(h.qty, h.it.unit) }) : T('v_one_out', { n: F.name(h.it.name) }));
+      if (!res.wh && h.qty > 0 && per.length && (S.data.whs || []).length > 1) out.push(per.slice(0, 6).map(x => `${F.name(x.store)} — ${F.num(x.qty)}`).join(', ') + '.');
       if (priceOf(h.it) && (res.intent === 'price' || SALE)) out.push(T('v_price', { p: priceOf(h.it) }));
       else if (res.intent === 'price') out.push(T('v_noprice'));
       return out.join(' ');
     }
     const have = hs.filter(h => h.qty > 0);
-    if (!have.length) { out.push(T('v_many_out', { k: hs.length })); return out.join(' '); }
+    if (!have.length) { out.push(T('v_many_out', { k: F.num(hs.length) })); return out.join(' '); }
     const us = unitsOf(have.map(h => ({ unit: h.it.unit, qty: h.qty })));
-    out.push(T('v_many', { k: have.length, q: us.slice(0, 3).map(u => vQty(u.n, u.u)).join(', ') }));
+    out.push(T('v_many', { k: F.num(have.length), q: us.slice(0, 3).map(u => F.qty(u.n, u.u)).join(', ') }));
     if (brief) return out.join(' '); // экранда: складлар ҳәм товарлар төменде дизим болып турады
     const wt = vWhTotals(have);
-    if (!res.wh && wt.length > 1) out.push(wt.slice(0, 5).map(x => `${x.w} — ${fmt(x.n, 3)}`).join(', ') + '.');
+    if (!res.wh && wt.length > 1) out.push(wt.slice(0, 5).map(x => `${F.name(x.w)} — ${F.num(x.n)}`).join(', ') + '.');
     const top = have.slice(0, res.intent === 'qty' ? 4 : 8);
-    const line = h => `${h.it.name} — ${res.intent === 'price' && priceOf(h.it) ? priceOf(h.it) : fmt(h.qty, 3)}`;
+    const line = h => `${F.name(h.it.name)} — ${res.intent === 'price' && priceOf(h.it) ? priceOf(h.it) : F.num(h.qty)}`;
     out.push(T(have.length > top.length ? 'v_top' : 'v_all', { l: top.map(line).join('; ') }));
-    if (have.length > top.length) out.push(T('v_more', { n: have.length - top.length }));
+    if (have.length > top.length) out.push(T('v_more', { n: F.num(have.length - top.length) }));
     return out.join(' ');
   }
   // табылған товарлардың складлар бойынша жәми (тек ең көп ушырасатуғын өлшем бирлигиндегилери — дана менен метр қосылмайды)
@@ -1674,39 +1718,40 @@
     for (const h of hs) if (unitKey(h.it.unit) === unitKey(us[0].u)) for (const x of h.per) if (x.qty > 0) m.set(x.store, r3((m.get(x.store) || 0) + x.qty));
     return [...m].map(([w, n]) => ({ w, n })).sort((a, b) => b.n - a.n);
   }
-  // текст → даўыс пенен айтыў ушын: белгилер ҳәм қысқартыўлар сөз бенен
-  function vSpeech(s, lg) {
-    const ru = lg === 'ru';
-    s = s.toLowerCase().replace(/(\d)\u00a0(?=\d{3})/g, '$1').replace(/\u00a0/g, ' ').replace(/[«»"]/g, '')
-      .replace(/(\d)\s*[x×х*]\s*(?=\d)/g, ru ? '$1 на ' : '$1, ').replace(/\s—\s/g, ': ')
-      .replace(/(\d)\s*шт(?![a-zа-яё])/g, ru ? '$1 штук' : '$1 дана').replace(/(\d)\s*(?:м2|м²|кв\.?\s?м\.?)(?![a-zа-яё])/g, ru ? '$1 квадратных метров' : '$1 квадрат метр')
-      .replace(/(\d)\s*упак?(?![a-zа-яё])/g, '$1 упаковка').replace(/(\d)\s*пач(?![a-zа-яё])/g, '$1 пачка').replace(/(\d)\s*компл?(?![a-zа-яё])/g, '$1 комплект')
-      .replace(/(\d)\.(?=\d)/g, '$1,').replace(/\buzs\b/g, 'сум').replace(/\busd\b/g, ru ? 'долларов' : 'доллар').replace(/\s\+\s/g, ru ? ' и ' : ', ');
-    return ru ? s : s.replace(/ў/g, 'у').replace(/ҳ/g, 'х');
-  }
   const vVoice = pre => (TTS ? speechSynthesis.getVoices().find(v => String(v.lang).toLowerCase().replace('_', '-').startsWith(pre)) : null);
-  // жуўап тили: орысша интерфейсте — орысша; қарақалпақшада — қазақ даўысы бар болса усы тилде, болмаса орысша (товар атлары да орысша)
-  const vSayLang = () => (cfg.lang === 'ru' || !vVoice('kk') ? 'ru' : 'kk');
+  // жуўап тили: интерфейс орысша болса — орысша, болмаса қарақалпақша.
+  // Телефонларда қарақалпақ даўысы жоқ: қазақ даўысы бар болса сол оқыйды, болмаса орыс даўысы (ҳәриплер соған ылайықланады: «жәми» → «жами»)
+  const KAA_RU = { 'ә': 'а', 'ғ': 'г', 'қ': 'к', 'ң': 'н', 'ө': 'о', 'ү': 'у', 'ў': 'у', 'ҳ': 'х' };
+  function vSpeech(res) {
+    const lg = cfg.lang === 'ru' ? 'ru' : 'kk';
+    const voice = lg === 'ru' ? vVoice('ru') : vVoice('kk') || vVoice('ru');
+    const kkVoice = lg === 'kk' && !!voice && /^kk/i.test(voice.lang);
+    let text = vText(res, lg, vSayF(lg)).toLowerCase().replace(/\u00a0/g, ' ').replace(/[«»"]/g, '').replace(/\s—\s/g, ': ');
+    if (lg === 'kk') text = kkVoice ? text.replace(/ў/g, 'у').replace(/ҳ/g, 'х') : text.replace(/[әғқңөүўҳ]/g, c => KAA_RU[c]);
+    return { text, voice, lang: voice ? voice.lang : lg === 'ru' || !kkVoice ? 'ru-RU' : 'kk-KZ' };
+  }
   function vSay(res) {
     if (!TTS || vc.mute) return;
-    const lg = vSayLang();
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(vSpeech(vText(res, lg), lg));
-      const v = vVoice(lg);
-      if (v) u.voice = v;
-      u.lang = v ? v.lang : lg === 'ru' ? 'ru-RU' : 'kk-KZ';
-      u.rate = 1.05;
+      const sp = vSpeech(res), u = new SpeechSynthesisUtterance(sp.text);
+      if (sp.voice) u.voice = sp.voice;
+      u.lang = sp.lang;
       speechSynthesis.speak(u);
     } catch (e) { console.warn('TTS', e); }
   }
-  // iPhone: даўыс тек түйме басылғанда рухсат етиледи — биринши басыўда бос сөз айтып қоямыз
+  // iPhone: даўыс тек түйме басылғанда рухсат етиледи — биринши басыўда бос сөз айтып қоямыз.
+  // Android-та керек емес (ҳәм микрофонның басланыўына кесент етиўи мүмкин)
   function vPrime() {
-    if (!TTS || vc.primed) return;
+    if (!TTS || vc.primed || !IOS) return;
     vc.primed = true;
     try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* жоқ */ }
   }
-  const vStatus = (msg, cls = '') => { const el = $('#vst'); if (el) { el.textContent = msg; el.className = 'vst ' + cls; } const b = $('#vmic'); if (b) b.classList.toggle('on', vc.on); };
+  const vStatus = (msg, cls = '', note = '') => {
+    const el = $('#vst'); if (el) { el.textContent = msg; el.className = 'vst ' + cls; }
+    const b = $('#vmic'); if (b) b.classList.toggle('on', vc.on);
+    const n = $('#vnote'); if (n) { n.textContent = note; n.hidden = !note; }
+  };
   const vHeard = s => { const el = $('#vheard'); if (el) { el.textContent = s ? `«${s}»` : ''; el.hidden = !s; } };
   function vExamples() {
     const cnt = new Map();
@@ -1726,7 +1771,7 @@
       return `<button type="button" class="vrow" data-vi="${i}"><span class="vn"><b>${esc(h.it.name)}</b>${per ? `<small>${per}</small>` : ''}</span>` +
         `<span class="vq ${status(h.it.qty === h.qty ? h.it : { qty: h.qty })}"><b>${h.qty > 0 ? fmt(h.qty, 3) : t('v_out')}</b>${h.qty > 0 ? ` <small>${esc(h.it.unit || '')}</small>` : ''}${pr}</span></button>`;
     }).join('');
-    el.innerHTML = `<p class="va${hs.length ? '' : ' no'}">${esc(vText(res, cfg.lang, true))}</p>` +
+    el.innerHTML = `<p class="va${hs.length ? '' : ' no'}">${esc(vText(res, cfg.lang, F_SCREEN, true))}</p>` +
       (wt.length > 1 ? `<div class="vwh">${wt.map(x => `<span>${esc(x.w)} <b>${fmt(x.n, 3)}</b></span>`).join('')}</div>` : '') +
       (hs.length > 1 ? `<div class="vlist">${rows}</div>${hs.length > 80 ? `<p class="soft sm">${esc(t('v_kinds', { n: fmt(hs.length, 0) }))}</p>` : ''}` : hs.length === 1 ? `<div class="vlist">${rows}</div>` : '') +
       (res.dropped.length && hs.length ? `<p class="soft sm">${esc(t('v_skip', { w: res.dropped.join(', ') }))}</p>` : '') +
@@ -1742,15 +1787,16 @@
     vSay(res);
   }
   const V_ERR = { 'not-allowed': 'v_e_perm', 'service-not-allowed': 'v_e_srv', 'no-speech': 'v_e_none', network: 'v_e_net', 'audio-capture': 'v_e_mic', 'language-not-supported': 'v_e_lang' };
-  function vListen() {
+  function vListen(again) {
     vStop();
     vPrime();
-    if (!SR) { vStatus(t('v_e_sr'), 'err'); const q = $('#vq'); if (q) q.focus(); return; }
-    const seq = vc.seq;
+    const inapp = () => t('v_e_inapp', { a: INAPP === '-' ? t('v_inapp_any') : INAPP });
+    if (!SR) { vStatus(INAPP ? inapp() : t('v_e_sr'), 'err'); const q = $('#vq'); if (q) q.focus(); return; }
+    const seq = vc.seq, lang = vRecLang();
     let rec, done = false, err = '', last = [];
     try {
       rec = new SR();
-      rec.lang = vLang(); rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
+      rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
     } catch (e) { vStatus(t('v_e_sr'), 'err'); return; }
     rec.onresult = e => {
       if (seq !== vc.seq) return;
@@ -1766,11 +1812,19 @@
       if (seq !== vc.seq) return;
       vc.rec = null; vc.on = false;
       if (done) { vStatus(t('v_idle')); return; }
-      if (last.length && !err) { done = true; vAsk(last); return; } // айырым браузерлер «ақырғы» белгисин бермейди
-      vStatus(err && err !== 'aborted' ? t(V_ERR[err] || 'v_e_none') : t('v_idle'), err && err !== 'aborted' ? 'err' : '');
+      if (last.length && (!err || err === 'no-speech')) { done = true; vAsk(last); return; } // айырым браузерлер «ақырғы» белгисин бермейди
+      // «Қарақалпақша»: қурылма бул тилди танымаса — келеси жақын тил менен өзи қайта тыңлайды
+      if (err === 'language-not-supported' && vLang() === 'kaa' && vKaaI() < KAA_VIA.length - 1 && (again || 0) < KAA_VIA.length) {
+        SS('vkaa', vKaaI() + 1);
+        vListen((again || 0) + 1);
+        return;
+      }
+      if (!err || err === 'aborted') { vStatus(t(err ? 'v_idle' : 'v_e_none'), err ? '' : 'err', err ? '' : lang); return; }
+      const blocked = err === 'not-allowed' || err === 'service-not-allowed';
+      vStatus(INAPP && blocked ? inapp() : t(V_ERR[err] || 'v_e_none'), 'err', `${lang} · ${err}`);
     };
-    try { rec.start(); vc.rec = rec; vc.on = true; vHeard(''); vStatus(t('v_listen'), 'on'); }
-    catch (e) { vc.rec = null; vc.on = false; vStatus(t('v_e_srv'), 'err'); }
+    try { rec.start(); vc.rec = rec; vc.on = true; vHeard(''); vStatus(t('v_listen'), 'on', vLang() === 'kaa' ? t('v_via', { l: t({ 'kk-KZ': 'v_l_kk', 'uz-UZ': 'v_l_uz', 'ru-RU': 'v_l_ru' }[lang]) }) : ''); }
+    catch (e) { vc.rec = null; vc.on = false; vStatus(INAPP ? inapp() : t('v_e_srv'), 'err', `${lang} · ${e && e.name || 'start'}`); }
   }
   function openVoice() {
     if (!VO) return;
@@ -1779,7 +1833,7 @@
       <div class="vx">
         <div class="vtop">
           <button type="button" id="vmic" class="vmic${SR ? '' : ' off'}" data-act="vmic" aria-label="${esc(t('v_btn'))}">${ic('mic')}</button>
-          <div class="vtx"><p id="vst" class="vst" role="status">${esc(t('v_idle'))}</p><p id="vheard" class="vheard" hidden></p></div>
+          <div class="vtx"><p id="vst" class="vst" role="status">${esc(t('v_idle'))}</p><p id="vheard" class="vheard" hidden></p><p id="vnote" class="vnote" hidden></p></div>
         </div>
         <form id="vform" class="vform"><input id="vq" type="text" placeholder="${esc(t('v_ph'))}" autocomplete="off" enterkeyhint="search" aria-label="${esc(t('v_go'))}"><button type="submit" class="btn">${t('v_go')}</button></form>
         <div id="vans" aria-live="polite">${S.data ? vExamples() : ''}</div>
@@ -1791,9 +1845,10 @@
       </div>`,
       `<button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     $('#vform').addEventListener('submit', e => { e.preventDefault(); const q = $('#vq'); vStop(); vPrime(); vAsk([q.value]); q.value = ''; });
-    $('#vlang').addEventListener('change', e => { SS('vlang', e.target.value); });
+    $('#vlang').addEventListener('change', e => { SS('vlang', e.target.value); SS('vkaa', 0); });
+    if (TTS) try { speechSynthesis.getVoices(); } catch (e) { /* даўыслар дизимин алдын ала сораў (Android кеш береди) */ }
     vc.ctx = null;
-    if (SR && S.data) vListen(); else if (!SR) vStatus(t('v_e_sr'), 'err');
+    if (SR && S.data) vListen(); else if (!SR) vStatus(INAPP ? t('v_e_inapp', { a: INAPP === '-' ? t('v_inapp_any') : INAPP }) : t('v_e_sr'), 'err');
   }
 
   function openSettings() {
