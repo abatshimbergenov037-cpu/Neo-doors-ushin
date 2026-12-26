@@ -220,7 +220,7 @@
       v_ai_h: 'AI қосылғанда сөзиңизди жасалма интеллект таныйды ҳәм товарды өзи табады — қарақалпақша сөйлей бериң. Бийпул: ҳәр телефонда айлық бийпул лимит бар, таўсылса телефонның өз таныўшысы ислейди. Даўысыңыз ҳәм товар атлары интернеттеги AI хызметине (Puter) жибериледи.',
       v_gone: 'Таўсылған: {n} түри', v_ai_load: 'AI жүкленип атыр…', v_ai_auth: 'AI хызметине кирип атыр… Айна ашылса — тастыйықлаң.', v_ai_think: 'Ойланып атырман…',
       v_ai_tap: 'Тыңлап атырман… Айтып болғаннан кейин күтиң ямаса микрофонды басың.',
-      v_ai_funds: 'Бул айдағы бийпул AI лимити таўсылды — телефонның өз таныўшысы менен даўам етемиз.',
+      v_ai_funds: 'Бул айдағы бийпул AI лимити таўсылды. Келеси айға шекем телефонның өз таныўшысы ислейди.',
       v_ai_err: 'AI жуўап бермеди — телефонның өз таныўшысы менен даўам етемиз.', v_ai_authfail: 'AI хызметине кириў болмады. Микрофонды қайта басың.',
       v_voice: 'Жуўап даўысы', v_v_auto: 'Автомат', v_v_kk: 'Қарақалпақша (қазақ даўысы)', v_v_tr: 'Қарақалпақша (түрк даўысы)',
       v_v_uz: 'Қарақалпақша (өзбек даўысы)', v_v_kr: 'Қарақалпақша (орыс даўысы)', v_v_ru: 'Орысша',
@@ -418,7 +418,7 @@
       v_ai_h: 'С AI речь распознаёт искусственный интеллект и сам находит товар — можно говорить по-каракалпакски. Бесплатно: на каждом телефоне есть месячный бесплатный лимит, когда он кончится — работает распознавание телефона. Голос и названия товаров отправляются в интернет-сервис AI (Puter).',
       v_gone: 'Закончились: видов {n}', v_ai_load: 'AI загружается…', v_ai_auth: 'Вход в сервис AI… Если откроется окно — подтвердите.', v_ai_think: 'Думаю…',
       v_ai_tap: 'Слушаю… Когда договорите — подождите или нажмите микрофон.',
-      v_ai_funds: 'Бесплатный лимит AI на этот месяц закончился — продолжаем с распознаванием телефона.',
+      v_ai_funds: 'Бесплатный лимит AI на этот месяц закончился. До следующего месяца работает распознавание телефона.',
       v_ai_err: 'AI не ответил — продолжаем с распознаванием телефона.', v_ai_authfail: 'Не удалось войти в сервис AI. Нажмите микрофон ещё раз.',
       v_voice: 'Голос ответа', v_v_auto: 'Авто', v_v_kk: 'Қарақалпақша (казахский голос)', v_v_tr: 'Қарақалпақша (турецкий голос)',
       v_v_uz: 'Қарақалпақша (узбекский голос)', v_v_kr: 'Қарақалпақша (русский голос)', v_v_ru: 'По-русски',
@@ -1868,9 +1868,12 @@
      Claude товарлар дизиминен керегин табады. Саны менен баҳасы ҳәмме ўақыт усы программадағы iBox мағлыўматынан алынады (AI санды ойлап таппайды).
      Хызмет — Puter.js: гилтсиз, ҳәр қурылманың өз (ўақытша) аккаунты ҳәм айлық бийпул лимити бар. Лимит таўсылса ямаса қәте болса — телефонның өз таныўшысы. */
   const PUTER_JS = 'https://js.puter.com/v2/';
-  const AI = { model: 'claude-haiku-5-5', maxMs: 15000, quietMs: 1200, waitMs: 7000, maxItems: 3000 };
+  // two: еки таныўшы қатар (дәлирек, бирақ бийпул лимитти еки есе тез жумсайды) — ҳәзирше өширилген
+  const AI = { model: 'claude-haiku-5-5', maxMs: 15000, quietMs: 1200, waitMs: 7000, maxItems: 3000, two: false };
+  // бийпул лимит таўсылған ай: усы ай питкенше AI қайта сорамайды (ҳәр ашқанда хызметтиң «Low Balance» айнасы шықпасын)
+  const aiMonth = () => new Date().toISOString().slice(0, 7);
   const REC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-  const vAiOn = () => REC && !vc.aiDown && LS('vai', true) !== false;
+  const vAiOn = () => REC && !vc.aiDown && LS('vai', true) !== false && LS('vaiout', '') !== aiMonth();
   let puterP = null;
   function puterLoad() {
     if (window.puter && window.puter.ai) return Promise.resolve(window.puter);
@@ -1976,7 +1979,7 @@
     const user = (prev ? `Previous question: "${prev.text}" -> products ${JSON.stringify(prev.ids.slice(0, 60))}\n` : '') +
       (texts.length > 1 ? texts.map((x, i) => `Recognizer ${'AB'[i]} heard: "${x}"`).join('\n') : `Recognized text: "${texts[0]}"`);
     const r = await P.ai.chat([{ role: 'system', content: cat.system, cache_control: { type: 'ephemeral' } }, { role: 'user', content: user }], false,
-      { model: AI.model, max_tokens: 3000, normalize: true, reasoning_effort: 'low', outputFormat: { type: 'json_schema', name: 'stock_query', strict: true, schema: AI_SCHEMA } });
+      { model: AI.model, max_tokens: 1200, normalize: true, reasoning_effort: 'low', outputFormat: { type: 'json_schema', name: 'stock_query', strict: true, schema: AI_SCHEMA } });
     const c = r && r.message ? r.message.content : r;
     const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && x.text) || '').join('') : String(c || '');
     let out = null;
@@ -2018,7 +2021,7 @@
         P.ai.speech2txt(rec.blob, { response_format: 'text', language: lg, prompt: vAiCatalog().hint })
           .catch(e1 => { if (aiErr(e1).vkind !== 'fail') throw e1; return P.ai.speech2txt(rec.blob, { response_format: 'text' }); }) // қосымша параметрлерди қабылламаса — оларсыз
           .then(txt, e1 => { errA = e1; return ''; }),
-        P.ai.speech2txt(rec.blob, { provider: 'gemini', response_format: 'text', language: lg }).then(txt, () => ''),
+        AI.two ? P.ai.speech2txt(rec.blob, { provider: 'gemini', response_format: 'text', language: lg }).then(txt, () => '') : '',
       ]);
       if (stale()) return;
       heardAll = [...new Set([ta, tb].filter(Boolean))];
@@ -2039,6 +2042,7 @@
       if (e.vkind === 'auth') { vStatus(t('v_ai_authfail'), 'err', e.detail); return; }
       // лимит таўсылды ямаса AI жуўап бермеди: усы сеанста телефонның өз таныўшысы; текст танылып үлгерген болса — сол бойынша излеймиз
       vc.aiDown = true;
+      if (e.vkind === 'funds') SS('vaiout', aiMonth());
       toast(esc(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err')), 'err', 6000);
       vAiBtn();
       if (text) vAsk(heardAll); else if (SR) vListen(); else vStatus(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err'), 'err', e.detail);
@@ -3242,7 +3246,7 @@
         if (vc.recEnd) vc.recEnd(); // AI: жазыўды тамамлаў — айтылғаны изленеди
         else if (vc.on) { vStop(); vStatus(t('v_idle')); } else vListen();
         break;
-      case 'vai': SS('vai', !vAiOn()); vc.aiDown = false; vStop(); vStatus(t('v_idle')); vAiBtn(); if (vAiOn()) puterLoad().catch(() => {}); break;
+      case 'vai': SS('vai', !vAiOn()); SS('vaiout', ''); vc.aiDown = false; vStop(); vStatus(t('v_idle')); vAiBtn(); if (vAiOn()) puterLoad().catch(() => {}); break;
       case 'vrep': vReport(); break;
       case 'vmute':
         vc.mute = !vc.mute; SS('vmute', vc.mute);
