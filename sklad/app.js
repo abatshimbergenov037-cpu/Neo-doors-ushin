@@ -218,7 +218,7 @@
       v_rep_ok: 'Текст көширилди. Оны Claude-қа (программистке) жибериң.',
       v_ai: 'AI менен түсиниў', v_ai_on: 'қосылған', v_ai_off: 'өширилген',
       v_ai_h: 'AI қосылғанда сөзиңизди жасалма интеллект таныйды ҳәм товарды өзи табады — қарақалпақша сөйлей бериң. Бийпул: ҳәр телефонда айлық бийпул лимит бар, таўсылса телефонның өз таныўшысы ислейди. Даўысыңыз ҳәм товар атлары интернеттеги AI хызметине (Puter) жибериледи.',
-      v_ai_load: 'AI жүкленип атыр…', v_ai_auth: 'AI хызметине кирип атыр… Айна ашылса — тастыйықлаң.', v_ai_think: 'Ойланып атырман…',
+      v_gone: 'Таўсылған: {n} түри', v_ai_load: 'AI жүкленип атыр…', v_ai_auth: 'AI хызметине кирип атыр… Айна ашылса — тастыйықлаң.', v_ai_think: 'Ойланып атырман…',
       v_ai_tap: 'Тыңлап атырман… Айтып болғаннан кейин күтиң ямаса микрофонды басың.',
       v_ai_funds: 'Бул айдағы бийпул AI лимити таўсылды — телефонның өз таныўшысы менен даўам етемиз.',
       v_ai_err: 'AI жуўап бермеди — телефонның өз таныўшысы менен даўам етемиз.', v_ai_authfail: 'AI хызметине кириў болмады. Микрофонды қайта басың.',
@@ -416,7 +416,7 @@
       v_rep_ok: 'Текст скопирован. Отправьте его в Claude (программисту).',
       v_ai: 'Понимать через AI', v_ai_on: 'включено', v_ai_off: 'выключено',
       v_ai_h: 'С AI речь распознаёт искусственный интеллект и сам находит товар — можно говорить по-каракалпакски. Бесплатно: на каждом телефоне есть месячный бесплатный лимит, когда он кончится — работает распознавание телефона. Голос и названия товаров отправляются в интернет-сервис AI (Puter).',
-      v_ai_load: 'AI загружается…', v_ai_auth: 'Вход в сервис AI… Если откроется окно — подтвердите.', v_ai_think: 'Думаю…',
+      v_gone: 'Закончились: видов {n}', v_ai_load: 'AI загружается…', v_ai_auth: 'Вход в сервис AI… Если откроется окно — подтвердите.', v_ai_think: 'Думаю…',
       v_ai_tap: 'Слушаю… Когда договорите — подождите или нажмите микрофон.',
       v_ai_funds: 'Бесплатный лимит AI на этот месяц закончился — продолжаем с распознаванием телефона.',
       v_ai_err: 'AI не ответил — продолжаем с распознаванием телефона.', v_ai_authfail: 'Не удалось войти в сервис AI. Нажмите микрофон ещё раз.',
@@ -1810,15 +1810,19 @@
     vc.res = res;
     vHeard(res.text);
     const hs = res.hits, wt = hs.length > 1 && !res.wh ? vWhTotals(hs.filter(h => h.qty > 0)) : [];
-    const rows = hs.slice(0, 80).map((h, i) => {
+    const row = (h, i) => {
       const per = hs.length > 1 && h.per.filter(x => x.qty > 0).length > 1 ? h.per.filter(x => x.qty > 0).map(x => `${esc(x.store)}\u00a0— ${fmt(x.qty, 3)}`).join(' · ') : '';
       const pr = h.it.price ? `<small class="vp">${moneyHtml(h.it.price)}</small>` : '';
       return `<button type="button" class="vrow" data-vi="${i}"><span class="vn"><b>${esc(h.it.name)}</b>${per ? `<small>${per}</small>` : ''}</span>` +
         `<span class="vq ${status(h.it.qty === h.qty ? h.it : { qty: h.qty })}"><b>${h.qty > 0 ? fmt(h.qty, 3) : t('v_out')}</b>${h.qty > 0 ? ` <small>${esc(h.it.unit || '')}</small>` : ''}${pr}</span></button>`;
-    }).join('');
+    };
+    // складта бар товарлар көрсетиледи; таўсылғанлары — бары табылған болса, жабық дизимде
+    const nIn = hs.filter(h => h.qty > 0).length, fold = nIn > 0 && nIn < hs.length;
+    const lim = hs.slice(0, 80), rows = lim.filter(h => !fold || h.qty > 0).map(h => row(h, hs.indexOf(h))).join('');
+    const gone = fold ? lim.filter(h => !(h.qty > 0)).map(h => row(h, hs.indexOf(h))).join('') : '';
     el.innerHTML = `<p class="va${hs.length ? '' : ' no'}">${esc(vText(res, cfg.lang, F_SCREEN, true))}</p>` +
       (wt.length > 1 ? `<div class="vwh">${wt.map(x => `<span>${esc(x.w)} <b>${fmt(x.n, 3)}</b></span>`).join('')}</div>` : '') +
-      (hs.length > 1 ? `<div class="vlist">${rows}</div>${hs.length > 80 ? `<p class="soft sm">${esc(t('v_kinds', { n: fmt(hs.length, 0) }))}</p>` : ''}` : hs.length === 1 ? `<div class="vlist">${rows}</div>` : '') +
+      (hs.length > 1 ? `<div class="vlist">${rows}</div>${gone ? `<details class="vgone"><summary>${esc(t('v_gone', { n: fmt(hs.length - nIn, 0) }))}</summary><div class="vlist">${gone}</div></details>` : ''}${hs.length > 80 ? `<p class="soft sm">${esc(t('v_kinds', { n: fmt(hs.length, 0) }))}</p>` : ''}` : hs.length === 1 ? `<div class="vlist">${rows}</div>` : '') +
       (hs.length ? `<p class="soft sm vund">${esc(t('v_und', { w: res.q }))}${res.dropped.length ? ' · ' + esc(t('v_skip', { w: res.dropped.join(', ') })) : ''}</p>` : '') +
       (res.empty ? '' : `<p class="vrep"><button type="button" class="lnk" data-act="vrep">${esc(t('v_rep'))}</button></p>`) +
       (hs.length ? '' : vExamples());
@@ -1938,31 +1942,39 @@
     if (vc.aiCat && vc.aiCat.idx === idx) return vc.aiCat;
     const items = idx.items.slice(0, AI.maxItems);
     const has = (a, b) => String(a).toLowerCase().includes(String(b).toLowerCase());
-    const lines = items.map((it, i) => `${i + 1}. ${it.name}${it.cat && !has(it.name, it.cat) ? ' | ' + it.cat : ''}${it.brand && !has(it.name, it.brand) ? ' | ' + it.brand : ''}`);
+    const lines = items.map((it, i) => `${i + 1}. ${it.name}${it.cat && !has(it.name, it.cat) ? ' | ' + it.cat : ''}${it.brand && !has(it.name, it.brand) ? ' | ' + it.brand : ''}${it.qty > 0 ? '' : ' [0]'}`);
+    // таныўшыға жәрдем: складтағы товарлардың ең көп ушырасатуғын сөзлери (категория, фирма, ат) — усы сөзлерди еситиўге бейим болады
+    const cnt = new Map();
+    for (const it of items) for (const w of new Set(`${it.cat || ''} ${it.brand || ''} ${it.name}`.toLowerCase().match(/[a-zа-яёәғқңөүўҳ]{3,}/g) || [])) cnt.set(w, (cnt.get(w) || 0) + (it.qty > 0 ? 2 : 1));
+    const hint = 'Склад товарлары: ' + [...cnt].sort((a, b) => b[1] - a[1]).slice(0, 70).map(x => x[0]).join(', ') + '. Неше бар? Қанша қалды? Баҳасы қанша?';
     const whs = vAllWh() ? S.data.whs : [];
     const system = [
       'You are the search brain of a warehouse stock app of a doors and flooring shop in Karakalpakstan (Uzbekistan).',
-      'A shop worker asks by voice about goods in stock. You receive the text a speech recognizer produced. The worker speaks Karakalpak, often mixed with Russian and Uzbek. The recognizer does not know Karakalpak, so the text may be spelled like Kazakh, Uzbek, Turkish or Russian, in Cyrillic or Latin, and words may be distorted, split, merged or replaced by similar-sounding words. Work out what was really said by how it sounds, and match it to the catalogue below. Product names in the catalogue are mostly Russian.',
+      'A shop worker asks by voice about goods in stock. You receive the text speech recognizers produced — usually from two different recognizers that listened to the same speech; they often disagree, so combine them: what one mis-heard the other may have caught. The worker speaks Karakalpak, often mixed with Russian and Uzbek. The recognizer does not know Karakalpak, so the text may be spelled like Kazakh, Uzbek, Turkish or Russian, in Cyrillic or Latin, and words may be distorted, split, merged or replaced by similar-sounding words. Work out what was really said by how it sounds, and match it to the catalogue below. Product names in the catalogue are mostly Russian.',
       'Useful words: есик / қапы / eshik = двери; ақ = белый; қара = черный; сур = серый; неше / қанша / nechta = how many; бар = in stock; баҳасы / нархи = price; қандай түрлери / реңлери = which kinds / colours. Numbers are often spoken as words (сегиз отыз еки = 8 32, еки жүз сексен = 200 80) and usually mean sizes written in the product name like 8*32 or 200*80.',
-      'Return the catalogue numbers of ALL products the question is about. If the worker names a general group (for example "ламинат", "есик 200 80 ақ"), return every product of that group that fits all the given details. If they clearly mean one exact product, return only it. If nothing in the catalogue fits, return an empty list — never guess unrelated products.',
+      'The worker only ever asks about goods of this warehouse, so every question is about products from the catalogue below and about nothing else. If the recognized text makes little sense or looks like another language, it is a mis-hearing: say the words aloud in your head and find the catalogue products whose names sound closest.',
+      'Return the catalogue numbers of ALL products the question is about. If the worker names a general group (for example "ламинат", "есик 200 80 ақ"), return every product of that group that fits all the given details. If they clearly mean one exact product, return only it. Return an empty list only when no catalogue product resembles the words at all — do not add products that merely share a colour or a number.',
+      'Products marked [0] are out of stock. Include them when they fit the question (the app will say they are out of stock), but when the text is ambiguous between a product in stock and one marked [0], prefer the one in stock.',
       'intent: "price" if they ask the price, "list" if they ask which kinds / colours / sizes exist, otherwise "qty".',
       whs.length ? `warehouse: if the worker names one of these warehouses, return its name exactly as written here, otherwise an empty string. Warehouses: ${whs.map(w => `"${w}"`).join(', ')}.` : 'warehouse: always an empty string.',
       'query: a short phrase (2-6 words, lower case) naming what was asked, in the words of the catalogue, for example "ламинат 8 32 krono". No sentence, no quantity.',
+      'said: your best reconstruction of the sentence the worker actually said, written in Karakalpak with Cyrillic letters, product words as in the catalogue, for example "ламинат 8 32 неше бар?". The worker sees it on the screen.',
       'A follow-up such as "қандай реңлери бар?" or "оның ишинде 200 70" refers to the previous question, which is given when there is one.',
       '',
-      'CATALOGUE (number. name | category | brand):',
+      'CATALOGUE (number. name | category | brand, [0] = out of stock):',
       lines.join('\n'),
     ].join('\n');
-    return (vc.aiCat = { idx, items, system, whs });
+    return (vc.aiCat = { idx, items, system, whs, hint });
   }
   const AI_SCHEMA = {
-    type: 'object', additionalProperties: false, required: ['products', 'intent', 'warehouse', 'query'],
-    properties: { products: { type: 'array', items: { type: 'integer' } }, intent: { type: 'string', enum: ['qty', 'price', 'list'] }, warehouse: { type: 'string' }, query: { type: 'string' } },
+    type: 'object', additionalProperties: false, required: ['said', 'products', 'intent', 'warehouse', 'query'],
+    properties: { said: { type: 'string' }, products: { type: 'array', items: { type: 'integer' } }, intent: { type: 'string', enum: ['qty', 'price', 'list'] }, warehouse: { type: 'string' }, query: { type: 'string' } },
   };
   // танылған текст → Claude → { text, q, hits, wh, intent … } (vFind-тегидей)
-  async function vAiFind(P, text) {
+  async function vAiFind(P, texts) {
     const cat = vAiCatalog(), prev = vc.aiCtx;
-    const user = (prev ? `Previous question: "${prev.text}" -> products ${JSON.stringify(prev.ids.slice(0, 60))}\n` : '') + `Recognized text: "${text}"`;
+    const user = (prev ? `Previous question: "${prev.text}" -> products ${JSON.stringify(prev.ids.slice(0, 60))}\n` : '') +
+      (texts.length > 1 ? texts.map((x, i) => `Recognizer ${'AB'[i]} heard: "${x}"`).join('\n') : `Recognized text: "${texts[0]}"`);
     const r = await P.ai.chat([{ role: 'system', content: cat.system, cache_control: { type: 'ephemeral' } }, { role: 'user', content: user }], false,
       { model: AI.model, max_tokens: 3000, normalize: true, reasoning_effort: 'low', outputFormat: { type: 'json_schema', name: 'stock_query', strict: true, schema: AI_SCHEMA } });
     const c = r && r.message ? r.message.content : r;
@@ -1974,15 +1986,17 @@
     const named = cat.whs.filter(w => w === out.warehouse);
     const wh = named.length ? named : vAllWh() && S.wh ? [S.wh] : null;
     const hits = vHits(ids.map(n => cat.items[n - 1]), wh);
+    // экранда — Claude түсинген сөйлем (таныўшылардың шийки тексти «Жуўап қәте ме?» есабатында қалады)
+    const text = String(out.said || '').trim().slice(0, 160) || texts[0];
     if (ids.length) vc.aiCtx = { text, ids };
     const intent = ['qty', 'price', 'list'].includes(out.intent) ? out.intent : 'qty';
-    return { text, q: String(out.query || '').trim().slice(0, 80) || text, hits, wh, intent, partial: false, dropped: [], empty: false, ai: true, alts: [text] };
+    return { text, q: String(out.query || '').trim().slice(0, 80) || text, hits, wh, intent, partial: false, dropped: [], empty: false, ai: true, alts: texts };
   }
   async function vListenAI() {
     vStop();
     vPrime();
     const seq = vc.seq, stale = () => seq !== vc.seq || !vOpen();
-    let text = '';
+    let text = '', heardAll = [];
     try {
       vc.on = true; vHeard('');
       if (!(window.puter && window.puter.ai)) vStatus(t('v_ai_load'), 'on');
@@ -1995,12 +2009,23 @@
       if (stale()) return;
       if (!rec.heard || rec.blob.size < 1200) { vStatus(t('v_e_none'), 'err'); return; }
       vStatus(t('v_ai_think'), 'busy');
-      const tr = await P.ai.speech2txt(rec.blob, { response_format: 'text' });
+      // Сөзди еки таныўшы қатар тыңлайды (биреўи қәте еситкенин екиншиси дурыс еситиўи мүмкин), Claude екеўин салыстырып түсинеди.
+      // Тил: қарақалпақ тили жоқ — ең жақыны (қазақша) көрсетиледи; бириншисине складтағы товар сөзлери де берип қойылады.
+      const lg = { kaa: 'kk', 'kk-KZ': 'kk', 'ru-RU': 'ru', 'uz-UZ': 'uz' }[vLang()] || 'kk';
+      const txt = x => String(typeof x === 'string' ? x : (x && x.text) || '').trim();
+      let errA = null;
+      const [ta, tb] = await Promise.all([
+        P.ai.speech2txt(rec.blob, { response_format: 'text', language: lg, prompt: vAiCatalog().hint })
+          .catch(e1 => { if (aiErr(e1).vkind !== 'fail') throw e1; return P.ai.speech2txt(rec.blob, { response_format: 'text' }); }) // қосымша параметрлерди қабылламаса — оларсыз
+          .then(txt, e1 => { errA = e1; return ''; }),
+        P.ai.speech2txt(rec.blob, { provider: 'gemini', response_format: 'text', language: lg }).then(txt, () => ''),
+      ]);
       if (stale()) return;
-      text = String(typeof tr === 'string' ? tr : (tr && tr.text) || '').trim();
-      if (!text) { vStatus(t('v_e_none'), 'err'); return; }
+      heardAll = [...new Set([ta, tb].filter(Boolean))];
+      if (!heardAll.length) { if (errA) throw errA; vStatus(t('v_e_none'), 'err'); return; }
+      text = heardAll[0];
       vHeard(text);
-      const res = await vAiFind(P, text);
+      const res = await vAiFind(P, heardAll);
       if (stale()) return;
       vStatus(t('v_idle'));
       vRender(res);
@@ -2016,7 +2041,7 @@
       vc.aiDown = true;
       toast(esc(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err')), 'err', 6000);
       vAiBtn();
-      if (text) vAsk([text]); else if (SR) vListen(); else vStatus(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err'), 'err', e.detail);
+      if (text) vAsk(heardAll); else if (SR) vListen(); else vStatus(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err'), 'err', e.detail);
     }
   }
   function vAiBtn() {
