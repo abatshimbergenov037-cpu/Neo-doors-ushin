@@ -169,6 +169,9 @@
       user: str(userName(x.user)),
       filials: (Array.isArray(x.filials) ? x.filials : []).filter(f => f && f.id != null).map(f => ({ id: f.id, name: str(f.name || f.id) })),
       def: x.default_filial_id,
+      // логин мағлыўматындағы валюталар (тийкарғы валюта «core/currency» дизиминде болмаўы мүмкин)
+      curs: [[g.base_currency, true], [g.main_currency, true], [c.base_currency, true], [c.main_currency, true], [c.default_currency, false]]
+        .filter(([v]) => v && typeof v === 'object' && v.id != null && curOf(v)).map(([v, b]) => ({ id: v.id, code: curOf(v), base: b })),
       base: curOf(g.base_currency) || curOf(g.main_currency) || curOf(c.base_currency) || curOf(c.main_currency) || curOf(c.default_currency) || '',
     };
   }
@@ -219,15 +222,38 @@
     return rows;
   }
   // валюталар: {UZS: {id, rate}, USD: {id, rate}}; rate — iBox қатарында курс болса ғана
-  async function currencies(o) {
-    const rows = await pages('core/currency', o, {}, 100, 5);
+  // валюталар үш жерден жыйналады: «core/currency» (курс валюталары — тийкарғы валюта онда болмаўы мүмкин),
+  // «core_currency» анықламасы (iBox формаларындағы «Валюта документа» дизими) ҳәм логин мағлыўматы
+  async function currencies(o, inf) {
     const m = {};
+    const soft = p => p.then(v => v, e => { if (e.ib === 'auth') throw e; return []; });
+    const [rows, sel] = await Promise.all([soft(pages('core/currency', o, {}, 100, 5)), soft(pages('core/directory', o, { data: 'core_currency' }, 100, 5))]);
     for (const r of rows) {
       const c = curOf(r && (r.code || r.short_name || r.name));
       if (!c || r.id == null || m[c]) continue;
       const rt = num(r.default_exchange_rate ?? r.rate ?? r.exchange_rate ?? null), ty = +r.exchange_rate_type === -1 ? -1 : 1;
       m[c] = { id: r.id, base: r.is_base === true || r.is_base === 1, rate: rt && rt > 0 ? (ty === -1 ? 1 / rt : rt) : 0 };
     }
+    for (const r of sel) {
+      const c = r && (curOf(r.code) || curOf(r.short_name) || curOf(r.name) || curOf(r.symbol));
+      if (c && r.id != null && !m[c]) m[c] = { id: r.id, base: r.is_base === true || r.is_base === 1, rate: 0 };
+    }
+    for (const x of (inf && inf.curs) || []) { if (!m[x.code]) m[x.code] = { id: x.id, base: x.base, rate: 0 }; else if (x.base) m[x.code].base = true; }
+    // соңғы запас: бар заказ ҳәм сатыўлардағы валюта (ҳәр ҳүжжетте валютаның id ҳәм коды жазылған)
+    if (!m.UZS || !m.USD) {
+      for (const path of ['document/order', 'document/shipment']) {
+        if (m.UZS && m.USD) break;
+        const res = await api(path, { ...o, params: { per_page: 50, page: 1, sort_by: 'id', desc: 1 } }).then(v => v, e => { if (e.ib === 'auth') throw e; return null; });
+        const l = Array.isArray(res) ? res : res && Array.isArray(res.data) ? res.data : [];
+        for (const r of l) {
+          if (!r || typeof r !== 'object') continue;
+          const cu = r.currency && typeof r.currency === 'object' ? r.currency : null;
+          const c = cu ? curOf(cu) : curOf(r.currency_code), id = cu ? cu.id : r.currency_id;
+          if (c && id != null && !m[c]) m[c] = { id, base: false, rate: 0 };
+        }
+      }
+    }
+    if (!Object.keys(m).length) throw err('shape', 0, 'core/currency');
     return m;
   }
   // анықлама дизими: data = 'product_category', 'product_price_type', …
