@@ -544,7 +544,7 @@ a.tile{text-decoration:none;color:inherit}
 
 /* буйыртпа формасы: iBox-тағыдай товар кестеси */
 .otb{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.oth,.otr{display:grid;grid-template-columns:30px minmax(0,1fr) 84px 84px 150px 130px 78px;gap:8px;align-items:center;padding:8px 10px}
+.oth,.otr{display:grid;grid-template-columns:30px minmax(0,1fr) 110px 84px 150px 130px 78px;gap:8px;align-items:center;padding:8px 10px}
 .oth{background:var(--ink);color:#fff;font-size:12.5px;font-weight:700}
 .oth span:nth-child(n+3){text-align:right}
 .otr{border-top:1px solid var(--line);background:var(--card)}
@@ -556,6 +556,7 @@ a.tile{text-decoration:none;color:inherit}
 .otr input:hover,.otr select:hover{border-color:var(--line)}
 .otr input:focus,.otr select:focus{border-color:var(--red);background:var(--card);outline:none}
 .otname input{font-weight:600}
+.otnm{font-weight:600;padding:4px 10px 0;overflow-wrap:anywhere;line-height:1.3}
 .otq input,.otp input{text-align:right;border-color:var(--line);background:var(--card)}
 .otq span,.otp span{display:none}
 .otst{text-align:right;font-size:13.5px;color:var(--soft)}
@@ -567,24 +568,37 @@ a.tile{text-decoration:none;color:inherit}
 .otsum{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin:8px 4px 0;font-size:14px;color:var(--soft)}
 .otsum b{font-size:17px;color:var(--ink)}
 .oadd{margin-top:12px}
-#oq-res{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--card)}
+#oq-res{display:flex;flex-direction:column;max-height:min(380px,48vh);overflow-y:auto;border-top:1px solid var(--line);border-bottom:2px solid var(--ink);background:var(--card);padding:0}
 #oq-res[hidden]{display:none}
-.oqr{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:var(--ink);cursor:pointer}
-.oqr:first-child{border-top:0}
+.oqh{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--well);font-size:12.5px;color:var(--soft);font-weight:600}
+.oqh .chk{font-weight:500}
+.oqr{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;padding:9px 12px;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:var(--ink);cursor:pointer}
 .oqr:hover,.oqr:focus-visible{background:var(--tint);outline:none}
+.oqr.on{background:var(--okbg)}
 .oqr span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .oqr small{font-size:12.5px;color:var(--mute)}
 .oqr b{flex:none;font-weight:700;font-size:14px;white-space:nowrap}
+.oqr b.ok,.otst b.ok{color:var(--ok)}
+.oqr b.zero,.otst b.zero{color:var(--warn)}
 .oqr.free{justify-content:flex-start;gap:8px;color:var(--redink);font-weight:600}
 .oqr.free svg{width:18px;height:18px;flex:none}
 #oq-res .none{padding:10px 12px;margin:0}
+.otst{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.otst small{font-size:11.5px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.otnew .otname{grid-column:2 / -1}
+.otnew input{border-color:var(--line);background:var(--card);font-weight:500}
+.osrc{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.osrc .f{flex:0 1 280px}
+.osrc .hint{margin:0 0 8px}
 @media (max-width:760px){
   .oth{display:none}
   .otr{grid-template-columns:22px minmax(0,1fr) minmax(0,1.4fr) auto;grid-template-areas:"n name name act" ". qty price sum" ". x x x";row-gap:6px;padding:10px}
   .otr:first-of-type{border-top:0}
   .otn{grid-area:n}.otname{grid-area:name}.ota{grid-area:act}.otq{grid-area:qty}.otp{grid-area:price}.ots{grid-area:sum;align-self:end;padding-bottom:9px;font-size:14px}.otx{grid-area:x}
-  .otst{display:none}
+  .otr{grid-template-areas:"n name name act" ". st st st" ". qty price sum" ". x x x"}
+  .otst{grid-area:st;flex-direction:row;align-items:baseline;gap:6px;justify-content:flex-start;font-size:13px}
+  .otnew{grid-template-areas:"n name name name"}
   .otq,.otp{display:flex;flex-direction:column;gap:2px}
   .otq span,.otp span{display:block;font-size:11.5px;color:var(--mute)}
-  .otname input{padding-left:4px}.otname small{padding-left:4px}
+  .otname input{padding-left:4px}.otname small,.otnm{padding-left:4px}
 }
