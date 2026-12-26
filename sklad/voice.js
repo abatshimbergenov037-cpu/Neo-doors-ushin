@@ -65,6 +65,7 @@
   addNums(20, 'двадцать'); addNums(30, 'тридцать'); addNums(40, 'сорок'); addNums(50, 'пятьдесят'); addNums(60, 'шестьдесят'); addNums(70, 'семьдесят');
   addNums(80, 'восемьдесят'); addNums(90, 'девяносто'); addNums(100, 'сто'); addNums(200, 'двести'); addNums(300, 'триста'); addNums(400, 'четыреста');
   addNums(500, 'пятьсот'); addNums(600, 'шестьсот'); addNums(700, 'семьсот'); addNums(800, 'восемьсот'); addNums(900, 'девятьсот'); addNums(1000, 'тысяча тысячи тысяч');
+  const NUM_SFX = /^(.{2,}?)(?:лик|лиги|лигин|талик|ли|инши|нши)$/; // canon-нан кейин: «сексенлик», «жетпислик», «сегизинши»
   // «сегиз отыз еки» → 8, 32; «еки жүз сексен» → 280; «еки мың» → 2000
   function numWords(toks) {
     const out = [];
@@ -74,7 +75,8 @@
       cur = null; tot = 0; on = false; parts = [];
     };
     for (const t of toks) {
-      const v = t.w ? NUMS[t.w[0]] : undefined;
+      let v = t.w ? NUMS[t.w[0]] : undefined;
+      if (v === undefined && t.w) { const m = NUM_SFX.exec(t.w[0]); if (m && NUMS[m[1]] !== undefined) v = NUMS[m[1]]; } // «сексенлик есик» → 80
       if (v === undefined) { flush(); out.push(t); continue; }
       if (v === 1000) { tot += (cur || 1) * 1000; cur = null; on = true; parts = [String(tot)]; continue; }
       if (v === 100) { if (cur !== null && cur >= 10) flush(); cur = (cur || 1) * 100; on = true; parts = parts.slice(0, tot ? 1 : 0).concat(String(cur)); continue; }
@@ -99,7 +101,12 @@
     по из них это этот эта эти там тут еще ещё и а да нет же ну вот привет салам ассалаўма алейкум рахмет рақмет спасибо
     qancha nechta necha bor bormi qoldi qolgan jami hammasi dona ayt korsat top menga hozir va
     қоймада қойма нешеуі қаншасы барма екенин айтыңыз айтшы көрсетші көрсетиң тұр жатыр атыр шабар чебар
+    қалдыма қалдыме қалмады қалмадыма жоқпа жоқ па барма бармеди бармекен екенин билиң билейин билгим келеди келеди айтып жибер
+    қараң қарап қара көр көриң көрип складымда складта бизиң мениң бизге сизде хабар мағлыўмат туўралы ҳаққында
+    мне надо нужно нужен нужна пожалуйста какой остаток наличие наличии имеется штуках всех складах
     джарвис жарвис jarvis жарвиз`);
+  // өлшем бирликлери: товар атында бар болса — излеўге қатнасады, жоқ болса — итибарға алынбайды («8 мм», «33 класс», «80 лик»)
+  const SOFT = set('мм см метр метрли метрлик класс классы кл лик ли талик размер өлшем өлшеми қалыңлығы қалыңлық толщина ени узынлығы бийиклиги');
   const STOP_PRE = pre('склад филиал дукан дүкан магазин неше канша скольк остат');
   // «баҳасы қанша?» — баҳа сорап атыр
   const PRICE = set('баҳа баға нарх нархи narxi цена цену цены цене ценой стоит стоят почем почём нарқы пул пулы сум сўм сом турады туратуғын туради turadi');
@@ -112,10 +119,14 @@
   const CONT = set('оның соның онын ишинде ишинен олардан булардан оннан соннан солардан shundan ichida');
   const WHCUE = pre('склад филиал дукан дүкан магазин');
   // қарақалпақша ат → iBox-тағы орысша ат (сораў сөзи усы менен басланса)
-  const SYN = [['есик', 'двери'], ['ешик', 'двери'], ['қулып', 'замок'], ['қулп', 'замок'], ['кулф', 'замок'], ['топса', 'петля'],
-    ['тутқа', 'ручка'], ['көбик', 'пена'], ['төселме', 'подложка'], ['тақта', 'доска']].map(([a, b]) => [c1(a), c1(b)]);
+  const SYN = [['есик', 'двери дверь дверной'], ['ешик', 'двери дверь дверной'], ['қапы', 'двери дверь'], ['двер', 'двери дверь'],
+    ['қулып', 'замок'], ['қулп', 'замок'], ['кулф', 'замок'], ['топса', 'петля петли'], ['тутқа', 'ручка'], ['көбик', 'пена'], ['көпик', 'пена'],
+    ['төселме', 'подложка'], ['тақта', 'доска'], ['темир', 'металл металлическая входная железная'], ['киреберис', 'входная'], ['ишки', 'межкомнатная меж'],
+    ['айна', 'стекло зеркало'], ['ойна', 'стекло зеркало'], ['шийше', 'стекло'], ['желим', 'клей'], ['бояў', 'краска'], ['бурама', 'саморез шуруп'],
+    ['шеге', 'гвозди'], ['босаға', 'порог'], ['ашық', 'светлый'], ['тоқ', 'темный'], ['қою', 'темный'], ['еден', 'ламинат пол'],
+    ['межком', 'меж'], ['меж', 'межкомнатная']].map(([a, b]) => [c1(a), b.split(' ').map(c1)]);
   // реңлер (тек пүтин сөз)
-  const SYN1 = new Map([['ақ оқ', 'белый белая белое белые'], ['қара қора', 'черный черная черное черные'], ['сур кул', 'серый серая серое серые'],
+  const SYN1 = new Map([['ақ оқ', 'белый белая белое белые'], ['қара қора', 'черный черная черное черные'], ['сур кул күл кулранг', 'серый серая серое серые'],
     ['қоңыр', 'коричневый коричневая коричневое коричневые'], ['қызыл', 'красный красная красное красные'], ['сары сариқ', 'желтый желтая желтое желтые'],
     ['көк', 'синий синяя синее синие'], ['жасыл яшил', 'зеленый зеленая зеленое зеленые'], ['алтын олтин', 'золото золотой золотая золотые']]
     .flatMap(([a, b]) => a.split(' ').map(x => [c1(x), b.split(' ').map(c1)])));
@@ -141,8 +152,9 @@
       if (CONT.has(w)) { cont = true; continue; }
       if (STOP.has(w) || starts(w, STOP_PRE) || w.length < 2) continue;
       const alt = t.w.slice();
-      for (const [a, b] of SYN) if (w.startsWith(a)) alt.push(b);
+      for (const [a, b] of SYN) if (w.startsWith(a) && w.length - a.length <= 6) for (const x of b) if (!alt.includes(x)) alt.push(x);
       const tk = { w: alt, raw: t.raw };
+      if (SOFT.has(w)) tk.soft = true;
       if (SYN1.has(w)) tk.x = SYN1.get(w); // рең: тек дәл усы сөзлер
       toks.push(tk);
       if (whNext) { whc.push(tk); whNext = false; }
@@ -185,7 +197,16 @@
     const mx = Math.min(ql, wl) >= 8 ? 2 : 1;
     if (Math.min(ql, wl) >= 5 && lev(q, w, mx) <= mx) return mx === 2 ? 0.5 : 0.6; // «мардан» / «мардон»
     if (wl >= 5 && ql > wl && ql - wl <= 6 && lev(q.slice(0, wl), w, 1) <= 1) return 0.5; // «мардоннан» / «мардан»
+    // даўыслы сеслер ҳәм жуп даўыссызлар басқаша еситилген: «кроностар» / «краностар», «эггер» / «еккер», «добор» / «табор»
+    if (ql >= 4 && wl >= 4 && Math.abs(ql - wl) <= 2) { const a = skel(q), b = skel(w); if (a.length >= 3 && a === b) return 0.5; }
     return 0;
+  }
+  const UNV = { 'б': 'п', 'в': 'ф', 'г': 'к', 'д': 'т', 'ж': 'ш', 'з': 'с', 'х': 'к', 'ч': 'ш', 'ц': 'с' };
+  const skelMemo = new Map();
+  function skel(w) {
+    let x = skelMemo.get(w);
+    if (x === undefined) { x = w.replace(/[аеиоуюя]/g, '').replace(/[бвгджзхчц]/g, c => UNV[c]).replace(/(.)\1+/g, '$1'); skelMemo.set(w, x); }
+    return x;
   }
 
   /* ---------- товарлар дизими ---------- */
@@ -205,7 +226,8 @@
   // бир сөзге сәйкес товарлар: Map(товар номери → балл)
   function hitsOf(idx, tok) {
     const res = new Map();
-    if (tok.n !== undefined) { for (const i of idx.nums.get(tok.n) || []) res.set(i, 1); return res; }
+    res.best = 0;
+    if (tok.n !== undefined) { for (const i of idx.nums.get(tok.n) || []) res.set(i, 1); res.best = res.size ? 1 : 0; return res; }
     const sc = new Map();
     let best = 0;
     for (const w of idx.words.keys()) {
@@ -216,11 +238,13 @@
     }
     const min = Math.max(0.5, best - 0.1); // дәл сәйкеслик бар болса, уқсаслары алынбайды
     for (const [w, s] of sc) if (s >= min) for (const i of idx.words.get(w)) if ((res.get(i) || 0) < s) res.set(i, s);
+    res.best = res.size ? best : 0;
     return res;
   }
   function splitNum(idx, t) {
     const ok = ps => ps.length > 1 && ps.every(x => idx.nums.has(x));
     if (t.parts && ok(t.parts)) return t.parts;
+    if (t.n.includes('.') && ok(t.n.split('.').map(num))) return t.n.split('.').map(num); // «8.32» — таныўшы «сегиз отыз еки»ни усылай жазады
     if (/^\d{2,6}$/.test(t.n)) for (let i = 1; i < t.n.length; i++) {
       const a = t.n.slice(0, i), b = t.n.slice(i);
       if (b[0] !== '0' && ok([a, b]) && [...idx.nums.get(a)].some(x => idx.nums.get(b).has(x))) return [a, b];
@@ -251,15 +275,24 @@
       const sp = t.n !== undefined && !idx.nums.has(t.n) ? splitNum(idx, t) : null;
       if (sp) for (const n of sp) toks.push({ n, raw: n }); else toks.push(t);
     }
-    for (const t of toks) {
-      const h = hitsOf(idx, t);
+    // таныўшы бир сөзди екиге бөлип жазады: «кроно стар» → «кроностар», «евро хом» → «еврохом»
+    const hs = toks.map(t => hitsOf(idx, t));
+    for (let i = 0; i + 1 < toks.length; i++) {
+      const a = toks[i], b = toks[i + 1];
+      if (!a.w || !b.w || a.x || b.x || (hs[i].best >= 0.9 && hs[i + 1].best >= 0.9)) continue;
+      const j = { w: [a.w[0] + b.w[0]], raw: a.raw + ' ' + b.raw }, hj = hitsOf(idx, j);
+      if (hj.best >= 0.9 && hj.best > Math.min(hs[i].best, hs[i + 1].best)) { toks.splice(i, 2, j); hs.splice(i, 2, hj); }
+    }
+    toks.forEach((t, k) => {
+      const h = hs[k];
       // склад аты: «… складында» деп айтылған ямаса бул сөз ҳеш бир товарда жоқ
       if (t.w && whs.length && (p.whc.includes(t) || !h.size)) {
         const m = whMatch(t, whs);
-        if (m.length) { wh = wh.concat(m); continue; }
+        if (m.length) { wh = wh.concat(m); return; }
       }
+      if (t.soft && !h.size) return;
       cand.push({ t, h });
-    }
+    });
     // ҳеш бир товарда жоқ сөзлер: қысқалары (1–2 ҳәрип) есапқа алынбайды — таныўшы сораў сөзлерин бузып жазыўы мүмкин («не шабар»)
     const used = cand.filter(c => c.h.size), dropped = cand.filter(c => !c.h.size && (c.t.n !== undefined || c.t.w[0].length > 2)).map(c => c.t.raw);
     const res = { hits: [], partial: false, used: used.map(c => c.t.raw), dropped, wh: [...new Set(wh)] };
@@ -267,16 +300,23 @@
     if (!used.length || (dropped.length && used.every(c => c.t.n !== undefined || c.t.x))) return res;
     // ҳәр товар қайсы сөзлерге сәйкес келди (бит маска) ҳәм балы
     const N = idx.items.length || 1;
-    const wt = used.map(c => Math.log(1 + N / c.h.size)); // сийрек сөз — салмақлырақ
+    // сийрек сөз — салмақлырақ; шамалап табылған сөз (балы 0.7-ден кем) — жеңилирек: ҳәмме сөзге сәйкес товар болмаса, биринши сол тасланады
+    const strong = used.map(c => c.h.best >= 0.7);
+    const wt = used.map((c, k) => Math.log(1 + N / c.h.size) * (strong[k] ? 1 : 0.3));
     const sig = new Map(), score = new Map();
-    used.forEach((c, k) => { for (const [i, s] of c.h) { sig.set(i, (sig.get(i) || 0) | (1 << k)); score.set(i, (score.get(i) || 0) + s); } });
-    const bits = m => { let n = 0; for (let k = 0; k < used.length; k++) if (m & (1 << k)) n++; return n; };
+    used.forEach((c, k) => { for (const [i, sc] of c.h) { sig.set(i, (sig.get(i) || 0) | (1 << k)); score.set(i, (score.get(i) || 0) + sc); } });
+    const bits = (m, only) => { let n = 0; for (let k = 0; k < used.length; k++) if (m & (1 << k) && (!only || strong[k])) n++; return n; };
     const weight = m => { let x = 0; for (let k = 0; k < used.length; k++) if (m & (1 << k)) x += wt[k]; return x; };
     // ҳәмме сөзге сәйкес товар болмаса — ең көп (ҳәм ең сийрек) сөзлерге сәйкес келген топар алынады
     let pick = 0;
-    for (const m of new Set(sig.values())) if (bits(m) > bits(pick) || (bits(m) === bits(pick) && weight(m) > weight(pick))) pick = m;
-    res.partial = bits(pick) < used.length || dropped.length >= used.length;
-    if (res.partial && bits(pick) < Math.ceil(used.length / 2)) return res; // сөзлердиң ярымы да сәйкес келмесе — табылмады
+    for (const m of new Set(sig.values())) {
+      const d = bits(m, true) - bits(pick, true) || bits(m) - bits(pick) || weight(m) - weight(pick);
+      if (d > 0) pick = m;
+    }
+    const nStrong = strong.filter(Boolean).length;
+    // тек шамалап табылған сөзлер тасланса — бул толық жуўап («ламинат» + бузылып еситилген артық сөз)
+    res.partial = bits(pick, true) < nStrong || (!nStrong && bits(pick) < used.length) || dropped.length >= used.length;
+    if (bits(pick, true) < Math.ceil(nStrong / 2)) return res; // сөзлердиң ярымы да сәйкес келмесе — табылмады
     if (bits(pick) < used.length) {
       res.used = used.filter((c, k) => pick & (1 << k)).map(c => c.t.raw);
       res.dropped = dropped.concat(used.filter((c, k) => !(pick & (1 << k))).map(c => c.t.raw));
@@ -284,6 +324,26 @@
     for (const [i, m] of sig) if (m === pick) res.hits.push({ it: idx.items[i], score: score.get(i) });
     res.hits.sort((a, b) => b.score - a.score);
     return res;
+  }
+
+  // бир неше товар аты → олардың айырмашылығы (ҳәммесинде бар сөзлер алып тасланады):
+  // «ЛАМИНАТ 8*32 Krono дуб светлый», «ЛАМИНАТ 8*32 Krono венге» → «дуб светлый», «венге»
+  function labels(names) {
+    const key = raw => tokens(raw).map(t => (t.n !== undefined ? '#' + t.n : t.w[0])).join(' ');
+    // сөзлер; «2800*1220*5» сыяқлы өлшем — бөлеклери менен (айырмашылық тек биреўинде болса, сол ғана айтылады)
+    const split = n => String(n).split(/[\s,;]+/).filter(Boolean).map(raw => {
+      const ps = /^\d[\d.,]*(?:[*×xх]\d[\d.,]*){2,}$/i.test(raw) ? raw.split(/[*×xх]/i) : null;
+      return ps ? { raw, ps: ps.map(x => ({ raw: x, k: key(x) })) } : { raw, k: key(raw) };
+    });
+    const rows = names.map(split);
+    if (rows.length < 2) return names.slice();
+    const cnt = new Map();
+    for (const r of rows) for (const k of new Set(r.flatMap(x => (x.ps ? x.ps.map(y => y.k) : [x.k])))) cnt.set(k, (cnt.get(k) || 0) + 1);
+    const own = x => x.k && cnt.get(x.k) < rows.length;
+    return rows.map((r, i) => {
+      const out = r.map(x => (x.ps ? x.ps.filter(own).map(y => y.raw).join('*') : own(x) ? x.raw : '')).filter(Boolean).join(' ').replace(/^[\s\-–—*×x/]+|[\s\-–—*×x/]+$/g, '');
+      return out || names[i];
+    });
   }
 
   // бир неше таныў варианты (texts) ишинен ең жақсысын таңлаў; ctx — алдыңғы сораў (parse нәтийжеси): «оның ишинде 8 32», «қандай реңлери бар?»
@@ -307,5 +367,5 @@
     return best;
   }
 
-  return { canon, forms, tokens, numWords, parse, wordScore, index, search, whMatch, ask };
+  return { canon, forms, tokens, numWords, parse, wordScore, index, search, whMatch, ask, labels };
 });
