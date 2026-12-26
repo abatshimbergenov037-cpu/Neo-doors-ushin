@@ -1005,7 +1005,7 @@ const ibSync = async quiet => {
     const inf = await IBX.info({ host: IB.host, token: IB.token });
     const def = inf.filials.find(f => String(f.id) === String(inf.def)) || inf.filials[0];
     IB.user = inf.user || IB.login; IB.filials = inf.filials; IB.base = inf.base; IB.fil = (inf.filials.find(f => MY_SHOP.test(f.name)) || def || {}).id ?? '';
-    const [curs, cats] = await Promise.all([IBX.currencies(ibOpt()), IBX.categories(ibOpt())]);
+    const [curs, cats] = await Promise.all([IBX.currencies(ibOpt(), inf), IBX.categories(ibOpt())]);
     if (!IB.base) IB.base = CURS.find(c => curs[c] && curs[c].base) || '';
     if (curs.USD && IB.base !== 'USD') { try { const r = await IBX.rateNear(ibOpt(), curs.USD.id); if (r) curs.USD.rate = r.type === -1 ? 1 / r.rate : r.rate; } catch (e) { if (e.ib === 'auth') throw e; } }
     IB.curs = curs; IB.cats = cats; IB.at = Date.now(); saveIb();
@@ -2506,8 +2506,10 @@ const ibSendDlg = id => {
 };
 const sendFill = () => { const e = $('#snd', dlg); if (e && SND) e.innerHTML = sendBody(); };
 const sendPrep = async () => {
-  const s = SND, o = S.orders.get(s.id), cu = curOf(o), cid = IB.curs && IB.curs[cu] ? IB.curs[cu].id : null;
+  const s = SND, o = S.orders.get(s.id), cu = curOf(o);
   s.load = true; s.err = ''; s.fail = ''; sendFill();
+  if (!(IB.curs && IB.curs[cu]) && !s.synced) { s.synced = true; await ibSync(true); if (SND !== s) return; }
+  const cid = IB.curs && IB.curs[cu] ? IB.curs[cu].id : null;
   if (o.items.some(i => !i.ib) || cid === null) { s.load = false; return sendFill(); }
   try {
     const opt = sndOpt(), [inf, whs] = await Promise.all([IBX.info(opt), IBX.warehouses(opt)]);
@@ -2540,7 +2542,7 @@ const sendBody = () => {
   if (miss.length) return `<p class="bad">Бул товарлар iBox товары менен байланыспаған:</p><ul class="sndl">${miss.map(i => `<li>${esc(i.name)}</li>`).join('')}</ul>
     <p class="hint">iBox буйыртпасында ҳәр қатар iBox товары болыўы керек. Буйыртпаны өзгертип, бул қатардың атын басың ҳәм товарды iBox дизиминен таңлаң.</p>
     <div class="dbar">${close}<a class="btn dark" href="#ozgert-${esc(o.id)}">Буйыртпаны өзгертиў</a></div>`;
-  if (!(IB.curs && IB.curs[cu])) return `<p class="bad">iBox-та бул валюта табылмады: ${esc(CUR[cu])}.</p><p class="hint">«Сазлаў» бетинде «iBox-тан жаңалаў»ды басып көриң.</p><div class="dbar">${close}</div>`;
+  if (!(IB.curs && IB.curs[cu])) return `<p class="bad">iBox-та бул валюта табылмады: ${esc(CUR[cu])}.</p><p class="hint">iBox-тан қайта сорап көрдик, бирақ бул валюта логиниңизге көринбеди. «Сазлаў» бетинде «iBox-тан жаңалаў»ды басып көриң; болмаса усы айнаның сүўретин жибериң.</p><div class="dbar">${close}</div>`;
   if (s.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
   if (s.err) return `<p class="bad">${esc(s.err)}</p><div class="dbar">${close}<button type="button" class="btn dark" data-act="sndretry">Қайта урыныў</button></div>`;
   const goods = sumBy(o.items, i => n0(i.qty) * n0(i.price)), extra = n0(o.delivery) || n0(o.install) || n0(o.disc);
