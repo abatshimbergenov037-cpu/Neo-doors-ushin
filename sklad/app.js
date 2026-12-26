@@ -1669,40 +1669,20 @@
     if (hits.length) vc.ctx = { toks: p.toks, whc: p.whc };
     return { text: p.text, q: (hits.length ? r.used : p.toks.map(x => x.raw)).join(' ') || p.text, hits, wh, intent: p.intent, partial: r.partial, dropped: r.dropped, empty: !p.toks.length };
   }
-  // сан қарақалпақша сөз бенен (телефон даўысы санды басқа тилде оқымасын): 226 → «еки жүз жигирма алты»
-  const KN1 = ['', 'бир', 'еки', 'үш', 'төрт', 'бес', 'алты', 'жети', 'сегиз', 'тоғыз'];
-  const KN10 = ['', 'он', 'жигирма', 'отыз', 'қырық', 'елиў', 'алпыс', 'жетпис', 'сексен', 'тоқсан'];
-  function kaaInt(n) {
-    n = Math.floor(Math.abs(n));
-    if (!n) return 'нол';
-    if (n >= 1e9) return String(n);
-    const h3 = x => [Math.floor(x / 100) > 1 ? KN1[Math.floor(x / 100)] + ' жүз' : x >= 100 ? 'жүз' : '', KN10[Math.floor(x % 100 / 10)], KN1[x % 10]].filter(Boolean).join(' ');
-    const mil = Math.floor(n / 1e6), th = Math.floor(n % 1e6 / 1000), r = n % 1000;
-    return [mil ? h3(mil) + ' миллион' : '', th ? (th > 1 ? h3(th) + ' ' : '') + 'мың' : '', r ? h3(r) : ''].filter(Boolean).join(' ');
-  }
-  function kaaNum(n) { // 184.5 → «жүз сексен төрт ярым», 744.05 → «жети жүз қырық төрт пүтин жүзден бес»
-    n = r3(Math.abs(n));
-    const i = Math.floor(n);
-    let f = Math.round((n - i) * 1000);
-    if (!f) return kaaInt(i);
-    if (f === 500) return i ? kaaInt(i) + ' ярым' : 'ярым';
-    let den = 'мыңнан';
-    if (f % 100 === 0) { f /= 100; den = 'оннан'; } else if (f % 10 === 0) { f /= 10; den = 'жүзден'; }
-    return `${kaaInt(i)} пүтин ${den} ${kaaInt(f)}`;
-  }
-  // жуўапты жазыў усыллары: экранда — санлар цифр менен; даўыс ушын — бирликлер ҳәм валюта сөз бенен, қарақалпақшада санлар да сөз бенен
+  // жуўапты жазыў усыллары: экранда — санлар цифр менен; даўыс ушын — бирликлер ҳәм валюта сөз бенен, санлар цифр менен (даўыс өзи оқыйды)
   const V_UNIT = [[/^шт/, 'дана', 'штук'], [/^(м2|м²|кв)/, 'квадрат метр', 'квадратных метров'], [/^(пог|п\.?\s?м)/, 'метр', 'погонных метров'], [/^м\.?$/, 'метр', 'метров'],
     [/^упак?/, 'упаковка', 'упаковок'], [/^пач/, 'пачка', 'пачек'], [/^компл?/, 'комплект', 'комплектов'], [/^рул/, 'рулон', 'рулонов'], [/^кг/, 'килограмм', 'килограмм'], [/^л\.?$/, 'литр', 'литров']];
   const F_SCREEN = { num: n => fmt(r3(n), 3), qty: (n, u) => fmt(r3(n), 3) + (u ? '\u00a0' + u : ''), name: x => x, money: m => moneyText(m) };
   function vSayF(lg) {
     const kaa = lg === 'kk';
-    const num = n => (kaa ? kaaNum(n) : String(r3(n)).replace('.', ','));
+    // санлар цифр менен бериледи — телефон даўысы оларды өзиниң әдеттеги усылы менен оқыйды
+    const num = n => String(r3(n)).replace('.', ',');
     const unit = u => { const k = unitKey(u), x = V_UNIT.find(y => y[0].test(k)); return x ? x[kaa ? 1 : 2] : u || ''; };
     return {
       num,
       qty: (n, u) => `${num(n)} ${unit(u)}`.trim(),
-      // товар аты: «8*32» → «8 на 32»; қарақалпақшада ишиндеги санлар да сөз бенен («66.64» — еки сан)
-      name: x => { x = String(x).toLowerCase().replace(/(\d)\s*[x×х*]\s*(?=\d)/g, kaa ? '$1, ' : '$1 на '); return kaa ? x.replace(/(\d)[.,](?=\d)/g, '$1 ').replace(/\d+/g, d => (d.length > 7 ? d : ' ' + kaaInt(+d) + ' ')).replace(/\s+/g, ' ').replace(/ ,/g, ',').trim() : x; },
+      // товар аты: «8*32» → «8 на 32» (қарақалпақшада «8, 32»; «66.64» — еки сан)
+      name: x => { x = String(x).toLowerCase().replace(/(\d)\s*[x×х*]\s*(?=\d)/g, kaa ? '$1, ' : '$1 на '); return kaa ? x.replace(/(\d)[.,](?=\d)/g, '$1 ').replace(/\s+/g, ' ').trim() : x; },
       money: m => curs(m).map(c => `${num(m[c])} ${c === 'UZS' ? 'сум' : c === 'USD' ? (kaa ? 'доллар' : 'долларов') : c === 'RUB' ? (kaa ? 'рубль' : 'рублей') : c.toLowerCase()}`.trim()).join(kaa ? ', ' : ' и '),
     };
   }
