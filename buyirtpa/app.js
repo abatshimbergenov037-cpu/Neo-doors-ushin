@@ -505,31 +505,76 @@ const vOrder = R => {
 
 /* ================= буйыртпа формасы ================= */
 /* товарды жазып қосыў (iBox-тағы «Товар» қатары сыяқлы): iBox товарлары, болмаса каталог; табылмаса — қолдан */
-const OQ_MAX = 8;
-let oqBusy = false;
-const oqList = q => {
-  const f = S.form; q = q.trim(); if (!f || q.length < 2) return '';
-  const free = `<button type="button" class="oqr free" data-act="oqfree">${IC.plus}<span>«${esc(q)}» деп қолдан қосыў</span></button>`;
+const OQ_MAX = 60;
+let oqBusy = false, oqErr = '', OQ = { k: null, open: false, stock: false };
+/* буйыртпа складтағы товардан: қалдық таңланған склад бойынша (iBox-тағы «Доступно») */
+const oWh = () => { const f = S.form; if (!f || !ibOn()) return null; return f.wh ? whList(IB.fil).find(x => String(x.id) === String(f.wh)) || null : null; };
+const oSplit = p => !!(p && oWh() && (p.wh || []).length);
+const oStk = p => { if (!p) return null; if (!oSplit(p)) return p.qty === undefined ? null : p.qty; const x = p.wh.find(y => y[0] === oWh().name); return x ? x[1] : 0; };
+const stkCls = q => (q === null ? '' : q > 0 ? ' ok' : ' zero');
+const stkHtml = p => { if (!p) return '—'; const q = oStk(p), w = oWh(); return q === null ? '—' : `<b class="num${stkCls(q)}">${esc(qtyT(q, p.unit || 'шт'))}</b>${oSplit(p) ? `<small>${esc(w.name)}</small>` : w ? '<small>ҳәмме склад</small>' : ''}`; };
+const stkPaint = () => { const f = S.form, rows = (IBP && IBP.rows) || []; if (!f) return; f.items.forEach((i, k) => { const e = $('#fSt' + k); if (e) e.innerHTML = stkHtml(i.ib ? rows.find(x => String(x.id) === String(i.ib)) : null); }); const n = $('#oinfo'); if (n) n.textContent = oInfo(); };
+const oInfo = () => (oqErr ? 'iBox товарлары алынбады: ' + oqErr : !IBP ? 'iBox товарлары алынып атыр…' : IBP.rows.length + ' товар iBox-тан алынды · ' + new Date(IBP.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }));
+/* форма ашылғанда iBox товарлары ҳәм складлар дизими алдын ала алынады */
+const oqLoad = async force => {
+  if (!ibOn() || oqBusy) return; oqBusy = true; oqErr = ''; stkPaint(); oqFill();
+  try {
+    await Promise.all([ibProducts(force), whEnsure(ibOpt(), IB.fil, false).catch(e => { if (e.ib === 'auth') throw e; })]);
+  } catch (e) { if (e.ib === 'auth') { oqBusy = false; return ibFail(e); } oqErr = ibMsg(e); }
+  oqBusy = false;
+  const f = S.form;
+  if (f && !f.whSet && !f.wh && whCur(IB.fil)) { f.wh = whCur(IB.fil); formForce = true; const a = document.activeElement; if (!(a && a.matches && a.matches('#oform input'))) return refresh(); }
+  const sel = $('#f-wh'); if (sel && f && sel.options.length <= 1 && whList(IB.fil).length) { formForce = true; return refresh(); }
+  stkPaint(); oqFill();
+};
+const oqQuery = () => { const e = OQ.k === null ? $('#oq') : $('#fi-' + OQ.k + '-name'); return e ? e.value.trim() : ''; };
+const oqList = () => {
+  const f = S.form, q = oqQuery(); if (!f) return '';
+  const free = q && OQ.k === null ? `<button type="button" class="oqr free" data-act="oqfree">${IC.plus}<span>«${esc(q)}» деп қолдан қосыў</span></button>` : '';
   if (ibOn()) {
-    if (!IBP) { if (!oqBusy) { oqBusy = true; ibProducts().catch(e => { if (e.ib === 'auth') ibFail(e); }).then(() => { oqBusy = false; oqFill(); }); } return '<p class="none"><span class="spin"></span> iBox товарлары алынып атыр…</p>' + free; }
-    const l = IBP.rows.filter(p => match(p.name + ' ' + p.sku, q)).slice(0, OQ_MAX);
-    return l.map(p => { const pr = ibPrice(p, f.cur), st = p.qty !== null && p.qty !== undefined ? qtyT(p.qty, p.unit || 'шт') : ''; return `<button type="button" class="oqr" data-act="oqib" data-v="${esc(p.id)}"><span>${esc(p.name)}<small>${esc([p.sku ? 'Артикул: ' + p.sku : '', pr.v ? moneyT(pr.v, f.cur) : ''].filter(Boolean).join(' · '))}</small></span><b class="num${p.qty !== null && p.qty <= 0 ? ' bad' : ''}">${esc(st)}</b></button>`; }).join('') + (l.length ? '' : '<p class="none">iBox-та бундай товар табылмады.</p>') + free;
+    if (!IBP) return (oqErr ? `<p class="none bad">iBox товарлары алынбады: ${esc(oqErr)} <button type="button" class="btn line sm" data-act="oqreload">Қайта урыныў</button></p>` : '<p class="none"><span class="spin"></span> iBox товарлары алынып атыр…</p>') + free;
+    const have = new Set(f.items.map(i => String(i.ib || ''))), w = oWh();
+    const all = IBP.rows.filter(p => match(p.name + ' ' + p.sku, q) && (!OQ.stock || oStk(p) > 0)), l = all.slice(0, OQ_MAX);
+    return `<div class="oqh"><span>${w ? '«' + esc(w.name) + '» складындағы қалдық' : 'Ҳәмме складлардағы қалдық'}</span><label class="chk sm"><input type="checkbox" id="oq-stock"${OQ.stock ? ' checked' : ''}><span>Тек складта бары</span></label></div>`
+      + l.map(p => { const pr = ibPrice(p, f.cur), st = oStk(p); return `<button type="button" class="oqr${have.has(String(p.id)) ? ' on' : ''}" data-act="oqib" data-v="${esc(p.id)}"><span>${have.has(String(p.id)) ? '✓ ' : ''}${esc(p.name)}<small>${esc([p.sku ? 'Артикул: ' + p.sku : '', pr.v ? moneyT(pr.v, f.cur) : ''].filter(Boolean).join(' · '))}</small></span><b class="num${stkCls(st)}">${st === null ? '' : esc(qtyT(st, p.unit || 'шт'))}</b></button>`; }).join('')
+      + (l.length ? '' : `<p class="none">${OQ.stock ? 'Бул складта бундай товар жоқ — «Тек складта бары» белгисин алып таслап көриң.' : 'iBox-та бундай товар табылмады.'}</p>`)
+      + (all.length > l.length ? `<p class="none">Және ${all.length - l.length} товар бар — атын жазып излең.</p>` : '') + free;
   }
   const l = KAT.filter(k => match(k.name + ' ' + k.cat + ' ' + k.n, q)).slice(0, OQ_MAX);
   return l.map(k => `<button type="button" class="oqr" data-act="oqkat" data-v="${k.n}"><span>${esc(k.name)}<small>${esc(k.cat)}</small></span></button>`).join('') + free;
 };
-const oqFill = () => { const i = $('#oq'), r = $('#oq-res'); if (!i || !r) return; const h = oqList(i.value); r.innerHTML = h; r.hidden = !h; };
-/* қатар қосылғаннан кейин: форма қайта сызылады ҳәм жаңа қатардың «Саны» қутысы белгиленеди */
+/* дизим басылған қатардың астында ашылады (iBox-тағы «Товар» қатары сыяқлы) */
+const oqFill = () => {
+  const r = $('#oq-res'); if (!r) return;
+  if (!OQ.open) { r.hidden = true; return; }
+  const row = OQ.k === null ? $('#otnew') : ($('#fi-' + OQ.k + '-name') || {}).closest ? $('#fi-' + OQ.k + '-name').closest('li') : null;
+  if (!row) { r.hidden = true; return; }
+  if (r.previousElementSibling !== row) row.after(r);
+  const top = r.scrollTop; r.innerHTML = oqList(); r.hidden = !r.innerHTML; r.scrollTop = top;
+};
+const oqOpen = k => {
+  const was = OQ.open && OQ.k === k, r = $('#oq-res');
+  if (!was && r) r.scrollTop = 0;
+  OQ.k = k; OQ.open = true; oqFill();
+  if (!was && !oqPtr) oqScroll(); /* тышқан басылып турғанда бет жылжымайды — басыў басқа жерге түспеўи ушын */
+};
+/* дизим төмендеги «Сақлаў» жолағының астында қалмаўы ушын қатар жоқарыға көтериледи */
+let oqPtr = false;
+const oqScroll = () => { const r = $('#oq-res'); if (!r || r.hidden) return; const row = r.previousElementSibling, b = r.getBoundingClientRect(); if (row && b.bottom > innerHeight - 96) scrollBy({ top: Math.min(row.getBoundingClientRect().top - 84, b.bottom - innerHeight + 110), behavior: 'instant' }); };
+const oqClose = () => { OQ.open = false; const r = $('#oq-res'); if (r) r.hidden = true; };
+/* товар таңланғаннан кейин: форма қайта сызылады ҳәм сол қатардың «Саны» қутысы белгиленеди */
 const oqAdd = it => {
   const f = S.form; if (!f) return;
-  f.items.push(it); formForce = true; refresh();
-  requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (f.items.length - 1) + '-qty'); if (e) { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } }));
+  let k = OQ.k;
+  if (k !== null && f.items[k]) { const old = f.items[k]; Object.assign(old, { n: it.n, ib: it.ib, name: it.name, price: it.price || old.price }); } else { f.items.push(it); k = f.items.length - 1; }
+  OQ.k = null; OQ.open = false; formForce = true; refresh();
+  requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + k + '-qty'); if (e) { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } }));
 };
 const blankItem = (n, name, cur) => ({ id: uid(), n: n || 0, ib: '', name: name || '', qty: '1', price: n && lastPrice(n, cur) ? fmtC(lastPrice(n, cur), cur) : '', w: '', h: '', side: '', note: '' });
 const lastFil = () => { try { const v = localStorage.getItem(LKEY + '-fil') || ''; return filials().includes(v) ? v : ''; } catch (e) { return ''; } };
-const blankForm = () => ({ id: null, cur: S.settings.cur === 'USD' ? 'USD' : 'UZS', filial: lastFil() || (filials().length === 1 ? filials()[0] : ''), cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
+const blankForm = () => ({ id: null, wh: '', whSet: false, cur: S.settings.cur === 'USD' ? 'USD' : 'UZS', filial: lastFil() || (filials().length === 1 ? filials()[0] : ''), cname: '', cphone: '+998 ', caddr: '', src: SRC[0], items: [], delivery: '', install: '', disc: '', pay: 'naq', nasPct: String(S.settings.nasPct), nasMonths: String(S.settings.nasMonths), prepay: '', prepayHow: 'naq', payDue: '', mDate: '', mTime: '', mWho: '', note: '' });
 const formOf = o => ({
-  id: o.id, cur: curOf(o), filial: o.filial || '', cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
+  id: o.id, wh: o.ibwh ? String(o.ibwh) : '', whSet: !!o.ibwh, cur: curOf(o), filial: o.filial || '', cname: o.cname || '', cphone: telFmt(o.cphone) || '+998 ', caddr: o.caddr || '', src: o.src || SRC[0],
   items: (o.items || []).map(i => ({ id: i.id || uid(), n: i.n || 0, ib: i.ib || '', name: i.name || '', qty: String(n0(i.qty) || 1), price: n0(i.price) ? fmtC(i.price, curOf(o)) : '', w: i.w ? String(i.w) : '', h: i.h ? String(i.h) : '', side: i.side || '', note: i.note || '' })),
   delivery: n0(o.delivery) ? fmtC(o.delivery, curOf(o)) : '', install: n0(o.install) ? fmtC(o.install, curOf(o)) : '', disc: n0(o.disc) ? fmtC(o.disc, curOf(o)) : '',
   pay: o.pay === 'nasiya' ? 'nasiya' : 'naq', nasPct: String((o.nas && o.nas.pct) ?? S.settings.nasPct), nasMonths: String((o.nas && o.nas.months) ?? S.settings.nasMonths),
@@ -555,14 +600,13 @@ const vForm = () => {
   const f = S.form, isNew = !f.id, o = f.id ? S.orders.get(f.id) : null, cn = CUR[f.cur], fl = [...new Set([...filials(), f.filial].filter(Boolean))];
   const fld = (k, label, attrs = '', cls = '') => `<label class="f ${cls}"><span>${label}</span><input id="f-${k}" data-f="${k}" value="${esc(f[k])}" ${attrs}></label>`;
   /* товар қатары iBox-тағы заказ кестесиндей: аты, қалдық, саны, баҳа, сумма; өлшем ҳәм пикир «⋮» астында */
-  const ibRows = (IBP && IBP.rows) || [];
+  const ibRows = (IBP && IBP.rows) || [], on = ibOn(), whs = on ? whList(IB.fil) : [];
   const item = (i, k) => {
     const p = i.ib ? ibRows.find(x => String(x.id) === String(i.ib)) : null, more = i.open || i.w || i.h || i.side || i.note;
-    const st = p && p.qty !== null && p.qty !== undefined ? qtyT(p.qty, p.unit || 'шт') : '';
     return `<li class="otr">
     <span class="otn">${k + 1}</span>
-    <div class="otname"><input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Товар аты" autocomplete="off" aria-label="Товар аты">${p && (p.sku || st) ? `<small>${esc([p.sku ? 'Артикул: ' + p.sku : '', st ? 'қалдық ' + st : ''].filter(Boolean).join(' · '))}</small>` : ''}</div>
-    <span class="otst num${p && p.qty !== null && p.qty <= 0 ? ' bad' : ''}">${esc(st || '—')}</span>
+    <div class="otname">${i.ib && on ? `<b class="otnm" id="fi-${k}-name">${esc(i.name)}</b>` : `<input id="fi-${k}-name" data-i="${k}" data-f="name" value="${esc(i.name)}" placeholder="Товар — басып дизимнен таңлаң" autocomplete="off" aria-label="Товар аты">`}${p && p.sku ? `<small>Артикул: ${esc(p.sku)}</small>` : on && !i.ib && i.name ? '<small class="warn">iBox товары емес — iBox-қа жиберилмейди</small>' : ''}</div>
+    <span class="otst" id="fSt${k}">${stkHtml(p)}</span>
     <label class="otq"><span>Саны</span><input id="fi-${k}-qty" data-i="${k}" data-f="qty" value="${esc(i.qty)}" inputmode="decimal" autocomplete="off" aria-label="Саны"></label>
     <label class="otp"><span>Баҳасы, ${cn}</span><input id="fi-${k}-price" class="mny" data-i="${k}" data-f="price" value="${esc(i.price)}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Баҳасы"></label>
     <b class="num ots" id="fIt${k}"></b>
@@ -575,6 +619,11 @@ const vForm = () => {
     </div>` : ''}
   </li>`;
   };
+  /* товарлар қайдан алынатуғыны анық көринип турады */
+  const src = on ? `<div class="osrc"><label class="f"><span>Склад (iBox)</span><select id="f-wh"><option value="">Ҳәмме складлар</option>${whs.map(w => `<option value="${esc(w.id)}"${String(w.id) === String(f.wh) ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+      <p class="hint"><span id="oinfo">${esc(oInfo())}</span> <button type="button" class="btn ghost sm" data-act="oqreload">Жаңалаў</button></p></div>`
+    : IB_CAN ? `<div class="card note"><p><b>iBox-қа кирилмеген.</b> Товарлар, баҳа ҳәм складтағы қалдық iBox-тан шығыўы ушын дәслеп iBox-қа кириң.</p><div class="row"><a class="btn dark sm" href="#sazlaw">iBox-қа кириў</a></div></div>`
+    : `<div class="card note"><p><b>Бул нусқа iBox-қа қосыла алмайды.</b> iBox складындағы товарлар тек сайттағы нусқада шығады; бул жерде каталог ямаса қолдан жазыў.</p></div>`;
   return `<a class="back" href="${o ? '#b-' + esc(o.id) : '#buyirtpalar'}">${IC.left}${o ? '№ ' + esc(o.no) : 'Буйыртпалар'}</a>
   <div class="head"><div><h1>${isNew ? 'Жаңа буйыртпа' : 'Буйыртпаны өзгертиў'}</h1>${isNew ? '<p>Тек клиенттиң аты ямаса телефоны жеткиликли — қалғанын кейин толтырыўға болады.</p>' : ''}</div>
     ${isNew ? `<div class="acts"><button type="button" class="btn line sm" data-act="paste">Сайттан келген буйыртпа</button>${formDirty(f) ? '<button type="button" class="btn ghost sm" data-act="formclear">Тазалаў</button>' : ''}</div>` : ''}</div>
@@ -588,11 +637,13 @@ const vForm = () => {
     </div><datalist id="clNames">${[...derive().clients.values()].filter(c => c.name).slice(0, 300).map(c => `<option value="${esc(c.name)}">`).join('')}</datalist></section>
 
     <section class="card"><h2>Товарлар <i>${f.items.length}</i></h2>
-      ${f.items.length ? `<ul class="otb"><li class="oth"><span>#</span><span>Товар</span><span>Қалдық</span><span>Саны</span><span>Баҳасы, ${cn}</span><span>Сумма</span><span></span></li>${f.items.map(item).join('')}</ul>
-        <p class="otsum"><span id="fCnt"></span><b class="num" id="fGoods2"></b></p>` : ''}
-      <div class="oadd"><label class="search">${IC.search}<input type="search" id="oq" value="" placeholder="Товар атын ямаса артикулын жазың — дизимнен таңлаң" autocomplete="off" aria-label="Товар қосыў"></label><div id="oq-res" hidden></div></div>
-      <p class="hint">Товарды таңлағаннан кейин санын жазып Enter басың — келеси товарды жазыўға өтеди. Өлшем (ени, бийиклиги) ҳәм пикир қатардағы «⋮» түймесинде.</p>
-      <div class="row"><button type="button" class="btn line sm" data-act="pick">${IC.door}${ibOn() ? 'Категория бойынша таңлаў' : 'Каталогтан таңлаў'}</button><button type="button" class="btn line sm" data-act="itadd">${IC.plus}Бос қатар</button></div>
+      ${src}
+      <ul class="otb"><li class="oth"><span>#</span><span>Товар</span><span>Қалдық</span><span>Саны</span><span>Баҳасы, ${cn}</span><span>Сумма</span><span></span></li>${f.items.map(item).join('')}
+        <li class="otr otnew" id="otnew"><span class="otn">${f.items.length + 1}</span><div class="otname"><input type="search" id="oq" value="" placeholder="${on ? 'Товар — басың ямаса атын, артикулын жазың' : 'Товар атын жазың'}" autocomplete="off" aria-label="Товар қосыў"></div></li>
+        <li id="oq-res" hidden></li></ul>
+      ${f.items.length ? '<p class="otsum"><span id="fCnt"></span><b class="num" id="fGoods2"></b></p>' : ''}
+      <p class="hint">${on ? '«Товар» қатарын бассаңыз, iBox складындағы товарлар дизими ашылады.' : ''} Товарды таңлап санын жазың, Enter — келеси товар. Өлшем ҳәм пикир қатардағы «⋮» түймесинде.</p>
+      ${on ? '' : `<div class="row"><button type="button" class="btn line sm" data-act="pick">${IC.door}Каталогтан таңлаў</button></div>`}
     </section>
 
     <section class="card"><div class="chead"><h2>Баҳа</h2>
@@ -636,7 +687,7 @@ const saveForm = async () => {
   const items = f.items.filter(i => i.name.trim()).map(i => ({ id: i.id, n: i.n || 0, name: i.name.trim(), qty: Math.round(n0(i.qty) * 100) / 100 > 0 ? Math.round(n0(i.qty) * 100) / 100 : 1, price: n0(i.price), w: Math.round(n0(i.w)) || '', h: Math.round(n0(i.h)) || '', side: i.side || '', note: i.note.trim(), ...(i.ib ? { ib: i.ib } : {}) }));
   const ph = digits(f.cphone);
   const o = old ? { ...old } : { id: uid(), no: nextNo(), created: nowTs(), stage: 'new', dt: {}, tm: {}, who: {}, pays: [], log: [{ t: nowTs(), s: 'Буйыртпа қабыл етилди' }] };
-  Object.assign(o, { cur: f.cur === 'USD' ? 'USD' : 'UZS', filial: f.filial || '', cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
+  Object.assign(o, { cur: f.cur === 'USD' ? 'USD' : 'UZS', filial: f.filial || '', ibwh: f.wh || '', cname: f.cname.trim(), cphone: ph.length > 3 ? tel(f.cphone) : '', caddr: f.caddr.trim(), src: f.src, items, delivery: n0(f.delivery), install: n0(f.install), disc: n0(f.disc), pay: f.pay === 'nasiya' ? 'nasiya' : 'naq', note: f.note.trim() });
   if (o.pay === 'nasiya') { o.nas = { pct: Math.min(100, Math.max(0, n0(f.nasPct))), months: Math.min(60, Math.max(1, Math.round(n0(f.nasMonths)) || 1)), start: (old && old.nas && old.nas.start) || today() }; o.payDue = ''; }
   else { delete o.nas; o.payDue = f.payDue || ''; }
   if (!old) {
@@ -772,7 +823,10 @@ const render = () => {
     else if (!S.form || S.form.id) { S.form = blankForm(); formForce = true; }
     if (mounted === key && !formForce) return; /* жазып атырғанда форма қайта сызылмайды */
     const keep = mounted === key ? scrollY : 0;
+    if (ibOn() && !S.form.wh && !S.form.whSet) S.form.wh = whCur(IB.fil) || '';
+    OQ.open = false; OQ.k = null;
     app.innerHTML = vForm(); mounted = key; formForce = false; updTotals(); scrollTo(0, keep);
+    if (ibOn() && (!IBP || !whInfo(IB.fil)) && !oqBusy && !oqErr) oqLoad(false);
     return;
   }
   const ae = document.activeElement;
@@ -2459,7 +2513,7 @@ const sendPrep = async () => {
     const opt = sndOpt(), [inf, whs] = await Promise.all([IBX.info(opt), IBX.warehouses(opt)]);
     if (SND !== s) return;
     s.inf = inf; s.whs = whs;
-    s.wh = whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : String((whs.find(w => MY_SHOP.test(w.name)) || {}).id ?? '');
+    s.wh = o.ibwh && whs.some(w => String(w.id) === String(o.ibwh)) ? String(o.ibwh) : whs.some(w => String(w.id) === String(inf.cfg.wh)) ? String(inf.cfg.wh) : whs.length === 1 ? String(whs[0].id) : String((whs.find(w => MY_SHOP.test(w.name)) || {}).id ?? '');
     /* iBox заказында «Филиал» майданы (АК ДУКАН ҳ.т.б.) миннетли: офислер дизиминен алынады */
     s.offs = await IBX.dir(opt, 'filial_office').catch(e => { if (e.ib === 'auth') throw e; return []; });
     if (SND !== s) return;
@@ -2484,7 +2538,7 @@ const sendBody = () => {
   const cu = curOf(o), miss = o.items.filter(i => !i.ib), close = '<button type="button" class="btn line" data-act="close">Жабыў</button>';
   if (!o.items.length) return `<p class="bad">Буйыртпада товар жоқ.</p><div class="dbar">${close}</div>`;
   if (miss.length) return `<p class="bad">Бул товарлар iBox товары менен байланыспаған:</p><ul class="sndl">${miss.map(i => `<li>${esc(i.name)}</li>`).join('')}</ul>
-    <p class="hint">iBox буйыртпасында ҳәр қатар iBox товары болыўы керек. Буйыртпаны өзгертип, бул товарларды «Товар қосыў → iBox товарлары» дизиминен таңлаң.</p>
+    <p class="hint">iBox буйыртпасында ҳәр қатар iBox товары болыўы керек. Буйыртпаны өзгертип, бул қатардың атын басың ҳәм товарды iBox дизиминен таңлаң.</p>
     <div class="dbar">${close}<a class="btn dark" href="#ozgert-${esc(o.id)}">Буйыртпаны өзгертиў</a></div>`;
   if (!(IB.curs && IB.curs[cu])) return `<p class="bad">iBox-та бул валюта табылмады: ${esc(CUR[cu])}.</p><p class="hint">«Сазлаў» бетинде «iBox-тан жаңалаў»ды басып көриң.</p><div class="dbar">${close}</div>`;
   if (s.load) return '<p class="none"><span class="spin"></span> iBox-тан мағлыўмат алынып атыр…</p>';
@@ -2575,7 +2629,7 @@ const ibPickList = () => {
   const rows = (IBP && IBP.rows) || [], cur = S.form ? S.form.cur : 'UZS';
   const hasCat = rows.some(p => p.catId !== '' || p.cat), cat = S.pcat ? (IB.cats || []).find(c => String(c.id) === String(S.pcat)) : null;
   const l = rows.filter(p => (!cat || !hasCat || String(p.catId) === String(cat.id) || (p.catId === '' && p.cat === cat.name)) && match(p.name + ' ' + p.sku + ' ' + p.cat, S.pq));
-  if (!l.length) return `<p class="none">${rows.length ? 'Табылмады.' : 'iBox-та товар табылмады.'} «Басқа товар» арқалы қолдан жазыўға болады.</p>`;
+  if (!l.length) return `<p class="none">${rows.length ? 'Табылмады.' : 'iBox-та товар табылмады.'} Атын «Товар» қатарына жазып, қолдан қосыўға болады.</p>`;
   return l.slice(0, PK_MAX).map(p => { const pr = ibPrice(p, cur); return `<button type="button" class="pkr" data-act="pickib" data-v="${esc(p.id)}"><span class="pkr-n">${esc(p.name)}<small>${esc([p.cat, p.sku, p.qty !== null && p.qty !== undefined ? 'қалдық ' + fmtC(p.qty, 'USD') + (p.unit ? ' ' + p.unit : '') : ''].filter(Boolean).join(' · '))}</small></span><b class="num">${pr.v ? money(pr.v, cur) + (pr.conv ? '<small>курс пенен</small>' : '') : pr.oth ? esc(moneyT(pr.oth.v, pr.oth.cur)) + '<small>курс жазылмаған</small>' : '<small>баҳасы жоқ</small>'}</b></button>`; }).join('')
     + (l.length > PK_MAX ? `<p class="none">Және ${l.length - PK_MAX} товар бар — излеўди анықлаң.</p>` : '');
 };
@@ -2588,7 +2642,7 @@ const ibPickLoad = async force => {
 /* каталогтан есик таңлаў */
 const katPickList = () => {
   const l = KAT.filter(k => match(k.name + ' ' + k.cat + ' ' + k.n, S.pq));
-  if (!l.length) return '<p class="none">Табылмады. «Басқа товар» арқалы қолдан жазыўға болады.</p>';
+  if (!l.length) return '<p class="none">Табылмады. Атын «Товар» қатарына жазып, қолдан қосыўға болады.</p>';
   let cat = '';
   return l.map(k => `${k.cat !== cat ? `<h3>${esc(cat = k.cat)}</h3>` : ''}<button type="button" class="pk" data-act="pickone" data-v="${k.n}">${thumb(k.n)}<span>${esc(k.name)}</span></button>`).join('');
 };
@@ -2738,10 +2792,11 @@ const ACT = {
   pickone: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (!k || !S.form) return; S.form.items.push(blankItem(k.n, k.name, S.form.cur)); closeDlg(); formForce = true; refresh(); toast(k.name + ' қосылды'); },
   oqib: b => { const p = ((IBP && IBP.rows) || []).find(x => String(x.id) === b.dataset.v), f = S.form; if (!p || !f) return; const it = blankItem(0, p.name, f.cur), pr = ibPrice(p, f.cur); it.ib = p.id; if (pr.v) it.price = fmtC(pr.v, f.cur); oqAdd(it); },
   oqkat: b => { const k = KAT.find(x => x.n === +b.dataset.v); if (k && S.form) oqAdd(blankItem(k.n, k.name, S.form.cur)); },
-  oqfree: () => { const i = $('#oq'); if (i && i.value.trim() && S.form) oqAdd(blankItem(0, i.value.trim(), S.form.cur)); },
+  oqfree: () => { const q = oqQuery(); if (q && S.form) { OQ.k = null; oqAdd(blankItem(0, q, S.form.cur)); } },
+  oqreload: () => oqLoad(true),
   itmore: b => { const it = S.form && S.form.items[+b.dataset.v]; if (!it) return; it.open = !(it.open || it.w || it.h || it.side || it.note); if (!it.open) { it.w = ''; it.h = ''; it.side = ''; it.note = ''; } formForce = true; refresh(); },
   itadd: () => { if (!S.form) return; S.form.items.push(blankItem(0, '', S.form.cur)); formForce = true; refresh(); requestAnimationFrame(() => requestAnimationFrame(() => { const e = $('#fi-' + (S.form.items.length - 1) + '-name'); if (e) e.focus(); })); },
-  itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); formForce = true; refresh(); },
+  itdel: b => { if (!S.form) return; S.form.items.splice(+b.dataset.v, 1); OQ.k = null; OQ.open = false; formForce = true; refresh(); },
   paste: () => openDlg(`<form method="dialog" class="dform">${dhead('Сайттан келген буйыртпа')}
     <p class="hint">Онлайн дүканнан Telegram'ға келген буйыртпа текстин толық көширип, усы жерге қойың. Клиент ҳәм есиклер өзи толтырылады.</p>
     <textarea id="pasteTxt" name="txt" rows="9" placeholder="Sálem! Neo Doors saytınan buyırtpa № …" aria-label="Буйыртпа тексти" autofocus></textarea>
@@ -2788,20 +2843,22 @@ document.addEventListener('input', e => {
   if (t.id === 'ct-amt' && CTS) { CTS.amt = t.value; const m = $('#ct-sum', dlg); if (m) m.innerHTML = ctSum(); }
   if (t.id === 'mv-amt' && MVS) { MVS.amt = t.value; const m = $('#mv-sum', dlg); if (m) m.innerHTML = mvSum(); }
   if (t.id === 'pay-amt' && IPY) { IPY.amt = t.value; const m = $('#pay-sum', dlg); if (m) m.innerHTML = ipSum(); }
-  if (t.id === 'oq') return void oqFill();
+  if (t.id === 'oq') return void oqOpen(null);
   if (t.id === 'pq') { S.pq = t.value; const l = $('#pks'); if (l) l.innerHTML = pickList(); return; }
   if (t.id === 'shareTxt') { const a = $('#shareTg'); if (a) a.href = tgUrl(t.value, a.dataset.phone); return; }
   if (t.dataset.q) { S[t.dataset.q] = t.value; const l = $('#vlist'), R = route(); if (l && LIST[R.r]) l.innerHTML = LIST[R.r](R); return; }
   const f = S.form;
   if (f && t.dataset.f && t.closest('#oform')) {
     if (t.type === 'radio') return;
-    if (t.dataset.i != null) { const it = f.items[+t.dataset.i]; if (it) it[t.dataset.f] = t.value; } else f[t.dataset.f] = t.value;
+    if (t.dataset.i != null) { const it = f.items[+t.dataset.i]; if (it) { it[t.dataset.f] = t.value; if (t.dataset.f === 'name' && !it.ib && ibOn()) oqOpen(+t.dataset.i); } } else f[t.dataset.f] = t.value;
     updTotals();
   }
 });
 document.addEventListener('change', e => {
   const t = e.target, f = S.form;
   if (t.dataset && t.dataset.hide !== undefined) { const h = hidSet(); if (t.checked) h.delete(t.dataset.hide); else h.add(t.dataset.hide); return void hideSave(h); }
+  if (t.id === 'f-wh' && f) { f.wh = t.value; f.whSet = true; stkPaint(); return void oqFill(); }
+  if (t.id === 'oq-stock') { OQ.stock = t.checked; return void oqFill(); }
   if (t.id === 'd-pcur') return void payHint();
   if (t.dataset && t.dataset.kbox !== undefined) { const d = KR.get(kKey()); if (d) { IB.kbox = { ...(IB.kbox || {}), [d.kb]: { ...((IB.kbox || {})[d.kb] || {}), [t.dataset.kbox]: t.checked ? 1 : 0 } }; saveIb(); } mounted = ''; return void refresh(); }
   if (t.dataset && t.dataset.xdir !== undefined) { IB.xdir = { ...(IB.xdir || {}), [t.dataset.xdir]: t.checked ? 1 : 0 }; saveIb(); mounted = ''; return void refresh(); }
@@ -2882,11 +2939,25 @@ document.addEventListener('submit', e => {
   if (t.closest('#dlg') && dlgSubmit) dlgSubmit(new FormData(t));
 });
 /* Enter формада қәте сақлап жибермесин: тек «Сақлаў» түймеси сақлайды */
+/* «Товар» қатарын басқанда дизим дәрҳәл ашылады; сыртын басқанда ямаса Esc — жабылады */
+document.addEventListener('focusin', e => {
+  const t = e.target; if (!t.matches || !S.form) return;
+  if (t.id === 'oq') return oqOpen(null);
+  if (t.matches('#oform input[data-f="name"][data-i]')) { const it = S.form.items[+t.dataset.i]; if (it && !it.ib && ibOn()) oqOpen(+t.dataset.i); else oqClose(); }
+});
+document.addEventListener('pointerdown', () => { oqPtr = true; }, true);
+document.addEventListener('pointercancel', () => { oqPtr = false; }, true);
+document.addEventListener('click', e => {
+  oqPtr = false; if (!OQ.open || !e.target.closest) return;
+  if (e.target.closest('#otnew, .otname')) return oqScroll();
+  if (!e.target.closest('#oq-res')) oqClose();
+});
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && OQ.open) { oqClose(); return; }
   const t = e.target; if (e.key !== 'Enter' || !t.matches || !t.matches('#oform input')) return;
   e.preventDefault();
   /* iBox-тағыдай тез толтырыў: излеўде Enter — биринши товар; «Саны»да Enter — келеси товарды жазыўға */
-  if (t.id === 'oq') { const b = $('#oq-res .oqr'); if (b) b.click(); return; }
+  if (t.id === 'oq' || (t.dataset.f === 'name' && OQ.open)) { const b = $('#oq-res .oqr'); if (b && oqQuery()) b.click(); return; }
   if (t.dataset.i != null && (t.dataset.f === 'qty' || t.dataset.f === 'price')) { const q = $('#oq'); if (q) { q.focus(); q.scrollIntoView({ block: 'center' }); } }
 });
 addEventListener('hashchange', () => { if (dlg.open) closeDlg(); refresh(); });
