@@ -568,6 +568,9 @@ a.btn{text-decoration:none}
 .vheard{margin:3px 0 0;color:var(--soft);font-size:14.5px;overflow-wrap:anywhere}
 .vnote{margin:2px 0 0;color:var(--faint);font-size:12px}
 .vund{margin:8px 0 0}
+.vgone{margin-top:8px}
+.vgone>summary{color:var(--soft);font-size:13.5px;cursor:pointer;padding:6px 0}
+.vgone .vlist{margin-top:6px}
 .vst.busy{color:var(--soft)}
 .vai{width:100%;justify-content:space-between;margin-top:10px}
 .vai b{color:var(--faint);font-weight:600}
