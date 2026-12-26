@@ -1,0 +1,30 @@
+{
+  "id": "satiw.html",
+  "name": "Neo Doors — Баҳалар",
+  "short_name": "Баҳалар",
+  "description": "Складтағы товарлардың саны ҳәм сатыў баҳасы (iBox).",
+  "lang": "kk",
+  "start_url": "satiw.html",
+  "scope": "satiw.html",
+  "display": "standalone",
+  "background_color": "#f4f1ec",
+  "theme_color": "#1c1714",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
