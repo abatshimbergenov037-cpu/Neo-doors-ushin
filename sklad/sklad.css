@@ -568,6 +568,10 @@ a.btn{text-decoration:none}
 .vheard{margin:3px 0 0;color:var(--soft);font-size:14.5px;overflow-wrap:anywhere}
 .vnote{margin:2px 0 0;color:var(--faint);font-size:12px}
 .vund{margin:8px 0 0}
+.vst.busy{color:var(--soft)}
+.vai{width:100%;justify-content:space-between;margin-top:10px}
+.vai b{color:var(--faint);font-weight:600}
+.vai[aria-pressed=true] b{color:var(--red)}
 .vrep{margin:6px 0 0}
 .vrep .lnk{font-size:13px;padding:6px 0;text-align:left}
 .vvoice{margin-top:8px;justify-content:space-between}

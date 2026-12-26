@@ -216,6 +216,12 @@
       v_kl: '{n}: {k} түри бар.', v_top: 'Ең көби: {l}.', v_all: '{l}.', v_more: 'Және {n} түри бар.', v_wh: '{w}:', v_part: 'Дәл сәйкес келмеди, ең жақыны:',
       v_und: 'Изленди: {w}', v_rep: 'Жуўап қәте ме? Басың — программистке жибериледи', v_rep_ask: 'Не сорадым (усы жерге жазың): ',
       v_rep_ok: 'Текст көширилди. Оны Claude-қа (программистке) жибериң.',
+      v_ai: 'AI менен түсиниў', v_ai_on: 'қосылған', v_ai_off: 'өширилген',
+      v_ai_h: 'AI қосылғанда сөзиңизди жасалма интеллект таныйды ҳәм товарды өзи табады — қарақалпақша сөйлей бериң. Бийпул: ҳәр телефонда айлық бийпул лимит бар, таўсылса телефонның өз таныўшысы ислейди. Даўысыңыз ҳәм товар атлары интернеттеги AI хызметине (Puter) жибериледи.',
+      v_ai_load: 'AI жүкленип атыр…', v_ai_auth: 'AI хызметине кирип атыр… Айна ашылса — тастыйықлаң.', v_ai_think: 'Ойланып атырман…',
+      v_ai_tap: 'Тыңлап атырман… Айтып болғаннан кейин күтиң ямаса микрофонды басың.',
+      v_ai_funds: 'Бул айдағы бийпул AI лимити таўсылды — телефонның өз таныўшысы менен даўам етемиз.',
+      v_ai_err: 'AI жуўап бермеди — телефонның өз таныўшысы менен даўам етемиз.', v_ai_authfail: 'AI хызметине кириў болмады. Микрофонды қайта басың.',
       v_voice: 'Жуўап даўысы', v_v_auto: 'Автомат', v_v_kk: 'Қарақалпақша (қазақ даўысы)', v_v_tr: 'Қарақалпақша (түрк даўысы)',
       v_v_uz: 'Қарақалпақша (өзбек даўысы)', v_v_kr: 'Қарақалпақша (орыс даўысы)', v_v_ru: 'Орысша',
       v_sample: 'Ламинат: жәми 226 м2, 2 түри бар.',
@@ -408,6 +414,12 @@
       v_kl: '{n}: видов: {k}.', v_top: 'Больше всего: {l}.', v_all: '{l}.', v_more: 'И ещё видов: {n}.', v_wh: '{w}:', v_part: 'Точного совпадения нет, ближайшее:',
       v_und: 'Искали: {w}', v_rep: 'Ответ неверный? Нажмите — отправить программисту', v_rep_ask: 'Что я спрашивал (напишите здесь): ',
       v_rep_ok: 'Текст скопирован. Отправьте его в Claude (программисту).',
+      v_ai: 'Понимать через AI', v_ai_on: 'включено', v_ai_off: 'выключено',
+      v_ai_h: 'С AI речь распознаёт искусственный интеллект и сам находит товар — можно говорить по-каракалпакски. Бесплатно: на каждом телефоне есть месячный бесплатный лимит, когда он кончится — работает распознавание телефона. Голос и названия товаров отправляются в интернет-сервис AI (Puter).',
+      v_ai_load: 'AI загружается…', v_ai_auth: 'Вход в сервис AI… Если откроется окно — подтвердите.', v_ai_think: 'Думаю…',
+      v_ai_tap: 'Слушаю… Когда договорите — подождите или нажмите микрофон.',
+      v_ai_funds: 'Бесплатный лимит AI на этот месяц закончился — продолжаем с распознаванием телефона.',
+      v_ai_err: 'AI не ответил — продолжаем с распознаванием телефона.', v_ai_authfail: 'Не удалось войти в сервис AI. Нажмите микрофон ещё раз.',
       v_voice: 'Голос ответа', v_v_auto: 'Авто', v_v_kk: 'Қарақалпақша (казахский голос)', v_v_tr: 'Қарақалпақша (турецкий голос)',
       v_v_uz: 'Қарақалпақша (узбекский голос)', v_v_kr: 'Қарақалпақша (русский голос)', v_v_ru: 'По-русски',
       v_sample: 'Ламинат: всего 226 м2, видов: 2.',
@@ -1633,7 +1645,18 @@
   function vStop() {
     vc.seq++;
     if (vc.rec) { const r = vc.rec; vc.rec = null; vc.on = false; try { r.abort(); } catch (e) { /* басланбаған */ } }
+    if (vc.recEnd) { const f = vc.recEnd; vc.recEnd = null; vc.on = false; f(); }
     if (TTS) try { speechSynthesis.cancel(); } catch (e) { /* жоқ */ }
+  }
+  // товарлар → [{ it, qty, per: складлар бойынша }] (wh берилсе — тек сол складлардағы саны), бары алдында
+  function vHits(items, wh) {
+    const hits = items.map(it => {
+      const per = vAllWh() ? (S.whMap.get(baseKey(it)) || []).slice().sort((x, y) => y.qty - x.qty) : [];
+      if (!wh) return { it, qty: it.qty, per };
+      const mine = per.filter(x => wh.includes(x.store));
+      return mine.length ? { it, qty: r3(mine.reduce((n, x) => n + x.qty, 0)), per: mine } : null;
+    }).filter(Boolean);
+    return hits.sort((x, y) => (y.qty > 0) - (x.qty > 0) || y.qty - x.qty || coll.compare(x.it.name, y.it.name));
   }
   // сораў → { q, hits: [{ it, qty, per }], wh, intent, partial, dropped }
   function vFind(texts) {
@@ -1642,13 +1665,7 @@
     const p = a.p, r = a.r;
     // склад айтылмаса: бетте таңланған склад («Барлық складлар» турса — ҳәммеси)
     const wh = r.wh.length ? r.wh : vAllWh() && S.wh ? [S.wh] : null;
-    let hits = r.hits.map(h => {
-      const per = vAllWh() ? (S.whMap.get(baseKey(h.it)) || []).slice().sort((x, y) => y.qty - x.qty) : [];
-      if (!wh) return { it: h.it, qty: h.it.qty, per, sc: h.score };
-      const mine = per.filter(x => wh.includes(x.store));
-      return mine.length ? { it: h.it, qty: r3(mine.reduce((n, x) => n + x.qty, 0)), per: mine, sc: h.score } : null;
-    }).filter(Boolean);
-    hits.sort((x, y) => (y.qty > 0) - (x.qty > 0) || y.qty - x.qty || coll.compare(x.it.name, y.it.name));
+    const hits = vHits(r.hits.map(h => h.it), wh);
     if (hits.length) vc.ctx = { toks: p.toks, whc: p.whc };
     return { text: p.text, q: (hits.length ? r.used : p.toks.map(x => x.raw)).join(' ') || p.text, hits, wh, intent: p.intent, partial: r.partial, dropped: r.dropped, empty: !p.toks.length };
   }
@@ -1827,6 +1844,7 @@
       `Neo Doors склад v${VER || '?'} — даўыслы излеў`,
       t('v_rep_ask'),
       `Бет: ${MODE || 'sklad'}${S.wh ? ' · склад: ' + S.wh : ''} · тил: ${vLang()}→${vRecLang()} · даўыс: ${sp ? sp.mode + (sp.voice ? ' (' + sp.voice.lang + ')' : ' (даўыс табылмады)') : '-'}${vc.mute ? ' · сессиз' : ''}`,
+      r.ai ? `AI: ${AI.model}` : `AI: жоқ${vc.aiDown ? ' (өшип қалды)' : ''}`,
       `Еситилди: ${(r.alts || [r.text]).map((x, i) => `${i + 1}) ${x}`).join('  ')}`,
       `Изленди: ${r.q}${r.dropped.length ? ' | түсинилмеди: ' + r.dropped.join(', ') : ''}${r.wh ? ' | склад: ' + r.wh.join(', ') : ''} | ${r.intent}${r.partial ? ' | дәл емес' : ''}`,
       `Табылды: ${r.hits.length}`,
@@ -1841,8 +1859,176 @@
     };
     if (navigator.share) navigator.share({ text }).catch(e => { if (!e || e.name !== 'AbortError') copy(); }); else copy();
   }
+  /* ---------- AI режими ----------
+     Телефонның таныўшысы қарақалпақ тилин билмейди. AI қосылғанда: микрофоннан жазып алынған даўыс → AI текстке айландырады →
+     Claude товарлар дизиминен керегин табады. Саны менен баҳасы ҳәмме ўақыт усы программадағы iBox мағлыўматынан алынады (AI санды ойлап таппайды).
+     Хызмет — Puter.js: гилтсиз, ҳәр қурылманың өз (ўақытша) аккаунты ҳәм айлық бийпул лимити бар. Лимит таўсылса ямаса қәте болса — телефонның өз таныўшысы. */
+  const PUTER_JS = 'https://js.puter.com/v2/';
+  const AI = { model: 'claude-haiku-5-5', maxMs: 15000, quietMs: 1200, waitMs: 7000, maxItems: 3000 };
+  const REC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const vAiOn = () => REC && !vc.aiDown && LS('vai', true) !== false;
+  let puterP = null;
+  function puterLoad() {
+    if (window.puter && window.puter.ai) return Promise.resolve(window.puter);
+    if (!puterP) puterP = new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = PUTER_JS; sc.async = true;
+      sc.onload = () => (window.puter && window.puter.ai ? res(window.puter) : rej(new Error('puter')));
+      sc.onerror = () => rej(new Error('puter_load'));
+      document.head.appendChild(sc);
+    }).catch(e => { puterP = null; throw e; });
+    return puterP;
+  }
+  const puterIn = () => { try { return !!(window.puter && window.puter.auth.isSignedIn()); } catch (e) { return false; } };
+  // Puter қәтеси ҳәр түрли келеди: { error: 'код', msg }, { message, code }, { error: {…} } ямаса Error
+  function aiErr(e) {
+    if (e && e.vkind) return e;
+    const o = e && typeof e.error === 'object' && e.error ? e.error : (e || {});
+    const msg = String((typeof e === 'string' ? e : o.message || o.msg || (e && (e.message || e.msg))) || '');
+    let raw = ''; try { raw = JSON.stringify(e) || ''; } catch (x) { /* жоқ */ }
+    const all = (raw + ' ' + msg + ' ' + (e && e.status ? e.status : '')).toLowerCase();
+    const kind = /insufficient_funds|402|funds|balance|allowance|upgrade|usage.limit/.test(all) ? 'funds'
+      : /auth_window_closed|popup_blocked|not_signed|unauthorized|401|verification_required/.test(all) ? 'auth' : 'fail';
+    return Object.assign(new Error(msg || kind), { vkind: kind, detail: (raw && raw !== '{}' ? raw : msg).replace(/\s+/g, ' ').slice(0, 160) });
+  }
+  // микрофоннан жазып алыў: сөз тамамланып, тынышлық болғанда (ямаса микрофон қайта басылғанда) тоқтайды → { blob, heard }
+  function vRecord(seq) {
+    return new Promise((resolve, reject) => {
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(stream => {
+        const off = () => stream.getTracks().forEach(x => x.stop());
+        if (seq !== vc.seq) { off(); reject(Object.assign(new Error('aborted'), { vkind: 'abort' })); return; }
+        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+        let mr;
+        try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined); } catch (e) { off(); reject(Object.assign(e, { vkind: 'mic' })); return; }
+        const chunks = [];
+        let ac = null, timer = 0, heard = false, floor = 0.01;
+        const t0 = performance.now();
+        let last = t0;
+        const end = () => { clearInterval(timer); vc.recEnd = null; if (mr.state !== 'inactive') mr.stop(); };
+        mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        mr.onstop = () => {
+          off();
+          if (ac) try { ac.close(); } catch (e) { /* жабылған */ }
+          if (seq !== vc.seq) reject(Object.assign(new Error('aborted'), { vkind: 'abort' }));
+          else resolve({ blob: new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] }), heard });
+        };
+        vc.recEnd = end;
+        try { // сес дәрежеси: сөз басланғанын ҳәм тынышлықты билиў ушын
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          const an = ac.createAnalyser();
+          an.fftSize = 1024;
+          ac.createMediaStreamSource(stream).connect(an);
+          const buf = new Uint8Array(an.fftSize);
+          timer = setInterval(() => {
+            an.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; sum += x * x; }
+            const lv = Math.sqrt(sum / buf.length), now = performance.now();
+            if (lv > Math.max(0.025, floor * 3)) { heard = true; last = now; } else floor = floor * 0.95 + lv * 0.05;
+            if ((heard && now - last > AI.quietMs) || (!heard && now - t0 > AI.waitMs) || now - t0 > AI.maxMs) end();
+          }, 60);
+        } catch (e) { heard = true; timer = setInterval(() => { if (performance.now() - t0 > AI.maxMs) end(); }, 200); } // дәрежени өлшеп болмаса — тек түйме ямаса ўақыт
+        mr.start();
+      }, e => reject(Object.assign(e || new Error('mic'), { vkind: 'mic' })));
+    });
+  }
+  // Claude ушын товарлар дизими (номер. аты | категориясы) — мағлыўмат жаңаланғанша өзгермейди, сонлықтан кэшленеди
+  function vAiCatalog() {
+    const idx = vIndex();
+    if (vc.aiCat && vc.aiCat.idx === idx) return vc.aiCat;
+    const items = idx.items.slice(0, AI.maxItems);
+    const has = (a, b) => String(a).toLowerCase().includes(String(b).toLowerCase());
+    const lines = items.map((it, i) => `${i + 1}. ${it.name}${it.cat && !has(it.name, it.cat) ? ' | ' + it.cat : ''}${it.brand && !has(it.name, it.brand) ? ' | ' + it.brand : ''}`);
+    const whs = vAllWh() ? S.data.whs : [];
+    const system = [
+      'You are the search brain of a warehouse stock app of a doors and flooring shop in Karakalpakstan (Uzbekistan).',
+      'A shop worker asks by voice about goods in stock. You receive the text a speech recognizer produced. The worker speaks Karakalpak, often mixed with Russian and Uzbek. The recognizer does not know Karakalpak, so the text may be spelled like Kazakh, Uzbek, Turkish or Russian, in Cyrillic or Latin, and words may be distorted, split, merged or replaced by similar-sounding words. Work out what was really said by how it sounds, and match it to the catalogue below. Product names in the catalogue are mostly Russian.',
+      'Useful words: есик / қапы / eshik = двери; ақ = белый; қара = черный; сур = серый; неше / қанша / nechta = how many; бар = in stock; баҳасы / нархи = price; қандай түрлери / реңлери = which kinds / colours. Numbers are often spoken as words (сегиз отыз еки = 8 32, еки жүз сексен = 200 80) and usually mean sizes written in the product name like 8*32 or 200*80.',
+      'Return the catalogue numbers of ALL products the question is about. If the worker names a general group (for example "ламинат", "есик 200 80 ақ"), return every product of that group that fits all the given details. If they clearly mean one exact product, return only it. If nothing in the catalogue fits, return an empty list — never guess unrelated products.',
+      'intent: "price" if they ask the price, "list" if they ask which kinds / colours / sizes exist, otherwise "qty".',
+      whs.length ? `warehouse: if the worker names one of these warehouses, return its name exactly as written here, otherwise an empty string. Warehouses: ${whs.map(w => `"${w}"`).join(', ')}.` : 'warehouse: always an empty string.',
+      'query: a short phrase (2-6 words, lower case) naming what was asked, in the words of the catalogue, for example "ламинат 8 32 krono". No sentence, no quantity.',
+      'A follow-up such as "қандай реңлери бар?" or "оның ишинде 200 70" refers to the previous question, which is given when there is one.',
+      '',
+      'CATALOGUE (number. name | category | brand):',
+      lines.join('\n'),
+    ].join('\n');
+    return (vc.aiCat = { idx, items, system, whs });
+  }
+  const AI_SCHEMA = {
+    type: 'object', additionalProperties: false, required: ['products', 'intent', 'warehouse', 'query'],
+    properties: { products: { type: 'array', items: { type: 'integer' } }, intent: { type: 'string', enum: ['qty', 'price', 'list'] }, warehouse: { type: 'string' }, query: { type: 'string' } },
+  };
+  // танылған текст → Claude → { text, q, hits, wh, intent … } (vFind-тегидей)
+  async function vAiFind(P, text) {
+    const cat = vAiCatalog(), prev = vc.aiCtx;
+    const user = (prev ? `Previous question: "${prev.text}" -> products ${JSON.stringify(prev.ids.slice(0, 60))}\n` : '') + `Recognized text: "${text}"`;
+    const r = await P.ai.chat([{ role: 'system', content: cat.system, cache_control: { type: 'ephemeral' } }, { role: 'user', content: user }], false,
+      { model: AI.model, max_tokens: 3000, normalize: true, reasoning_effort: 'low', outputFormat: { type: 'json_schema', name: 'stock_query', strict: true, schema: AI_SCHEMA } });
+    const c = r && r.message ? r.message.content : r;
+    const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && x.text) || '').join('') : String(c || '');
+    let out = null;
+    try { out = JSON.parse(raw); } catch (e) { const m = /\{[\s\S]*\}/.exec(raw); try { out = m ? JSON.parse(m[0]) : null; } catch (x) { out = null; } }
+    if (!out || !Array.isArray(out.products)) throw Object.assign(new Error('bad_json'), { vkind: 'fail', detail: raw.slice(0, 120) });
+    const ids = [...new Set(out.products.map(Number))].filter(n => Number.isInteger(n) && n >= 1 && n <= cat.items.length);
+    const named = cat.whs.filter(w => w === out.warehouse);
+    const wh = named.length ? named : vAllWh() && S.wh ? [S.wh] : null;
+    const hits = vHits(ids.map(n => cat.items[n - 1]), wh);
+    if (ids.length) vc.aiCtx = { text, ids };
+    const intent = ['qty', 'price', 'list'].includes(out.intent) ? out.intent : 'qty';
+    return { text, q: String(out.query || '').trim().slice(0, 80) || text, hits, wh, intent, partial: false, dropped: [], empty: false, ai: true, alts: [text] };
+  }
+  async function vListenAI() {
+    vStop();
+    vPrime();
+    const seq = vc.seq, stale = () => seq !== vc.seq || !vOpen();
+    let text = '';
+    try {
+      vc.on = true; vHeard('');
+      if (!(window.puter && window.puter.ai)) vStatus(t('v_ai_load'), 'on');
+      const P = await puterLoad();
+      if (stale()) return;
+      if (!puterIn()) { vStatus(t('v_ai_auth'), 'on'); await P.auth.signIn({ attempt_temp_user_creation: true }); if (stale()) return; }
+      vStatus(t('v_ai_tap'), 'on');
+      const rec = await vRecord(seq);
+      vc.on = false;
+      if (stale()) return;
+      if (!rec.heard || rec.blob.size < 1200) { vStatus(t('v_e_none'), 'err'); return; }
+      vStatus(t('v_ai_think'), 'busy');
+      const tr = await P.ai.speech2txt(rec.blob, { response_format: 'text' });
+      if (stale()) return;
+      text = String(typeof tr === 'string' ? tr : (tr && tr.text) || '').trim();
+      if (!text) { vStatus(t('v_e_none'), 'err'); return; }
+      vHeard(text);
+      const res = await vAiFind(P, text);
+      if (stale()) return;
+      vStatus(t('v_idle'));
+      vRender(res);
+      vSay(res);
+    } catch (e0) {
+      vc.on = false;
+      const e = aiErr(e0);
+      if (e.vkind === 'abort' || stale()) return;
+      console.warn('AI', e.detail || e);
+      if (e.vkind === 'mic') { vStatus(t(e.name === 'NotAllowedError' || e.name === 'SecurityError' ? (INAPP ? 'v_e_inapp' : 'v_e_perm') : 'v_e_mic', { a: INAPP === '-' ? t('v_inapp_any') : INAPP }), 'err', e.name || ''); return; }
+      if (e.vkind === 'auth') { vStatus(t('v_ai_authfail'), 'err', e.detail); return; }
+      // лимит таўсылды ямаса AI жуўап бермеди: усы сеанста телефонның өз таныўшысы; текст танылып үлгерген болса — сол бойынша излеймиз
+      vc.aiDown = true;
+      toast(esc(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err')), 'err', 6000);
+      vAiBtn();
+      if (text) vAsk([text]); else if (SR) vListen(); else vStatus(t(e.vkind === 'funds' ? 'v_ai_funds' : 'v_ai_err'), 'err', e.detail);
+    }
+  }
+  function vAiBtn() {
+    const b = $('#vai');
+    if (!b) return;
+    const on = vAiOn();
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('b').textContent = t(on ? 'v_ai_on' : 'v_ai_off');
+  }
   const V_ERR = { 'not-allowed': 'v_e_perm', 'service-not-allowed': 'v_e_srv', 'no-speech': 'v_e_none', network: 'v_e_net', 'audio-capture': 'v_e_mic', 'language-not-supported': 'v_e_lang' };
   function vListen(again) {
+    if (vAiOn() && S.data) { vListenAI(); return; }
     vStop();
     vPrime();
     const inapp = () => t('v_e_inapp', { a: INAPP === '-' ? t('v_inapp_any') : INAPP });
@@ -1896,6 +2082,7 @@
           <label class="vlang"><span>${t('v_lang')}</span><select id="vlang" class="chip">${VLANGS.map(([c, k]) => `<option value="${c}" ${c === lang ? 'selected' : ''}>${t(k)}</option>`).join('')}</select></label>
           ${TTS ? `<button type="button" class="btn vmute" data-act="vmute" aria-pressed="${!vc.mute}" title="${esc(t(vc.mute ? 'v_sound_off' : 'v_sound_on'))}" aria-label="${esc(t(vc.mute ? 'v_sound_off' : 'v_sound_on'))}">${ic(vc.mute ? 'mute' : 'vol')}</button>` : ''}
         </div>
+        ${REC ? `<button type="button" id="vai" class="btn vai" data-act="vai" aria-pressed="${vAiOn()}"><span>${t('v_ai')}</span><b>${t(vAiOn() ? 'v_ai_on' : 'v_ai_off')}</b></button><p class="soft sm">${t('v_ai_h')}</p>` : ''}
         ${TTS ? `<label class="vlang vvoice"><span>${t('v_voice')}</span><select id="vvoice" class="chip"></select></label>` : ''}
         <p class="soft sm">${t('v_lang_h')}</p>
       </div>`,
@@ -1918,8 +2105,9 @@
         if (!vc.mute) vUtter(vc.res ? vSpeech(vc.res) : vSpeechOf((lg, F) => tl(lg, 'v_sample').replace(/(\d+)\sм2/, (x, n) => F.qty(+n, 'м2')).replace(/\d+/g, n => F.num(+n))));
       });
     }
-    vc.ctx = null; vc.res = null;
-    if (SR && S.data) vListen(); else if (!SR) vStatus(INAPP ? t('v_e_inapp', { a: INAPP === '-' ? t('v_inapp_any') : INAPP }) : t('v_e_sr'), 'err');
+    vc.ctx = null; vc.res = null; vc.aiCtx = null;
+    if (vAiOn()) puterLoad().catch(() => {}); // алдын ала жүклеў
+    if ((SR || vAiOn()) && S.data) vListen(); else if (!SR) vStatus(INAPP ? t('v_e_inapp', { a: INAPP === '-' ? t('v_inapp_any') : INAPP }) : t('v_e_sr'), 'err');
   }
 
   function openSettings() {
@@ -3025,7 +3213,11 @@
     if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
       case 'voice': openVoice(); break;
-      case 'vmic': if (vc.on) { vStop(); vStatus(t('v_idle')); } else vListen(); break;
+      case 'vmic':
+        if (vc.recEnd) vc.recEnd(); // AI: жазыўды тамамлаў — айтылғаны изленеди
+        else if (vc.on) { vStop(); vStatus(t('v_idle')); } else vListen();
+        break;
+      case 'vai': SS('vai', !vAiOn()); vc.aiDown = false; vStop(); vStatus(t('v_idle')); vAiBtn(); if (vAiOn()) puterLoad().catch(() => {}); break;
       case 'vrep': vReport(); break;
       case 'vmute':
         vc.mute = !vc.mute; SS('vmute', vc.mute);
