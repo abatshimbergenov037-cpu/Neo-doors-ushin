@@ -139,8 +139,8 @@ export function wallSVG(W, st, R, S, opt = {}) {
   const ML = 95, MR = 40, MT = 62, MB = 118, H = W.z1, w = W.len * K + ML + MR, h = H * K + MT + MB;
   const X = u => ML + u * K, Y = z => MT + (H - z) * K;
   let s = open(0, 0, w, h, `class="elev" data-w="${W.id}"`);
-  const pid = z => `pt-${W.id}-${z.i}`;
-  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<pattern id="${pid(z)}" x="${r1(X(z.x0))}" y="${r1(Y(W.z0))}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" patternUnits="userSpaceOnUse"><image href="${sheetURL(z.p)}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" preserveAspectRatio="none"/></pattern>`).join('') + '</defs>';
+  const pid = z => `pt-${W.id}-${z.i}-${z.j}`, many = R.zones.length > 1;
+  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<pattern id="${pid(z)}" x="${r1(X(z.x0))}" y="${r1(Y(z.y0))}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" patternUnits="userSpaceOnUse"><image href="${sheetURL(z.p)}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" preserveAspectRatio="none"/></pattern>`).join('') + '</defs>';
   // дийўал
   const base = W.z0;
   if (base > 0) s += `<rect x="${X(0)}" y="${Y(base)}" width="${W.len * K}" height="${base * K}" fill="url(#hat2)" opacity=".5"/>` + txt(X(W.len / 2), Y(base / 2) + 5, `ашық өткел (полдан ${mm(base)})`, { fs: 14, fill: '#666' });
@@ -149,11 +149,11 @@ export function wallSVG(W, st, R, S, opt = {}) {
   // панельлер
   const prof = PROFS[S.prof][1];
   if (!opt.now) R.zones.forEach(z => {
-    if (!z.p) return;
+    if (!z.p) { if (many) s += `<rect x="${r1(X(z.x0))}" y="${r1(Y(z.y1))}" width="${r1((z.x1 - z.x0) * K)}" height="${r1((z.y1 - z.y0) * K)}" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="7 5"/>`; return; }
     z.strips.forEach(sp => sp.iv.forEach(([a, b]) => {
       s += `<rect x="${r1(X(sp.x0))}" y="${r1(Y(b))}" width="${r1(sp.w * K)}" height="${r1((b - a) * K)}" fill="url(#${pid(z)})" stroke="${z.p.type === 'slat' ? 'rgba(0,0,0,.35)' : prof}" stroke-width="${z.p.type === 'slat' ? 0.6 : 2}"/>`;
     }));
-    if (z.p.type === 'panel') z.strips.forEach(sp => { const top = sp.iv.length ? sp.iv[sp.iv.length - 1][1] : H; s += `<g><circle cx="${r1(X(sp.x0 + sp.w / 2))}" cy="${r1(Y(top) + 26)}" r="12" fill="#fff" fill-opacity=".85" stroke="#111" stroke-width=".8"/>` + txt(X(sp.x0 + sp.w / 2), Y(top) + 31, sp.k, { fs: 13, b: 1 }) + '</g>'; });
+    if (z.p.type === 'panel' && (!many || (z.y1 - z.y0) * K > 110)) z.strips.forEach(sp => { const top = sp.iv.length ? sp.iv[sp.iv.length - 1][1] : H; s += `<g><circle cx="${r1(X(sp.x0 + sp.w / 2))}" cy="${r1(Y(top) + 26)}" r="12" fill="#fff" fill-opacity=".85" stroke="#111" stroke-width=".8"/>` + txt(X(sp.x0 + sp.w / 2), Y(top) + 31, sp.k, { fs: 13, b: 1 }) + '</g>'; });
   });
   // тепкишек жабатуғын жери
   if (W.bot) {
@@ -175,9 +175,19 @@ export function wallSVG(W, st, R, S, opt = {}) {
     if (o.s > 0.01) s += `<line x1="${r1(x + ow / 2)}" y1="${r1(y + oh + (oh > 60 ? 0 : 18))}" x2="${r1(x + ow / 2)}" y2="${Y(0)}" stroke="#2563eb" stroke-width=".7" stroke-dasharray="4 3"/>` + txt(x + ow / 2 + 5, (y + oh + Y(0)) / 2 + 12, '↕ ' + mm(o.s), { fs: 12, fill: '#1d4ed8', a: 'start' });
     s += '</g>';
   });
+  // бөлеклердиң өлшеми: ени × бийиклиги (мм), проёмға ҳәм тепкишекке түспейтуғын жерде
+  if (!opt.now && many) R.zones.forEach(z => {
+    const xm = (z.x0 + z.x1) / 2, lo = Math.max(z.y0, botAt(W, xm));
+    if (z.y1 - lo < 0.1) return;
+    const t = `${mm(z.x1 - z.x0)} × ${mm(z.y1 - z.y0)}`, wpx = (z.x1 - z.x0) * K, fs = 13, tw = t.length * fs * 0.58 + 14, rot = tw > wpx - 4 && (z.y1 - lo) * K > tw;
+    const clear = y => !(st.op || []).some(o => xm > o.x - 0.12 && xm < o.x + o.w + 0.12 && y > o.s - 0.14 && y < o.s + o.h + 0.14);
+    const ys = [0.5, 0.3, 0.7, 0.16, 0.84].map(f => lo + (z.y1 - lo) * f), y = ys.find(clear) ?? ys[0], cx = X(xm), cy = Y(y);
+    s += `<g${rot ? ` transform="rotate(-90 ${r1(cx)} ${r1(cy)})"` : ''}><rect x="${r1(cx - tw / 2)}" y="${r1(cy - 11)}" width="${r1(tw)}" height="22" rx="5" fill="#fff" fill-opacity=".93" stroke="#b45309" stroke-width="1.2"/>` + txt(cx, cy + 4.5, t, { fs, b: 1, fill: '#7c2d12' }) + '</g>';
+  });
   s += `<line x1="${X(0) - 26}" y1="${Y(0)}" x2="${X(W.len) + 26}" y2="${Y(0)}" stroke="#111" stroke-width="3"/>`;
   // өлшемлер: жоқарыда лист енлери, төменде проёмлар ҳәм улыўма, шепте бийиклик
-  if (!opt.now) R.zones.forEach(z => { if (z.p && z.p.type === 'panel') z.strips.forEach(sp => { s += dim(X(sp.x0), Y(H), X(sp.x1), Y(H), 0, -1, 20, mm(sp.w), { fs: 12, color: '#b45309' }); }); else if (z.p) s += dim(X(z.x0), Y(H), X(z.x1), Y(H), 0, -1, 20, `рейка ${mm(z.x1 - z.x0)}`, { fs: 12, color: '#b45309' }); });
+  if (!opt.now && R.cols.length > 1) R.cols.forEach(c => { s += dim(X(c.x0), Y(H), X(c.x1), Y(H), 0, -1, 44, mm(c.x1 - c.x0), { fs: 14, color: '#111' }); });
+  if (!opt.now) R.zones.filter(z => H - z.y1 < 0.01).forEach(z => { if (z.p && z.p.type === 'panel') z.strips.forEach(sp => { s += dim(X(sp.x0), Y(H), X(sp.x1), Y(H), 0, -1, 20, mm(sp.w), { fs: 12, color: '#b45309' }); }); else if (z.p) s += dim(X(z.x0), Y(H), X(z.x1), Y(H), 0, -1, 20, `рейка ${mm(z.x1 - z.x0)}`, { fs: 12, color: '#b45309' }); });
   const ops = visOps(st).sort((p, q) => p.x - q.x);
   let u = 0;
   const seg = (u0, u1) => { if (u1 - u0 > 0.02) s += dim(X(u0), Y(0), X(u1), Y(0), 0, 1, 28, mm(u1 - u0), { fs: 13 }); };

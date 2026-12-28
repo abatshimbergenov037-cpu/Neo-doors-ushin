@@ -47,6 +47,24 @@ function region(W, ops, x0, x1, top, useBot) {
   }
   return out;
 }
+// region, бирақ бийиклиги бойынша [y0, y1] менен шекленген (дийўал бөлеклерге бөлингенде)
+function cellQuads(W, ops, x0, x1, y0, y1) {
+  const out = [];
+  region(W, ops, x0, x1, W.z1, true).forEach(q => {
+    const t = Math.min(q.t, y1);
+    if (t - y0 < 0.004) return;
+    const xs = [q.x0, q.x1], bot = x => q.b0 + (q.b1 - q.b0) * (x - q.x0) / (q.x1 - q.x0);
+    [y0, t].forEach(y => { const d0 = q.b0 - y, d1 = q.b1 - y; if (d0 * d1 < -1e-9) xs.push(q.x0 + (q.x1 - q.x0) * d0 / (d0 - d1)); });
+    xs.sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) {
+      const a = xs[i - 1], b = xs[i];
+      if (b - a < 1e-5) continue;
+      const b0 = Math.min(t, Math.max(y0, bot(a))), b1 = Math.min(t, Math.max(y0, bot(b)));
+      if (t - Math.min(b0, b1) > 0.004) out.push({ x0: a, x1: b, b0, b1, t });
+    }
+  });
+  return out;
+}
 const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 const rbox = (w, h, d, m, x, y, z, r = 0.05) => { const b = new THREE.Mesh(new THREE.RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m); b.position.set(x, y, z); return b; };
 function tube(a, b, r, m) {
@@ -396,19 +414,19 @@ export class Scene3D {
     const R = wallLayout(W, st), ops = st.op || [], top = W.z1;
     R.zones.forEach(z => {
       if (!z.p) return;
-      const p = z.p, k = (p.tex || {}).k, quads = region(W, ops, z.x0, z.x1, top, true), [mw, mh] = texSize(p);
+      const p = z.p, k = (p.tex || {}).k, quads = cellQuads(W, ops, z.x0, z.x1, z.y0, z.y1), [mw, mh] = texSize(p);
       if (!quads.length) return;
       const metal = Math.min(0.55, p.m || 0), rough = p.r != null ? p.r : p.img ? (p.gloss ? 0.2 : 0.62) : k === 'marble' || k === 'onyx' ? 0.2 : k === 'solid' ? 1 - (p.tex.gloss ?? 0.3) * 0.85 : k === 'mirror' ? 0.05 : 0.62;
       if (p.type === 'panel') {
         const t = ctex(productCanvas(p, 'full', () => { t.needsUpdate = true; this.inv(); }), 1 / mw, 1 / mh, k === 'marble' || k === 'onyx');      // сүўрет кейин жүкленсе, жаңаланады
-        t.offset.set(-z.x0 / mw, -W.z0 / mh);
+        t.offset.set(-z.x0 / mw, -z.y0 / mh);
         const m = new THREE.Mesh(quadGeom(quads, 0.008), std('#ffffff', rough, metal, { map: t, envMapIntensity: metal ? 1.4 : 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
       } else {
         // рейка: арқа фон ҳәм көлемли қабырғалар
         const t = ctex(productCanvas({ ...p, type: 'panel' }, 'full', () => { t.needsUpdate = true; this.inv(); }), 0.14, 1 / p.l);
         const back = new THREE.Mesh(quadGeom(quads, 0.004), std('#0d0c0b', 0.9)); back.userData.wall = W.id; g.add(back); this.picks.push(back);
         const rw = 0.026, pitch = 0.04, dep = 0.02, items = [];
-        for (let x = z.x0 + pitch / 2; x < z.x1 - rw / 2; x += pitch) region(W, ops, x - rw / 2, x + rw / 2, top, true).forEach(q => { if (q.x1 - q.x0 > rw - 0.004) items.push([x, Math.max(q.b0, q.b1), q.t]); });
+        for (let x = z.x0 + pitch / 2; x < z.x1 - rw / 2; x += pitch) region(W, ops, x - rw / 2, x + rw / 2, top, true).forEach(q => { const b = Math.max(q.b0, q.b1, z.y0), t = Math.min(q.t, z.y1); if (q.x1 - q.x0 > rw - 0.004 && t - b > 0.01) items.push([x, b, t]); });
         if (items.length) {
           const bg = new THREE.BoxGeometry(rw, 1, dep), uv = bg.attributes.uv;
           const im = new THREE.InstancedMesh(bg, std('#ffffff', rough, 0, { map: t }), items.length), mt = new THREE.Matrix4();
@@ -418,10 +436,10 @@ export class Scene3D {
       }
     });
     const pw = 0.008, pd = 0.006;
-    R.vj.concat(R.edge.filter(e => !e.op)).forEach(j => region(W, ops, j.x - pw / 2, j.x + pw / 2, top, true).forEach(q => { const b = Math.max(q.b0, q.b1); if (q.t - b > 0.02) g.add(box(pw, q.t - b, pd, profM, Math.min(Math.max(j.x, pw / 2), W.len - pw / 2), (b + q.t) / 2, 0.008 + pd / 2)); }));
-    R.hj.forEach(j => {
-      let segs = [[j.x0, j.x1]];
-      ops.forEach(o => { if (o.s < j.z && o.s + o.h > j.z) segs = segs.flatMap(([a, b]) => [[a, Math.min(b, o.x)], [Math.max(a, o.x + o.w), b]].filter(([c, d]) => d - c > 0.01)); });
+    R.vj.concat(R.edge.filter(e => !e.op && !e.h)).forEach(j => region(W, ops, j.x - pw / 2, j.x + pw / 2, top, true).forEach(q => { const b = Math.max(q.b0, q.b1, j.y0 ?? W.z0), t = Math.min(q.t, j.y1 ?? top); if (t - b > 0.02) g.add(box(pw, t - b, pd, profM, Math.min(Math.max(j.x, pw / 2), W.len - pw / 2), (b + t) / 2, 0.008 + pd / 2)); }));
+    R.hj.concat(R.edge.filter(e => e.h)).forEach(j => {
+      let segs = j.segs || [[j.x0, j.x1]];
+      if (!j.segs) ops.forEach(o => { if (o.s < j.z && o.s + o.h > j.z) segs = segs.flatMap(([a, b]) => [[a, Math.min(b, o.x)], [Math.max(a, o.x + o.w), b]].filter(([c, d]) => d - c > 0.01)); });
       segs.forEach(([a, b]) => g.add(box(b - a, pw, pd, profM, (a + b) / 2, j.z, 0.008 + pd / 2)));
     });
   }

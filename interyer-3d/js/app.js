@@ -134,11 +134,16 @@ function paneWalls() {
     h += `<h3>Д${W.n} — ${esc(W.name)}</h3>
     <p class="note">${fmt(W.len)} × ${fmt(W.z1 - W.z0)} м${W.z0 > 0 ? ` (полдан ${fmt(W.z0)} м жоқарыда)` : ''}${W.bot ? ' · тепкишек жабатуғын жери есапқа кирмейди' : ''}</p>
     <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>
-    <h3>Қаплама <small>(шептен оңға)</small></h3>`;
-    h += zs.map((z, n) => { const last = n === zs.length - 1; return `<div class="zone"><button class="mat" data-a="pick:${z.i}">${swatch(z.p)}<span>${z.p ? esc(z.p.name) : 'Панельсиз (боялған)'}</span></button>
-      ${last ? `<span class="rest">${fmt(z.x1 - z.x0)} м${zs.length > 1 ? ' (қалғаны)' : ''}</span>` : num(`walls.${W.id}.z.${z.i}.w`, st.z[z.i].w, { min: 0.05, max: W.len }) + '<i>м</i>'}
-      ${zs.length > 1 ? `<button class="x" data-a="delz:${z.i}" title="Бөлимди өшириў">×</button>` : ''}</div>`; }).join('');
-    h += `<div class="btns"><button class="btn sm" data-a="addz">+ Бөлим қосыў</button><button class="btn sm ghost" data-a="all">Усыны барлық дийўалға</button></div>
+    <h3>Бөлеклер ҳәм қаплама</h3>`;
+    h += `<p class="note">Дийўалды қәлегениңизше бөлиң: ени бойынша — шептен оңға, бийиклиги бойынша — полдан жоқарыға. Ҳәр бөлекке өз панелин қойың. Бөлеклердиң өлшеми развёрткада жазылады.</p>`;
+    h += R.cols.map((c, n) => {
+      const lastC = n === R.cols.length - 1, z = st.z[c.i], multi = R.cols.length > 1;
+      const head = `<div class="colhead"><b>${multi ? (n + 1) + '-бөлим' : 'Пүткил дийўал'}</b>${lastC ? `<span class="rest">ени ${fmt(c.x1 - c.x0)} м${multi ? ' (қалғаны)' : ''}</span>` : `<span class="rest">ени</span>${num(`walls.${W.id}.z.${c.i}.w`, z.w, { min: 0.05, max: W.len })}<i>м</i>`}${multi ? `<button class="x" data-a="delz:${c.i}" title="Бөлимди өшириў">×</button>` : ''}</div>`;
+      const rows = [...c.cells].reverse().map(q => `<div class="zone"><button class="mat" data-a="pick:${q.i}.${q.j}">${swatch(q.p)}<span>${q.p ? esc(q.p.name) : 'Панельсиз (боялған)'}<small>${fmt(q.x1 - q.x0)} × ${fmt(q.y1 - q.y0)} м</small></span></button>
+        ${q.top ? (c.cells.length > 1 ? '<span class="rest">жоқарысы</span>' : '') : `<span class="rest">бийик.</span>${num(`walls.${W.id}.z.${q.i}.r.${q.j}.h`, z.r[q.j].h, { min: 0.05, max: W.z1 - W.z0 })}<i>м</i><button class="x" data-a="delr:${q.i}.${q.j}" title="Бөлекти өшириў">×</button>`}</div>`).join('');
+      return `<div class="colbox">${head}${rows}<button class="btn sm ghost" data-a="addr:${c.i}">+ Бийиклиги бойынша бөлиў</button></div>`;
+    }).join('');
+    h += `<div class="btns"><button class="btn sm" data-a="addz">+ Ени бойынша бөлиў</button><button class="btn sm ghost" data-a="all">Усыны барлық дийўалға</button></div>
     <h3>Айна ҳәм есиклер</h3>`;
     h += (st.op.length ? '<div class="ophead"><span></span><span>шептен</span><span>ени</span><span>бийик.</span><span>полдан</span><span></span></div>' : '<p class="note">Бул дийўалда проём жоқ.</p>')
       + st.op.map((o, i) => `<div class="op">${sel(`walls.${W.id}.op.${i}.t`, Object.entries(OP_NAMES), o.t)}${num(`walls.${W.id}.op.${i}.x`, o.x, { min: 0 })}${num(`walls.${W.id}.op.${i}.w`, o.w, { min: 0.2 })}${num(`walls.${W.id}.op.${i}.h`, o.h, { min: 0.2 })}${num(`walls.${W.id}.op.${i}.s`, o.s, { min: 0 })}<button class="x" data-a="delop:${i}" title="Өшириў">×</button>${o.g ? badge : ''}</div>`).join('');
@@ -208,6 +213,13 @@ function renderPane() {
 }
 
 /* ---------------- материал таңлаў ---------------- */
+// таңланған бөлекке қаплама қойыў: ui.pick = 'бөлим.қатар'
+function setMat(w, id) {
+  if (w.extra != null) { S.extra[w.extra].m = id; return; }
+  const [i, j] = String(ui.pick).split('.').map(Number), z = w.st.z[i];
+  if (!z) return;
+  if (z.r && j < z.r.length) z.r[j].m = id; else z.m = id;
+}
 function openPicker(zi) {
   ui.pick = zi; ui.form = null;
   const info = p => `<b>${esc(p.name)}</b><small>${p.code ? p.code + ' · ' : ''}${fmt(p.w)}×${fmt(p.l)} м · ${money(priceOf(S, 'p:' + p.id))}</small>`;
@@ -263,7 +275,7 @@ function saveForm() {
   if (f.img) { p.img = f.img; p.imgA = f.imgA || 0; const iw = n('#fImgW', 0); if (iw > 0.02 && iw < p.w * 0.98) p.imgW = iw; }
   else p.tex = { k: 'solid', c: [$('#fColor').value || '#d8c9b0'], gloss: gloss ? 0.85 : 0.25 };
   const i = S.custom.findIndex(q => q.id === p.id);
-  if (i >= 0) { S.custom[i] = p; delete S.prices['p:' + p.id]; } else { S.custom.push(p); const w = wallOf(ui.sel); if (w.extra != null) S.extra[w.extra].m = p.id; else if (w.st.z[ui.pick]) w.st.z[ui.pick].m = p.id; }
+  if (i >= 0) { S.custom[i] = p; delete S.prices['p:' + p.id]; } else { S.custom.push(p); setMat(wallOf(ui.sel), p.id); }
   $('#picker').hidden = true; ui.form = null; update(); toast(i >= 0 ? 'Панель сақланды' : 'Панель қосылды ҳәм дийўалға қойылды');
 }
 
@@ -327,7 +339,7 @@ document.addEventListener('click', async e => {
     case 'sel': ui.sel = v; renderStage(); renderPane(); if (scene && ui.stage !== 'draw' && v[0] !== 'X') scene.lookWall(v); break;
     case 'show': if (v === 'wall') { ui.stage = 'draw'; ui.draw = 'wall'; renderStage(); } else { if (ui.stage === 'draw') ui.stage = '3d'; renderStage(); scene && scene.lookWall(ui.sel); } $('#stage').scrollIntoView({ block: 'start' }); break;
     case 'zoom': ui.zoom = v === '0' ? 1 : Math.max(0.6, Math.min(6, ui.zoom * (v === '+' ? 1.35 : 1 / 1.35))); renderStage(); break;
-    case 'pick': openPicker(+v); break;
+    case 'pick': openPicker(v); break;
     case 'closepick': $('#picker').hidden = true; break;
     case 'fam': document.querySelectorAll('.fams .chip').forEach(c => c.classList.toggle('on', c === b)); filterTayhu(); break;
     case 'newp': openForm(null); break;
@@ -336,8 +348,12 @@ document.addEventListener('click', async e => {
     case 'savep': saveForm(); break;
     case 'nophoto': ui.form.img = ''; showPhoto(); break;
     case 'rotp': if (ui.form.img) { try { const r = await rotate90(ui.form.img); ui.form.img = r.url; ui.form.imgA = r.a; showPhoto(); } catch (err) { toast('Бурылмады'); } } else toast('Алдын сүўрет таңлаң'); break;
-    case 'delp': { const id = ui.form.id; S.custom = S.custom.filter(q => q.id !== id); Object.values(S.walls).forEach(st => st.z.forEach(z => { if (z.m === id) z.m = ''; })); S.extra.forEach(x => { if (x.m === id) x.m = ''; }); delete S.prices['p:' + id]; ui.form = null; update(); openPicker(ui.pick); toast('Панель өширилди'); break; }
-    case 'mat': if (w.extra != null) S.extra[w.extra].m = v || ''; else w.st.z[ui.pick].m = v || ''; $('#picker').hidden = true; update(); break;
+    case 'delp': { const id = ui.form.id; S.custom = S.custom.filter(q => q.id !== id); Object.values(S.walls).forEach(st => st.z.forEach(z => { if (z.m === id) z.m = ''; (z.r || []).forEach(r => { if (r.m === id) r.m = ''; }); })); S.extra.forEach(x => { if (x.m === id) x.m = ''; }); delete S.prices['p:' + id]; ui.form = null; update(); openPicker(ui.pick); toast('Панель өширилди'); break; }
+    case 'mat': setMat(w, v || ''); $('#picker').hidden = true; update(); break;
+    case 'addr': { const z = w.st.z[+v], col = w.R.cols.find(c => c.i === +v), t = col.cells[col.cells.length - 1], hh = Math.round((t.y1 - t.y0) * 50) / 100;
+      if (hh < 0.1) { toast('Бул бөлим бөлиўге оғада пәс'); break; }
+      (z.r = z.r || []).push({ h: hh, m: z.m }); update(); toast('Бөлинди — бийиклигин ҳәм панелин өзгертиң'); break; }
+    case 'delr': { const [i, j] = v.split('.').map(Number), z = w.st.z[i]; z.r.splice(j, 1); if (!z.r.length) delete z.r; update(); break; }
     case 'addz': { const z = zonesOf(w.W, w.st), l = z[z.length - 1]; w.st.z[w.st.z.length - 1].w = Math.round((l.x1 - l.x0) * 50) / 100; w.st.z.push({ w: 0, m: l.m }); update(); break; }
     case 'delz': w.st.z.splice(+v, 1); w.st.z[w.st.z.length - 1].w = 0; update(); break;
     case 'all': O.walls.forEach(W => { S.walls[W.id].z = JSON.parse(JSON.stringify(w.st.z.length === 1 ? w.st.z : [{ w: 0, m: w.st.z[0].m }])); }); update(); toast('Барлық дийўалға қойылды'); break;
