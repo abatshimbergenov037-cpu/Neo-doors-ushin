@@ -13,7 +13,7 @@ const store = {
   set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
 let S = store.get() || defaultState(), O, est, scene = null, sceneDirty = true;
-const ui = { stage: 'draw', draw: 'plan', tab: 'walls', sel: 'E3', zoom: 1, pick: null, sure: false, key: '' };
+const ui = { stage: 'draw', draw: 'plan', tab: 'walls', sel: 'E3', zoom: 1, pick: null, sure: false, key: '', lines: true };
 
 const P_NAMES = {
   aLen: 'Вестибюль узынлығы', aDep: 'Вестибюль тереңлиги', hA: 'Вестибюль ҳәм кириў бийиклиги', bW: 'Кириў (коридор) ени',
@@ -77,6 +77,7 @@ function renderStage() {
   } else {
     if (!scene) { try { scene = new Scene3D($('#gl'), id => { ui.sel = id; ui.tab = 'walls'; scene.select(id); renderPane(); }); scene.setModeLater = true; } catch (e) { console.error(e); $('#gl').innerHTML = '<p class="empty">Бул қурылғыда 3D ашылмады (WebGL жоқ).</p>'; } }
     if (scene) {
+      scene.lines = ui.lines !== false;
       if (sceneDirty) { scene.build(O, S); sceneDirty = false; }
       const mode = ui.stage === '3d' ? 'orbit' : 'in';
       if (scene.mode !== mode || scene.setModeLater) { scene.setModeLater = false; scene.setMode(mode); }
@@ -88,6 +89,7 @@ function renderStage() {
     $('#hint').textContent = in360 ? 'Дөңгелек — жүриў (клавиатурада W A S D) · экранды сүйреп қараң · полды яки тепкишекти бассаңыз, сол жерге барады' : 'Сүйреп айландырың · дийўалды басып таңлаң';
     $('#joy').hidden = !in360 || !scene;
     $('#panoBtn').hidden = !in360;
+    $('#linesBtn').classList.toggle('on', ui.lines !== false); $('#linesBtn').setAttribute('aria-pressed', ui.lines !== false);
   }
 }
 
@@ -385,6 +387,7 @@ document.addEventListener('click', async e => {
     case 'reset': if (!ui.sure) { ui.sure = true; renderPane(); } else { ui.sure = false; S = defaultState(); ui.sel = 'E3'; update(); toast('Баслапқы ҳалына қайтарылды'); } break;
     case 'zone': scene && scene.goZone(v); break;
     case 'up': scene && scene.lookUp(); break;
+    case 'lines': ui.lines = ui.lines === false; if (scene) scene.setLines(ui.lines); b.classList.toggle('on', ui.lines); b.setAttribute('aria-pressed', ui.lines); toast(ui.lines ? 'Бөлиў сызықлары ҳәм өлшемлер көрсетилди' : 'Сызықлар жасырылды — таза көринис'); break;
     case 'shot': if (scene) { const blob = await (await fetch(scene.shot())).blob(); saveFile(`${fileBase()}-3d.jpg`, blob); } break;
     case 'pano': if (scene) { toast('360° сүўрет таярланып атыр…'); await new Promise(r => setTimeout(r, 60)); try { const cv = await scene.pano(4096); cv.toBlob(bl => saveFile(`${fileBase()}-360.jpg`, bl), 'image/jpeg', 0.92); } catch (err) { console.error(err); toast('360° сүўрет шықпады'); } } break;
     case 'save-proj': saveFile(`${fileBase()}-joybar.json`, new Blob([JSON.stringify(S)], { type: 'application/json' })); break;

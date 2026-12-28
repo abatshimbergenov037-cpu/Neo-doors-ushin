@@ -66,6 +66,37 @@ function cellQuads(W, ops, x0, x1, y0, y1) {
   });
   return out;
 }
+/* Бөлиў сызықлары (развёрткадағыдай): кесиндилер [x0, y0, x1, y1] — дийўал бетинде жатқан жиңишке жолақлар, бир геометрияда */
+function lineGeom(segs, lw, z) {
+  const pos = [], idx = [];
+  segs.forEach(([x0, y0, x1, y1]) => {
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    if (L < 0.004) return;
+    const dx = (x1 - x0) / L, dy = (y1 - y0) / L, nx = -dy * lw / 2, ny = dx * lw / 2, ex = dx * lw / 2, ey = dy * lw / 2, i = pos.length / 3;
+    pos.push(x0 - ex + nx, y0 - ey + ny, z, x0 - ex - nx, y0 - ey - ny, z, x1 + ex - nx, y1 + ey - ny, z, x1 + ex + nx, y1 + ey + ny, z);
+    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  return g;
+}
+// листтиң номери ҳәм ени жазылған белги (развёрткадағы дөңгелек ҳәм өлшем)
+const LABELS = new Map();
+function labelTex(n, text) {
+  const key = n + '|' + text;
+  if (LABELS.has(key)) return LABELS.get(key);
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 112;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = '#111'; c.lineWidth = 5;
+  c.beginPath(); c.roundRect(4, 4, 312, 104, 52); c.fill(); c.stroke();
+  let x = 160;
+  if (n) { c.beginPath(); c.arc(58, 56, 38, 0, 6.3); c.fillStyle = '#111'; c.fill(); c.fillStyle = '#fff'; c.font = '700 46px Segoe UI, Roboto, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 58, 59); x = 200; }
+  c.fillStyle = '#111'; c.font = '700 52px Segoe UI, Roboto, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, 60);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  LABELS.set(key, t);
+  return t;
+}
+const LINE_M = new THREE.MeshBasicMaterial({ color: '#0b0b0c', toneMapped: false });
 const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 const rbox = (w, h, d, m, x, y, z, r = 0.05) => { const b = new THREE.Mesh(new THREE.RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m); b.position.set(x, y, z); return b; };
 function tube(a, b, r, m) {
@@ -179,6 +210,7 @@ export class Scene3D {
     S.add(this.sun, this.sun.target);
     this.root = new THREE.Group(); S.add(this.root);
     this.yaw = 0; this.pitch = 0; this.eye = new THREE.Vector3(); this.fov = 74;
+    this.lines = true; this.guides = [];
     this.joy = { x: 0, y: 0 }; this.keys = {}; this.h = 0; this.walked = 0; this.t0 = performance.now();
     this.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.pFloor = new Planar(true); this.pMirror = new Planar(false); this.pCeil = new Planar(false);
@@ -202,6 +234,8 @@ export class Scene3D {
     loop();
   }
   inv() { this.dirty = true; }
+  // бөлиў сызықларын көрсетиў / жасырыў
+  setLines(on) { this.lines = !!on; this.guides.forEach(g => { g.visible = this.lines; }); this.inv(); }
   size() {
     const w = this.host.clientWidth || 600, h = this.host.clientHeight || 400;
     this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -222,7 +256,7 @@ export class Scene3D {
     const now = S.mode === 'now', night = !!S.night, b = O.bbox;
     this.c0 = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.y0 + b.y1) / 2);
     root.position.set(-this.c0.x, 0, -this.c0.z);
-    this.walls = []; this.backs = []; this.ceils = new THREE.Group(); this.floors = new THREE.Group(); this.picks = []; this.glossy = [];
+    this.walls = []; this.backs = []; this.ceils = new THREE.Group(); this.floors = new THREE.Group(); this.picks = []; this.glossy = []; this.guides = [];
     root.add(this.ceils, this.floors);
     const occ = this.occ = new THREE.Group(); root.add(occ);
     this.obst = []; this.walkables = []; this.gloss = [];
@@ -444,6 +478,31 @@ export class Scene3D {
       if (!j.segs) ops.forEach(o => { if (o.s < j.z && o.s + o.h > j.z) segs = segs.flatMap(([a, b]) => [[a, Math.min(b, o.x)], [Math.max(a, o.x + o.w), b]].filter(([c, d]) => d - c > 0.01)); });
       segs.forEach(([a, b]) => g.add(box(b - a, pw, pd, profM, (a + b) / 2, j.z, 0.008 + pd / 2)));
     });
+    // бөлиў сызықлары: ҳәр листтиң шети, номери ҳәм ени (развёрткадағыдай). «Сызықлар» түймеси менен өшеди
+    const G = new THREE.Group(), segs = [], lw = 0.014;
+    G.visible = this.lines; g.add(G); this.guides.push(G);
+    const label = (n, text, x, y, wmax) => {
+      const w = Math.min(0.62, wmax), m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.35), new THREE.MeshBasicMaterial({ map: labelTex(n, text), transparent: true, toneMapped: false }));
+      m.position.set(x, y, 0.019); G.add(m);
+    };
+    R.zones.forEach(z => {
+      if (!z.p) return;
+      const parts = z.p.type === 'panel' ? z.strips : [{ k: 0, x0: z.x0, x1: z.x1, w: z.x1 - z.x0 }];
+      parts.forEach(sp => {
+        const qs = cellQuads(W, ops, sp.x0, sp.x1, z.y0, z.y1);
+        if (!qs.length) return;
+        qs.forEach(q => {
+          segs.push([q.x0, q.t, q.x1, q.t], [q.x0, q.b0, q.x1, q.b1]);
+          if (Math.abs(q.x0 - sp.x0) < 0.003) segs.push([q.x0, q.b0, q.x0, q.t]);
+          if (Math.abs(q.x1 - sp.x1) < 0.003) segs.push([q.x1, q.b1, q.x1, q.t]);
+          (z.levels || []).forEach(lv => { if (lv > Math.max(q.b0, q.b1) + 0.01 && lv < q.t - 0.01) segs.push([q.x0, lv, q.x1, lv]); });
+        });
+        // белги: листтиң ең кең ашық жериниң жоқарысында
+        const xm = (sp.x0 + sp.x1) / 2, at = qs.filter(q => xm >= q.x0 - 1e-6 && xm <= q.x1 + 1e-6).sort((p, q) => q.t - p.t)[0];
+        if (at && at.t - Math.max(at.b0, at.b1) > 0.3 && sp.w > 0.12) label(sp.k ? String(sp.k) : '', (sp.k ? '' : 'рейка ') + Math.round(sp.w * 1000), xm, at.t - Math.min(0.3, (at.t - Math.max(at.b0, at.b1)) / 2), sp.w * 0.9);
+      });
+    });
+    if (segs.length) G.add(new THREE.Mesh(lineGeom(segs, lw, 0.017), LINE_M));
   }
 
   stairs(root, O, white, steel) {
