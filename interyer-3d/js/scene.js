@@ -765,7 +765,8 @@ export class Scene3D {
       this.cam.position.set(mx + W.nrm[0] * d, my + d * 0.55, mz + W.nrm[1] * d); this.orbit.target.set(mx, my * 0.8, mz); this.orbit.update();
     } else {
       const z = this.O.zones.find(q => q.id === W.zone), room = W.nrm[0] > 0 ? z.x1 - W.a[0] : W.nrm[0] < 0 ? W.a[0] - z.x0 : W.nrm[1] > 0 ? z.y1 - W.a[1] : W.a[1] - z.y0;
-      const dist = W.add ? Math.max(0.45, Math.min(2.6, room - 0.4)) : Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
+      const inside = t => { const x = mx + this.c0.x + W.nrm[0] * t, y = mz + this.c0.z + W.nrm[1] * t; return this.O.zones.some(q => x > q.x0 + 0.25 && x < q.x1 - 0.25 && y > q.y0 + 0.25 && y < q.y1 - 0.25); };
+      const dist = W.add ? ([2.4, 1.9, 1.4, 1.0, 0.7].find(inside) || 0.5) : Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
       const p = new THREE.Vector3(mx + W.nrm[0] * dist, 0, mz + W.nrm[1] * dist);
       this.yaw = Math.atan2(mx - p.x, -(mz - p.z)); this.pitch = Math.atan2(my - EYE, dist) * 0.8;
       this.place(p);

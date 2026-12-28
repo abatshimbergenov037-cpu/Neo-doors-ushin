@@ -192,3 +192,11 @@ select.in { width: auto; max-width: 62%; text-align: left; padding-right: 4px; }
 .pill.new { color: var(--gold2); border: 1px solid var(--gold); background: none; }
 .btn.sm.addw { background: none; border: 1px solid var(--gold); color: var(--gold2); }
 .room select.in { width: auto; max-width: 60%; }
+.aw, .awp, .awp circle { touch-action: none; cursor: grab; }
+.sheet.pen svg { touch-action: none; cursor: crosshair; }
+.sheet.pen { outline: 2px solid #ea580c; outline-offset: -2px; }
+.penrow { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; }
+.penrow[hidden] { display: none; }
+.penrow span { font-size: 12px; color: var(--mut); line-height: 1.25; }
+.penbtn { flex: none; padding: 8px 14px; border-radius: 20px; background: none; color: var(--gold2); border: 1.5px solid var(--gold); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.penbtn.on { background: #ea580c; border-color: #ea580c; color: #fff; }

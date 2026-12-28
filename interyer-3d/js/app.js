@@ -1,7 +1,7 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
 import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build, syncGen, syncAdd, ADD_T } from './data.js';
 import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf, stripRanges } from './calc.js';
-import { planSVG, wallSVG, cutSVG } from './draw.js';
+import { planSVG, wallSVG, cutSVG, K } from './draw.js';
 import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
 // 3D бөлими (three.js) аўыр, сонлықтан кейин жүкленеди: чертёж бирден ашылады
 let Scene3D = null, sceneLoad = null;
@@ -97,6 +97,8 @@ function renderStage() {
   $('#cl').textContent = S.client.name || '';
   const draw = ui.stage === 'draw';
   $('#draw').hidden = !draw; $('#view').hidden = draw;
+  $('#penRow').hidden = ui.draw !== 'plan'; $('#penBtn').classList.toggle('on', !!ui.pen); $('#penBtn').setAttribute('aria-pressed', !!ui.pen); $('#penBtn').textContent = ui.pen ? '✓ Сызыў қосылған' : '✎ Дийўал сызыў';
+  $('#penHint').textContent = ui.pen ? 'Жобада бармақ пенен сызың. Питкен соң түймени қайта басың.' : S.add.length ? 'Дийўалды услап жылжытың. Басып таңласаңыз, ушындағы дөңгелектен созасыз.' : 'Қәлеген формадағы дийўалды жобада қол менен сызыў.'; $('#sheet').classList.toggle('pen', !!ui.pen && ui.draw === 'plan');
   if (draw) {
     seg('#drawSeg', [['plan', 'Жоба'], ['wall', 'Дийўал'], ['ceil', 'Потолок'], ['cut', 'Кесиў']], ui.draw, 'draw');
     $('#drawChips').innerHTML = ui.draw === 'wall' ? wallChips() : ''; $('#drawChips').hidden = ui.draw !== 'wall';
@@ -107,7 +109,12 @@ function renderStage() {
     else svg = cutSVG(est) || '<p class="empty">Панель таңланбаған — кесиў картасы бос. «Дийўаллар» бетинде қаплама таңлаң.</p>';
     const sh = $('#sheet'); sh.innerHTML = svg;
     const el = sh.querySelector('svg');
-    if (el) { const vb = el.viewBox.baseVal, fitW = sh.clientWidth - 16, fitH = sh.clientHeight - 16, k = Math.min(fitW / vb.width, fitH / vb.height) * ui.zoom; el.style.width = Math.max(120, vb.width * k) + 'px'; el.style.height = Math.max(80, vb.height * k) + 'px'; }
+    if (el) { const vb = el.viewBox.baseVal, fitW = sh.clientWidth - 16, fitH = sh.clientHeight - 16, k = Math.min(fitW / vb.width, fitH / vb.height) * ui.zoom; el.style.width = Math.max(120, vb.width * k) + 'px'; el.style.height = Math.max(80, vb.height * k) + 'px';
+      // қосылған дийўал тутқалары экранда бармаққа ылайық өлшемде турады (масштабқа қарамай)
+      ui.k = k; el.querySelectorAll('.aw').forEach(q => q.setAttribute('stroke-width', 34 / k));
+      el.querySelectorAll('.awd').forEach(q => { const on = q.getAttribute('r') > 12; q.setAttribute('r', (on ? 8 : 3.5) / k); q.setAttribute('stroke-width', (on ? 2.5 : 1) / k); });
+      el.querySelectorAll('.awh').forEach(q => q.setAttribute('r', 18 / k));
+    }
     const key = ui.draw + (ui.draw === 'wall' ? ui.sel : '') + ui.zoom;
     if (key !== ui.key) { ui.key = key; sh.scrollLeft = (sh.scrollWidth - sh.clientWidth) / 2; sh.scrollTop = ui.zoom > 1 ? (sh.scrollHeight - sh.clientHeight) / 2 : 0; }
   } else {
@@ -195,16 +202,13 @@ function paneWalls() {
     <p class="note">${fmt(W.len)} × ${fmt(W.z1 - W.z0)} м${W.z0 > 0 ? ` (полдан ${fmt(W.z0)} м жоқарыда)` : ''}${W.bot ? ' · тепкишек жабатуғын жери есапқа кирмейди' : ''}</p>
     <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>`;
     if (W.add) {
-      const i = S.add.findIndex(q => q.id === W.id), q = S.add[i], k = 'add.' + i, v = q.dir === 'v';
+      const i = S.add.findIndex(q => q.id === W.id), q = S.add[i], k = 'add.' + i, ang = (Math.round(Math.atan2(-(q.y1 - q.y0), q.x1 - q.x0) * 180 / Math.PI) + 360) % 360;
       h += `<div class="colbox room"><div class="colhead"><b>Қосылған дийўал</b><span class="rest">қалыңлығы ${fmt(ADD_T * 100, 0)} см</span><button class="x" data-a="delw:${i}" title="Дийўалды өшириў">×</button></div>
+      <p class="note">Жобада бармақ пенен услап жылжытың. Ушындағы қызғылт дөңгелекти тартсаңыз, узынлығы ҳәм бағыты өзгереди.</p>
       <label class="row"><span>Аты</span>${str(k + '.name', q.name)}</label>
-      <label class="row"><span>Бөлме</span>${sel(k + '.zone', O.zones.map(z => [z.id, esc(z.name)]), q.zone)}</label>
-      <label class="row"><span>Бағыты (жобада)</span>${sel(k + '.dir', [['h', 'Шептен оңға'], ['v', 'Жоқарыдан төменге']], q.dir)}</label>
-      <div class="trio"><label>Узынлығы${num(k + '.len', q.len, { min: 0.3, max: 60 })}</label><label>Бийиклиги${num(k + '.h', q.h, { min: 0.3, max: 12 })}</label><span></span></div>
-      <div class="trio"><label>Басы: шеп шеттен${num(k + '.x', q.x, { min: 0, max: 60 })}</label><label>жоқарғы шеттен${num(k + '.y', q.y, { min: 0, max: 60 })}</label><span></span></div>
-      <label class="row"><span>Панель қойылатуғын тәрепи</span>${sel(k + '.flip', v ? [['', 'Шеп тәрепи'], ['1', 'Оң тәрепи']] : [['', 'Төменги тәрепи'], ['1', 'Жоқарғы тәрепи']], q.flip ? '1' : '')}</label>
-      <div class="btns"><button class="btn sm" data-a="backw:${i}">+ Арқа тәрепин де қосыў</button></div>
-      <p class="note">Орны бөлмениң жобадағы шеп жоқарғы мүйешинен өлшенеди, метрде. Есик қойсаңыз, 360° та соннан жүрип өтесиз.</p></div>`;
+      <div class="trio"><label>Узынлығы, м<input class="in" data-aw="len" inputmode="decimal" value="${fmt(W.len)}"></label><label>Бийиклиги, м${num(k + '.h', q.h, { min: 0.3, max: 12 })}</label><label>Бурышы, °<input class="in" data-aw="ang" inputmode="numeric" value="${ang}"></label></div>
+      <div class="btns"><button class="btn sm" data-a="straw:${i}">Туўрылаў</button><button class="btn sm" data-a="flipw:${i}">Панель тәрепин аўдарыў</button><button class="btn sm" data-a="backw:${i}">+ Арқа тәрепин де қосыў</button></div>
+      <p class="note">Бурышы: 0° — оңға, 90° — жоқарыға (жобада). Есик қойсаңыз, 360° та соннан жүрип өтесиз.</p></div>`;
     }
     h += '<h3>Бөлеклер ҳәм қаплама</h3>';
     h += `<p class="note">Дийўалды қәлегениңизше бөлиң: ени бойынша — шептен оңға, бийиклиги бойынша — полдан жоқарыға. Ҳәр бөлекке өз панелин қойың. Бөлеклердиң өлшеми развёрткада жазылады.</p>`;
@@ -373,6 +377,124 @@ ${walls.map(w => `<h2 class="pg">${w.W.extra ? w.W.n : 'Д' + w.W.n} — ${esc(w
 ${est.cut.length ? `<h2 class="pg">Кесиў картасы</h2>${cutSVG(est)}` : ''}</body></html>`;
 }
 
+/* ---------------- жобада дийўал сызыў ҳәм услап жылжытыў ---------------- */
+function addWall(x0, y0, x1, y1, o = {}) {
+  const n = Math.max(0, ...S.add.map(q => +q.id.slice(1) || 0)) + 1;
+  S.add.push({ id: 'W' + n, name: 'Қосылған дийўал ' + n, x0, y0, x1, y1, flip: '', ...o }); return 'W' + n;
+}
+// ноқатты жақын мүйешке, басқа дийўал ушына, дийўал сызығына яки 5 см торға тартады
+function snapPt(p, skip = [], more = []) {
+  let best = null, bd = 0.22;
+  const cand = [...more]; O.zones.forEach(z => cand.push([z.x0, z.y0], [z.x1, z.y0], [z.x1, z.y1], [z.x0, z.y1]));
+  S.add.forEach(q => { if (!skip.includes(q.id)) cand.push([q.x0, q.y0], [q.x1, q.y1]); });
+  cand.forEach(c => { const d = Math.hypot(c[0] - p[0], c[1] - p[1]); if (d < bd) { bd = d; best = c; } });
+  if (best) return [best[0], best[1], 1];
+  bd = 0.16;
+  O.walls.forEach(W => {
+    if (skip.includes(W.id) || W.z0 > 0) return;
+    const t = Math.max(0, Math.min(W.len, (p[0] - W.a[0]) * W.d[0] + (p[1] - W.a[1]) * W.d[1])), x = W.a[0] + W.d[0] * t, y = W.a[1] + W.d[1] * t, d = Math.hypot(x - p[0], y - p[1]);
+    if (d < bd) { bd = d; best = [x, y]; }
+  });
+  return best ? [best[0], best[1], 1] : [Math.round(p[0] * 20) / 20, Math.round(p[1] * 20) / 20, 0];
+}
+// азғана қыя сызықты туўрылайды (7° қа шекем)
+const axisPt = (p, o) => { const a = Math.atan2(Math.abs(p[1] - o[1]), Math.abs(p[0] - o[0])) * 180 / Math.PI; return a < 7 ? [p[0], o[1]] : a > 83 ? [o[0], p[1]] : [p[0], p[1]]; };
+// тутасқан дийўаллар (ушлары бир ноқатта яки арқа тәрепи): бирге жылжыйды
+const endsOf = q => [[q.x0, q.y0], [q.x1, q.y1]], near = (a, b, r) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r;
+function chainOf(q) { const out = [q]; for (let i = 0; i < out.length; i++) S.add.forEach(k => { if (!out.includes(k) && endsOf(k).some(a => endsOf(out[i]).some(b => near(a, b, 0.13)))) out.push(k); }); return out; }
+const endPt = (raw, other, skip, more) => { const p = snapPt(raw, skip, more); return p[2] ? [p[0], p[1]] : axisPt(p, other); };
+// қол менен сызылған сызықты туўры кесиндилерге айландырады
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const [a, b] = [pts[0], pts[pts.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1e-9;
+  let im = 0, dm = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = l < 1e-6 ? Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]) : Math.abs((pts[i][0] - a[0]) * dy - (pts[i][1] - a[1]) * dx) / l; if (d > dm) { dm = d; im = i; } }
+  return dm <= eps ? [a, b] : [...simplify(pts.slice(0, im + 1), eps).slice(0, -1), ...simplify(pts.slice(im), eps)];
+}
+{
+  const sheet = $('#sheet'), NS = 'http://www.w3.org/2000/svg';
+  let drag = null;
+  const svgOf = () => sheet.querySelector('svg.plan');
+  const planPt = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svgOf().getScreenCTM().inverse()); return [p.x / K, p.y / K]; };
+  const show = (lines, label) => {
+    const svg = svgOf(); if (!svg) return;
+    let g = svg.querySelector('#awTmp');
+    if (!g) { g = document.createElementNS(NS, 'g'); g.id = 'awTmp'; g.setAttribute('pointer-events', 'none'); const k = ui.k || 0.3; g.innerHTML = `<path fill="none" stroke="#ea580c" stroke-width="${5 / k}" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><text font-size="${16 / k}" font-weight="700" fill="#c2410c" stroke="#fff" stroke-width="${4 / k}" paint-order="stroke" text-anchor="middle"></text>`; svg.appendChild(g); }
+    g.firstChild.setAttribute('d', lines.map(pts => pts.map((p, i) => `${i ? 'L' : 'M'}${(p[0] * K).toFixed(1)} ${(p[1] * K).toFixed(1)}`).join('')).join(''));
+    const l = lines[0][lines[0].length - 1]; g.lastChild.setAttribute('x', l[0] * K); g.lastChild.setAttribute('y', l[1] * K - 26 / (ui.k || 0.3)); g.lastChild.textContent = label;
+  };
+  const total = pts => pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+  // сызықты кесиндилерге бөлип, ушларын тартады
+  const strokeWalls = raw => {
+    let eps = 0.12, v = simplify(raw, eps);
+    while (v.length > 10) { eps *= 1.4; v = simplify(raw, eps); }
+    const out = [snapPt(v[0]).slice(0, 2)];
+    for (let i = 1; i < v.length; i++) out.push(i === v.length - 1 ? endPt(v[i], out[i - 1], [], [out[0]]) : axisPt([Math.round(v[i][0] * 20) / 20, Math.round(v[i][1] * 20) / 20], out[i - 1]));
+    return out;
+  };
+  // ҳәзирги ҳалат: lines — көрсетилетуғын сызықлар, set — бармақ жиберилгенде жазылатуғын жаңа ушлар
+  const current = e => {
+    const p = planPt(e), d = drag;
+    if (d.kind === 'pen') { const l = d.pts[d.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.03) d.pts.push(p); const v = strokeWalls(d.pts); return { lines: [v], label: fmt(total(v)) + ' м' }; }
+    const q = d.q;
+    if (d.kind === 'end') {
+      // ушы: усы ноқатта тутасқан басқа дийўаллардың ушы да бирге жылжыйды
+      const old = endsOf(q)[d.end], o = endsOf(q)[1 - d.end], link = [];
+      S.add.forEach(k => endsOf(k).forEach((c, i) => { if (k === q ? i === d.end : near(c, old, 0.02)) link.push([k, i]); }));
+      const n = endPt(p, o, link.map(t => t[0].id)), set = link.map(([k, i]) => [k, i, n]);
+      const lines = [...new Set(set.map(t => t[0]))].map(k => { const en = endsOf(k); set.forEach(t => { if (t[0] === k) en[t[1]] = n; }); return k === q ? [en[1 - d.end], en[d.end]] : en; }).sort((a, b) => (b[1] === n) - (a[1] === n));
+      return { lines, set, label: fmt(Math.hypot(n[0] - o[0], n[1] - o[1])) + ' м' };
+    }
+    const ch = d.chain, s = snapPt([q.x0 + p[0] - d.p0[0], q.y0 + p[1] - d.p0[1]], ch.map(k => k.id)), dx = s[0] - q.x0, dy = s[1] - q.y0, set = [];
+    ch.forEach(k => endsOf(k).forEach((c, i) => set.push([k, i, [c[0] + dx, c[1] + dy]])));
+    return { lines: ch.map(k => endsOf(k).map(c => [c[0] + dx, c[1] + dy])), set, label: '' };
+  };
+  sheet.addEventListener('pointerdown', e => {
+    if (ui.stage !== 'draw' || ui.draw !== 'plan' || drag || (e.pointerType === 'mouse' && e.button)) return;
+    // сызыў қосылған болса — тек сызылады; болмаса ең жақын қосылған дийўал услап жылжытылады (таңланған дийўалдың ушы — созылады)
+    if (ui.pen) { if (e.target.closest('svg.plan')) drag = { kind: 'pen', pts: [planPt(e)] }; }
+    else if (S.add.length && e.target.closest('svg.plan')) {
+      const p = planPt(e), r = 17 / ((ui.k || 0.3) * K), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const segD = q => { const dx = q.x1 - q.x0, dy = q.y1 - q.y0, t = Math.max(0, Math.min(1, ((p[0] - q.x0) * dx + (p[1] - q.y0) * dy) / (dx * dx + dy * dy))); return dist(p, [q.x0 + dx * t, q.y0 + dy * t]); };
+      const cur = S.add.find(k => k.id === ui.sel), mid = cur && [(cur.x0 + cur.x1) / 2, (cur.y0 + cur.y1) / 2];
+      const end = cur ? endsOf(cur).findIndex(c => dist(p, c) < r * 1.2 && dist(p, c) < dist(p, mid)) : -1;
+      const q = S.add.map(k => [segD(k), k]).sort((x, y) => x[0] - y[0])[0];
+      // тутқа жақын болса да, басқа дийўалдың денеси анағурлым жақын турса — сол дийўал алынады
+      if (end >= 0 && !(q[1] !== cur && dist(p, endsOf(cur)[end]) > r * 0.35 && q[0] < dist(p, endsOf(cur)[end]) * 0.6)) drag = { kind: 'end', q: cur, end };
+      else if (q[0] <= r) drag = { kind: 'move', q: q[1], p0: p, chain: chainOf(q[1]) };
+    }
+    if (!drag) return;
+    drag.id = e.pointerId; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false;
+    try { sheet.setPointerCapture(e.pointerId); } catch (x) { /* */ }
+    e.preventDefault();
+  });
+  sheet.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    drag.moved = true; const c = current(e); drag.last = c; show(c.lines, c.label);
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    const g = svgOf() && svgOf().querySelector('#awTmp'); if (g) g.remove();
+    if (e.type === 'pointercancel') return;
+    if (!d.moved || !d.last) { if (d.q) { ui.sel = d.q.id; ui.tab = 'walls'; renderStage(); renderPane(); } return; }
+    if (d.kind === 'pen') {
+      const v = d.last.lines[0]; let n = 0, last = null;
+      for (let i = 1; i < v.length; i++) if (Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]) >= 0.3) { last = addWall(v[i - 1][0], v[i - 1][1], v[i][0], v[i][1]); n++; }
+      if (!n) { toast('Сызық жүдә қысқа — узынырақ сызың'); return; }
+      ui.sel = last; ui.tab = 'walls'; update(); toast(n > 1 ? `${n} дийўал сызылды` : 'Дийўал сызылды');
+    } else {
+      const next = new Map(); d.last.set.forEach(([k, i, c]) => { const en = next.get(k) || endsOf(k); en[i] = c; next.set(k, en); });
+      if ([...next.values()].some(en => Math.hypot(en[1][0] - en[0][0], en[1][1] - en[0][1]) < 0.3)) { toast('Дийўал жүдә қысқа болып қалады'); return; }
+      next.forEach((en, k) => Object.assign(k, { x0: en[0][0], y0: en[0][1], x1: en[1][0], y1: en[1][1] })); ui.sel = d.q.id; ui.tab = 'walls'; update();
+    }
+  };
+  sheet.addEventListener('pointerup', end); sheet.addEventListener('pointercancel', end);
+  // телефонда: сызып атырғанда бет жылжып кетпеўи ушын
+  sheet.addEventListener('touchstart', e => { if (ui.stage === 'draw' && ui.draw === 'plan' && e.touches.length === 1 && (e.target.closest('.aw, .awp') || (ui.pen && e.target.closest('svg.plan')))) e.preventDefault(); }, { passive: false });
+}
+
 /* ---------------- ҳәрекетлер ---------------- */
 function setPath(path, v) { const ks = path.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; return [o, ks]; }
 document.addEventListener('change', async e => {
@@ -385,6 +507,14 @@ document.addEventListener('change', async e => {
   if (el.id === 'fFile' && el.files[0] && ui.form) {
     try { const r = await shrinkPhoto(el.files[0], 1000); ui.form.img = r.url; ui.form.imgA = r.a; showPhoto(); } catch (err) { toast('Сүўрет ашылмады'); }
     return;
+  }
+  if (el.dataset.aw) {
+    // қосылған дийўалдың узынлығы яки бурышы: басы орнында қалады
+    const q = S.add.find(k => k.id === ui.sel), val = parseFloat(el.value.replace(/\s/g, '').replace(',', '.'));
+    if (!q || !isFinite(val)) { renderPane(); return; }
+    let len = Math.hypot(q.x1 - q.x0, q.y1 - q.y0), an = Math.atan2(-(q.y1 - q.y0), q.x1 - q.x0);
+    if (el.dataset.aw === 'len') len = Math.max(0.3, Math.min(60, val > 100 ? val / 1000 : val)); else an = val * Math.PI / 180;
+    q.x1 = q.x0 + Math.cos(an) * len; q.y1 = q.y0 - Math.sin(an) * len; update(); return;
   }
   if (el.dataset.sw) {
     // листтиң ени: метрде (1,1) яки миллиметрде (1100) жазылады
@@ -458,16 +588,17 @@ document.addEventListener('click', async e => {
     case 'addop': w.st.op.push(v === 'door' ? { t: 'door', x: Math.max(0, w.W.len / 2 - 0.45), w: 0.9, h: 2.1, s: 0 } : { t: 'win', x: Math.max(0, w.W.len / 2 - 0.6), w: 1.2, h: 1.4, s: 0.9 }); update(); break;
     case 'delop': w.st.op.splice(+v, 1); update(); break;
     case 'addw': {
-      const z = O.zones.find(q => q.id === (w.extra == null ? w.W.zone : '')) || O.zones[0], n = Math.max(0, ...S.add.map(q => +q.id.slice(1) || 0)) + 1, len = +Math.min(2, z.w * 0.6).toFixed(2);
-      S.add.push({ id: 'W' + n, name: 'Қосылған дийўал ' + n, zone: z.id, dir: 'h', x: +((z.w - len) / 2).toFixed(2), y: +(z.d / 2).toFixed(2), len, h: z.h, flip: '' });
-      ui.sel = 'W' + n; if (ui.stage === 'draw') ui.draw = 'plan'; update(); toast('Дийўал қосылды — орны ҳәм өлшемин төменде дүзетиң'); break;
+      const z = O.zones.find(q => q.id === (w.extra == null ? w.W.zone : '')) || O.zones[0], len = +Math.min(2, z.w * 0.6).toFixed(2), x0 = +(z.x0 + (z.w - len) / 2).toFixed(2), y0 = +(z.y0 + z.d / 2).toFixed(2);
+      ui.sel = addWall(x0, y0, x0 + len, y0); if (ui.stage === 'draw') ui.draw = 'plan'; update(); toast('Дийўал қосылды — жобада услап орнына қойың'); break;
     }
+    case 'pen': ui.pen = !ui.pen; if (ui.pen) { ui.draw = 'plan'; toast('Жобада бармақ пенен дийўалды сызың'); } renderStage(); break;
     case 'delw': S.add.splice(+v, 1); update(); break;
+    case 'flipw': S.add[+v].flip = S.add[+v].flip ? '' : '1'; update(); break;
+    case 'straw': { const q = S.add[+v], len = Math.hypot(q.x1 - q.x0, q.y1 - q.y0); if (Math.abs(q.x1 - q.x0) >= Math.abs(q.y1 - q.y0)) { q.x1 = q.x0 + Math.sign(q.x1 - q.x0 || 1) * len; q.y1 = q.y0; } else { q.y1 = q.y0 + Math.sign(q.y1 - q.y0) * len; q.x1 = q.x0; } update(); break; }
     case 'backw': {
-      const q = S.add[+v], n = Math.max(0, ...S.add.map(k => +k.id.slice(1) || 0)) + 1, s = q.flip ? 1 : -1, c = { ...q, id: 'W' + n, name: (q.name || 'Қосылған дийўал') + ' (арқасы)', flip: q.flip ? '' : '1' };
-      if (q.dir === 'v') c.x = Math.max(0, q.x - s * ADD_T); else c.y = Math.max(0, q.y + s * ADD_T);
-      S.add.push(c); S.walls[c.id] = { op: (S.walls[q.id].op || []).map(o => ({ ...o, x: +Math.max(0, q.len - o.x - o.w).toFixed(3) })), z: [{ w: 0, m: '' }] };   // есик ҳәм айналар арқа тәрепинде де сол орында
-      ui.sel = c.id; update(); toast('Арқа тәрепи қосылды'); break;
+      const q = S.add[+v], W = O.walls.find(k => k.id === q.id), id = addWall(q.x0 - W.nrm[0] * ADD_T, q.y0 - W.nrm[1] * ADD_T, q.x1 - W.nrm[0] * ADD_T, q.y1 - W.nrm[1] * ADD_T, { h: q.h, flip: q.flip ? '' : '1', name: (q.name || 'Қосылған дийўал') + ' (арқасы)' });
+      S.walls[id] = { op: (S.walls[q.id].op || []).map(o => ({ ...o, x: +Math.max(0, W.len - o.x - o.w).toFixed(3) })), z: [{ w: 0, m: '' }] };   // есик ҳәм айналар арқа тәрепинде де сол орында
+      ui.sel = id; update(); toast('Арқа тәрепи қосылды'); break;
     }
     case 'addx': S.extra.push({ name: 'Қосымша дийўал', w: 3, h: 2.7, m: '' }); ui.sel = 'X' + (S.extra.length - 1); update(); break;
     case 'delx': S.extra.splice(+v, 1); ui.sel = 'E3'; update(); break;

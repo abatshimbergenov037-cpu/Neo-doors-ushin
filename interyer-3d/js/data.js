@@ -312,8 +312,8 @@ function buildGen(S) {
 
 
 /* ---------------- қосылған дийўаллар (перегородка) ----------------
-   S.add = [{ id: 'W1', name, zone, dir: 'h' | 'v', x, y, len, h, flip }] — x, y: дийўалдың басы, бөлмениң шеп жоқарғы мүйешинен;
-   'h' — жобада шептен оңға, 'v' — жоқарыдан төменге; қаплама тәрепи: 'h' төменге, 'v' шепке қарайды (flip — кери тәрепке). */
+   S.add = [{ id: 'W1', name, x0, y0, x1, y1, h, flip }] — жобадағы еркин кесинди (метр), қәлеген бағытта.
+   Панель тәрепи: басынан ушына қарай жүргенде оң қол тәрепи (flip — кери тәрепи). */
 export const ADD_T = 0.1;   // қалыңлығы, м
 export function syncAdd(S) {
   if (!Array.isArray(S.add)) S.add = [];
@@ -323,15 +323,21 @@ export function syncAdd(S) {
 }
 function addWalls(S, O) {
   O.pass = O.pass || {};
+  const b = O.bbox, r3 = v => Math.round(v * 1000) / 1000;
+  const zoneAt = (x, y) => O.zones.map(z => [Math.hypot(Math.max(z.x0 - x, 0, x - z.x1), Math.max(z.y0 - y, 0, y - z.y1)), z]).sort((p, q) => p[0] - q[0])[0][1];
   (S.add || []).forEach(q => {
-    const z = O.zones.find(k => k.id === q.zone) || O.zones[0], v = q.dir === 'v';
-    q.zone = z.id; q.dir = v ? 'v' : 'h';
-    q.len = clampN(q.len, 0.3, v ? z.d : z.w, Math.min(2, v ? z.d : z.w)); q.h = clampN(q.h, 0.3, z.h, z.h);
-    q.x = clampN(q.x, 0, v ? z.w : z.w - q.len, 0); q.y = clampN(q.y, 0, v ? z.d - q.len : z.d, 0);
-    const p0 = [z.x0 + q.x, z.y0 + q.y], p1 = v ? [p0[0], p0[1] + q.len] : [p0[0] + q.len, p0[1]], [a, b] = q.flip ? [p1, p0] : [p0, p1];
-    const d = [(b[0] - a[0]) / q.len, (b[1] - a[1]) / q.len];
-    O.walls.push({ id: q.id, add: 1, a, b, z0: 0, z1: q.h, zone: z.id, paint: '#ece5d8', ends: { L: null, R: null }, bot: null, n: O.walls.length + 1,
-      name: q.name || 'Қосылған дийўал', len: q.len, d, nrm: [-d[1] || 0, d[0] || 0] });
+    if (q.dir) {   // ески жазыў (бөлме + бағыт) → еркин кесинди
+      const z = O.zones.find(k => k.id === q.zone) || O.zones[0], v = q.dir === 'v', x0 = z.x0 + (+q.x || 0), y0 = z.y0 + (+q.y || 0), len = +q.len || 2;
+      Object.assign(q, { x0, y0, x1: v ? x0 : x0 + len, y1: v ? y0 + len : y0 }); ['dir', 'zone', 'x', 'y', 'len'].forEach(k => delete q[k]);
+    }
+    q.x0 = r3(clampN(q.x0, b.x0 - 6, b.x1 + 6, b.x0)); q.x1 = r3(clampN(q.x1, b.x0 - 6, b.x1 + 6, b.x0 + 2));
+    q.y0 = r3(clampN(q.y0, b.y0 - 6, b.y1 + 6, b.y0)); q.y1 = r3(clampN(q.y1, b.y0 - 6, b.y1 + 6, b.y0));
+    if (Math.hypot(q.x1 - q.x0, q.y1 - q.y0) < 0.3) q.x1 = r3(q.x0 + 0.3);
+    const z = zoneAt((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2); q.h = clampN(q.h, 0.3, 12, z.h);
+    const p0 = [q.x0, q.y0], p1 = [q.x1, q.y1], [a, bb] = q.flip ? [p1, p0] : [p0, p1], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
+    const d = [(bb[0] - a[0]) / len, (bb[1] - a[1]) / len];
+    O.walls.push({ id: q.id, add: 1, flip: q.flip ? 1 : 0, a, b: bb, z0: 0, z1: q.h, zone: z.id, paint: '#ece5d8', ends: { L: null, R: null }, bot: null, n: O.walls.length + 1,
+      name: q.name || 'Қосылған дийўал', len, d, nrm: [-d[1] || 0, d[0] || 0] });
     // есик ҳәм ашық орынлардан жүрип өтиўге болады
     const ps = ((S.walls[q.id] || {}).op || []).filter(o => o.t !== 'win' && o.s < 0.05).map(o => [o.x, o.x + o.w, 2 * ADD_T - 0.008]);
     if (ps.length) O.pass[q.id] = ps;

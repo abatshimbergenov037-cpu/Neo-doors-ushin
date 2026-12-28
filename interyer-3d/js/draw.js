@@ -4,7 +4,7 @@ import { botAt, zonesOf, mm, fmt, spotGrid } from './calc.js';
 import { PROFS, FILMS } from './data.js';
 import { sheetURL, texSize } from './tex.js';
 
-const K = 100, T = 20;                       // масштаб; дийўал қалыңлығы (см)
+export const K = 100; const T = 20;                       // масштаб; дийўал қалыңлығы (см)
 const r1 = v => Math.round(v * 10) / 10;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const txt = (x, y, s, o = {}) => `<text x="${r1(x)}" y="${r1(y)}" font-size="${o.fs || 15}" text-anchor="${o.a || 'middle'}" fill="${o.fill || '#111'}"${o.b ? ' font-weight="700"' : ''}${o.rot ? ` transform="rotate(${o.rot} ${r1(x)} ${r1(y)})"` : ''}>${esc(s)}</text>`;
@@ -98,6 +98,13 @@ export function planSVG(O, S, sel, opt = {}) {
       }
       s += dim(ax, ay, bx, by, -nx, -ny, T + (ops.length ? 70 : 36), mm(W.len), { fs: 15, gap: T + 4, color: '#111' });
     }
+  });
+  // қосылған дийўаллар: бармақ пенен услап жылжытыў ушын (денеси — жылжытыў, ушындағы дөңгелек — созыў / бурыў)
+  if (!opt.ceil) O.walls.forEach(W => {
+    if (!W.add) return;
+    const [ax, ay] = W.a.map(v => v * K), [bx, by] = W.b.map(v => v * K), on = sel === W.id;
+    s += `<line class="aw" data-w="${W.id}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#ea580c" stroke-opacity="0.001" stroke-width="40" stroke-linecap="round"/>`
+      + [[ax, ay, W.flip ? 1 : 0], [bx, by, W.flip ? 0 : 1]].map(([x, y, e]) => (on ? `<g class="awp" data-w="${W.id}" data-e="${e}"><circle class="awh" cx="${x}" cy="${y}" r="30" fill="#ea580c" fill-opacity=".001"/><circle class="awd" cx="${x}" cy="${y}" r="15" fill="#ea580c" stroke="#fff" stroke-width="3"/></g>` : `<circle class="awd" cx="${x}" cy="${y}" r="6" fill="#ea580c" stroke="#fff" stroke-width="2" pointer-events="none"/>`)).join('');
   });
   if (opt.ceil) s += ceilMarks(O, S);
   // зона жазыўлары
