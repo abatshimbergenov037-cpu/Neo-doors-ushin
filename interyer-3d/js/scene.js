@@ -665,7 +665,7 @@ export class Scene3D {
       const d = Math.max(7, W.len * 1.3) * Math.max(1, 1.1 / this.cam.aspect);
       this.cam.position.set(mx + W.nrm[0] * d, my + d * 0.55, mz + W.nrm[1] * d); this.orbit.target.set(mx, my * 0.8, mz); this.orbit.update();
     } else {
-      const z = this.O.zones.find(q => q.id === W.zone), dist = Math.min((W.nrm[0] ? z.w : z.d) - 0.5, Math.max(2.6, W.len * 0.62));   // кең дийўал толық көриниўи ушын артқарақ турады
+      const z = this.O.zones.find(q => q.id === W.zone), dist = Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
       const p = new THREE.Vector3(mx + W.nrm[0] * dist, 0, mz + W.nrm[1] * dist);
       this.yaw = Math.atan2(mx - p.x, -(mz - p.z)); this.pitch = Math.atan2(my - EYE, dist) * 0.8;
       this.place(p);
