@@ -140,7 +140,10 @@ export function wallSVG(W, st, R, S, opt = {}) {
   const X = u => ML + u * K, Y = z => MT + (H - z) * K;
   let s = open(0, 0, w, h, `class="elev" data-w="${W.id}"`);
   const pid = z => `pt-${W.id}-${z.i}-${z.j}`, many = R.zones.length > 1;
-  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<pattern id="${pid(z)}" x="${r1(X(z.x0))}" y="${r1(Y(z.y0))}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" patternUnits="userSpaceOnUse"><image href="${sheetURL(z.p)}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" preserveAspectRatio="none"/></pattern>`).join('') + '</defs>';
+  // ҳәр листтиң сүўрети өз шеп шетинен басланады (листлер қәлеген ени менен қойылғанда да)
+  const tw = z => r1(texSize(z.p)[0] * K), th = z => r1(texSize(z.p)[1] * K);
+  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<image id="${pid(z)}-im" href="${sheetURL(z.p)}" width="${tw(z)}" height="${th(z)}" preserveAspectRatio="none"/>`
+    + (z.p.type === 'panel' ? z.strips : [{ k: 0, x0: z.x0 }]).map(sp => `<pattern id="${pid(z)}-${sp.k}" x="${r1(X(sp.x0))}" y="${r1(Y(z.y0))}" width="${tw(z)}" height="${th(z)}" patternUnits="userSpaceOnUse"><use href="#${pid(z)}-im"/></pattern>`).join('')).join('') + '</defs>';
   // дийўал
   const base = W.z0;
   if (base > 0) s += `<rect x="${X(0)}" y="${Y(base)}" width="${W.len * K}" height="${base * K}" fill="url(#hat2)" opacity=".5"/>` + txt(X(W.len / 2), Y(base / 2) + 5, `ашық өткел (полдан ${mm(base)})`, { fs: 14, fill: '#666' });
@@ -151,7 +154,7 @@ export function wallSVG(W, st, R, S, opt = {}) {
   if (!opt.now) R.zones.forEach(z => {
     if (!z.p) { if (many) s += `<rect x="${r1(X(z.x0))}" y="${r1(Y(z.y1))}" width="${r1((z.x1 - z.x0) * K)}" height="${r1((z.y1 - z.y0) * K)}" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="7 5"/>`; return; }
     z.strips.forEach(sp => sp.iv.forEach(([a, b]) => {
-      s += `<rect x="${r1(X(sp.x0))}" y="${r1(Y(b))}" width="${r1(sp.w * K)}" height="${r1((b - a) * K)}" fill="url(#${pid(z)})" stroke="${z.p.type === 'slat' ? 'rgba(0,0,0,.35)' : prof}" stroke-width="${z.p.type === 'slat' ? 0.6 : 2}"/>`;
+      s += `<rect x="${r1(X(sp.x0))}" y="${r1(Y(b))}" width="${r1(sp.w * K)}" height="${r1((b - a) * K)}" fill="url(#${pid(z)}-${z.p.type === 'panel' ? sp.k : 0})" stroke="${z.p.type === 'slat' ? 'rgba(0,0,0,.35)' : prof}" stroke-width="${z.p.type === 'slat' ? 0.6 : 2}"/>`;
     }));
     if (z.p.type === 'panel' && (!many || (z.y1 - z.y0) * K > 110)) z.strips.forEach(sp => { const top = sp.iv.length ? sp.iv[sp.iv.length - 1][1] : H; s += `<g><circle cx="${r1(X(sp.x0 + sp.w / 2))}" cy="${r1(Y(top) + 26)}" r="12" fill="#fff" fill-opacity=".85" stroke="#111" stroke-width=".8"/>` + txt(X(sp.x0 + sp.w / 2), Y(top) + 31, sp.k, { fs: 13, b: 1 }) + '</g>'; });
   });

@@ -19,7 +19,8 @@ function quadGeom(quads, z = 0) {
   quads.forEach(q => {
     const i = pos.length / 3;
     pos.push(q.x0, q.b0, z, q.x1, q.b1, z, q.x1, q.t, z, q.x0, q.t, z);
-    uv.push(q.x0, q.b0, q.x1, q.b1, q.x1, q.t, q.x0, q.t);
+    const ux = q.ux || 0;                                  // ҳәр лист сүўрети өз шетинен басланады
+    uv.push(q.x0 - ux, q.b0, q.x1 - ux, q.b1, q.x1 - ux, q.t, q.x0 - ux, q.t);
     nor.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1); idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
   });
   const g = new THREE.BufferGeometry();
@@ -420,7 +421,8 @@ export class Scene3D {
       if (p.type === 'panel') {
         const t = ctex(productCanvas(p, 'full', () => { t.needsUpdate = true; this.inv(); }), 1 / mw, 1 / mh, k === 'marble' || k === 'onyx');      // сүўрет кейин жүкленсе, жаңаланады
         t.offset.set(-z.x0 / mw, -z.y0 / mh);
-        const m = new THREE.Mesh(quadGeom(quads, 0.008), std('#ffffff', rough, metal, { map: t, envMapIntensity: metal ? 1.4 : 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
+        const sheets = z.strips.flatMap(sp => cellQuads(W, ops, sp.x0, sp.x1, z.y0, z.y1).map(q => ({ ...q, ux: sp.x0 - z.x0 })));
+        const m = new THREE.Mesh(quadGeom(sheets, 0.008), std('#ffffff', rough, metal, { map: t, envMapIntensity: metal ? 1.4 : 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
       } else {
         // рейка: арқа фон ҳәм көлемли қабырғалар
         const t = ctex(productCanvas({ ...p, type: 'panel' }, 'full', () => { t.needsUpdate = true; this.inv(); }), 0.14, 1 / p.l);

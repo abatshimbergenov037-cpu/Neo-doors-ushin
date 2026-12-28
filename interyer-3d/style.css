@@ -77,6 +77,11 @@ select.in { width: auto; max-width: 62%; text-align: left; padding-right: 4px; }
 .colhead b { flex: 1; min-width: 0; font-size: 14px; }
 .colhead > i, .colbox .zone > i { font-style: normal; color: var(--mut); font-size: 13px; }
 .colbox .in { width: 70px; }
+.lay { border-top: 1px solid var(--line); margin: 8px 0; padding-top: 8px; }
+.sws { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.sws .in { width: 66px; text-align: center; }
+.lay .btns { margin: 6px 0 0; }
+.lay > .rest { white-space: normal; }
 .sw { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; border: 1px solid rgba(255, 255, 255, .18); vertical-align: middle; }
 .sw.none { display: inline-block; background: repeating-linear-gradient(45deg, #ece5d8 0 6px, #d9d0bf 6px 12px); }
 .row .sw { width: 22px; height: 22px; border-radius: 4px; }

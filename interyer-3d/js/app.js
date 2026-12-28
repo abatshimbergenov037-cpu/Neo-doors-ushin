@@ -1,6 +1,6 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
 import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
-import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf } from './calc.js';
+import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf, stripRanges } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
 import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
 import { Scene3D } from './scene.js';
@@ -141,7 +141,12 @@ function paneWalls() {
       const head = `<div class="colhead"><b>${multi ? (n + 1) + '-бөлим' : 'Пүткил дийўал'}</b>${lastC ? `<span class="rest">ени ${fmt(c.x1 - c.x0)} м${multi ? ' (қалғаны)' : ''}</span>` : `<span class="rest">ени</span>${num(`walls.${W.id}.z.${c.i}.w`, z.w, { min: 0.05, max: W.len })}<i>м</i>`}${multi ? `<button class="x" data-a="delz:${c.i}" title="Бөлимди өшириў">×</button>` : ''}</div>`;
       const rows = [...c.cells].reverse().map(q => `<div class="zone"><button class="mat" data-a="pick:${q.i}.${q.j}">${swatch(q.p)}<span>${q.p ? esc(q.p.name) : 'Панельсиз (боялған)'}<small>${fmt(q.x1 - q.x0)} × ${fmt(q.y1 - q.y0)} м</small></span></button>
         ${q.top ? (c.cells.length > 1 ? '<span class="rest">жоқарысы</span>' : '') : `<span class="rest">бийик.</span>${num(`walls.${W.id}.z.${q.i}.r.${q.j}.h`, z.r[q.j].h, { min: 0.05, max: W.z1 - W.z0 })}<i>м</i><button class="x" data-a="delr:${q.i}.${q.j}" title="Бөлекти өшириў">×</button>`}</div>`).join('');
-      return `<div class="colbox">${head}${rows}<button class="btn sm ghost" data-a="addr:${c.i}">+ Бийиклиги бойынша бөлиў</button></div>`;
+      // листлердиң ени: қәлеген санды өзгертсе, қалғаны қайта жайласады
+      const pc = c.cells.find(q => q.p && q.p.type === 'panel'), rs = pc ? stripRanges(c.x0, c.x1, pc.p.w, z) : [];
+      const lay = pc ? `<div class="lay"><div class="rest">Листлердиң ени, м (шептен оңға) — қәлеген санды өзгертиң</div>
+        <div class="sws">${rs.map(([a, b], k) => (k === rs.length - 1 && rs.length > 1 ? `<span class="rest">${fmt(b - a)} <small>қалғаны</small></span>` : `<input class="in" data-sw="${c.i}:${k}" inputmode="decimal" value="${fmt(b - a)}" aria-label="${k + 1}-листтиң ени">`)).join('')}</div>
+        <div class="btns">${[['', 'Шептен'], ['r', 'Оңнан'], ['c', 'Ортадан'], ['eq', 'Тең бөлиў']].map(([m, t]) => `<button class="btn sm${!z.sw && (z.lay || '') === m ? ' on' : ''}" data-a="lay:${c.i}:${m}">${t}</button>`).join('')}</div></div>` : '';
+      return `<div class="colbox">${head}${rows}${lay}<button class="btn sm ghost" data-a="addr:${c.i}">+ Бийиклиги бойынша бөлиў</button></div>`;
     }).join('');
     h += `<div class="btns"><button class="btn sm" data-a="addz">+ Ени бойынша бөлиў</button><button class="btn sm ghost" data-a="all">Усыны барлық дийўалға</button></div>
     <h3>Айна ҳәм есиклер</h3>`;
@@ -309,6 +314,19 @@ document.addEventListener('change', async e => {
     try { const r = await shrinkPhoto(el.files[0], 1000); ui.form.img = r.url; ui.form.imgA = r.a; showPhoto(); } catch (err) { toast('Сүўрет ашылмады'); }
     return;
   }
+  if (el.dataset.sw) {
+    // листтиң ени: метрде (1,1) яки миллиметрде (1100) жазылады
+    const [ci, n] = el.dataset.sw.split(':').map(Number), w = wallOf(ui.sel), c = w.R.cols.find(q => q.i === ci), pc = c && c.cells.find(q => q.p && q.p.type === 'panel');
+    let val = parseFloat(el.value.replace(/\s/g, '').replace(',', '.'));
+    if (!pc || !isFinite(val) || val <= 0) { renderPane(); return; }
+    if (val > 20) val /= 1000;
+    const z = w.st.z[ci], ws = stripRanges(c.x0, c.x1, pc.p.w, z).map(([a, b]) => +(b - a).toFixed(3));
+    if (val > pc.p.w + 1e-6) toast(`Лист ени ${fmt(pc.p.w)} м ден аспайды`);
+    ws[n] = Math.max(0.05, Math.min(val, pc.p.w));
+    z.sw = ws.slice(0, Math.max(n + 1, (z.sw || []).length)); delete z.lay;
+    update();
+    return;
+  }
   if (!k) return;
   let v;
   if (el.type === 'checkbox') v = el.dataset.t === 'bool' ? el.checked : el.checked ? 1 : 0;
@@ -353,6 +371,7 @@ document.addEventListener('click', async e => {
     case 'addr': { const z = w.st.z[+v], col = w.R.cols.find(c => c.i === +v), t = col.cells[col.cells.length - 1], hh = Math.round((t.y1 - t.y0) * 50) / 100;
       if (hh < 0.1) { toast('Бул бөлим бөлиўге оғада пәс'); break; }
       (z.r = z.r || []).push({ h: hh, m: z.m }); update(); toast('Бөлинди — бийиклигин ҳәм панелин өзгертиң'); break; }
+    case 'lay': { const z = w.st.z[+v]; delete z.sw; if (v2) z.lay = v2; else delete z.lay; update(); break; }
     case 'delr': { const [i, j] = v.split('.').map(Number), z = w.st.z[i]; z.r.splice(j, 1); if (!z.r.length) delete z.r; update(); break; }
     case 'addz': { const z = zonesOf(w.W, w.st), l = z[z.length - 1]; w.st.z[w.st.z.length - 1].w = Math.round((l.x1 - l.x0) * 50) / 100; w.st.z.push({ w: 0, m: l.m }); update(); break; }
     case 'delz': w.st.z.splice(+v, 1); w.st.z[w.st.z.length - 1].w = 0; update(); break;

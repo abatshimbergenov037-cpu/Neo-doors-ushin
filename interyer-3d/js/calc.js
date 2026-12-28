@@ -67,6 +67,21 @@ export function fixOps(W, st) {
   });
 }
 
+/* Бөлим ишинде листлердиң жайласыўы: [x0, x1] жуплары, шептен оңға. z.sw — өзи жазған енлер (қалғаны толық
+   листлер менен толады), z.lay: 'r' — оңнан баслап, 'c' — ортадан (еки шети бирдей), 'eq' — тең бөлиў. */
+export function stripRanges(x0, x1, pw, z = {}) {
+  const Wd = x1 - x0, out = [], n = Math.floor(Wd / pw + 1e-6), r = Wd - n * pw;
+  let lead = [];
+  if (Array.isArray(z.sw) && z.sw.length) lead = z.sw;
+  else if (z.lay === 'r') { if (r > 0.004) lead = [r]; }
+  else if (z.lay === 'c') { if (r > 0.008 && n > 0) lead = [r / 2]; }
+  else if (z.lay === 'eq') { const m = Math.ceil(Wd / pw - 1e-6); if (m > 1) lead = Array(m - 1).fill(Wd / m); }
+  let x = x0;
+  lead.forEach(w => { if (x < x1 - 0.004) { const ww = Math.min(Math.max(0.02, +w || pw), pw, x1 - x); out.push([x, x + ww]); x += ww; } });
+  for (; x < x1 - 0.004; x += pw) out.push([x, Math.min(x + pw, x1)]);
+  return out;
+}
+
 export function wallLayout(W, st) {
   const ops = (st && st.op) || [], cols = colsOf(W, st), zones = cols.flatMap(c => c.cells);
   const R = { W, cols, zones, pieces: [], area: 0, vj: [], hj: [], edge: [], cover: [false, false] };
@@ -96,8 +111,8 @@ export function wallLayout(W, st) {
     if (!z.p) return;
     const pw = z.p.w, L = z.p.l, y0 = z.y0, top = z.y1;
     for (let lv = y0 + L; lv < top - 0.005; lv += L) z.levels.push(lv);
-    for (let x = z.x0; x < z.x1 - 0.004; x += pw) {
-      const sx0 = x, sx1 = Math.min(x + pw, z.x1), bmin = Math.max(y0, Math.min(...knots(W, sx0, sx1).map(u => botAt(W, u))));
+    for (const [sx0, sx1] of stripRanges(z.x0, z.x1, pw, ((st && st.z) || [])[z.i])) {
+      const bmin = Math.max(y0, Math.min(...knots(W, sx0, sx1).map(u => botAt(W, u))));
       k++;
       if (bmin > top - 0.02) continue;
       let iv = [[bmin, top]];
