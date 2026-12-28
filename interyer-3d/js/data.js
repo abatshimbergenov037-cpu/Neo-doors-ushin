@@ -181,8 +181,8 @@ export const ZONE_NAMES = { A: 'Вестибюль', B: 'Кириў', P: 'Өтк
 
 /* S.P → зоналар ҳәм дийўаллар. Жоба координатасы: x оңға, y төменге (көше — төменде), метр.
    Дийўал a → b: ишинен қарағанда шептен оңға. Ишки нормаль n = (−d.y, d.x). */
-export function build(S) {
-  if (S.obj) return buildGen(S);
+export function build(S) { const O = S.obj ? buildGen(S) : buildMain(S); addWalls(S, O); return O; }
+function buildMain(S) {
   const p = S.P, X2 = p.aLen + p.bW, yE = -p.entLen, yC = -(p.entLen + p.pasLen), yN = yC - p.stLen;
   const zones = [
     { id: 'A', x0: 0, y0: 0, x1: p.aLen, y1: p.aDep, h: p.hA },
@@ -233,7 +233,7 @@ export function syncGen(S) {
     zs.add(r.id); if (!S.ceil[r.id]) S.ceil[r.id] = ceilDef();
     SIDES.forEach(([k]) => { const id = r.id + k; ids.add(id); if (!S.walls[id]) S.walls[id] = { op: [], z: one() }; });
   });
-  Object.keys(S.walls).forEach(id => { if (!ids.has(id)) delete S.walls[id]; });
+  Object.keys(S.walls).forEach(id => { if (!ids.has(id) && !/^W\d+$/.test(id)) delete S.walls[id]; });
   Object.keys(S.ceil).forEach(id => { if (!zs.has(id)) delete S.ceil[id]; });
 }
 
@@ -308,4 +308,32 @@ function buildGen(S) {
   }));
   const bbox = { x0: Math.min(...zones.map(z => z.x0)), y0: Math.min(...zones.map(z => z.y0)), x1: Math.max(...zones.map(z => z.x1)), y1: Math.max(...zones.map(z => z.y1)) };
   return { gen: true, zones, walls, stairs: null, bbox, pass, links, clash: clash && !S.obj.row };
+}
+
+
+/* ---------------- қосылған дийўаллар (перегородка) ----------------
+   S.add = [{ id: 'W1', name, zone, dir: 'h' | 'v', x, y, len, h, flip }] — x, y: дийўалдың басы, бөлмениң шеп жоқарғы мүйешинен;
+   'h' — жобада шептен оңға, 'v' — жоқарыдан төменге; қаплама тәрепи: 'h' төменге, 'v' шепке қарайды (flip — кери тәрепке). */
+export const ADD_T = 0.1;   // қалыңлығы, м
+export function syncAdd(S) {
+  if (!Array.isArray(S.add)) S.add = [];
+  const ids = new Set(S.add.map(q => q.id));
+  S.add.forEach(q => { if (!S.walls[q.id]) S.walls[q.id] = { op: [], z: one() }; });
+  Object.keys(S.walls).forEach(id => { if (/^W\d+$/.test(id) && !ids.has(id)) delete S.walls[id]; });
+}
+function addWalls(S, O) {
+  O.pass = O.pass || {};
+  (S.add || []).forEach(q => {
+    const z = O.zones.find(k => k.id === q.zone) || O.zones[0], v = q.dir === 'v';
+    q.zone = z.id; q.dir = v ? 'v' : 'h';
+    q.len = clampN(q.len, 0.3, v ? z.d : z.w, Math.min(2, v ? z.d : z.w)); q.h = clampN(q.h, 0.3, z.h, z.h);
+    q.x = clampN(q.x, 0, v ? z.w : z.w - q.len, 0); q.y = clampN(q.y, 0, v ? z.d - q.len : z.d, 0);
+    const p0 = [z.x0 + q.x, z.y0 + q.y], p1 = v ? [p0[0], p0[1] + q.len] : [p0[0] + q.len, p0[1]], [a, b] = q.flip ? [p1, p0] : [p0, p1];
+    const d = [(b[0] - a[0]) / q.len, (b[1] - a[1]) / q.len];
+    O.walls.push({ id: q.id, add: 1, a, b, z0: 0, z1: q.h, zone: z.id, paint: '#ece5d8', ends: { L: null, R: null }, bot: null, n: O.walls.length + 1,
+      name: q.name || 'Қосылған дийўал', len: q.len, d, nrm: [-d[1] || 0, d[0] || 0] });
+    // есик ҳәм ашық орынлардан жүрип өтиўге болады
+    const ps = ((S.walls[q.id] || {}).op || []).filter(o => o.t !== 'win' && o.s < 0.05).map(o => [o.x, o.x + o.w, 2 * ADD_T - 0.008]);
+    if (ps.length) O.pass[q.id] = ps;
+  });
 }

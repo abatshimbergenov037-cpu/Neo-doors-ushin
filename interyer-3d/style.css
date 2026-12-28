@@ -190,3 +190,5 @@ select.in { width: auto; max-width: 62%; text-align: left; padding-right: 4px; }
 .wzmsg.busy { color: var(--gold2); }
 .wiz .big { width: 100%; border-radius: 10px; }
 .pill.new { color: var(--gold2); border: 1px solid var(--gold); background: none; }
+.btn.sm.addw { background: none; border: 1px solid var(--gold); color: var(--gold2); }
+.room select.in { width: auto; max-width: 60%; }

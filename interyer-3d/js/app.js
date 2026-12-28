@@ -1,5 +1,5 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
-import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build, syncGen } from './data.js';
+import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build, syncGen, syncAdd, ADD_T } from './data.js';
 import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf, stripRanges } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
 import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
@@ -37,6 +37,7 @@ const CEIL_COLORS = ['#ffffff', '#f1ead9', '#b9bcc0', '#3a3c40', '#151516', '#3a
 function recalc() {
   if (!Array.isArray(S.custom)) S.custom = []; setCustom(S.custom);
   if (S.obj) syncGen(S);
+  syncAdd(S);
   O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O);
   if (!(ui.sel[0] === 'X' && S.extra[+ui.sel.slice(1)]) && !O.walls.some(W => W.id === ui.sel)) ui.sel = (O.walls.find(W => W.id === 'E3') || O.walls[0]).id;
 }
@@ -181,7 +182,7 @@ function paneDims() {
 
 function paneWalls() {
   const w = wallOf(ui.sel), { W, R, st } = w, per = perOf(W), zs = R.zones;
-  let h = `<div class="chips">${wallChips()}</div>`;
+  let h = `<div class="chips">${wallChips()}</div><div class="btns"><button class="btn sm addw" data-a="addw">+ Дийўал қосыў</button></div>`;
   if (w.extra != null) {
     const x = S.extra[w.extra];
     h += `<h3>Қ${w.extra + 1} — қосымша дийўал</h3><p class="note">Эскизде бөлек жазылған. Жобада ҳәм 3D де көринбейди, тек есапқа киреди.</p>
@@ -192,8 +193,20 @@ function paneWalls() {
   } else {
     h += `<h3>Д${W.n} — ${esc(W.name)}</h3>
     <p class="note">${fmt(W.len)} × ${fmt(W.z1 - W.z0)} м${W.z0 > 0 ? ` (полдан ${fmt(W.z0)} м жоқарыда)` : ''}${W.bot ? ' · тепкишек жабатуғын жери есапқа кирмейди' : ''}</p>
-    <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>
-    <h3>Бөлеклер ҳәм қаплама</h3>`;
+    <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>`;
+    if (W.add) {
+      const i = S.add.findIndex(q => q.id === W.id), q = S.add[i], k = 'add.' + i, v = q.dir === 'v';
+      h += `<div class="colbox room"><div class="colhead"><b>Қосылған дийўал</b><span class="rest">қалыңлығы ${fmt(ADD_T * 100, 0)} см</span><button class="x" data-a="delw:${i}" title="Дийўалды өшириў">×</button></div>
+      <label class="row"><span>Аты</span>${str(k + '.name', q.name)}</label>
+      <label class="row"><span>Бөлме</span>${sel(k + '.zone', O.zones.map(z => [z.id, esc(z.name)]), q.zone)}</label>
+      <label class="row"><span>Бағыты (жобада)</span>${sel(k + '.dir', [['h', 'Шептен оңға'], ['v', 'Жоқарыдан төменге']], q.dir)}</label>
+      <div class="trio"><label>Узынлығы${num(k + '.len', q.len, { min: 0.3, max: 60 })}</label><label>Бийиклиги${num(k + '.h', q.h, { min: 0.3, max: 12 })}</label><span></span></div>
+      <div class="trio"><label>Басы: шеп шеттен${num(k + '.x', q.x, { min: 0, max: 60 })}</label><label>жоқарғы шеттен${num(k + '.y', q.y, { min: 0, max: 60 })}</label><span></span></div>
+      <label class="row"><span>Панель қойылатуғын тәрепи</span>${sel(k + '.flip', v ? [['', 'Шеп тәрепи'], ['1', 'Оң тәрепи']] : [['', 'Төменги тәрепи'], ['1', 'Жоқарғы тәрепи']], q.flip ? '1' : '')}</label>
+      <div class="btns"><button class="btn sm" data-a="backw:${i}">+ Арқа тәрепин де қосыў</button></div>
+      <p class="note">Орны бөлмениң жобадағы шеп жоқарғы мүйешинен өлшенеди, метрде. Есик қойсаңыз, 360° та соннан жүрип өтесиз.</p></div>`;
+    }
+    h += '<h3>Бөлеклер ҳәм қаплама</h3>';
     h += `<p class="note">Дийўалды қәлегениңизше бөлиң: ени бойынша — шептен оңға, бийиклиги бойынша — полдан жоқарыға. Ҳәр бөлекке өз панелин қойың. Бөлеклердиң өлшеми развёрткада жазылады.</p>`;
     h += R.cols.map((c, n) => {
       const lastC = n === R.cols.length - 1, z = st.z[c.i], multi = R.cols.length > 1;
@@ -222,7 +235,7 @@ function paneWalls() {
       + `<tr class="sum"><td>Бөлек алғанда</td><td>${money(per.sum)} сум</td></tr></table><p class="note">Материал ҳәм монтаж. Улыўма сметада қалдықлар бирге кесиледи, сонлықтан лист саны азырақ шығыўы мүмкин.</p>`;
   } else h += '<p class="note">Бул дийўалға панель таңланбаған.</p>';
   h += `<h3>Профиль реңи</h3><div class="btns">${Object.entries(PROFS).map(([k, [n, c]]) => `<button class="btn sm${S.prof === k ? ' on' : ''}" data-a="prof:${k}"><span class="dot" style="background:${c}"></span>${n}</button>`).join('')}</div>
-  <div class="btns"><button class="btn sm ghost" data-a="addx">+ Қосымша дийўал (өлшеми менен)</button></div>`;
+  <div class="btns"><button class="btn sm ghost" data-a="addx">+ Тек есапқа дийўал (жобада көринбейди)</button></div>`;
   return h;
 }
 
@@ -444,6 +457,18 @@ document.addEventListener('click', async e => {
     case 'all': O.walls.forEach(W => { S.walls[W.id].z = JSON.parse(JSON.stringify(w.st.z.length === 1 ? w.st.z : [{ w: 0, m: w.st.z[0].m }])); }); update(); toast('Барлық дийўалға қойылды'); break;
     case 'addop': w.st.op.push(v === 'door' ? { t: 'door', x: Math.max(0, w.W.len / 2 - 0.45), w: 0.9, h: 2.1, s: 0 } : { t: 'win', x: Math.max(0, w.W.len / 2 - 0.6), w: 1.2, h: 1.4, s: 0.9 }); update(); break;
     case 'delop': w.st.op.splice(+v, 1); update(); break;
+    case 'addw': {
+      const z = O.zones.find(q => q.id === (w.extra == null ? w.W.zone : '')) || O.zones[0], n = Math.max(0, ...S.add.map(q => +q.id.slice(1) || 0)) + 1, len = +Math.min(2, z.w * 0.6).toFixed(2);
+      S.add.push({ id: 'W' + n, name: 'Қосылған дийўал ' + n, zone: z.id, dir: 'h', x: +((z.w - len) / 2).toFixed(2), y: +(z.d / 2).toFixed(2), len, h: z.h, flip: '' });
+      ui.sel = 'W' + n; if (ui.stage === 'draw') ui.draw = 'plan'; update(); toast('Дийўал қосылды — орны ҳәм өлшемин төменде дүзетиң'); break;
+    }
+    case 'delw': S.add.splice(+v, 1); update(); break;
+    case 'backw': {
+      const q = S.add[+v], n = Math.max(0, ...S.add.map(k => +k.id.slice(1) || 0)) + 1, s = q.flip ? 1 : -1, c = { ...q, id: 'W' + n, name: (q.name || 'Қосылған дийўал') + ' (арқасы)', flip: q.flip ? '' : '1' };
+      if (q.dir === 'v') c.x = Math.max(0, q.x - s * ADD_T); else c.y = Math.max(0, q.y + s * ADD_T);
+      S.add.push(c); S.walls[c.id] = { op: (S.walls[q.id].op || []).map(o => ({ ...o, x: +Math.max(0, q.len - o.x - o.w).toFixed(3) })), z: [{ w: 0, m: '' }] };   // есик ҳәм айналар арқа тәрепинде де сол орында
+      ui.sel = c.id; update(); toast('Арқа тәрепи қосылды'); break;
+    }
     case 'addx': S.extra.push({ name: 'Қосымша дийўал', w: 3, h: 2.7, m: '' }); ui.sel = 'X' + (S.extra.length - 1); update(); break;
     case 'delx': S.extra.splice(+v, 1); ui.sel = 'E3'; update(); break;
     case 'prof': S.prof = v; update(); break;

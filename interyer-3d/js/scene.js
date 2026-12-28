@@ -312,7 +312,12 @@ export class Scene3D {
       g.userData.W = W; root.add(g); this.walls.push(g);
       const geo = quadGeom(region(W, ops, 0, W.len, W.z1, false));
       const base = new THREE.Mesh(geo, std(W.paint, 0.93)); base.receiveShadow = true; base.userData.wall = W.id; g.add(base); this.picks.push(base);
-      const oc = new THREE.Mesh(geo, occMat); oc.castShadow = true; oc.position.copy(g.position); oc.rotation.copy(g.rotation); oc.translateZ(-0.12); occ.add(oc);
+      const oc = new THREE.Mesh(geo, occMat); oc.castShadow = true; oc.position.copy(g.position); oc.rotation.copy(g.rotation); oc.translateZ(W.add ? -0.05 : -0.12); occ.add(oc);
+      if (W.add) {   // қосылған дийўал: арқа тәрепи ҳәм қалыңлығы да көринеди
+        const T = 0.1, pm = std(W.paint, 0.93), bk = new THREE.Mesh(geo, std(W.paint, 0.93, 0, { side: THREE.BackSide })); bk.position.z = -T; bk.receiveShadow = true; g.add(bk);
+        [0.005, W.len - 0.005].forEach(x => { const c = box(0.01, W.z1, T, pm, x, W.z1 / 2, -T / 2); c.receiveShadow = true; g.add(c); });
+        const top = box(W.len, 0.01, T, pm, W.len / 2, W.z1 - 0.005, -T / 2); top.receiveShadow = true; g.add(top);
+      }
       // таңланған дийўал рамкасы
       const fr = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[0.02, W.z0 + 0.02], [W.len - 0.02, W.z0 + 0.02], [W.len - 0.02, W.z1 - 0.02], [0.02, W.z1 - 0.02]].map(p => new THREE.Vector3(p[0], p[1], 0.03))), new THREE.LineBasicMaterial({ color: '#ff6a00' }));
       fr.visible = false; g.add(fr); g.userData.frame = fr;
@@ -428,8 +433,8 @@ export class Scene3D {
   }
 
   opening(g, W, o, M) {
-    const D = 0.2, cx = o.x + o.w / 2, cy = o.s + o.h / 2, f = 0.05, add = m => { m.receiveShadow = true; g.add(m); return m; };
-    const gen = this.O.gen, ps = gen && o.t !== 'win' && (this.O.pass[W.id] || []).find(([a, b]) => a < o.x + o.w - 0.05 && b > o.x + 0.05);
+    const D = W.add ? 0.1 : 0.2, cx = o.x + o.w / 2, cy = o.s + o.h / 2, f = 0.05, add = m => { m.receiveShadow = true; g.add(m); return m; };
+    const gen = this.O.gen || !!W.add, ps = gen && o.t !== 'win' && (this.O.pass[W.id] || []).find(([a, b]) => a < o.x + o.w - 0.05 && b > o.x + 0.05);
     if (gen && (o.t === 'open' || (ps && o.t === 'door'))) {
       // еки бөлме арасындағы ашық есик орны: тек рамка (откос), ишинен қоңсы бөлме көринеди
       const d = ps ? Math.max(0.03, ps[2] / 2 + 0.004) : 0.16, m = M.frameW;
@@ -759,7 +764,8 @@ export class Scene3D {
       const d = Math.max(7, W.len * 1.3) * Math.max(1, 1.1 / this.cam.aspect);
       this.cam.position.set(mx + W.nrm[0] * d, my + d * 0.55, mz + W.nrm[1] * d); this.orbit.target.set(mx, my * 0.8, mz); this.orbit.update();
     } else {
-      const z = this.O.zones.find(q => q.id === W.zone), dist = Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
+      const z = this.O.zones.find(q => q.id === W.zone), room = W.nrm[0] > 0 ? z.x1 - W.a[0] : W.nrm[0] < 0 ? W.a[0] - z.x0 : W.nrm[1] > 0 ? z.y1 - W.a[1] : W.a[1] - z.y0;
+      const dist = W.add ? Math.max(0.45, Math.min(2.6, room - 0.4)) : Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
       const p = new THREE.Vector3(mx + W.nrm[0] * dist, 0, mz + W.nrm[1] * dist);
       this.yaw = Math.atan2(mx - p.x, -(mz - p.z)); this.pitch = Math.atan2(my - EYE, dist) * 0.8;
       this.place(p);
