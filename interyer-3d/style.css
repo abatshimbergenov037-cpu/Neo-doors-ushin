@@ -114,6 +114,16 @@ select.in { width: auto; max-width: 62%; text-align: left; padding-right: 4px; }
 .grid .sw { width: 100%; height: 76px; }
 .grid b { font-size: 13px; font-weight: 600; }
 .grid small { font-size: 11px; color: var(--mut); }
+.cell { position: relative; display: flex; }
+.cell > button:first-child { flex: 1; min-width: 0; }
+.grid .edit { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: rgba(23, 24, 26, .85); color: #fff; align-items: center; justify-content: center; font-size: 16px; border: 1px solid rgba(255, 255, 255, .25); }
+.grid .add { border: 1.5px dashed var(--gold); background: rgba(201, 162, 74, .08); align-items: center; justify-content: center; text-align: center; min-height: 128px; }
+.grid .add span { font-size: 34px; line-height: 1; color: var(--gold2); }
+.photo { display: grid; place-items: center; height: 190px; border-radius: 12px; border: 1.5px dashed var(--gold); background: #1a1b1e; cursor: pointer; overflow: hidden; text-align: center; color: var(--gold2); font-weight: 600; }
+.photo img { width: 100%; height: 100%; object-fit: contain; }
+.photo small { display: block; color: var(--mut); font-weight: 400; margin-top: 4px; }
+.form .row > span { font-size: 13px; }
+.form input[type=color] { width: 60px; height: 38px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: #1a1b1e; }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--gold); opacity: 0; pointer-events: none; transition: .25s; z-index: 30; max-width: 90vw; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 

@@ -1,8 +1,8 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
 import { CATALOG, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
-import { estimate, fixOps, prod, priceOf, fmt, money, zonesOf } from './calc.js';
+import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
-import { swatchURL } from './tex.js';
+import { swatchURL, shrinkPhoto } from './tex.js';
 import { Scene3D } from './scene.js';
 
 const KEY = 'interyer3d-v2';
@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = {
   get() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && v.v === 2 ? v : null; } catch (e) { return null; } },
-  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* сақлаў жоқ орта */ } }
+  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
 let S = store.get() || defaultState(), O, est, scene = null, sceneDirty = true;
 const ui = { stage: 'draw', draw: 'plan', tab: 'walls', sel: 'E3', zoom: 1, pick: null, sure: false, key: '' };
@@ -23,8 +23,8 @@ const P_NAMES = {
 const OP_NAMES = { win: 'Айна', door: 'Есик', glass: 'Кириў (шийше есик)', open: 'Есик орны (ашық)' };
 const CEIL_COLORS = ['#ffffff', '#f1ead9', '#b9bcc0', '#3a3c40', '#151516', '#3a2420', '#cfe0ee'];
 
-function recalc() { O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O); }
-function update() { store.set(S); recalc(); sceneDirty = true; renderStage(); renderPane(); }
+function recalc() { if (!Array.isArray(S.custom)) S.custom = []; setCustom(S.custom); O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O); }
+function update() { if (!store.set(S) && S.custom && S.custom.some(p => p.img) && !update.warned) { update.warned = true; toast('Сүўретлер көп: жойбарды файлға сақлап қойың'); } recalc(); sceneDirty = true; renderStage(); renderPane(); }
 function wallOf(id) {
   if (id[0] === 'X') { const i = +id.slice(1), R = est.extra[i]; if (R) return { W: R.W, R, st: { op: [], z: [{ w: 0, m: S.extra[i].m }] }, extra: i }; id = ui.sel = 'E3'; }
   const W = O.walls.find(w => w.id === id) || O.walls[0];
@@ -193,7 +193,7 @@ function paneEst() {
   <h3>Ҳәр дийўал бөлек</h3>${perHTML() || '<p class="note">Панель таңланған дийўал жоқ.</p>'}
   <details class="prices"><summary>Баҳалар (сум) — өзиңиздикине өзгертиң</summary>
   <p class="note">Бул баҳалар мысал ушын қойылған. Өз баҳаларыңызды жазың — смета сол бойынша есапланады.</p>
-  ${CATALOG.map(p => `<label class="row"><span>${swatch(p)} ${esc(p.name)} <small>${fmt(p.w)}×${fmt(p.l)}</small></span>${num('prices.p:' + p.id, priceOf(S, 'p:' + p.id), { t: 'int', min: 0 })}</label>`).join('')}
+  ${[...S.custom, ...CATALOG].map(p => `<label class="row"><span>${swatch(p)} ${esc(p.name)} <small>${fmt(p.w)}×${fmt(p.l)}</small></span>${num('prices.p:' + p.id, priceOf(S, 'p:' + p.id), { t: 'int', min: 0 })}</label>`).join('')}
   ${Object.keys(PRICE_NAMES).filter(k => k !== 'ccorner').map(k => `<label class="row"><span>${PRICE_NAMES[k]}</span>${num('prices.' + k, priceOf(S, k), { t: 'int', min: 0 })}</label>`).join('')}
   </details>`;
 }
@@ -208,13 +208,49 @@ function renderPane() {
 
 /* ---------------- материал таңлаў ---------------- */
 function openPicker(zi) {
-  ui.pick = zi;
-  const item = p => `<button data-a="mat:${p.id}">${swatch(p)}<b>${esc(p.name)}</b><small>${p.code} · ${fmt(p.w)}×${fmt(p.l)} м · ${money(priceOf(S, 'p:' + p.id))}</small></button>`;
+  ui.pick = zi; ui.form = null;
+  const info = p => `<b>${esc(p.name)}</b><small>${p.code ? p.code + ' · ' : ''}${fmt(p.w)}×${fmt(p.l)} м · ${money(priceOf(S, 'p:' + p.id))}</small>`;
+  const item = p => `<button data-a="mat:${p.id}">${swatch(p)}${info(p)}</button>`;
+  const mine = p => `<div class="cell"><button data-a="mat:${p.id}">${swatch(p)}${info(p)}</button><button class="edit" data-a="editp:${p.id}" aria-label="Өзгертиў" title="Өзгертиў">✎</button></div>`;
   $('#picker').innerHTML = `<div class="dlg"><header><b>Қапламаны таңлаң</b><button class="x" data-a="closepick">×</button></header>
     <button class="none" data-a="mat:">Панельсиз — боялған дийўал қалады</button>
+    <h4>Өз панельлерим</h4><div class="grid">${S.custom.map(mine).join('')}<button class="add" data-a="newp"><span>+</span><b>Өз панелимди қосыў</b><small>сүўрети, өлшеми ҳәм баҳасы менен</small></button></div>
     <h4>Бамбук панель (лист)</h4><div class="grid">${CATALOG.filter(p => p.type === 'panel').map(item).join('')}</div>
     <h4>Рейка</h4><div class="grid">${CATALOG.filter(p => p.type === 'slat').map(item).join('')}</div></div>`;
   $('#picker').hidden = false;
+}
+// өз панелин қосыў / өзгертиў формасы
+function openForm(id) {
+  const p = S.custom.find(q => q.id === id);
+  const f = ui.form = p ? { ...p, color: p.tex ? p.tex.c[0] : '#d8c9b0' } : { id: null, name: '', type: 'panel', w: 1.22, l: 2.8, price: 380000, img: '', imgA: 0, imgW: 0, gloss: 1, color: '#d8c9b0' };
+  $('#picker').innerHTML = `<div class="dlg form"><header><b>${p ? 'Панельди өзгертиў' : 'Өз панелимди қосыў'}</b><button class="x" data-a="backpick">×</button></header>
+    <label class="photo" id="fPhoto">${f.img ? `<img src="${f.img}" alt="">` : '<span>Панель сүўретин таңлаң<small>галереядан яки камерадан</small></span>'}<input type="file" id="fFile" accept="image/*" hidden></label>
+    <div class="btns"><button class="btn sm" data-a="rotp">Сүўретти 90° бурыў</button><button class="btn sm ghost" data-a="nophoto">Сүўретсиз (тек рең)</button></div>
+    <label class="row"><span>Аты</span><input class="in wide" id="fName" value="${esc(f.name)}" placeholder="мысалы: Мрамор алтын"></label>
+    <label class="row"><span>Түри</span><select class="in" id="fType"><option value="panel"${f.type === 'panel' ? ' selected' : ''}>Лист (панель)</option><option value="slat"${f.type === 'slat' ? ' selected' : ''}>Рейка</option></select></label>
+    <label class="row"><span>Ени</span><input class="in" id="fW" inputmode="decimal" value="${fmt(f.w)}"><i>м</i></label>
+    <label class="row"><span>Узынлығы</span><input class="in" id="fL" inputmode="decimal" value="${fmt(f.l)}"><i>м</i></label>
+    <label class="row"><span>Баҳасы, 1 дана</span><input class="in" id="fPrice" inputmode="numeric" value="${Math.round(f.price)}"><i>сум</i></label>
+    <label class="row"><span>Бети</span><select class="in" id="fGloss"><option value="1"${f.gloss ? ' selected' : ''}>Жылтыр</option><option value="0"${f.gloss ? '' : ' selected'}>Мат</option></select></label>
+    <label class="row"><span>Сүўретте листтиң тек бир бөлеги болса — сол бөлектиң ени</span><input class="in" id="fImgW" inputmode="decimal" value="${f.imgW ? fmt(f.imgW) : ''}" placeholder="—"><i>м</i></label>
+    <label class="row"><span>Реңи (сүўрет болмаса)</span><input type="color" id="fColor" value="${f.color}"></label>
+    <div class="btns"><button class="btn" data-a="savep">${p ? 'Сақлаў' : 'Сақлаў ҳәм дийўалға қойыў'}</button>${p ? '<button class="btn ghost" data-a="delp">Өшириў</button>' : ''}</div></div>`;
+  $('#picker').hidden = false;
+}
+const showPhoto = () => { $('#fPhoto').innerHTML = (ui.form.img ? `<img src="${ui.form.img}" alt="">` : '<span>Панель сүўретин таңлаң<small>галереядан яки камерадан</small></span>') + '<input type="file" id="fFile" accept="image/*" hidden>'; };
+const rotate90 = url => new Promise((res, rej) => { const im = new Image(); im.onerror = rej; im.onload = () => { const c = document.createElement('canvas'); c.width = im.height; c.height = im.width; const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0); res({ url: c.toDataURL('image/jpeg', 0.85), a: c.height / c.width }); }; im.src = url; });
+function saveForm() {
+  const f = ui.form, n = (id, d) => { const v = parseFloat($(id).value.replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : d; };
+  const type = $('#fType').value === 'slat' ? 'slat' : 'panel', gloss = $('#fGloss').value === '1' ? 1 : 0;
+  const p = {
+    id: f.id || 'c' + Date.now().toString(36), name: $('#fName').value.trim() || 'Мениң панелим ' + (S.custom.length + (f.id ? 0 : 1)), code: '', type,
+    w: Math.max(0.03, Math.min(3, n('#fW', type === 'slat' ? 0.16 : 1.22))), l: Math.max(0.3, Math.min(6, n('#fL', 2.8))), price: Math.max(0, Math.round(n('#fPrice', 0))), gloss
+  };
+  if (f.img) { p.img = f.img; p.imgA = f.imgA || 0; const iw = n('#fImgW', 0); if (iw > 0.02 && iw < p.w * 0.98) p.imgW = iw; }
+  else p.tex = { k: 'solid', c: [$('#fColor').value || '#d8c9b0'], gloss: gloss ? 0.85 : 0.25 };
+  const i = S.custom.findIndex(q => q.id === p.id);
+  if (i >= 0) { S.custom[i] = p; delete S.prices['p:' + p.id]; } else { S.custom.push(p); const w = wallOf(ui.sel); if (w.extra != null) S.extra[w.extra].m = p.id; else if (w.st.z[ui.pick]) w.st.z[ui.pick].m = p.id; }
+  $('#picker').hidden = true; ui.form = null; update(); toast(i >= 0 ? 'Панель сақланды' : 'Панель қосылды ҳәм дийўалға қойылды');
 }
 
 /* ---------------- есап файлы ---------------- */
@@ -241,6 +277,10 @@ document.addEventListener('change', async e => {
   if (el.id === 'projFile' && el.files[0]) {
     try { const v = JSON.parse(await el.files[0].text()); if (!v || v.v !== 2 || !v.P || !v.walls || !v.ceil) throw 0; S = { ...defaultState(), ...v }; ui.sel = 'E3'; update(); toast('Жойбар ашылды'); }
     catch (err) { toast('Бул файл жойбар файлы емес'); }
+    return;
+  }
+  if (el.id === 'fFile' && el.files[0] && ui.form) {
+    try { const r = await shrinkPhoto(el.files[0], 1000); ui.form.img = r.url; ui.form.imgA = r.a; showPhoto(); } catch (err) { toast('Сүўрет ашылмады'); }
     return;
   }
   if (!k) return;
@@ -275,6 +315,13 @@ document.addEventListener('click', async e => {
     case 'zoom': ui.zoom = v === '0' ? 1 : Math.max(0.6, Math.min(6, ui.zoom * (v === '+' ? 1.35 : 1 / 1.35))); renderStage(); break;
     case 'pick': openPicker(+v); break;
     case 'closepick': $('#picker').hidden = true; break;
+    case 'newp': openForm(null); break;
+    case 'editp': openForm(v); break;
+    case 'backpick': openPicker(ui.pick); break;
+    case 'savep': saveForm(); break;
+    case 'nophoto': ui.form.img = ''; showPhoto(); break;
+    case 'rotp': if (ui.form.img) { try { const r = await rotate90(ui.form.img); ui.form.img = r.url; ui.form.imgA = r.a; showPhoto(); } catch (err) { toast('Бурылмады'); } } else toast('Алдын сүўрет таңлаң'); break;
+    case 'delp': { const id = ui.form.id; S.custom = S.custom.filter(q => q.id !== id); Object.values(S.walls).forEach(st => st.z.forEach(z => { if (z.m === id) z.m = ''; })); S.extra.forEach(x => { if (x.m === id) x.m = ''; }); delete S.prices['p:' + id]; ui.form = null; update(); openPicker(ui.pick); toast('Панель өширилди'); break; }
     case 'mat': if (w.extra != null) S.extra[w.extra].m = v || ''; else w.st.z[ui.pick].m = v || ''; $('#picker').hidden = true; update(); break;
     case 'addz': { const z = zonesOf(w.W, w.st), l = z[z.length - 1]; w.st.z[w.st.z.length - 1].w = Math.round((l.x1 - l.x0) * 50) / 100; w.st.z.push({ w: 0, m: l.m }); update(); break; }
     case 'delz': w.st.z.splice(+v, 1); w.st.z[w.st.z.length - 1].w = 0; update(); break;

@@ -4,7 +4,10 @@
 import { CATALOG, PRICES } from './data.js';
 
 const E = 1e-6;
-export const prod = id => CATALOG.find(p => p.id === id) || null;
+// пайдаланыўшының өзи қосқан панельлери (S.custom)
+let CUSTOM = [];
+export const setCustom = list => { CUSTOM = Array.isArray(list) ? list : []; };
+export const prod = id => CATALOG.find(p => p.id === id) || CUSTOM.find(p => p.id === id) || null;
 export const priceOf = (S, k) => (S.prices && S.prices[k] != null ? S.prices[k] : (k.startsWith('p:') ? (prod(k.slice(2)) || {}).price : PRICES[k]) || 0);
 
 // тепкишек сызығы: u ноқатында панель қай бийикликтен басланады
@@ -150,7 +153,7 @@ export function estimate(S, O) {
   });
   const rows = [], cut = sheetsOf(pieces);
   const add = (g, name, qty, unit, price, note = '') => { if (qty > 0) rows.push({ g, name, qty, unit, price, sum: Math.round(qty * price), note }); };
-  cut.forEach(c => add('w', `${c.p.name} (${c.p.code}), ${fmt(c.p.w)} × ${fmt(c.p.l)} м`, c.sheets.length, 'дана', P('p:' + c.p.id)));
+  cut.forEach(c => add('w', `${c.p.name}${c.p.code ? ` (${c.p.code})` : ''}, ${fmt(c.p.w)} × ${fmt(c.p.l)} м`, c.sheets.length, 'дана', P('p:' + c.p.id)));
   const bars = m => Math.ceil(m / bar - E);
   add('w', 'Қосыўшы профиль', bars(joint), 'дана', P('joint'), fmt(joint, 1) + ' м');
   add('w', 'Мүйеш профили', bars(corner), 'дана', P('corner'), fmt(corner, 1) + ' м');

@@ -1,7 +1,7 @@
 /* Интерьер 3D — 3D көринис (three.js): дийўаллар проёмлары менен, тепкишек, панельлер, потолок, жақтылық.
    Жоба (x, y) → дүнья (x, бийиклик, z = y). Еки режим: 'orbit' (сырттан макет) ҳәм 'in' (ишинен 360°). */
 import * as THREE from '../vendor/three.min.js';
-import { productCanvas, texCanvas } from './tex.js';
+import { productCanvas, texCanvas, texSize } from './tex.js';
 import { botAt, spotGrid, wallLayout } from './calc.js';
 import { PROFS } from './data.js';
 
@@ -396,16 +396,16 @@ export class Scene3D {
     const R = wallLayout(W, st), ops = st.op || [], top = W.z1;
     R.zones.forEach(z => {
       if (!z.p) return;
-      const p = z.p, k = p.tex.k, quads = region(W, ops, z.x0, z.x1, top, true);
+      const p = z.p, k = (p.tex || {}).k, quads = region(W, ops, z.x0, z.x1, top, true), [mw, mh] = texSize(p);
       if (!quads.length) return;
-      const rough = k === 'marble' || k === 'onyx' ? 0.2 : k === 'solid' ? 1 - (p.tex.gloss ?? 0.3) * 0.85 : k === 'mirror' ? 0.05 : 0.62;
+      const rough = p.img ? (p.gloss ? 0.2 : 0.62) : k === 'marble' || k === 'onyx' ? 0.2 : k === 'solid' ? 1 - (p.tex.gloss ?? 0.3) * 0.85 : k === 'mirror' ? 0.05 : 0.62;
       if (p.type === 'panel') {
-        const t = ctex(productCanvas(p, 'full'), 1 / p.w, 1 / p.l, k === 'marble' || k === 'onyx');
-        t.offset.set(-z.x0 / p.w, -W.z0 / p.l);
+        const t = ctex(productCanvas(p, 'full', () => { t.needsUpdate = true; this.inv(); }), 1 / mw, 1 / mh, k === 'marble' || k === 'onyx');      // сүўрет кейин жүкленсе, жаңаланады
+        t.offset.set(-z.x0 / mw, -W.z0 / mh);
         const m = new THREE.Mesh(quadGeom(quads, 0.008), std('#ffffff', rough, 0, { map: t, envMapIntensity: 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
       } else {
         // рейка: арқа фон ҳәм көлемли қабырғалар
-        const cv = productCanvas({ ...p, type: 'panel' }, 'full'), t = ctex(cv, 0.14, 1 / p.l);
+        const t = ctex(productCanvas({ ...p, type: 'panel' }, 'full', () => { t.needsUpdate = true; this.inv(); }), 0.14, 1 / p.l);
         const back = new THREE.Mesh(quadGeom(quads, 0.004), std('#0d0c0b', 0.9)); back.userData.wall = W.id; g.add(back); this.picks.push(back);
         const rw = 0.026, pitch = 0.04, dep = 0.02, items = [];
         for (let x = z.x0 + pitch / 2; x < z.x1 - rw / 2; x += pitch) region(W, ops, x - rw / 2, x + rw / 2, top, true).forEach(q => { if (q.x1 - q.x0 > rw - 0.004) items.push([x, Math.max(q.b0, q.b1), q.t]); });
