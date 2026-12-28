@@ -35,9 +35,14 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 
 /* ---------------- сақлаў ---------------- */
 async function saveFile(name, blob) {
-  try {
-    if (window.claude && claude.use) { const d = await claude.use('downloads'); await d.save({ filename: name, data: blob }); toast('Сақланды: ' + name); return; }
-  } catch (e) { console.warn(e); }
+  if (window.claude && claude.use) {      // Claude бетинде: тек «downloads» арқалы сақланады
+    try {
+      const d = await claude.use('downloads');
+      if (!d) { toast('Бул көринисте файл сақлаў ислемейди'); return; }
+      await d.save({ filename: name, data: blob }); toast('Сақланды: ' + name);
+    } catch (e) { console.warn(e); toast('Файл сақланбады'); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Сақланды: ' + name);
 }
@@ -109,6 +114,8 @@ function paneDims() {
     <li>Тепкишек бөлмесиндеги айналардың орны ҳәм өлшеми — шама менен.</li>
     <li>Эскизде бөлек жазылған 2,70 × 2,10 ҳәм 3,32 × 2,70 дийўаллар «Дийўаллар» бетинде Қ1, Қ2 болып тур.</li>
   </ol>
+  <h3>Жойбар файлы</h3><p class="note">Барлық өлшем, қаплама ҳәм баҳаларды файлға сақлап қойың — кейин усы файлдан қайта ашасыз (басқа телефонда да).</p>
+  <div class="btns"><button class="btn sm" data-a="save-proj">Жойбарды сақлаў</button><label class="btn sm">Файлдан ашыў<input type="file" id="projFile" accept=".json,application/json" hidden></label></div>
   <button class="btn ghost" data-a="reset">${ui.sure ? 'Исенимлисиз бе? Және бир мәрте басың' : 'Барлығын баслапқы ҳалына қайтарыў'}</button>`;
 }
 
@@ -228,8 +235,13 @@ ${est.cut.length ? `<h2 class="pg">Кесиў картасы</h2>${cutSVG(est)}`
 
 /* ---------------- ҳәрекетлер ---------------- */
 function setPath(path, v) { const ks = path.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; return [o, ks]; }
-document.addEventListener('change', e => {
+document.addEventListener('change', async e => {
   const el = e.target, k = el.dataset.k;
+  if (el.id === 'projFile' && el.files[0]) {
+    try { const v = JSON.parse(await el.files[0].text()); if (!v || v.v !== 2 || !v.P || !v.walls || !v.ceil) throw 0; S = { ...defaultState(), ...v }; ui.sel = 'E3'; update(); toast('Жойбар ашылды'); }
+    catch (err) { toast('Бул файл жойбар файлы емес'); }
+    return;
+  }
   if (!k) return;
   let v;
   if (el.type === 'checkbox') v = el.dataset.t === 'bool' ? el.checked : el.checked ? 1 : 0;
@@ -277,10 +289,15 @@ document.addEventListener('click', async e => {
     case 'up': scene && scene.lookUp(); break;
     case 'shot': if (scene) { const blob = await (await fetch(scene.shot())).blob(); saveFile(`${fileBase()}-3d.jpg`, blob); } break;
     case 'pano': if (scene) { toast('360° сүўрет таярланып атыр…'); await new Promise(r => setTimeout(r, 60)); try { const cv = await scene.pano(4096); cv.toBlob(bl => saveFile(`${fileBase()}-360.jpg`, bl), 'image/jpeg', 0.92); } catch (err) { console.error(err); toast('360° сүўрет шықпады'); } } break;
+    case 'save-proj': saveFile(`${fileBase()}-joybar.json`, new Blob([JSON.stringify(S)], { type: 'application/json' })); break;
     case 'save-est': saveFile(`${fileBase()}-smeta.html`, new Blob([reportHTML()], { type: 'text/html' })); break;
   }
 });
 addEventListener('resize', () => { if (ui.stage === 'draw') renderStage(); });
 
-recalc(); renderStage(); renderPane();
+// бет жаңа версияға қайта жүкленгенде ҳалат жоғалмаўы ушын
+const hot = window.claude && window.claude.hot;
+function boot(d) { if (d && d.S && d.S.v === 2) S = d.S; if (d && d.ui) Object.assign(ui, d.ui); recalc(); renderStage(); renderPane(); }
+try { hot && hot.snapshot && hot.snapshot(() => ({ S, ui: { stage: ui.stage, draw: ui.draw, tab: ui.tab, sel: ui.sel } })); } catch (e) { /* */ }
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 window.__app = { get S() { return S; }, get est() { return est; }, get scene() { return scene; }, ui };
