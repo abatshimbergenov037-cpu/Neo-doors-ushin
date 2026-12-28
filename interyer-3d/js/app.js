@@ -135,7 +135,7 @@ function paneWalls() {
   } else {
     h += `<h3>Д${W.n} — ${esc(W.name)}</h3>
     <p class="note">${fmt(W.len)} × ${fmt(W.z1 - W.z0)} м${W.z0 > 0 ? ` (полдан ${fmt(W.z0)} м жоқарыда)` : ''}${W.bot ? ' · тепкишек жабатуғын жери есапқа кирмейди' : ''}</p>
-    <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>
+    <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">360° та көрсетиў</button></div>
     <h3>Бөлеклер ҳәм қаплама</h3>`;
     h += `<p class="note">Дийўалды қәлегениңизше бөлиң: ени бойынша — шептен оңға, бийиклиги бойынша — полдан жоқарыға. Ҳәр бөлекке өз панелин қойың. Бөлеклердиң өлшеми развёрткада жазылады.</p>`;
     h += R.cols.map((c, n) => {
@@ -357,7 +357,7 @@ document.addEventListener('click', async e => {
     case 'mode': S.mode = v; update(); break;
     case 'night': S.night = !S.night; update(); break;
     case 'sel': ui.sel = v; renderStage(); renderPane(); if (scene && ui.stage !== 'draw' && v[0] !== 'X') scene.lookWall(v); break;
-    case 'show': if (v === 'wall') { ui.stage = 'draw'; ui.draw = 'wall'; renderStage(); } else { if (ui.stage === 'draw') ui.stage = '3d'; renderStage(); scene && scene.lookWall(ui.sel); } $('#stage').scrollIntoView({ block: 'start' }); break;
+    case 'show': if (v === 'wall') { ui.stage = 'draw'; ui.draw = 'wall'; renderStage(); } else { ui.stage = '360'; renderStage(); scene && scene.lookWall(ui.sel); } $('#stage').scrollIntoView({ block: 'start' }); break;
     case 'zoom': ui.zoom = v === '0' ? 1 : Math.max(0.6, Math.min(6, ui.zoom * (v === '+' ? 1.35 : 1 / 1.35))); renderStage(); break;
     case 'pick': openPicker(v); break;
     case 'closepick': $('#picker').hidden = true; break;
