@@ -85,7 +85,8 @@ function renderStage() {
     const in360 = ui.stage === '360';
     $('#zoneBar').hidden = !in360;
     $('#zoneBar').innerHTML = O.zones.map(z => `<button data-a="zone:${z.id}">${z.name}</button>`).join('') + '<button data-a="up">Потолокқа қараў</button>';
-    $('#hint').textContent = in360 ? 'Сүйреп айналаңызға қараң · полды басып сол жерге өтиң' : 'Сүйреп айландырың · дийўалды басып таңлаң';
+    $('#hint').textContent = in360 ? 'Дөңгелек — жүриў (клавиатурада W A S D) · экранды сүйреп қараң · полды яки тепкишекти бассаңыз, сол жерге барады' : 'Сүйреп айландырың · дийўалды басып таңлаң';
+    $('#joy').hidden = !in360 || !scene;
     $('#panoBtn').hidden = !in360;
   }
 }
@@ -294,6 +295,19 @@ document.addEventListener('click', async e => {
   }
 });
 addEventListener('resize', () => { if (ui.stage === 'draw') renderStage(); });
+// жүриў джойстиги: орайдан қаншелли узақ тартылса, сонша тез
+{
+  const joy = $('#joy'), knob = joy.firstElementChild; let id = null;
+  const set = e => {
+    const r = joy.getBoundingClientRect(), R = r.width / 2 - 14; let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; const l = Math.hypot(x, y);
+    if (l > R) { x *= R / l; y *= R / l; }
+    knob.style.transform = `translate(${x}px, ${y}px)`; if (scene) { scene.joy.x = x / R; scene.joy.y = -y / R; }
+  };
+  const end = e => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; if (scene) scene.joy.x = scene.joy.y = 0; };
+  joy.addEventListener('pointerdown', e => { id = e.pointerId; try { joy.setPointerCapture(id); } catch (x) { /* */ } set(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
 
 // бет жаңа версияға қайта жүкленгенде ҳалат жоғалмаўы ушын
 const hot = window.claude && window.claude.hot;

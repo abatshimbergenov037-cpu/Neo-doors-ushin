@@ -1,7 +1,7 @@
 /* Интерьер 3D — 3D көринис (three.js): дийўаллар проёмлары менен, тепкишек, панельлер, потолок, жақтылық.
    Жоба (x, y) → дүнья (x, бийиклик, z = y). Еки режим: 'orbit' (сырттан макет) ҳәм 'in' (ишинен 360°). */
 import * as THREE from '../vendor/three.min.js';
-import { productCanvas, texCanvas, skyCanvas } from './tex.js';
+import { productCanvas, texCanvas } from './tex.js';
 import { botAt, spotGrid, wallLayout } from './calc.js';
 import { PROFS } from './data.js';
 
@@ -55,6 +55,86 @@ function tube(a, b, r, m) {
   return c;
 }
 
+// айна сыртындағы көринис: аспан, алыстағы жайлар, тереклер, жол — жумсартылған (фокустан тыс)
+function outsideCanvas(night) {
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let sd = 4711; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.6);
+  if (night) { sky.addColorStop(0, '#050814'); sky.addColorStop(1, '#1c2646'); } else { sky.addColorStop(0, '#6ea6e2'); sky.addColorStop(0.7, '#c4dcf2'); sky.addColorStop(1, '#eef4f8'); }
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  if (!night) for (let i = 0; i < 9; i++) { const x = rnd() * W, y = 30 + rnd() * 170, r = 60 + rnd() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.save(); g.translate(x, y); g.scale(1.9, 0.55); g.translate(-x, -y); g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
+  const hz = H * 0.6;
+  for (let x = -20; x < W;) { const w = 50 + rnd() * 90, h = 50 + rnd() * 110; g.fillStyle = night ? '#141a2c' : ['#d6d2c8', '#c9c4ba', '#dcd3c2', '#bfc5cb'][(rnd() * 4) | 0]; g.fillRect(x, hz - h, w, h + 4);
+    for (let wy = hz - h + 10; wy < hz - 8; wy += 16) for (let wx = x + 7; wx < x + w - 9; wx += 14) { g.fillStyle = night ? (rnd() < 0.3 ? '#ffd98a' : '#1d2438') : 'rgba(90,110,130,.55)'; g.fillRect(wx, wy, 7, 9); }
+    x += w + rnd() * 26; }
+  for (let i = 0; i < 46; i++) { const x = rnd() * W, y = hz - 4 - rnd() * 42, r = 20 + rnd() * 30; g.fillStyle = night ? '#0b1410' : `hsl(${95 + rnd() * 30},${32 + rnd() * 18}%,${24 + rnd() * 16}%)`; g.beginPath(); g.ellipse(x, y, r, r * 0.9, 0, 0, 7); g.fill(); }
+  const gr = g.createLinearGradient(0, hz, 0, H); if (night) { gr.addColorStop(0, '#0d0f14'); gr.addColorStop(1, '#191b22'); } else { gr.addColorStop(0, '#a9a69c'); gr.addColorStop(0.25, '#bdb9ae'); gr.addColorStop(1, '#cfcbc0'); }
+  g.fillStyle = gr; g.fillRect(0, hz, W, H - hz);
+  if (night) for (let i = 0; i < 6; i++) { const x = 60 + i * 180 + rnd() * 40, y = hz - 26, rg = g.createRadialGradient(x, y, 0, x, y, 46); rg.addColorStop(0, 'rgba(255,214,140,.95)'); rg.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = rg; g.fillRect(x - 46, y - 46, 92, 92); }
+  const sm = document.createElement('canvas'); sm.width = W / 6; sm.height = H / 6; const sg = sm.getContext('2d');
+  for (let i = 0; i < 2; i++) { sg.drawImage(c, 0, 0, sm.width, sm.height); g.imageSmoothingQuality = 'high'; g.drawImage(sm, 0, 0, W, H); }
+  return c;
+}
+
+/* Тегис беттеги ҳақыйқый шағылысыў (пол, зеркало): сахна шағылысқан камерадан бөлек сүўретке түсириледи */
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _rot = new THREE.Matrix4(), _q = new THREE.Vector4(), _q2 = new THREE.Vector4();
+class Planar {
+  constructor(blur) {
+    this.blur = blur;
+    this.rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, generateMipmaps: blur, minFilter: blur ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, samples: blur ? 0 : 4 });
+    this.matrix = new THREE.Matrix4(); this.cam = new THREE.PerspectiveCamera(); this.plane = new THREE.Plane();
+  }
+  setSize(w, h) { this.rt.setSize(Math.max(8, Math.round(w)), Math.max(8, Math.round(h))); }
+  // P — беттеги ноқат, N — бетке тик бағыт (қараўшы тәрепке); камера арқа тәрепте болса false
+  render(R, scene, camera, P, N) {
+    const camPos = _v1.setFromMatrixPosition(camera.matrixWorld), view = _v2.subVectors(P, camPos);
+    if (view.dot(N) > -0.01) return false;
+    view.reflect(N).negate().add(P);
+    _rot.extractRotation(camera.matrixWorld);
+    const look = _v3.set(0, 0, -1).applyMatrix4(_rot).add(camPos), target = _v4.subVectors(P, look).reflect(N).negate().add(P), vc = this.cam;
+    vc.position.copy(view); vc.up.set(0, 1, 0).applyMatrix4(_rot).reflect(N); vc.lookAt(target);
+    vc.near = camera.near; vc.far = camera.far; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
+    this.matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+    // жақын кесиў тегислиги шағылыстырыўшы бет пенен бирдей: арқадағы затлар сүўретке түспейди
+    this.plane.setFromNormalAndCoplanarPoint(N, P).applyMatrix4(vc.matrixWorldInverse);
+    const cp = _q.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant), e = vc.projectionMatrix.elements;
+    _q2.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    cp.multiplyScalar(2 / cp.dot(_q2));
+    e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1 - 0.003; e[14] = cp.w;
+    const keep = R.getRenderTarget();
+    R.setRenderTarget(this.rt); R.render(scene, vc); R.setRenderTarget(keep);
+    return true;
+  }
+}
+// материалға шағылысыўды қосыў: fresnel — пол (қыя қарағанда күшлирек), болмаса зеркало
+function reflective(mat, planar, k, mode) {
+  const u = mat.userData.refl = { tRefl: { value: planar.rt.texture }, mRefl: { value: planar.matrix }, kRefl: { value: k } };
+  mat.userData.k = k;
+  const code = {
+    // пол: жумсартылған, қыя қарағанда күшлирек
+    floor: `{ vec2 ruv = vRefl.xy / vRefl.w; vec3 rc = (texture2D(tRefl, ruv, 1.2).rgb + texture2D(tRefl, ruv, 3.0).rgb) * 0.5;
+      float fr = mix(0.22, 1.0, pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0));
+      outgoingLight += min(rc, vec3(6.0)) * kRefl * fr; }`,
+    // глянец натяжной потолок: анық шағылысыў, реңи сақланады
+    gloss: `{ vec3 rc = texture2DProj(tRefl, vRefl).rgb;
+      float fr = mix(0.14, 1.0, pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.2));
+      outgoingLight += min(rc, vec3(8.0)) * kRefl * fr; }`,
+    mirror: 'outgoingLight = mix(outgoingLight, texture2DProj(tRefl, vRefl).rgb * vec3(0.93, 0.95, 0.94), kRefl);'
+  }[mode];
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mRefl;\nvarying vec4 vRefl;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvRefl = mRefl * modelMatrix * vec4(transformed, 1.0);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRefl;\nuniform float kRefl;\nvarying vec4 vRefl;')
+      .replace('#include <opaque_fragment>', code + '\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'refl-' + mode;
+  return mat;
+}
+const EYE = 1.55, SPEED = 1.45, BODY = 0.27;
+const _P = new THREE.Vector3(), _N = new THREE.Vector3(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+
 export class Scene3D {
   constructor(host, onPick) {
     this.host = host; this.onPick = onPick; this.mode = 'orbit';
@@ -79,7 +159,22 @@ export class Scene3D {
     const sc = this.sun.shadow.camera; sc.left = -11; sc.right = 11; sc.top = 11; sc.bottom = -11; sc.near = 0.5; sc.far = 50;
     S.add(this.sun, this.sun.target);
     this.root = new THREE.Group(); S.add(this.root);
-    this.yaw = 0; this.pitch = 0; this.eye = new THREE.Vector3(); this.fov = 78;
+    this.yaw = 0; this.pitch = 0; this.eye = new THREE.Vector3(); this.fov = 74;
+    this.joy = { x: 0, y: 0 }; this.keys = {}; this.h = 0; this.walked = 0; this.t0 = performance.now();
+    this.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.pFloor = new Planar(true); this.pMirror = new Planar(false); this.pCeil = new Planar(false);
+    // мүйешлердеги ҳәм мебель астындағы саялар (GTAO): телефонда тек тоқтап турғанда есапланады
+    try {
+      const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+      const fx = new THREE.EffectComposer(R, rt);
+      fx.addPass(new THREE.RenderPass(S, this.cam));
+      const ao = new THREE.GTAOPass(S, this.cam, 1, 1);
+      ao.output = THREE.GTAOPass.OUTPUT.Default; ao.blendIntensity = 0.95;
+      ao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.6, thickness: 1.5, distanceFallOff: 1, scale: 1.15, samples: this.lite ? 10 : 16 });
+      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
+      fx.addPass(ao); fx.addPass(new THREE.OutputPass());
+      this.fx = fx;
+    } catch (e) { console.warn(e); this.fx = null; }
     this.ray = new THREE.Raycaster();
     this.bind();
     new ResizeObserver(() => this.size()).observe(host);
@@ -90,7 +185,11 @@ export class Scene3D {
   inv() { this.dirty = true; }
   size() {
     const w = this.host.clientWidth || 600, h = this.host.clientHeight || 400;
-    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.inv();
+    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    const pr = this.r.getPixelRatio(), k = this.lite ? 0.5 : 0.7;
+    if (this.fx) { this.fx.setPixelRatio(pr); this.fx.setSize(w, h); }
+    this.pFloor.setSize(w * pr * k, h * pr * k); this.pMirror.setSize(w * pr * (this.lite ? 0.75 : 1), h * pr * (this.lite ? 0.75 : 1)); this.pCeil.setSize(w * pr * (this.lite ? 0.5 : 0.8), h * pr * (this.lite ? 0.5 : 0.8));
+    this.inv();
   }
 
   /* ---------------- курыў ---------------- */
@@ -106,20 +205,24 @@ export class Scene3D {
     root.position.set(-this.c0.x, 0, -this.c0.z);
     this.walls = []; this.backs = []; this.ceils = new THREE.Group(); this.floors = new THREE.Group(); this.picks = []; this.glossy = [];
     root.add(this.ceils, this.floors);
-    const occ = new THREE.Group(); root.add(occ);
+    const occ = this.occ = new THREE.Group(); root.add(occ);
+    this.obst = []; this.walkables = []; this.gloss = [];
     const occMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
     const white = std('#f3f1ec', 0.85), frameW = std('#f6f6f4', 0.45), glass = new THREE.MeshStandardMaterial({ color: '#cfe3f1', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.16 });
+    const baseM = std('#e6e3dc', 0.4);
     const steel = std('#d9dcdf', 0.22, 1), profM = std(PROFS[S.prof][1], 0.28, 1), dark = std('#1c1d21', 0.6);
-    const skyT = ctex(skyCanvas()), skyM = new THREE.MeshBasicMaterial({ map: skyT, color: night ? '#141c33' : '#ffffff', toneMapped: false });
-    const skyHi = ctex(skyCanvas()); skyHi.repeat.set(0.5, 0.45); skyHi.offset.set(0.2, 0.55);
-    const skyMH = new THREE.MeshBasicMaterial({ map: skyHi, color: night ? '#141c33' : '#ffffff', toneMapped: false });
+    // айна сыртындағы көринис: фокустан тыс, жақты (ҳақыйқый сүўреттегидей)
+    const skyC = outsideCanvas(night), skyK = new THREE.Color(night ? '#ffffff' : '#ffffff').multiplyScalar(night ? 0.5 : 2.3);
+    const skyM = new THREE.MeshBasicMaterial({ map: ctex(skyC), color: skyK });
+    const skyHi = ctex(skyC); skyHi.repeat.set(0.5, 0.4); skyHi.offset.set(0.2, 0.6);
+    const skyMH = new THREE.MeshBasicMaterial({ map: skyHi, color: skyK });
     const emit = (c, k) => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: c, emissiveIntensity: k, roughness: 0.6 });
     const lampM = emit('#fff1d6', night ? 6 : 3.2), ledM = emit('#ffd9a0', night ? 5 : 2.6);
 
     /* пол: ақ жылтыр плитка 60×60 */
     const tc = document.createElement('canvas'); tc.width = tc.height = 512;
     { const g = tc.getContext('2d'); g.drawImage(texCanvas({ k: 'marble', c: ['#f0efec', '#c4c5c6', '#dcdcda'], seed: 31, a: 0.6 }, 1.2, 1.2, 512), 0, 0, 512, 512); g.fillStyle = 'rgba(120,120,118,.8)'; for (let i = 0; i < 2; i++) { g.fillRect(i * 256, 0, 2, 512); g.fillRect(0, i * 256, 512, 2); } }
-    const floorM = std('#ffffff', 0.16, 0, { map: ctex(tc, 1 / 1.2, 1 / 1.2), envMapIntensity: 1.1 });
+    const floorM = this.floorM = reflective(std('#ffffff', 0.2, 0, { map: ctex(tc, 1 / 1.2, 1 / 1.2), envMapIntensity: 0.3 }), this.pFloor, 0.5, 'floor');
     O.zones.forEach(z => {
       const g = new THREE.PlaneGeometry(z.w, z.d); g.rotateX(-Math.PI / 2);
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const px = g.attributes.position.getX(i) + (z.x0 + z.x1) / 2, pz = g.attributes.position.getZ(i) + (z.y0 + z.y1) / 2; uv.setXY(i, px, pz); }
@@ -145,6 +248,8 @@ export class Scene3D {
       const fr = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[0.02, W.z0 + 0.02], [W.len - 0.02, W.z0 + 0.02], [W.len - 0.02, W.z1 - 0.02], [0.02, W.z1 - 0.02]].map(p => new THREE.Vector3(p[0], p[1], 0.03))), new THREE.LineBasicMaterial({ color: '#ff6a00' }));
       fr.visible = false; g.add(fr); g.userData.frame = fr;
       ops.forEach(o => this.opening(g, W, o, { frameW, glass, skyM, skyMH, dark, white, steel }));
+      // плинтус: есик ҳәм тепкишек жабатуғын жерлерден басқа
+      if (W.z0 === 0) region(W, ops, 0, W.len, 0.085, true).forEach(q => { if (q.b0 < 0.001 && q.b1 < 0.001 && q.x1 - q.x0 > 0.03) { const bb = box(q.x1 - q.x0, 0.08, 0.016, baseM, (q.x0 + q.x1) / 2, 0.04, 0.016); bb.receiveShadow = true; g.add(bb); } });
       if (!now) this.cover(g, W, stt, profM);
     });
     // потолок басқышы (2,92 → 2,50) ҳәм екинши қабат плитасы
@@ -164,9 +269,9 @@ export class Scene3D {
       const plane = (w, d, y, m, x = cx, zz = cz) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = Math.PI / 2; p.position.set(x, y, zz); G.add(p); return p; };
       if (!now && c && c.on) {
         const y = z.h - 0.05, fl = c.perim === 'float', gap = fl ? 0.035 : 0;
-        const fm = std(c.color, c.film === 'matte' ? 0.95 : c.film === 'satin' ? 0.38 : 0.05, 0, { envMapIntensity: c.film === 'gloss' ? 1 : 0.5 });
-        if (c.film === 'gloss') this.glossy.push([fm, z]);
-        plane(z.w, z.d, z.h, white); plane(z.w - 2 * gap, z.d - 2 * gap, y, fm);
+        const fm = std(c.color, c.film === 'matte' ? 0.95 : c.film === 'satin' ? 0.38 : 0.12, 0, { envMapIntensity: c.film === 'gloss' ? 0.15 : 0.5 });
+        plane(z.w, z.d, z.h, white); const film = plane(z.w - 2 * gap, z.d - 2 * gap, y, fm);
+        if (c.film === 'gloss') { reflective(fm, this.pCeil, 0.6, 'gloss'); this.gloss.push({ m: film, y, z }); }
         if (fl) {
           [[z.w, 0.03, cx, z.y0 + 0.017], [z.w, 0.03, cx, z.y1 - 0.017], [0.03, z.d, z.x0 + 0.017, cz], [0.03, z.d, z.x1 - 0.017, cz]].forEach(([w, d, x, zz]) => plane(w, d, y + 0.002, ledM, x, zz));
           this.wash(G, z, y, night);
@@ -177,9 +282,8 @@ export class Scene3D {
       } else if (z.id === 'A' || z.id === 'B') {
         // ҳәзирги: ақ гипс рамка ишинде қоңыр глянец натяжной потолок, орайында дөңгелек шыра
         plane(z.w, z.d, z.h, white);
-        const iw = z.w - 0.9, id = z.d - 0.9, gm = std('#3a2420', 0.05, 0, { envMapIntensity: 1 });
-        this.glossy.push([gm, z]);
-        plane(iw, id, z.h - 0.07, gm);
+        const iw = z.w - 0.9, id = z.d - 0.9, gm = reflective(std('#3a2420', 0.12, 0, { envMapIntensity: 0.15 }), this.pCeil, 0.6, 'gloss');
+        this.gloss.push({ m: plane(iw, id, z.h - 0.07, gm), y: z.h - 0.07, z });
         [[iw + 0.16, 0.08, cx, cz - id / 2], [iw + 0.16, 0.08, cx, cz + id / 2], [0.08, id, cx - iw / 2, cz], [0.08, id, cx + iw / 2, cz]].forEach(([w, d, x, zz]) => G.add(box(w, 0.09, d, white, x, z.h - 0.045, zz)));
         const n = z.id === 'A' ? 4 : 2;
         for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), lampM); d.rotation.x = Math.PI / 2; d.position.set(z.id === 'A' ? z.x0 + (i + 0.5) * z.w / n : cx + s * (z.w / 2 - 0.22), z.h - 0.004, z.id === 'A' ? cz + s * (z.d / 2 - 0.22) : z.y0 + (i + 0.5) * z.d / n); G.add(d); }
@@ -221,7 +325,7 @@ export class Scene3D {
       const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.1, 60, rt);
       const A = this.O.zones[0];
       cc.position.set(A.x1 - 0.5 - this.c0.x, 1.3, (A.y0 + A.y1) / 2 - this.c0.z);
-      this.walls.forEach(g => { g.visible = true; }); this.ceils.visible = true;
+      this.walls.forEach(g => { g.visible = true; }); this.ceils.visible = true; this.occ.visible = true; this.reflK(0);
       this.r.shadowMap.needsUpdate = true;
       cc.update(this.r, this.scene);
       this.envLocal = this.pm.fromCubemap(rt.texture).texture;
@@ -329,14 +433,17 @@ export class Scene3D {
     const xc = st.x0 + st.w / 2;
     for (let i = 0; i < n; i++) {
       const h = (i + 1) * rise, zc = st.y0 - (i + 0.5) * tr;
-      add(box(st.w, h, tr, white, xc, h / 2, zc)); add(box(st.w, 0.03, tr + 0.02, wood, xc, h + 0.015, zc + 0.01));
+      add(box(st.w, h, tr, white, xc, h / 2, zc)); this.walkables.push(add(box(st.w, 0.03, tr + 0.02, wood, xc, h + 0.015, zc + 0.01)));
     }
-    add(box(st.w, st.h1, st.w, white, xc, st.h1 / 2, O.yN + st.w / 2)); add(box(st.w, 0.03, st.w, wood, xc, st.h1 + 0.015, O.yN + st.w / 2));
+    add(box(st.w, st.h1, st.w, white, xc, st.h1 / 2, O.yN + st.w / 2)); this.walkables.push(add(box(st.w, 0.03, st.w, wood, xc, st.h1 + 0.015, O.yN + st.w / 2)));
     const run2 = st.x0 - st.xTop, tr2 = run2 / n, rise2 = (st.h2 - st.h1) / (n + 1), zc2 = O.yN + st.w / 2;
     for (let j = 0; j < n; j++) {
       const h = st.h1 + (j + 1) * rise2, x = st.x0 - (j + 0.5) * tr2;
-      add(box(tr2, 0.24, st.w, white, x, h - 0.12, zc2)); add(box(tr2 + 0.02, 0.03, st.w, wood, x - 0.01, h + 0.015, zc2));
+      add(box(tr2, 0.24, st.w, white, x, h - 0.12, zc2)); this.walkables.push(add(box(tr2 + 0.02, 0.03, st.w, wood, x - 0.01, h + 0.015, zc2)));
     }
+    // екинши марштың асты: тегис қыя плита
+    const sof = add(box(Math.hypot(run2, st.h2 - st.h1) + 0.1, 0.16, st.w - 0.01, white, (st.x0 + st.xTop) / 2, (st.h1 + st.h2) / 2 - 0.24 + rise2 / 2 - 0.02, zc2));
+    sof.rotation.z = -Math.atan2(st.h2 - st.h1, run2);
     // перила (нержавейка)
     const V = (x, y, z) => new THREE.Vector3(x, y, z), rail = (a, b, posts = 3) => {
       for (const k of [0.9, 0.68, 0.46, 0.24]) add(tube(V(a.x, a.y + k, a.z), V(b.x, b.y + k, b.z), k === 0.9 ? 0.022 : 0.009, steel));
@@ -359,11 +466,28 @@ export class Scene3D {
       a(rbox(0.16, 0.5, 0.8, leather, -w / 2 + 0.08, 0.36, 0, 0.06)); a(rbox(0.16, 0.5, 0.8, leather, w / 2 - 0.08, 0.36, 0, 0.06));
       const nn = Math.max(2, Math.round(w / 0.7)); for (let i = 0; i < nn; i++) a(rbox((w - 0.36) / nn - 0.02, 0.12, 0.56, leather, -w / 2 + 0.18 + (i + 0.5) * (w - 0.36) / nn, 0.47, 0.08, 0.05));
     };
+    const obst = (x0, z0, x1, z1) => this.obst.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
+    // гүл: гүлдан, сабақлар ҳәм ҳәр қыйлы жапырақлар
     const plant = (x, z) => {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.3, 16), std('#5b3a28', 0.8))).position.set(x, 0.15, z);
-      add(tube(new THREE.Vector3(x, 0.3, z), new THREE.Vector3(x, 1.15, z), 0.02, std('#4a3524', 0.9)));
-      const leaf = std('#2f6b33', 0.75);
-      [[0, 1.3, 0, 0.3], [0.18, 1.1, 0.1, 0.22], [-0.15, 1.15, -0.12, 0.24], [0.05, 1.5, -0.08, 0.2], [-0.1, 0.95, 0.15, 0.18]].forEach(([dx, y, dz, r]) => { const s = add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leaf)); s.position.set(x + dx, y, z + dz); s.scale.y = 1.25; });
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.36, 24), std('#d9d5cd', 0.35))).position.set(x, 0.18, z);
+      const soil = new THREE.Mesh(new THREE.CircleGeometry(0.178, 20), std('#2b2018', 1)); soil.rotation.x = -Math.PI / 2; soil.position.set(x, 0.35, z); G.add(soil);
+      let sd = 77; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, stemM = std('#5d4a2e', 0.9), leaves = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + rnd(), lean = 0.06 + rnd() * 0.16, hg = 0.75 + rnd() * 0.65;
+        const base = new THREE.Vector3(x + Math.cos(a) * 0.05, 0.34, z + Math.sin(a) * 0.05), top = new THREE.Vector3(x + Math.cos(a) * lean * hg * 1.6, 0.34 + hg, z + Math.sin(a) * lean * hg * 1.6);
+        add(tube(base, top, 0.011, stemM));
+        const nl = 7 + ((rnd() * 4) | 0);
+        for (let j = 0; j < nl; j++) leaves.push([base.clone().lerp(top, Math.min(1, 0.3 + 0.7 * (j + rnd() * 0.6) / nl)), a + j * 2.4 + rnd(), 0.1 + rnd() * 0.08, rnd() * 1.1 - 0.5]);
+      }
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), std('#ffffff', 0.45), leaves.length);
+      const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), dir = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), sc = new THREE.Vector3(), col = new THREE.Color(), pos = new THREE.Vector3();
+      leaves.forEach(([pt, la, len, el], i) => {
+        dir.set(Math.cos(la) * Math.cos(el), Math.sin(el), Math.sin(la) * Math.cos(el)); qt.setFromUnitVectors(X, dir);
+        m4.compose(pos.copy(pt).addScaledVector(dir, len), qt, sc.set(len, 0.006, len * 0.46)); im.setMatrixAt(i, m4);
+        im.setColorAt(i, col.setHSL(0.3 + rnd() * 0.06, 0.45 + rnd() * 0.2, 0.13 + rnd() * 0.12));
+      });
+      im.castShadow = true; im.receiveShadow = true; G.add(im);
+      obst(x - 0.2, z - 0.2, x + 0.2, z + 0.2);
     };
     // бар: текше ҳәм стойка
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 512;
@@ -372,19 +496,21 @@ export class Scene3D {
     const shelf = add(box(0.32, 2.0, A.d - 0.7, [std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7)], A.x0 + 0.17, 1.0, (A.y0 + A.y1) / 2));
     shelf.material[0] = std('#ffffff', 0.6, 0, { map: ctex(sc) });
     add(box(0.5, 1.05, A.d - 1.2, std('#151515', 0.5), A.x0 + 1.15, 0.525, (A.y0 + A.y1) / 2)); add(box(0.6, 0.04, A.d - 1.1, std('#efefec', 0.3), A.x0 + 1.15, 1.07, (A.y0 + A.y1) / 2));
-    sofa(A.x0 + 2.5, A.y0 + 1.05, 1.5, 0);
+    sofa(A.x0 + 2.5, A.y0 + 0.46, 1.5, 0); obst(A.x0 + 1.75, A.y0, A.x0 + 3.25, A.y0 + 0.86);
+    obst(A.x0, A.y0, A.x0 + 1.42, A.y1);
     // аяқ кийим текшеси (көше дийўалы қасында)
     for (let i = 0; i < 3; i++) add(box(2.2, 0.03, 0.36, lightWood, A.x0 + 3.15, 0.2 + i * 0.3, A.y1 - 0.22));
     for (const x of [-1.1, 0, 1.1]) add(box(0.03, 0.82, 0.36, lightWood, A.x0 + 3.15 + x, 0.41, A.y1 - 0.22));
+    obst(A.x0 + 2.05, A.y1 - 0.42, A.x0 + 4.25, A.y1);
     // кириў: айна астында диван, гүл
-    sofa(B.x1 - 0.48, 0.15, 2.0, -Math.PI / 2);
+    sofa(B.x1 - 0.48, 0.15, 2.0, -Math.PI / 2); obst(B.x1 - 0.9, -0.85, B.x1, 1.15);
     plant(B.x1 - 0.4, -1.45);
     // зеркало (I1 дийўалында): қоңыр рамка ҳәм жазыў
     const sg = document.createElement('canvas'); sg.width = 1024; sg.height = 150;
     { const g = sg.getContext('2d'); g.fillStyle = '#4a2d1e'; g.fillRect(0, 0, 1024, 150); g.fillStyle = '#fff'; g.font = 'bold 84px Arial Narrow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NUKUS ALPHA SPORT', 512, 80); }
     const mg = new THREE.Group(); mg.position.set(B.x0 + 0.015, 0, -1.25); mg.rotation.y = Math.PI / 2; G.add(mg);
-    const mm = std('#dfe6ea', 0.03, 1, { envMapIntensity: 1.2 }); this.glossy.push([mm, B]);
-    mg.add(box(2.2, 2.35, 0.03, wood, 0, 1.3, 0)); mg.add(box(2.0, 1.85, 0.012, mm, 0, 1.12, 0.014));
+    const mm = reflective(std('#dfe6ea', 0.03, 1, { envMapIntensity: 1.2 }), this.pMirror, 0.97, 'mirror'); this.glossy.push([mm, B]);
+    mg.add(box(2.2, 2.35, 0.03, wood, 0, 1.3, 0)); this.mirror = box(2.0, 1.85, 0.012, mm, 0, 1.12, 0.014); mg.add(this.mirror);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.31), new THREE.MeshStandardMaterial({ map: ctex(sg), roughness: 0.6 })); sign.position.set(0, 2.28, 0.017); mg.add(sign);
     // тепкишек астындағы ас үй
     const kx0 = st.xTop + 0.08, kw = st.x0 - st.xTop - 0.2;
@@ -394,18 +520,65 @@ export class Scene3D {
 
   /* ---------------- көринис ---------------- */
   setMode(mode) {
-    this.mode = mode; this.orbit.enabled = mode === 'orbit';
+    this.mode = mode; this.orbit.enabled = mode === 'orbit'; this.dest = null;
     if (mode === 'orbit') { const k = Math.max(1, 1.05 / this.cam.aspect); this.cam.fov = 45; this.cam.position.set(9.5 * k, 10.5 * k, 13 * k); this.orbit.target.set(0, 1.2, 0); this.orbit.update(); }
-    else { this.cam.fov = this.fov; this.goZone('B', true); }
+    else { this.cam.fov = this.fov; this.goZone('B'); }
     this.cam.updateProjectionMatrix(); this.select(this.sel); this.inv();
   }
-  goZone(id, snap) {
+  // бөлмеге бирден өтиў
+  goZone(id) {
     const z = this.O.zones.find(q => q.id === id) || this.O.zones[0];
-    const p = new THREE.Vector3((z.x0 + z.x1) / 2 - this.c0.x, 1.5, (z.y0 + z.y1) / 2 - this.c0.z);
+    const p = new THREE.Vector3((z.x0 + z.x1) / 2 - this.c0.x, 0, (z.y0 + z.y1) / 2 - this.c0.z);
     if (id === 'C') { p.x -= 0.6; p.z += 1.1; this.yaw = 0.45; this.pitch = 0.3; } else if (id === 'A') { this.yaw = -Math.PI / 2; this.pitch = 0; p.x += 1.6; } else if (id === 'B') { this.yaw = 0; this.pitch = 0; p.z += 1.2; } else { this.yaw = 0; this.pitch = 0.1; }
-    this.moveTo(p, snap);
+    this.place(p);
   }
-  moveTo(p, snap) { this.dest = p; if (snap) { this.eye.copy(p); this.dest = null; } this.inv(); }
+  place(p) { this.dest = null; this.h = 0; this.eye.set(p.x, 0, p.z); this.h = this.floorH(p.x, p.z); this.eye.y = this.h + EYE; this.inv(); }
+  // сол ноқатқа аяқ пенен жүрип барыў
+  moveTo(p) { this.dest = p; this.destT = performance.now() + (Math.hypot(p.x - this.eye.x, p.z - this.eye.z) / SPEED * 1.6 + 0.8) * 1000; this.inv(); }
+
+  // пол бийиклиги: тепкишек басқышлары, майданша
+  floorH(x, z) {
+    const O = this.O, st = O.stairs, px = x + this.c0.x, pz = z + this.c0.z, n = 7;
+    if (px >= st.x0 && pz <= st.y0) return pz <= O.yN + st.w ? st.h1 : Math.min(n, Math.floor((st.y0 - pz) / st.run1 * n) + 1) * st.h1 / (n + 1);
+    if (pz <= O.yN + st.w && px < st.x0 && px >= st.xTop) return st.h1 + Math.min(n, Math.floor((st.x0 - px) / (st.x0 - st.xTop) * n) + 1) * (st.h2 - st.h1) / (n + 1);
+    return 0;
+  }
+  // усы жерде турыўға бола ма: бөлме ишинде, дийўал ҳәм мебельден аўлақ, басқыш бийиклиги сыйымлы
+  free(x, z) {
+    const O = this.O, px = x + this.c0.x, pz = z + this.c0.z, r = BODY;
+    if (!O.zones.some(q => px >= q.x0 && px <= q.x1 && pz >= q.y0 && pz <= q.y1)) return false;
+    const h = this.floorH(x, z);
+    if (Math.abs(h - this.h) > 0.3) return false;
+    for (const W of O.walls) {
+      if (W.z0 > h + 1.9) continue;
+      const t = Math.max(0, Math.min(W.len, (px - W.a[0]) * W.d[0] + (pz - W.a[1]) * W.d[1])), dx = px - W.a[0] - W.d[0] * t, dz = pz - W.a[1] - W.d[1] * t;
+      if (dx * dx + dz * dz < r * r) return false;
+    }
+    if (h < 0.05) for (const o of this.obst) if (px > o[0] - r && px < o[2] + r && pz > o[1] - r && pz < o[3] + r) return false;
+    return true;
+  }
+  // бир кадрдағы жүрис: джойстик / клавишалар яки басылған ноқатқа қарай
+  walk(dt) {
+    const k = this.keys;
+    const fx = this.joy.x + (k.d ? 1 : 0) - (k.a ? 1 : 0), fy = this.joy.y + (k.w ? 1 : 0) - (k.s ? 1 : 0), turn = (k.e ? 1 : 0) - (k.q ? 1 : 0), l = Math.hypot(fx, fy), sp = SPEED * (k.shift ? 1.8 : 1) * dt;
+    let moved = false, vx = 0, vz = 0;
+    if (turn) { this.yaw += turn * 1.7 * dt; moved = true; }
+    if (l > 0.08) { this.dest = null; const m = Math.min(1, l) / l * sp, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); vx = (sn * fy + cs * fx) * m; vz = (-cs * fy + sn * fx) * m; }
+    else if (this.dest) {
+      const dx = this.dest.x - this.eye.x, dz = this.dest.z - this.eye.z, d = Math.hypot(dx, dz);
+      if (d < 0.06 || performance.now() > this.destT) this.dest = null; else { const m = Math.min(sp, d) / d; vx = dx * m; vz = dz * m; }
+    }
+    if (vx || vz) {
+      const x = this.eye.x, z = this.eye.z; let nx = x, nz = z;
+      if (this.free(x + vx, z + vz)) { nx = x + vx; nz = z + vz; } else if (vx && this.free(x + vx, z)) nx = x + vx; else if (vz && this.free(x, z + vz)) nz = z + vz; else this.dest = null;
+      const d = Math.hypot(nx - x, nz - z);
+      if (d > 1e-6) { this.eye.x = nx; this.eye.z = nz; this.h = this.floorH(nx, nz); this.walked += d; moved = true; }
+    }
+    const ty = this.h + EYE + (this.calm ? 0 : Math.sin(this.walked * 8.6) * 0.011);
+    if (Math.abs(ty - this.eye.y) > 0.0004) { this.eye.y += (ty - this.eye.y) * Math.min(1, dt * 11); moved = true; }
+    return moved;
+  }
+  reflK(on) { [this.floorM, this.mirror && this.mirror.material, ...(this.gloss || []).map(g => g.m.material)].forEach(m => { if (m) m.userData.refl.kRefl.value = on ? m.userData.k : 0; }); }
   lookWall(id) {
     const g = this.walls.find(w => w.userData.W.id === id); if (!g) return;
     const W = g.userData.W, mx = (W.a[0] + W.b[0]) / 2 - this.c0.x, mz = (W.a[1] + W.b[1]) / 2 - this.c0.z, my = (W.z0 + W.z1) / 2;
@@ -414,9 +587,9 @@ export class Scene3D {
       this.cam.position.set(mx + W.nrm[0] * d, my + d * 0.55, mz + W.nrm[1] * d); this.orbit.target.set(mx, my * 0.8, mz); this.orbit.update();
     } else {
       const z = this.O.zones.find(q => q.id === W.zone), dist = Math.min(2.6, (W.nrm[0] ? z.w : z.d) - 0.5);
-      const p = new THREE.Vector3(mx + W.nrm[0] * dist, 1.5, mz + W.nrm[1] * dist);
-      this.yaw = Math.atan2(-W.nrm[0], W.nrm[1]) + Math.PI; this.yaw = Math.atan2(mx - p.x, -(mz - p.z)); this.pitch = Math.atan2(my - 1.5, dist) * 0.8;
-      this.moveTo(p);
+      const p = new THREE.Vector3(mx + W.nrm[0] * dist, 0, mz + W.nrm[1] * dist);
+      this.yaw = Math.atan2(mx - p.x, -(mz - p.z)); this.pitch = Math.atan2(my - EYE, dist) * 0.8;
+      this.place(p);
     }
     this.inv();
   }
@@ -446,43 +619,74 @@ export class Scene3D {
       if (!pts.size) down = null;
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    const KEY = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', KeyD: 'd', ArrowLeft: 'q', ArrowRight: 'e', KeyQ: 'q', KeyE: 'e', ShiftLeft: 'shift', ShiftRight: 'shift' };
+    addEventListener('keydown', e => { const m = KEY[e.code], t = document.activeElement && document.activeElement.tagName; if (!m || this.mode !== 'in' || this.host.offsetParent === null || /INPUT|SELECT|TEXTAREA/.test(t || '')) return; this.keys[m] = true; e.preventDefault(); });
+    addEventListener('keyup', e => { const m = KEY[e.code]; if (m) this.keys[m] = false; });
+    addEventListener('blur', () => { this.keys = {}; this.joy.x = this.joy.y = 0; });
     el.addEventListener('wheel', e => { if (this.mode !== 'in') return; e.preventDefault(); this.fov = Math.max(35, Math.min(100, this.fov + e.deltaY * 0.03)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.inv(); }, { passive: false });
   }
   click(e) {
     const r = this.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(v, this.cam);
-    const hits = this.ray.intersectObjects([...this.picks.filter(m => m.parent.visible), ...this.floors.children], false);
+    const hits = this.ray.intersectObjects([...this.picks.filter(m => m.parent.visible), ...this.floors.children, ...this.walkables], false);
     if (!hits.length) return;
     const h = hits[0];
-    if (h.object.userData.floor) {
-      if (this.mode !== 'in') return;
-      const O = this.O, x = h.point.x + this.c0.x, z = h.point.z + this.c0.z, zone = O.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.y0 && z <= q.y1);
-      if (!zone) return;
-      const m = 0.45, p = new THREE.Vector3(Math.max(zone.x0 + m, Math.min(zone.x1 - m, x)) - this.c0.x, 1.5, Math.max(zone.y0 + m, Math.min(zone.y1 - m, z)) - this.c0.z);
-      this.moveTo(p);
+    if (h.object.userData.floor || this.walkables.includes(h.object)) {
+      if (this.mode === 'in') this.moveTo(new THREE.Vector3(h.point.x, 0, h.point.z));
     } else if (h.object.userData.wall && this.onPick) this.onPick(h.object.userData.wall);
   }
 
   frame() {
-    if (this.mode === 'orbit') this.orbit.update();
-    if (this.dest) { this.eye.lerp(this.dest, 0.16); if (this.eye.distanceTo(this.dest) < 0.01) { this.eye.copy(this.dest); this.dest = null; } this.dirty = true; }
-    if (!this.dirty || this.busy || !this.O) return;
-    this.dirty = false;
-    this.draw();
+    const now = performance.now(), dt = Math.min(0.1, (now - this.t0) / 1000); this.t0 = now;
+    if (this.busy || !this.O) return;
+    if (this.mode === 'orbit') this.orbit.update(); else if (this.walk(dt)) this.dirty = true;
+    if (this.dirty) {
+      // телефонда қозғалыс ўақтында жеңил сүўрет, тоқтағаннан кейин толық сапалысы
+      const fast = this.lite && !!this.fx;
+      this.dirty = false; this.draw(!fast); this.settle = fast ? now + 260 : 0;
+    } else if (this.settle && now > this.settle) { this.settle = 0; this.draw(true); }
   }
-  draw() {
-    const cam = this.cam;
-    if (this.mode === 'in') {
+  draw(hq = true) {
+    const cam = this.cam, R = this.r, inside = this.mode === 'in';
+    // сая түсиретуғын жасырын бетлер тек сая картасы жаңаланғанда керек
+    this.occ.visible = R.shadowMap.needsUpdate; if (this.occ.visible) this.dirty = true;
+    if (inside) {
       cam.position.copy(this.eye);
       const cp = Math.cos(this.pitch); cam.lookAt(this.eye.x + Math.sin(this.yaw) * cp, this.eye.y + Math.sin(this.pitch), this.eye.z - Math.cos(this.yaw) * cp);
       this.walls.forEach(g => { g.visible = true; }); this.ceils.visible = true; this.backs.forEach(m => { m.visible = true; });
+      cam.updateMatrixWorld(); this.reflK(1);
+      this.floors.visible = false; this.pFloor.render(R, this.scene, cam, _P.set(0, 0, 0), _N.set(0, 1, 0)); this.floors.visible = true;
+      if (this.gloss.length) {      // камера турған (яки ең жақын) бөлмениң глянец потологы
+        const px = this.eye.x + this.c0.x, pz = this.eye.z + this.c0.z, dist = g => Math.max(g.z.x0 - px, px - g.z.x1, 0) + Math.max(g.z.y0 - pz, pz - g.z.y1, 0);
+        const near = this.gloss.reduce((a, g) => (dist(g) < dist(a) ? g : a));
+        this.gloss.forEach(g => { g.m.visible = false; });
+        this.pCeil.render(R, this.scene, cam, _P.set(0, near.y, 0), _N.set(0, -1, 0));
+        this.gloss.forEach(g => { g.m.visible = true; });
+      }
+      if (this.mirror) {
+        _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        if (_fr.intersectsObject(this.mirror)) { this.mirror.getWorldPosition(_P).x += 0.007; this.mirror.visible = false; this.pMirror.render(R, this.scene, cam, _P, _N.set(1, 0, 0)); this.mirror.visible = true; }
+      }
     } else {
-      this.backs.forEach(m => { m.visible = false; });
+      this.backs.forEach(m => { m.visible = false; }); this.reflK(0);
       const px = cam.position.x + this.c0.x, pz = cam.position.z + this.c0.z;
       this.walls.forEach(g => { const W = g.userData.W; g.visible = (px - W.a[0]) * W.nrm[0] + (pz - W.a[1]) * W.nrm[1] > 0.05; });
       this.ceils.visible = false;
     }
-    this.r.render(this.scene, cam);
+    if (hq && this.fx && !this.occ.visible) {
+      if (!this.fxOk) {      // бир мәрте тексериў: айырым видеокарталарда пост-эффект қара сүўрет береди
+        R.render(this.scene, cam); const b0 = this.bright(); this.fx.render(); this.fxOk = true;
+        if (this.bright() < b0 * 0.5) { this.fx = null; R.render(this.scene, cam); }
+      } else this.fx.render();
+    } else R.render(this.scene, cam);
+  }
+  // экрандағы сүўреттиң орташа жақтылығы, 0..1
+  bright() {
+    const c = document.createElement('canvas'); c.width = 48; c.height = 32;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(this.r.domElement, 0, 0, 48, 32);
+    const d = g.getImageData(0, 0, 48, 32).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722;
+    return s / (d.length / 4) / 255;
   }
 
   // экрандағы көринис сүўрети (JPEG)
@@ -502,7 +706,7 @@ export class Scene3D {
       const maxT = R.capabilities.maxTextureSize; W = Math.min(W, maxT, this.lite ? 4096 : 6144);
       const rt = new THREE.WebGLCubeRenderTarget(Math.min(2048, W / 2), { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(0.05, 80, rt);
       cc.position.copy(this.mode === 'in' ? this.eye : new THREE.Vector3(0, 1.5, 0));
-      this.walls.forEach(g => { g.visible = true; }); this.ceils.visible = true;
+      this.walls.forEach(g => { g.visible = true; }); this.ceils.visible = true; this.backs.forEach(m => { m.visible = true; }); this.reflK(0);
       cc.update(R, this.scene);
       // экрандағыдай көринис ушын ACES тонмаппинг ҳәм sRGB шейдердиң өзинде
       const q = new THREE.FullScreenQuad(new THREE.ShaderMaterial({
