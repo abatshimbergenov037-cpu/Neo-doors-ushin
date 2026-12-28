@@ -1,5 +1,5 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
-import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
+import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build, syncGen } from './data.js';
 import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf, stripRanges } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
 import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
@@ -10,10 +10,19 @@ const loadScene = () => sceneLoad || (sceneLoad = import('./scene.js').then(m =>
 const KEY = 'interyer3d-v2';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* объектлер: биринши (үлги) объект KEY астында, қалғанлары ҳәр бири өз гилти астында сақланады */
+const LIST = 'interyer3d-list', keyOf = id => id === 'main' ? KEY : 'interyer3d-p-' + id;
+let projs = (() => { try { const v = JSON.parse(localStorage.getItem(LIST)); if (v && Array.isArray(v.items) && v.items.some(p => p.id === 'main')) return v; } catch (e) { /* */ } return { cur: 'main', items: [{ id: 'main', name: '' }] }; })();
+const saveList = () => { try { localStorage.setItem(LIST, JSON.stringify(projs)); } catch (e) { /* */ } };
 const store = {
-  get() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && v.v === 2 ? v : null; } catch (e) { return null; } },
-  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  get(id = projs.cur) { try { const v = JSON.parse(localStorage.getItem(keyOf(id))); return v && v.v === 2 ? v : null; } catch (e) { return null; } },
+  set(v) {
+    const p = projs.items.find(q => q.id === projs.cur); if (p && p.name !== v.client.name) { p.name = v.client.name; saveList(); }
+    try { localStorage.setItem(keyOf(projs.cur), JSON.stringify(v)); return true; } catch (e) { return false; }
+  }
 };
+if (projs.cur !== 'main' && !store.get()) projs.cur = 'main';
+{ const m = projs.items.find(p => p.id === 'main'); if (!m.name) m.name = (store.get('main') || defaultState()).client.name; }
 let S = store.get() || defaultState(), O, est, scene = null, sceneDirty = true;
 const ui = { stage: 'draw', draw: 'plan', tab: 'walls', sel: 'E3', zoom: 1, pick: null, sure: false, key: '', lines: true };
 
@@ -25,10 +34,34 @@ const P_NAMES = {
 const OP_NAMES = { win: 'Айна', door: 'Есик', glass: 'Кириў (шийше есик)', open: 'Есик орны (ашық)' };
 const CEIL_COLORS = ['#ffffff', '#f1ead9', '#b9bcc0', '#3a3c40', '#151516', '#3a2420', '#cfe0ee'];
 
-function recalc() { if (!Array.isArray(S.custom)) S.custom = []; setCustom(S.custom); O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O); }
-function update() { if (!store.set(S) && S.custom && S.custom.some(p => p.img) && !update.warned) { update.warned = true; toast('Сүўретлер көп: жойбарды файлға сақлап қойың'); } recalc(); sceneDirty = true; renderStage(); renderPane(); }
+function recalc() {
+  if (!Array.isArray(S.custom)) S.custom = []; setCustom(S.custom);
+  if (S.obj) syncGen(S);
+  O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O);
+  if (!(ui.sel[0] === 'X' && S.extra[+ui.sel.slice(1)]) && !O.walls.some(W => W.id === ui.sel)) ui.sel = (O.walls.find(W => W.id === 'E3') || O.walls[0]).id;
+}
+/* ---------------- объектлер ---------------- */
+function openProj(id) {
+  const v = store.get(id) || (id === 'main' ? defaultState() : null);
+  if (!v) { toast('Бул объект табылмады'); projs.items = projs.items.filter(p => p.id !== id); saveList(); renderPane(); return; }
+  projs.cur = id; saveList(); S = v; ui.sel = ''; ui.pick = null; ui.key = ''; ui.sure = false; if (scene) scene.setModeLater = true; update();
+}
+function addProj(state) {
+  const id = Date.now().toString(36); projs.items.push({ id, name: state.client.name }); projs.cur = id; saveList();
+  S = state; ui.sel = ''; ui.pick = null; ui.key = ''; ui.stage = 'draw'; ui.draw = 'plan'; ui.tab = 'dims'; if (scene) scene.setModeLater = true; update();
+}
+function delProj(id) {
+  if (id === 'main') return;
+  try { localStorage.removeItem(keyOf(id)); } catch (e) { /* */ }
+  projs.items = projs.items.filter(p => p.id !== id); openProj('main'); toast('Объект өширилди');
+}
+async function newObject() {
+  try { const m = await import('./wizard.js'); m.openWizard($('#wiz'), { base: S, toast, onDone: (state, how) => { addProj(state); toast(how === 'ai' ? 'Объект дүзилди — өлшемлерин тексерип шығың' : 'Объект ашылды — бөлмелерди киргизиң'); } }); }
+  catch (e) { console.warn(e); toast('Бет толық жүкленбеди. Қайта ашып көриң'); }
+}
+function update() { if (!store.set(S) && !update.warned) { update.warned = true; toast('Телефон ядында орын аз: жойбарды файлға сақлап қойың'); } recalc(); sceneDirty = true; renderStage(); renderPane(); }
 function wallOf(id) {
-  if (id[0] === 'X') { const i = +id.slice(1), R = est.extra[i]; if (R) return { W: R.W, R, st: { op: [], z: [{ w: 0, m: S.extra[i].m }] }, extra: i }; id = ui.sel = 'E3'; }
+  if (id[0] === 'X') { const i = +id.slice(1), R = est.extra[i]; if (R) return { W: R.W, R, st: { op: [], z: [{ w: 0, m: S.extra[i].m }] }, extra: i }; id = ui.sel = (O.walls.find(W => W.id === 'E3') || O.walls[0]).id; }
   const W = O.walls.find(w => w.id === id) || O.walls[0];
   return { W, R: est.lay[W.id], st: S.walls[W.id] };
 }
@@ -105,10 +138,32 @@ const swatch = p => p ? `<img class="sw" loading="lazy" src="${swatchURL(p)}" al
 
 function paneDims() {
   const rows = Object.keys(P_NAMES).map(k => `<label class="row"><span>${P_NAMES[k]}${S.guess[k] ? ' ' + badge : ''}</span>${num('P.' + k, S.P[k], { min: 0.3, max: 30 })}<i>м</i></label>`).join('');
-  return `<h3>Клиент</h3>
+  const objs = `<h3>Объектлер</h3><div class="objs">${projs.items.map(p => `<button class="btn sm${p.id === projs.cur ? ' on' : ''}" data-a="proj:${p.id}">${esc((p.id === projs.cur ? S.client.name : p.name) || 'Объект')}</button>`).join('')}</div>
+  <button class="btn wide" data-a="newobj">+ Жаңа объект: сызба ҳәм сүўреттен</button>`;
+  const client = `<h3>Клиент</h3>
   <label class="row"><span>Аты / объект</span>${str('client.name', S.client.name)}</label>
   <label class="row"><span>Телефон</span>${str('client.phone', S.client.phone, '+998 …')}</label>
-  <label class="row"><span>Мәнзил</span>${str('client.addr', S.client.addr)}</label>
+  <label class="row"><span>Мәнзил</span>${str('client.addr', S.client.addr)}</label>`;
+  const file = `<h3>Жойбар файлы</h3><p class="note">Барлық өлшем, қаплама ҳәм баҳаларды файлға сақлап қойың — кейин усы файлдан қайта ашасыз (басқа телефонда да).</p>
+  <div class="btns"><button class="btn sm" data-a="save-proj">Жойбарды сақлаў</button><label class="btn sm">Файлдан ашыў<input type="file" id="projFile" accept=".json,application/json" hidden></label></div>`;
+  if (S.obj) {
+    const R = S.obj.rooms, row = !!S.obj.row;
+    return `${objs}${client}
+  <h3>Бөлмелер</h3><p class="note">Өлшемлер метрде. Ени — жобада шептен оңға, тереңлиги — жоқарыдан төменге. Өзгертсеңиз чертёж, 3D ҳәм смета өзи қайта есапланады. Айна ҳәм есиклер «Дийўаллар» бетинде.</p>
+  ${O.clash ? '<p class="note warn">Бөлмелер жобада бири-бирине кирип тур, сонлықтан ўақтынша қатарға тизилди. Орнын дүзетиң яки «Қатарға тизиў» ди басың.</p>' : ''}
+  ${R.map((r, i) => `<div class="colbox room"><div class="colhead">${str(`obj.rooms.${i}.name`, r.name, 'Бөлме аты')}${R.length > 1 ? `<button class="x" data-a="delroom:${i}" title="Бөлмени өшириў">×</button>` : ''}</div>
+    <div class="trio"><label>Ени${num(`obj.rooms.${i}.w`, r.w, { min: 0.6, max: 60 })}</label><label>Тереңлиги${num(`obj.rooms.${i}.d`, r.d, { min: 0.6, max: 60 })}</label><label>Бийиклиги${num(`obj.rooms.${i}.h`, r.h, { min: 1.8, max: 12 })}</label></div>
+    ${row ? '' : `<div class="trio"><label>Орны: шептен${num(`obj.rooms.${i}.x`, r.x, { min: -200, max: 200 })}</label><label>жоқарыдан${num(`obj.rooms.${i}.y`, r.y, { min: -200, max: 200 })}</label><span></span></div>`}</div>`).join('')}
+  <div class="btns"><button class="btn sm" data-a="addroom">+ Бөлме қосыў</button><button class="btn sm${row ? ' on' : ''}" data-a="rowlay">${row ? 'Қатарға тизилген' : 'Қатарға тизиў'}</button></div>
+  <p class="note">${row ? 'Бөлмелер қатарға тизилген: араларында жүрип өтиў жоқ, 360° та бөлме атын басып өтесиз.' : 'Еки бөлме жобада тийисип турса ҳәм екеўинде де бир жерде есик болса, 360° та сол есиктен жүрип өтесиз.'}</p>
+  <label class="row"><span>Мебель қойыў (диван, гүл, торшер)</span><input type="checkbox" data-k="obj.furn" data-t="bool"${S.obj.furn !== false ? ' checked' : ''}></label>
+  ${(S.obj.imgs || []).length ? `<h3>Сызба ҳәм сүўретлер</h3><div class="thumbs">${S.obj.imgs.map((u, i) => `<button class="th" data-a="img:${i}"><img src="${esc(u)}" alt="Сызба ${i + 1}"></button>`).join('')}</div>` : ''}
+  <h3>Тексерип көриң</h3>
+  <ol class="check">${(S.obj.notes || []).map(t => `<li>${esc(t)}</li>`).join('')}<li>Сызбадан оқылған өлшемлерди рулетка менен алынған өлшемлер менен салыстырың: қол жазыў надурыс оқылыўы мүмкин.</li><li>«Шама менен» белгиси бар айна ҳәм есиклердиң орнын «Дийўаллар» бетинде дүзетиң.</li></ol>
+  ${file}
+  <button class="btn ghost" data-a="delproj">${ui.sure ? 'Исенимлисиз бе? Және бир мәрте басың' : 'Усы объектти өшириў'}</button>`;
+  }
+  return `${objs}${client}
   <h3>Тийкарғы өлшемлер</h3><p class="note">Өлшемди өзгертсеңиз чертёж, 3D ҳәм смета өзи қайта есапланады.</p>${rows}
   <h3>Тексерип көриң</h3>
   <ol class="check">
@@ -120,8 +175,7 @@ function paneDims() {
     <li>Тепкишек бөлмесиндеги айналардың орны ҳәм өлшеми — шама менен.</li>
     <li>Эскизде бөлек жазылған 2,70 × 2,10 ҳәм 3,32 × 2,70 дийўаллар «Дийўаллар» бетинде Қ1, Қ2 болып тур.</li>
   </ol>
-  <h3>Жойбар файлы</h3><p class="note">Барлық өлшем, қаплама ҳәм баҳаларды файлға сақлап қойың — кейин усы файлдан қайта ашасыз (басқа телефонда да).</p>
-  <div class="btns"><button class="btn sm" data-a="save-proj">Жойбарды сақлаў</button><label class="btn sm">Файлдан ашыў<input type="file" id="projFile" accept=".json,application/json" hidden></label></div>
+  ${file}
   <button class="btn ghost" data-a="reset">${ui.sure ? 'Исенимлисиз бе? Және бир мәрте басың' : 'Барлығын баслапқы ҳалына қайтарыў'}</button>`;
 }
 
@@ -311,7 +365,7 @@ function setPath(path, v) { const ks = path.split('.'); let o = S; for (let i = 
 document.addEventListener('change', async e => {
   const el = e.target, k = el.dataset.k;
   if (el.id === 'projFile' && el.files[0]) {
-    try { const v = JSON.parse(await el.files[0].text()); if (!v || v.v !== 2 || !v.P || !v.walls || !v.ceil) throw 0; S = { ...defaultState(), ...v }; ui.sel = 'E3'; update(); toast('Жойбар ашылды'); }
+    try { const v = JSON.parse(await el.files[0].text()); if (!v || v.v !== 2 || !v.P || !v.walls || !v.ceil || (v.obj && !Array.isArray(v.obj.rooms))) throw 0; if (!!v.obj !== !!S.obj) addProj(v.obj ? v : { ...defaultState(), ...v }); else { S = v.obj ? v : { ...defaultState(), ...v }; ui.sel = ''; update(); } toast('Жойбар ашылды'); }
     catch (err) { toast('Бул файл жойбар файлы емес'); }
     return;
   }
@@ -352,9 +406,16 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');
   if (!b) { const wn = e.target.closest('.wn'); if (wn) { ui.sel = wn.dataset.w; ui.tab = 'walls'; ui.draw = 'wall'; renderStage(); renderPane(); } if (e.target.id === 'picker') $('#picker').hidden = true; return; }
   const [a, v, v2] = b.dataset.a.split(':'), w = wallOf(ui.sel);
-  if (a !== 'reset') ui.sure = false;
+  if (a !== 'reset' && a !== 'delproj') ui.sure = false;
   switch (a) {
     case 'stage': ui.stage = v; renderStage(); break;
+    case 'newobj': newObject(); break;
+    case 'proj': if (v !== projs.cur) openProj(v); break;
+    case 'delproj': if (!ui.sure) { ui.sure = true; renderPane(); } else delProj(projs.cur); break;
+    case 'addroom': { const R = S.obj.rooms, n = Math.max(0, ...R.map(r => +r.id.slice(1) || 0)) + 1, l = R[R.length - 1]; R.push({ id: 'R' + n, name: 'Бөлме ' + n, w: 4, d: 3, h: l ? l.h : 2.7, x: l ? l.x + l.w : 0, y: l ? l.y : 0 }); update(); break; }
+    case 'delroom': S.obj.rooms.splice(+v, 1); update(); break;
+    case 'rowlay': if (S.obj.row) delete S.obj.row; else S.obj.row = 1; update(); break;
+    case 'img': import('./wizard.js').then(m => m.showImage($('#wiz'), S.obj.imgs[+v])); break;
     case 'draw': ui.draw = v; renderStage(); break;
     case 'tab': ui.tab = v; renderPane(); break;
     case 'mode': S.mode = v; update(); break;

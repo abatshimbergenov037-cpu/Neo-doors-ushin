@@ -35,7 +35,7 @@ export function planSVG(O, S, sel, opt = {}) {
   const b = O.bbox, M = 150, x0 = b.x0 * K - M, y0 = b.y0 * K - M, w = (b.x1 - b.x0) * K + 2 * M, h = (b.y1 - b.y0) * K + 2 * M + 30;
   let s = open(x0, y0, w, h, 'class="plan"');
   O.zones.forEach(z => { s += `<rect x="${z.x0 * K}" y="${z.y0 * K}" width="${z.w * K}" height="${z.d * K}" fill="${opt.ceil ? '#fafafa' : '#fbf8f1'}"/>`; });
-  if (!opt.ceil) {
+  if (!opt.ceil && !O.gen) {
     // гилем жоллары
     const A = O.zones[0], B = O.zones[1], Cz = O.zones[3];
     s += `<rect x="${(A.x0 + 1.2) * K}" y="${(A.y0 + 1.5) * K}" width="${(A.w - 1.2) * K}" height="${1.0 * K}" fill="#e3e3e3"/><rect x="${(B.x0 + 1.0) * K}" y="${(Cz.y1 + 0.2) * K}" width="${1.0 * K}" height="${(B.y1 - Cz.y1 - 0.4) * K}" fill="#e3e3e3"/>`;
@@ -52,7 +52,7 @@ export function planSVG(O, S, sel, opt = {}) {
     s += `<rect x="${O.zones[1].x0 * K + 2}" y="${-2.3 * K}" width="5" height="${2.2 * K}" fill="#60a5fa"/>` + txt(O.zones[1].x0 * K + 22, -1.2 * K, 'зеркало', { fs: 12, fill: '#2563eb', rot: -90 });
   }
   // балка / потолок басқышы
-  s += `<line x1="${O.zones[1].x0 * K}" y1="${O.yE * K}" x2="${O.X2 * K}" y2="${O.yE * K}" stroke="#777" stroke-width="1.2" stroke-dasharray="9 6"/><line x1="${O.zones[1].x0 * K}" y1="${(O.yE - 0.7) * K}" x2="${O.X2 * K}" y2="${(O.yE - 0.7) * K}" stroke="#777" stroke-width="1.2" stroke-dasharray="9 6"/>`
+  if (!O.gen) s += `<line x1="${O.zones[1].x0 * K}" y1="${O.yE * K}" x2="${O.X2 * K}" y2="${O.yE * K}" stroke="#777" stroke-width="1.2" stroke-dasharray="9 6"/><line x1="${O.zones[1].x0 * K}" y1="${(O.yE - 0.7) * K}" x2="${O.X2 * K}" y2="${(O.yE - 0.7) * K}" stroke="#777" stroke-width="1.2" stroke-dasharray="9 6"/>`
     + txt((O.zones[1].x0 + O.X2) / 2 * K + 40, (O.yE - 0.35) * K + 5, 'балка 700', { fs: 13, fill: '#555' });
   // дийўаллар
   O.walls.forEach(W => {

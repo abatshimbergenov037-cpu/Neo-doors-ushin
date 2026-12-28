@@ -261,7 +261,8 @@ export class Scene3D {
     this.walls = []; this.backs = []; this.ceils = new THREE.Group(); this.floors = new THREE.Group(); this.picks = []; this.glossy = []; this.guides = [];
     root.add(this.ceils, this.floors);
     const occ = this.occ = new THREE.Group(); root.add(occ);
-    this.obst = []; this.walkables = []; this.gloss = [];
+    this.obst = []; this.walkables = []; this.gloss = []; this.mirror = null;
+    { const e = O.gen ? Math.max(11, Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 + 3) : 11, sc = this.sun.shadow.camera; if (sc.right !== e) { sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.updateProjectionMatrix(); } }
     const occMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
     const white = std('#f3f1ec', 0.85), frameW = std('#f6f6f4', 0.45), glass = new THREE.MeshStandardMaterial({ color: '#cfe3f1', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.16 });
     const baseM = std('#e6e3dc', 0.4);
@@ -297,8 +298,12 @@ export class Scene3D {
     const A = O.zones[0], B = O.zones[1], Pz = O.zones[2], C = O.zones[3], st = O.stairs;
     const carpet = std('#ffffff', 1, 0, { map: ctex(texCanvas({ k: 'fabric', c: ['#9a9da3', '#7d8086'], seed: 9 }, 1, 1, 256), 1, 1) });
     const addF = m => { m.receiveShadow = true; root.add(m); return m; };
-    addF(box(A.w - 1.2, 0.012, 1.0, carpet, A.x0 + 1.2 + (A.w - 1.2) / 2, 0.006, A.y0 + 2.0));
-    addF(box(1.0, 0.012, B.y1 - C.y1 - 0.4, carpet, B.x0 + 1.5, 0.006, (B.y1 + C.y1) / 2));
+    if (!O.gen) {
+      addF(box(A.w - 1.2, 0.012, 1.0, carpet, A.x0 + 1.2 + (A.w - 1.2) / 2, 0.006, A.y0 + 2.0));
+      addF(box(1.0, 0.012, B.y1 - C.y1 - 0.4, carpet, B.x0 + 1.5, 0.006, (B.y1 + C.y1) / 2));
+    }
+    // еки бөлме арасындағы есик астындағы пол
+    (O.links || []).forEach(([x0, y0, x1, y1], i) => { const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, floorM); m.position.set((x0 + x1) / 2, 0, (y0 + y1) / 2); m.receiveShadow = true; m.userData.floor = 'L' + i; this.floors.add(m); });
 
     /* дийўаллар */
     O.walls.forEach(W => {
@@ -317,14 +322,14 @@ export class Scene3D {
       if (!now) this.cover(g, W, stt, profM);
     });
     // потолок басқышы (2,92 → 2,50) ҳәм екинши қабат плитасы
-    {
+    if (!O.gen) {
       const g = new THREE.Group(); g.position.set(B.x0, 0, O.yE); const W = { a: [B.x0, O.yE], nrm: [0, 1] };
       g.userData.W = W; root.add(g); this.walls.push(g);
       const m = new THREE.Mesh(quadGeom([{ x0: 0, x1: B.w, b0: Pz.h, b1: Pz.h, t: B.h }]), white); m.receiveShadow = true; g.add(m);
     }
 
     /* тепкишек */
-    this.stairs(root, O, white, steel);
+    if (O.stairs) this.stairs(root, O, white, steel);
 
     /* потолоклар */
     const lightsAt = [];
@@ -363,7 +368,7 @@ export class Scene3D {
     });
 
     /* мебель */
-    this.furniture(root, O, { white, steel, dark });
+    if (O.gen) this.furnitureGen(root, O, S); else this.furniture(root, O, { white, steel, dark });
 
     /* жақтылық */
     this.hemi.intensity = night ? 0.1 : 0.42;
@@ -424,6 +429,14 @@ export class Scene3D {
 
   opening(g, W, o, M) {
     const D = 0.2, cx = o.x + o.w / 2, cy = o.s + o.h / 2, f = 0.05, add = m => { m.receiveShadow = true; g.add(m); return m; };
+    const gen = this.O.gen, ps = gen && o.t !== 'win' && (this.O.pass[W.id] || []).find(([a, b]) => a < o.x + o.w - 0.05 && b > o.x + 0.05);
+    if (gen && (o.t === 'open' || (ps && o.t === 'door'))) {
+      // еки бөлме арасындағы ашық есик орны: тек рамка (откос), ишинен қоңсы бөлме көринеди
+      const d = ps ? Math.max(0.03, ps[2] / 2 + 0.004) : 0.16, m = M.frameW;
+      add(box(f, o.h, d, m, o.x + f / 2, cy, -d / 2)); add(box(f, o.h, d, m, o.x + o.w - f / 2, cy, -d / 2)); add(box(o.w, f, d, m, cx, o.s + o.h - f / 2, -d / 2));
+      if (!ps) add(box(o.w, o.h, 0.02, M.dark, cx, cy, -d));
+      return;
+    }
     if (o.t === 'open') {
       const m = M.dark;
       add(box(o.w, o.h, 0.02, m, cx, cy, -0.4));
@@ -446,7 +459,9 @@ export class Scene3D {
       return;
     }
     const high = o.s >= 2;
-    const back = add(new THREE.Mesh(new THREE.PlaneGeometry(o.w + 2.2, o.h + 1.6), high ? M.skyMH : M.skyM)); back.position.set(cx, cy + (o.s < 0.3 ? 0.5 : 0), -D - 0.55); this.backs.push(back);
+    // айна артында басқа бөлме турса, көше көриниси қойылмайды
+    const bx = W.a[0] + W.d[0] * cx - W.nrm[0] * 0.7, bz = W.a[1] + W.d[1] * cx - W.nrm[1] * 0.7, inner = gen && this.O.zones.some(q => bx > q.x0 && bx < q.x1 && bz > q.y0 && bz < q.y1);
+    if (!inner) { const back = add(new THREE.Mesh(new THREE.PlaneGeometry(o.w + 2.2, o.h + 1.6), high ? M.skyMH : M.skyM)); back.position.set(cx, cy + (o.s < 0.3 ? 0.5 : 0), -D - 0.55); this.backs.push(back); }
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 2 * f, o.h - 2 * f), M.glass); gl.position.set(cx, cy, -D * 0.55); g.add(gl);
     // импостлар
     const n = o.t === 'glass' ? 4 : Math.max(2, Math.round(o.w / 0.75));
@@ -546,6 +561,26 @@ export class Scene3D {
     rail(V(xr, 0, st.y0 + 0.05), V(xr, st.h1, st.y0 - st.run1), 3);
     rail(V(xr, st.h1, st.y0 - st.run1), V(xr, st.h1, zr), 1);
     rail(V(xr, st.h1, zr), V(st.xTop + 0.1, st.h2, zr), 3);
+  }
+
+  /* Қәлеген объект ушын мебель: ҳәр кең бөлмеде проёмсыз ең узын дийўал бойына диван, қасына гүл ҳәм торшер */
+  furnitureGen(root, O, S) {
+    if (S.obj.furn === false) return;
+    const G = new THREE.Group(); root.add(G);
+    O.zones.forEach(z => {
+      if (Math.min(z.w, z.d) < 2.4) return;
+      const W = O.walls.filter(w => w.zone === z.id && !(S.walls[w.id].op || []).length && w.len >= 2.4).sort((a, b) => b.len - a.len)[0];
+      if (!W) return;
+      const w = Math.max(1.5, Math.min(2.3, W.len - 0.8)), side = (W.len - w) / 2, mx = (W.a[0] + W.b[0]) / 2, mz = (W.a[1] + W.b[1]) / 2;
+      const at = (t, n) => [mx + W.d[0] * t + W.nrm[0] * n, mz + W.d[1] * t + W.nrm[1] * n];
+      const block = (t0, t1, n) => { const [ax, az] = at(t0, 0), [bx, bz] = at(t1, n); this.obst.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]); };
+      const [sx, sz] = at(0, 0.5);
+      this.real(G, 'sofa', { x: sx, z: sz, rot: Math.atan2(W.nrm[0], W.nrm[1]), w, d: 0.9, h: 0.8 }); block(-w / 2, w / 2, 0.98);
+      if (side >= 0.8) {
+        const [px, pz] = at(w / 2 + 0.42, 0.4); this.real(G, 'plant2', { x: px, z: pz, h: 1.25, w: 0.65, d: 0.85, rot: 0.6 }); block(w / 2 + 0.2, w / 2 + 0.64, 0.62);
+        const [lx, lz] = at(-w / 2 - 0.4, 0.36); this.real(G, 'flamp', { x: lx, z: lz }); block(-w / 2 - 0.6, -w / 2 - 0.2, 0.58);
+      }
+    });
   }
 
   /* Ҳақыйқый модель: жүкленгенше әпиўайы формасы (fallback) турады, жүкленгеннен кейин алмасады.
@@ -650,15 +685,22 @@ export class Scene3D {
   /* ---------------- көринис ---------------- */
   setMode(mode) {
     this.mode = mode; this.orbit.enabled = mode === 'orbit'; this.dest = null;
-    if (mode === 'orbit') { const k = Math.max(1, 1.05 / this.cam.aspect); this.cam.fov = 45; this.cam.position.set(9.5 * k, 10.5 * k, 13 * k); this.orbit.target.set(0, 1.2, 0); this.orbit.update(); }
-    else { this.cam.fov = this.fov; this.goZone('B'); }
+    if (mode === 'orbit') { const bb = this.O.bbox, k = Math.max(1, 1.05 / this.cam.aspect) * (this.O.gen ? Math.max(0.55, Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) / 11) : 1); this.cam.fov = 45; this.cam.position.set(9.5 * k, 10.5 * k, 13 * k); this.orbit.target.set(0, 1.2, 0); this.orbit.update(); }
+    else { this.cam.fov = this.fov; this.goZone(this.O.gen ? this.O.zones[0].id : 'B'); }
     this.cam.updateProjectionMatrix(); this.select(this.sel); this.inv();
   }
   // бөлмеге бирден өтиў
   goZone(id) {
     const z = this.O.zones.find(q => q.id === id) || this.O.zones[0];
     const p = new THREE.Vector3((z.x0 + z.x1) / 2 - this.c0.x, 0, (z.y0 + z.y1) / 2 - this.c0.z);
-    if (id === 'C') { p.x -= 0.6; p.z += 1.1; this.yaw = 0.45; this.pitch = 0.3; } else if (id === 'A') { this.yaw = -Math.PI / 2; this.pitch = 0; p.x += 1.6; } else if (id === 'B') { this.yaw = 0; this.pitch = 0; p.z += 1.2; } else { this.yaw = 0; this.pitch = 0.1; }
+    if (this.O.gen) {
+      // бөлмениң узын тәрепи бойлап, бир шетинен қарап турады (мебель турған жерге қойылмайды)
+      const cx = p.x, cz = p.z, ex = z.w / 2 - 0.75, ez = z.d / 2 - 0.75, long = [[cx + ex, cz, -Math.PI / 2], [cx - ex, cz, Math.PI / 2]], short = [[cx, cz + ez, 0], [cx, cz - ez, Math.PI]];
+      this.h = 0; this.pitch = 0; this.yaw = z.w >= z.d ? -Math.PI / 2 : 0;
+      const c = (z.w >= z.d ? [...long, ...short] : [...short, ...long]).find(q => this.free(q[0], q[1]));
+      if (c) { p.x = c[0]; p.z = c[1]; this.yaw = c[2]; }
+    }
+    else if (id === 'C') { p.x -= 0.6; p.z += 1.1; this.yaw = 0.45; this.pitch = 0.3; } else if (id === 'A') { this.yaw = -Math.PI / 2; this.pitch = 0; p.x += 1.6; } else if (id === 'B') { this.yaw = 0; this.pitch = 0; p.z += 1.2; } else { this.yaw = 0; this.pitch = 0.1; }
     this.place(p);
   }
   place(p) { this.dest = null; this.h = 0; this.eye.set(p.x, 0, p.z); this.h = this.floorH(p.x, p.z); this.eye.y = this.h + EYE; this.inv(); }
@@ -668,6 +710,7 @@ export class Scene3D {
   // пол бийиклиги: тепкишек басқышлары, майданша
   floorH(x, z) {
     const O = this.O, st = O.stairs, px = x + this.c0.x, pz = z + this.c0.z, n = 7;
+    if (!st) return 0;
     if (px >= st.x0 && pz <= st.y0) return pz <= O.yN + st.w ? st.h1 : Math.min(n, Math.floor((st.y0 - pz) / st.run1 * n) + 1) * st.h1 / (n + 1);
     if (pz <= O.yN + st.w && px < st.x0 && px >= st.xTop) return st.h1 + Math.min(n, Math.floor((st.x0 - px) / (st.x0 - st.xTop) * n) + 1) * (st.h2 - st.h1) / (n + 1);
     return 0;
@@ -675,12 +718,13 @@ export class Scene3D {
   // усы жерде турыўға бола ма: бөлме ишинде, дийўал ҳәм мебельден аўлақ, басқыш бийиклиги сыйымлы
   free(x, z) {
     const O = this.O, px = x + this.c0.x, pz = z + this.c0.z, r = BODY;
-    if (!O.zones.some(q => px >= q.x0 && px <= q.x1 && pz >= q.y0 && pz <= q.y1)) return false;
+    if (!O.zones.some(q => px >= q.x0 && px <= q.x1 && pz >= q.y0 && pz <= q.y1) && !(O.links || []).some(q => px >= q[0] && px <= q[2] && pz >= q[1] && pz <= q[3])) return false;
     const h = this.floorH(x, z);
     if (Math.abs(h - this.h) > 0.3) return false;
     for (const W of O.walls) {
       if (W.z0 > h + 1.9) continue;
       const t = Math.max(0, Math.min(W.len, (px - W.a[0]) * W.d[0] + (pz - W.a[1]) * W.d[1])), dx = px - W.a[0] - W.d[0] * t, dz = pz - W.a[1] - W.d[1] * t;
+      if (O.pass && O.pass[W.id] && O.pass[W.id].some(q => t > q[0] + 0.14 && t < q[1] - 0.14)) continue;   // есик орны: өтиўге болады
       if (dx * dx + dz * dz < r * r) return false;
     }
     if (h < 0.05) for (const o of this.obst) if (px > o[0] - r && px < o[2] + r && pz > o[1] - r && pz < o[3] + r) return false;

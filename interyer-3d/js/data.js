@@ -182,6 +182,7 @@ export const ZONE_NAMES = { A: 'Вестибюль', B: 'Кириў', P: 'Өтк
 /* S.P → зоналар ҳәм дийўаллар. Жоба координатасы: x оңға, y төменге (көше — төменде), метр.
    Дийўал a → b: ишинен қарағанда шептен оңға. Ишки нормаль n = (−d.y, d.x). */
 export function build(S) {
+  if (S.obj) return buildGen(S);
   const p = S.P, X2 = p.aLen + p.bW, yE = -p.entLen, yC = -(p.entLen + p.pasLen), yN = yC - p.stLen;
   const zones = [
     { id: 'A', x0: 0, y0: 0, x1: p.aLen, y1: p.aDep, h: p.hA },
@@ -214,4 +215,97 @@ export function build(S) {
   // тепкишек: 1-марш сыртқы дийўал бойлап төрге, майданша оң төрги мүйеште, 2-марш төрги дийўал бойлап шепке
   const stairs = { w: p.stW, h1: p.stH1, h2: p.stH2, run1, x0: X2 - p.stW, y0: yC - 0.3, yL: yN + p.stW, xTop: p.aLen };
   return { zones, walls, stairs, X2, yE, yC, yN, bbox: { x0: 0, y0: yN, x1: X2, y1: p.aDep } };
+}
+
+
+/* ---------------- қәлеген объект: туўры мүйешли бөлмелер ----------------
+   S.obj.rooms = [{ id, name, w (жобада ени, x бойынша), d (тереңлиги, y бойынша), h, x, y }] — x, y: жобадағы шеп жоқарғы мүйеши.
+   Ҳәр бөлмениң 4 дийўалы бар: <id>n (жоқарғы), <id>e (оң), <id>s (төменги), <id>w (шеп). */
+export const SIDES = [['n', 'жоқарғы'], ['e', 'оң'], ['s', 'төменги'], ['w', 'шеп']];
+const ceilDef = () => ({ on: false, film: 'matte', color: '#ffffff', perim: 'std', spots: 4, lustre: 1 });
+const clampN = (v, a, b, def) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : def; };
+
+// бөлмелер дизимине сәйкес дийўал ҳәм потолок жазыўларын дүзеп қояды
+export function syncGen(S) {
+  const rooms = S.obj.rooms, ids = new Set(), zs = new Set();
+  rooms.forEach(r => {
+    r.w = clampN(r.w, 0.6, 60, 4); r.d = clampN(r.d, 0.6, 60, 3); r.h = clampN(r.h, 1.8, 12, 2.7); r.x = clampN(r.x, -200, 200, 0); r.y = clampN(r.y, -200, 200, 0);
+    zs.add(r.id); if (!S.ceil[r.id]) S.ceil[r.id] = ceilDef();
+    SIDES.forEach(([k]) => { const id = r.id + k; ids.add(id); if (!S.walls[id]) S.walls[id] = { op: [], z: one() }; });
+  });
+  Object.keys(S.walls).forEach(id => { if (!ids.has(id)) delete S.walls[id]; });
+  Object.keys(S.ceil).forEach(id => { if (!zs.has(id)) delete S.ceil[id]; });
+}
+
+/* Сызбадан оқылған (яки қолдан киргизилген) мағлыўматтан жаңа объект ҳалаты.
+   data = { name, rooms: [{ name, w, d, h, x, y, walls: { n: [{t,x,w,h,s}], e, s, w } }], notes: [] }
+   Проём орны жоба бойынша бериледи: n / s дийўалда — бөлмениң шеп шетинен, e / w дийўалда — жоқарғы шетинен. */
+export function genState(data, base) {
+  const src = (data && Array.isArray(data.rooms) ? data.rooms : []).filter(r => r && +r.w > 0 && +r.d > 0).slice(0, 12);
+  const S = {
+    v: 2, obj: { rooms: [], notes: [], imgs: [], furn: true }, client: { name: String(data && data.name || 'Жаңа объект').slice(0, 60), phone: '', addr: '', disc: 0 },
+    P: {}, guess: {}, walls: {}, extra: [], ceil: {}, prof: base && base.prof || 'gold', prices: { ...(base && base.prices || {}) }, custom: base && base.custom ? JSON.parse(JSON.stringify(base.custom)) : [],
+    mode: 'new', night: false
+  };
+  const hasXY = src.length > 1 && src.every(r => isFinite(+r.x) && isFinite(+r.y));
+  src.forEach((r, i) => {
+    const id = 'R' + (i + 1);
+    S.obj.rooms.push({ id, name: String(r.name || 'Бөлме ' + (i + 1)).slice(0, 40), w: +r.w, d: +r.d, h: +r.h || 2.7, x: hasXY ? +r.x : 0, y: hasXY ? +r.y : 0 });
+  });
+  if (!hasXY) S.obj.row = 1;
+  if (!S.obj.rooms.length) S.obj.rooms.push({ id: 'R1', name: 'Бөлме 1', w: 4, d: 3, h: 2.7, x: 0, y: 0 });
+  syncGen(S);
+  src.forEach((r, i) => {
+    const room = S.obj.rooms[i];
+    SIDES.forEach(([k]) => {
+      const len = k === 'n' || k === 's' ? room.w : room.d, list = r.walls && Array.isArray(r.walls[k]) ? r.walls[k] : [];
+      S.walls[room.id + k].op = list.slice(0, 8).map(o => {
+        const t = ['win', 'door', 'glass', 'open'].includes(o && o.t) ? o.t : 'win', w = clampN(o && o.w, 0.3, len, t === 'win' ? 1.2 : 0.9), h = clampN(o && o.h, 0.3, room.h, t === 'win' ? 1.4 : 2.1);
+        let x = clampN(o && o.x, 0, Math.max(0, len - w), Math.max(0, (len - w) / 2));
+        if (k === 's' || k === 'w') x = Math.max(0, len - x - w);   // жоба бойынша → ишинен қарағанда шептен
+        const q = op(t, +x.toFixed(3), +w.toFixed(3), +h.toFixed(3), t === 'win' ? clampN(o && o.s, 0, room.h - h, 0.9) : 0);
+        if (o && o.guess) q.g = 1;
+        return q;
+      });
+    });
+  });
+  S.obj.notes = (data && Array.isArray(data.notes) ? data.notes : []).slice(0, 12).map(t => String(t).slice(0, 300));
+  return S;
+}
+
+function buildGen(S) {
+  const rooms = S.obj.rooms;
+  let pos = rooms.map(r => ({ x: r.x, y: r.y }));
+  const E = 0.03, hit = (a, pa, b, pb) => pa.x < pb.x + b.w - E && pb.x < pa.x + a.w - E && pa.y < pb.y + b.d - E && pb.y < pa.y + a.d - E;
+  const clash = rooms.some((a, i) => rooms.some((b, j) => j > i && hit(a, pos[i], b, pos[j])));
+  if (S.obj.row || clash) { let x = 0; pos = rooms.map(r => { const p = { x, y: 0 }; x += r.w + 1; return p; }); }
+  const zones = rooms.map((r, i) => ({ id: r.id, name: r.name, x0: pos[i].x, y0: pos[i].y, x1: pos[i].x + r.w, y1: pos[i].y + r.d, h: r.h, w: r.w, d: r.d }));
+  const walls = [];
+  zones.forEach(z => {
+    const P = { n: [[z.x0, z.y0], [z.x1, z.y0]], e: [[z.x1, z.y0], [z.x1, z.y1]], s: [[z.x1, z.y1], [z.x0, z.y1]], w: [[z.x0, z.y1], [z.x0, z.y0]] };
+    SIDES.forEach(([k, nm], i) => {
+      const [a, b] = P[k], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), d = [dx / len, dy / len];
+      const L = SIDES[(i + 3) % 4][0], R = SIDES[(i + 1) % 4][0];
+      walls.push({ id: z.id + k, a, b, z0: 0, z1: z.h, zone: z.id, paint: '#ece5d8', ends: { L: [z.id + L, 'R', 'in'], R: [z.id + R, 'L', 'in'] }, bot: null,
+        n: walls.length + 1, name: `${z.name}: ${nm} дийўал`, len, d, nrm: [-d[1], d[0]] });
+    });
+  });
+  // еки бөлме арасындағы есик орынлары: аяқ пенен өтиўге болатуғын жерлер
+  const pass = {}, links = [];
+  const floorOps = W => ((S.walls[W.id] || {}).op || []).filter(o => o.t !== 'win' && o.s < 0.05).map(o => {
+    const k = W.d[0] ? 0 : 1, p0 = W.a[k] + W.d[k] * o.x, p1 = W.a[k] + W.d[k] * (o.x + o.w); return [Math.min(p0, p1), Math.max(p0, p1)];
+  });
+  walls.forEach(W1 => walls.forEach(W2 => {
+    if (W1.zone === W2.zone || W1.nrm[0] !== -W2.nrm[0] || W1.nrm[1] !== -W2.nrm[1]) return;
+    const k = W1.d[0] ? 0 : 1, c1 = W1.a[1 - k], c2 = W2.a[1 - k], g = (c2 - c1) * -W1.nrm[1 - k];
+    if (g < -0.02 || g > 0.5) return;
+    floorOps(W1).forEach(([a0, a1]) => floorOps(W2).forEach(([b0, b1]) => {
+      const lo = Math.max(a0, b0), hi = Math.min(a1, b1); if (hi - lo < 0.55) return;
+      const t0 = (lo - W1.a[k]) * W1.d[k], t1 = (hi - W1.a[k]) * W1.d[k];
+      (pass[W1.id] = pass[W1.id] || []).push([Math.min(t0, t1), Math.max(t0, t1), Math.max(0, g)]);
+      if (g > 0.01 && W1.id < W2.id) links.push(k === 0 ? [lo, Math.min(c1, c2), hi, Math.max(c1, c2)] : [Math.min(c1, c2), lo, Math.max(c1, c2), hi]);
+    }));
+  }));
+  const bbox = { x0: Math.min(...zones.map(z => z.x0)), y0: Math.min(...zones.map(z => z.y0)), x1: Math.max(...zones.map(z => z.x1)), y1: Math.max(...zones.map(z => z.y1)) };
+  return { gen: true, zones, walls, stairs: null, bbox, pass, links, clash: clash && !S.obj.row };
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Интерьер 3D — чертёж, 3D, 360°, смета</title>
-<meta name="claude:search" content="Бамбук панель ҳәм натяжной потолок есабы: Nukus Alpha Sport объекти — 2D чертёж, 3D интерьер, 360° көринис, ҳәр дийўал бөлек смета">
+<meta name="claude:search" content="Бамбук панель ҳәм натяжной потолок есабы: клиент объектиниң сызбасынан 2D чертёж, 3D интерьер, 360° көринис ҳәм ҳәр дийўал бөлек смета">
 <meta name="description" content="Клиент объектиниң чертёжы, 3D интерьери, 360° көриниси ҳәм бамбук панель менен натяжной потолок сметасы.">
 <meta name="theme-color" content="#1e1f22">
 <link rel="stylesheet" href="style.css">
@@ -13,6 +13,7 @@
 <body>
 <header class="top">
   <div class="brand"><b>Интерьер 3D</b><span id="cl"></span></div>
+  <button class="pill new" data-a="newobj" title="Жаңа объект: сызба ҳәм сүўреттен">+ Жаңа объект</button>
   <nav class="seg main" id="stageSeg" aria-label="Көринис"></nav>
   <div class="togs">
     <div class="seg" id="modeSeg" aria-label="Ҳәзир яки кейин"></div>
@@ -44,6 +45,7 @@
   </aside>
 </main>
 <div id="picker" class="picker" hidden></div>
+<div id="wiz" class="picker" hidden></div>
 <div id="toast" class="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body>
