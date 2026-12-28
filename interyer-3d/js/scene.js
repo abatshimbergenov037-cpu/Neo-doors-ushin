@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { productCanvas, texCanvas, texSize } from './tex.js';
 import { botAt, spotGrid, wallLayout } from './calc.js';
+import { model, ready } from './mebel.js';
 import { PROFS } from './data.js';
 
 const E = 1e-4;
@@ -249,7 +250,8 @@ export class Scene3D {
   build(O, S) {
     const old = this.root;
     this.scene.remove(old);
-    old.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { ['map', 'emissiveMap', 'alphaMap'].forEach(k => m[k] && m[k].dispose()); m.dispose(); }); });
+    this.buildId = (this.buildId || 0) + 1;
+    old.traverse(o => { if (o.userData.keep) return; if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { ['map', 'emissiveMap', 'alphaMap'].forEach(k => m[k] && m[k].dispose()); m.dispose(); }); });
     if (this.envLocal) { this.envLocal.dispose(); this.envLocal = null; }
     const root = this.root = new THREE.Group(); this.scene.add(root);
     this.O = O; this.S = S;
@@ -425,10 +427,13 @@ export class Scene3D {
     add(box(f, o.h, D, fm, o.x + f / 2, cy, -D / 2)); add(box(f, o.h, D, fm, o.x + o.w - f / 2, cy, -D / 2)); add(box(o.w, f, D, fm, cx, o.s + o.h - f / 2, -D / 2));
     if (o.s > 0.01) { add(box(o.w, f, D, fm, cx, o.s + f / 2, -D / 2)); add(box(o.w + 0.1, 0.03, 0.12, fm, cx, o.s - 0.01, 0.04)); }
     if (o.t === 'door') {
-      const leaf = add(box(o.w - 2 * f, o.h - f, 0.04, std('#efefec', 0.5), cx, o.s + (o.h - f) / 2, -0.07));
-      leaf.castShadow = false;
-      [[0.62, 0.34], [0.3, 0.2]].forEach(([yc, hh]) => add(box(o.w - 2 * f - 0.24, o.h * hh, 0.012, std('#e4e4e0', 0.5), cx, o.s + o.h * yc, -0.047)));
-      add(box(0.02, 0.13, 0.05, M.steel, o.x + o.w - f - 0.09, o.s + 1.02, -0.035));
+      // ҳақыйқый есик модели; жүкленгенше әпиўайы қанат турады
+      this.real(g, 'door', { x: cx, y: o.s, z: -0.075, w: o.w - 2 * f + 0.02, h: o.h - f + 0.01, d: 0.07, shadow: false }, () => {
+        const leaf = add(box(o.w - 2 * f, o.h - f, 0.04, std('#efefec', 0.5), cx, o.s + (o.h - f) / 2, -0.07));
+        leaf.castShadow = false;
+        return [leaf, ...[[0.62, 0.34], [0.3, 0.2]].map(([yc, hh]) => add(box(o.w - 2 * f - 0.24, o.h * hh, 0.012, std('#e4e4e0', 0.5), cx, o.s + o.h * yc, -0.047))),
+          add(box(0.02, 0.13, 0.05, M.steel, o.x + o.w - f - 0.09, o.s + 1.02, -0.035))];
+      });
       return;
     }
     const high = o.s >= 2;
@@ -534,6 +539,22 @@ export class Scene3D {
     rail(V(xr, st.h1, zr), V(st.xTop + 0.1, st.h2, zr), 3);
   }
 
+  /* Ҳақыйқый модель: жүкленгенше әпиўайы формасы (fallback) турады, жүкленгеннен кейин алмасады.
+     o: x, z, y — орны; rot — бурылыўы; w, h, d — керекли өлшеми (берилмесе моделдиң өзиники); tint — реңин қараўытыў */
+  real(G, k, o, fallback) {
+    const place = m => {
+      const s = m.size, mat = o.tint ? (m.tints[o.tint] = m.tints[o.tint] || Object.assign(m.mat.clone(), { color: new THREE.Color(o.tint) })) : m.mat;
+      const me = new THREE.Mesh(m.geo, mat), sy = (o.h || s.h) / s.h;
+      me.userData.keep = true; me.castShadow = o.shadow !== false; me.receiveShadow = true;
+      me.scale.set((o.w || s.w) / s.w, sy, (o.d || s.d) / s.d); me.position.set(o.x, (o.y || 0) - s.lo[1] * sy, o.z); me.rotation.y = o.rot || 0;
+      G.add(me);
+    };
+    const m = ready(k);
+    if (m) { place(m); return; }
+    const fb = fallback ? [].concat(fallback()) : [], id = this.buildId;
+    model(k, this.lite).then(mm => { if (this.buildId !== id) return; fb.forEach(x => x.parent && x.parent.remove(x)); place(mm); this.r.shadowMap.needsUpdate = true; this.inv(); }, e => console.warn('модель жүкленбеди', k, e));
+  }
+
   furniture(root, O, M) {
     const A = O.zones[0], B = O.zones[1], st = O.stairs, G = new THREE.Group(); root.add(G);
     const add = m => { m.castShadow = true; m.receiveShadow = true; G.add(m); return m; };
@@ -544,10 +565,17 @@ export class Scene3D {
       a(rbox(w, 0.34, 0.8, leather, 0, 0.25, 0, 0.06)); a(rbox(w, 0.5, 0.2, leather, 0, 0.62, -0.3, 0.07));
       a(rbox(0.16, 0.5, 0.8, leather, -w / 2 + 0.08, 0.36, 0, 0.06)); a(rbox(0.16, 0.5, 0.8, leather, w / 2 - 0.08, 0.36, 0, 0.06));
       const nn = Math.max(2, Math.round(w / 0.7)); for (let i = 0; i < nn; i++) a(rbox((w - 0.36) / nn - 0.02, 0.12, 0.56, leather, -w / 2 + 0.18 + (i + 0.5) * (w - 0.36) / nn, 0.47, 0.08, 0.05));
+      return g;
     };
+    // ҳақыйқый диван модели (қара тери реңинде); жүкленгенше жоқарыдағы әпиўайы диван турады
+    const realSofa = (x, z, w, rot) => this.real(G, 'sofa', { x, z, rot, w, d: 0.9, h: 0.8, tint: '#4a4b50' }, () => sofa(x, z, w, rot));
     const obst = (x0, z0, x1, z1) => this.obst.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
     // гүл: гүлдан, сабақлар ҳәм ҳәр қыйлы жапырақлар
+    const GG = G;
     const plant = (x, z) => {
+      // әпиўайы гүл бөлек топарда: модель жүкленгенде алып тасланады
+      const G = new THREE.Group(), add = m => { m.castShadow = true; m.receiveShadow = true; G.add(m); return m; };
+      GG.add(G);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.36, 24), std('#d9d5cd', 0.35))).position.set(x, 0.18, z);
       const soil = new THREE.Mesh(new THREE.CircleGeometry(0.178, 20), std('#2b2018', 1)); soil.rotation.x = -Math.PI / 2; soil.position.set(x, 0.35, z); G.add(soil);
       let sd = 77; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, stemM = std('#5d4a2e', 0.9), leaves = [];
@@ -566,8 +594,9 @@ export class Scene3D {
         im.setColorAt(i, col.setHSL(0.3 + rnd() * 0.06, 0.45 + rnd() * 0.2, 0.13 + rnd() * 0.12));
       });
       im.castShadow = true; im.receiveShadow = true; G.add(im);
-      obst(x - 0.2, z - 0.2, x + 0.2, z + 0.2);
+      return G;
     };
+    const realPlant = (x, z, k, h) => { this.real(G, k, { x, z, h, w: h * (k === 'plant' ? 0.42 : 0.52), d: h * (k === 'plant' ? 0.42 : 0.68), rot: 0.6 }, () => plant(x, z)); obst(x - 0.22, z - 0.22, x + 0.22, z + 0.22); };
     // бар: текше ҳәм стойка
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 512;
     { const g = sc.getContext('2d'); g.fillStyle = '#1a1512'; g.fillRect(0, 0, 512, 512); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const cols = ['#c0392b', '#f1c40f', '#ecf0f1', '#2980b9', '#27ae60', '#111', '#e67e22', '#8e44ad'];
@@ -575,15 +604,17 @@ export class Scene3D {
     const shelf = add(box(0.32, 2.0, A.d - 0.7, [std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7)], A.x0 + 0.17, 1.0, (A.y0 + A.y1) / 2));
     shelf.material[0] = std('#ffffff', 0.6, 0, { map: ctex(sc) });
     add(box(0.5, 1.05, A.d - 1.2, std('#151515', 0.5), A.x0 + 1.15, 0.525, (A.y0 + A.y1) / 2)); add(box(0.6, 0.04, A.d - 1.1, std('#efefec', 0.3), A.x0 + 1.15, 1.07, (A.y0 + A.y1) / 2));
-    sofa(A.x0 + 2.5, A.y0 + 0.46, 1.5, 0); obst(A.x0 + 1.75, A.y0, A.x0 + 3.25, A.y0 + 0.86);
+    realSofa(A.x0 + 2.5, A.y0 + 0.5, 1.6, 0); obst(A.x0 + 1.75, A.y0, A.x0 + 3.25, A.y0 + 0.86);
     obst(A.x0, A.y0, A.x0 + 1.42, A.y1);
     // аяқ кийим текшеси (көше дийўалы қасында)
     for (let i = 0; i < 3; i++) add(box(2.2, 0.03, 0.36, lightWood, A.x0 + 3.15, 0.2 + i * 0.3, A.y1 - 0.22));
     for (const x of [-1.1, 0, 1.1]) add(box(0.03, 0.82, 0.36, lightWood, A.x0 + 3.15 + x, 0.41, A.y1 - 0.22));
     obst(A.x0 + 2.05, A.y1 - 0.42, A.x0 + 4.25, A.y1);
     // кириў: айна астында диван, гүл
-    sofa(B.x1 - 0.48, 0.15, 2.0, -Math.PI / 2); obst(B.x1 - 0.9, -0.85, B.x1, 1.15);
-    plant(B.x1 - 0.4, -1.45);
+    realSofa(B.x1 - 0.5, 0.15, 2.0, -Math.PI / 2); obst(B.x1 - 0.95, -0.85, B.x1, 1.15);
+    realPlant(B.x1 - 0.42, -1.45, 'plant2', 1.25);
+    // торшер (диван қасында)
+    this.real(G, 'flamp', { x: B.x1 - 0.36, z: 1.5 }); obst(B.x1 - 0.58, 1.3, B.x1 - 0.14, 1.72);
     // зеркало (I1 дийўалында): қоңыр рамка ҳәм жазыў
     const sg = document.createElement('canvas'); sg.width = 1024; sg.height = 150;
     { const g = sg.getContext('2d'); g.fillStyle = '#4a2d1e'; g.fillRect(0, 0, 1024, 150); g.fillStyle = '#fff'; g.font = 'bold 84px Arial Narrow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NUKUS ALPHA SPORT', 512, 80); }

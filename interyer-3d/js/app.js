@@ -3,7 +3,9 @@ import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } 
 import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf, stripRanges } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
 import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
-import { Scene3D } from './scene.js';
+// 3D бөлими (three.js) аўыр, сонлықтан кейин жүкленеди: чертёж бирден ашылады
+let Scene3D = null, sceneLoad = null;
+const loadScene = () => sceneLoad || (sceneLoad = import('./scene.js').then(m => { Scene3D = m.Scene3D; }, e => { sceneLoad = null; throw e; }));
 
 const KEY = 'interyer3d-v2';
 const $ = s => document.querySelector(s);
@@ -75,7 +77,8 @@ function renderStage() {
     const key = ui.draw + (ui.draw === 'wall' ? ui.sel : '') + ui.zoom;
     if (key !== ui.key) { ui.key = key; sh.scrollLeft = (sh.scrollWidth - sh.clientWidth) / 2; sh.scrollTop = ui.zoom > 1 ? (sh.scrollHeight - sh.clientHeight) / 2 : 0; }
   } else {
-    if (!scene) { try { scene = new Scene3D($('#gl'), id => { ui.sel = id; ui.tab = 'walls'; scene.select(id); renderPane(); }); scene.setModeLater = true; } catch (e) { console.error(e); $('#gl').innerHTML = '<p class="empty">Бул қурылғыда 3D ашылмады (WebGL жоқ).</p>'; } }
+    if (!Scene3D) { $('#gl').innerHTML = '<p class="empty">3D жүкленип атыр…</p>'; loadScene().then(() => { if (ui.stage !== 'draw') renderStage(); }, () => { $('#gl').innerHTML = '<p class="empty">3D жүкленбеди. Интернетти тексерип, бетти қайта ашың.</p>'; }); }
+    if (!scene && Scene3D) { $('#gl').innerHTML = ''; try { scene = new Scene3D($('#gl'), id => { ui.sel = id; ui.tab = 'walls'; scene.select(id); renderPane(); }); scene.setModeLater = true; } catch (e) { console.error(e); $('#gl').innerHTML = '<p class="empty">Бул қурылғыда 3D ашылмады (WebGL жоқ).</p>'; } }
     if (scene) {
       scene.lines = ui.lines !== false;
       if (sceneDirty) { scene.build(O, S); sceneDirty = false; }
@@ -414,4 +417,5 @@ const hot = window.claude && window.claude.hot;
 function boot(d) { if (d && d.S && d.S.v === 2) S = d.S; if (d && d.ui) Object.assign(ui, d.ui); recalc(); renderStage(); renderPane(); }
 try { hot && hot.snapshot && hot.snapshot(() => ({ S, ui: { stage: ui.stage, draw: ui.draw, tab: ui.tab, sel: ui.sel } })); } catch (e) { /* */ }
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+setTimeout(() => loadScene().catch(() => {}), 1500);   // бет ашылғаннан кейин арқа фонда таярлап қояды
 window.__app = { get S() { return S; }, get est() { return est; }, get scene() { return scene; }, ui };
