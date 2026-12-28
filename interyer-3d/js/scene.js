@@ -398,11 +398,11 @@ export class Scene3D {
       if (!z.p) return;
       const p = z.p, k = (p.tex || {}).k, quads = region(W, ops, z.x0, z.x1, top, true), [mw, mh] = texSize(p);
       if (!quads.length) return;
-      const rough = p.img ? (p.gloss ? 0.2 : 0.62) : k === 'marble' || k === 'onyx' ? 0.2 : k === 'solid' ? 1 - (p.tex.gloss ?? 0.3) * 0.85 : k === 'mirror' ? 0.05 : 0.62;
+      const metal = Math.min(0.55, p.m || 0), rough = p.r != null ? p.r : p.img ? (p.gloss ? 0.2 : 0.62) : k === 'marble' || k === 'onyx' ? 0.2 : k === 'solid' ? 1 - (p.tex.gloss ?? 0.3) * 0.85 : k === 'mirror' ? 0.05 : 0.62;
       if (p.type === 'panel') {
         const t = ctex(productCanvas(p, 'full', () => { t.needsUpdate = true; this.inv(); }), 1 / mw, 1 / mh, k === 'marble' || k === 'onyx');      // сүўрет кейин жүкленсе, жаңаланады
         t.offset.set(-z.x0 / mw, -W.z0 / mh);
-        const m = new THREE.Mesh(quadGeom(quads, 0.008), std('#ffffff', rough, 0, { map: t, envMapIntensity: 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
+        const m = new THREE.Mesh(quadGeom(quads, 0.008), std('#ffffff', rough, metal, { map: t, envMapIntensity: metal ? 1.4 : 0.9 })); m.receiveShadow = true; m.userData.wall = W.id; g.add(m); this.picks.push(m);
       } else {
         // рейка: арқа фон ҳәм көлемли қабырғалар
         const t = ctex(productCanvas({ ...p, type: 'panel' }, 'full', () => { t.needsUpdate = true; this.inv(); }), 0.14, 1 / p.l);

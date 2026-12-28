@@ -1,8 +1,8 @@
 /* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
-import { CATALOG, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
+import { CATALOG, FAM, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
 import { estimate, fixOps, prod, setCustom, priceOf, fmt, money, zonesOf } from './calc.js';
 import { planSVG, wallSVG, cutSVG } from './draw.js';
-import { swatchURL, shrinkPhoto } from './tex.js';
+import { swatchURL, shrinkPhoto, embedSheet } from './tex.js';
 import { Scene3D } from './scene.js';
 
 const KEY = 'interyer3d-v2';
@@ -96,7 +96,7 @@ const num = (k, v, o = {}) => `<input class="in${o.cls ? ' ' + o.cls : ''}" data
 const str = (k, v, ph = '') => `<input class="in wide" data-k="${k}" data-t="str" value="${esc(v)}" placeholder="${ph}">`;
 const sel = (k, opts, v) => `<select class="in" data-k="${k}" data-t="str">${opts.map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
 const badge = '<span class="guess" title="Эскизде анық емес, сүўреттен шама менен алынған">шама менен</span>';
-const swatch = p => p ? `<img class="sw" src="${swatchURL(p)}" alt="">` : '<span class="sw none"></span>';
+const swatch = p => p ? `<img class="sw" loading="lazy" src="${swatchURL(p)}" alt=""${p.c ? ` style="background:${p.c}"` : ''}>` : '<span class="sw none"></span>';
 
 function paneDims() {
   const rows = Object.keys(P_NAMES).map(k => `<label class="row"><span>${P_NAMES[k]}${S.guess[k] ? ' ' + badge : ''}</span>${num('P.' + k, S.P[k], { min: 0.3, max: 30 })}<i>м</i></label>`).join('');
@@ -193,7 +193,8 @@ function paneEst() {
   <h3>Ҳәр дийўал бөлек</h3>${perHTML() || '<p class="note">Панель таңланған дийўал жоқ.</p>'}
   <details class="prices"><summary>Баҳалар (сум) — өзиңиздикине өзгертиң</summary>
   <p class="note">Бул баҳалар мысал ушын қойылған. Өз баҳаларыңызды жазың — смета сол бойынша есапланады.</p>
-  ${[...S.custom, ...CATALOG].map(p => `<label class="row"><span>${swatch(p)} ${esc(p.name)} <small>${fmt(p.w)}×${fmt(p.l)}</small></span>${num('prices.p:' + p.id, priceOf(S, 'p:' + p.id), { t: 'int', min: 0 })}</label>`).join('')}
+  <label class="row"><span><b>TAYHU панель</b>, 1 лист <small>1,22×3 · ҳәмме модельге</small></span>${num('prices.tayhu', priceOf(S, 'tayhu'), { t: 'int', min: 0 })}</label>
+  ${[...S.custom, ...CATALOG.filter(p => !p.brand || est.cut.some(c => c.p.id === p.id))].map(p => `<label class="row"><span>${swatch(p)} ${esc(p.name)} <small>${fmt(p.w)}×${fmt(p.l)}</small></span>${num('prices.p:' + p.id, priceOf(S, 'p:' + p.id), { t: 'int', min: 0 })}</label>`).join('')}
   ${Object.keys(PRICE_NAMES).filter(k => k !== 'ccorner').map(k => `<label class="row"><span>${PRICE_NAMES[k]}</span>${num('prices.' + k, priceOf(S, k), { t: 'int', min: 0 })}</label>`).join('')}
   </details>`;
 }
@@ -215,10 +216,23 @@ function openPicker(zi) {
   $('#picker').innerHTML = `<div class="dlg"><header><b>Қапламаны таңлаң</b><button class="x" data-a="closepick">×</button></header>
     <button class="none" data-a="mat:">Панельсиз — боялған дийўал қалады</button>
     <h4>Өз панельлерим</h4><div class="grid">${S.custom.map(mine).join('')}<button class="add" data-a="newp"><span>+</span><b>Өз панелимди қосыў</b><small>сүўрети, өлшеми ҳәм баҳасы менен</small></button></div>
-    <h4>Бамбук панель (лист)</h4><div class="grid">${CATALOG.filter(p => p.type === 'panel').map(item).join('')}</div>
+    <h4>TAYHU бамбук панель <small>${CATALOG.filter(p => p.brand).length} модель · 1,22 × 3,00 м</small></h4>
+    <input class="in wide" id="tySearch" type="search" inputmode="search" autocomplete="off" placeholder="Модель излеў, мысалы: 340" aria-label="Модель излеў">
+    <div class="fams"><button class="chip on" data-a="fam:">Барлығы</button>${FAM.map((n, i) => `<button class="chip" data-a="fam:${i}">${n}</button>`).join('')}</div>
+    <div class="grid" id="tyGrid">${CATALOG.filter(p => p.brand).map(p => `<button data-a="mat:${p.id}" data-f="${p.f}">${swatch(p)}<b>${esc(p.name.replace('TAYHU ', ''))}</b><small>${FAM[p.f]} · ${money(priceOf(S, 'p:' + p.id))}</small></button>`).join('')}</div>
+    <p class="note" id="tyNone" hidden>Бундай модель табылмады.</p>
+    <h4>Басқа панельлер (үлги)</h4><div class="grid">${CATALOG.filter(p => p.type === 'panel' && !p.brand).map(item).join('')}</div>
     <h4>Рейка</h4><div class="grid">${CATALOG.filter(p => p.type === 'slat').map(item).join('')}</div></div>`;
   $('#picker').hidden = false;
 }
+// TAYHU дизимин излеў ҳәм түри бойынша сүзиў
+function filterTayhu() {
+  const q = ($('#tySearch').value || '').trim().toLowerCase().replace(/^b-?/, ''), on = document.querySelector('.fams .on'), f = on ? on.dataset.a.slice(4) : '';
+  let n = 0;
+  document.querySelectorAll('#tyGrid > button').forEach(b => { const ok = (f === '' || b.dataset.f === f) && (!q || b.dataset.a.slice(6).includes(q)); b.hidden = !ok; n += ok; });
+  $('#tyNone').hidden = n > 0;
+}
+document.addEventListener('input', e => { if (e.target.id === 'tySearch') filterTayhu(); });
 // өз панелин қосыў / өзгертиў формасы
 function openForm(id) {
   const p = S.custom.find(q => q.id === id);
@@ -315,6 +329,7 @@ document.addEventListener('click', async e => {
     case 'zoom': ui.zoom = v === '0' ? 1 : Math.max(0.6, Math.min(6, ui.zoom * (v === '+' ? 1.35 : 1 / 1.35))); renderStage(); break;
     case 'pick': openPicker(+v); break;
     case 'closepick': $('#picker').hidden = true; break;
+    case 'fam': document.querySelectorAll('.fams .chip').forEach(c => c.classList.toggle('on', c === b)); filterTayhu(); break;
     case 'newp': openForm(null); break;
     case 'editp': openForm(v); break;
     case 'backpick': openPicker(ui.pick); break;
@@ -338,7 +353,7 @@ document.addEventListener('click', async e => {
     case 'shot': if (scene) { const blob = await (await fetch(scene.shot())).blob(); saveFile(`${fileBase()}-3d.jpg`, blob); } break;
     case 'pano': if (scene) { toast('360° сүўрет таярланып атыр…'); await new Promise(r => setTimeout(r, 60)); try { const cv = await scene.pano(4096); cv.toBlob(bl => saveFile(`${fileBase()}-360.jpg`, bl), 'image/jpeg', 0.92); } catch (err) { console.error(err); toast('360° сүўрет шықпады'); } } break;
     case 'save-proj': saveFile(`${fileBase()}-joybar.json`, new Blob([JSON.stringify(S)], { type: 'application/json' })); break;
-    case 'save-est': saveFile(`${fileBase()}-smeta.html`, new Blob([reportHTML()], { type: 'text/html' })); break;
+    case 'save-est': await Promise.all(est.cut.map(c => embedSheet(c.p))); saveFile(`${fileBase()}-smeta.html`, new Blob([reportHTML()], { type: 'text/html' })); break;
   }
 });
 addEventListener('resize', () => { if (ui.stage === 'draw') renderStage(); });

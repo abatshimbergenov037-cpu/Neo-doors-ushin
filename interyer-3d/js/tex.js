@@ -133,11 +133,13 @@ export function productCanvas(p, size = 'sw', onload) {
     return c;
   }
   const [mw, mh] = texSize(p);
-  const H = size === 'sw' ? 200 : 768, W = Math.max(size === 'sw' ? 24 : 40, Math.round(H * mw / mh));
+  const H = size === 'sw' ? 200 : p.img ? 1024 : 768, W = Math.max(size === 'sw' ? 24 : 40, Math.round(H * mw / mh));
   const cv = canvas(W, H);
   if (p.img) {
     const im = new Image();
+    if (!p.img.startsWith('data:')) im.crossOrigin = 'anonymous';     // файлдан келген сүўрет 3D ге жарамлы болыўы ушын
     cv.wait = onload ? [onload] : [];
+    im.onerror = () => { delete cv.wait; };                          // сүўрет келмесе, панельдиң реңи қалады
     im.onload = () => {
       const g = cv.getContext('2d'), r = Math.max(W / im.width, H / im.height);
       g.drawImage(im, (W - im.width * r) / 2, (H - im.height * r) / 2, im.width * r, im.height * r);
@@ -146,7 +148,7 @@ export function productCanvas(p, size = 'sw', onload) {
       w.forEach(f => f(cv));
     };
     im.src = p.img;
-    cv.getContext('2d').fillStyle = '#ccc';
+    cv.getContext('2d').fillStyle = p.c || '#ccc';
     cv.getContext('2d').fillRect(0, 0, W, H);
   } else {
     paint(cv, p.tex || { k: 'solid', c: ['#ddd'] }, mw, mh);
@@ -155,6 +157,26 @@ export function productCanvas(p, size = 'sw', onload) {
   cache.set(k, cv);
   return cv;
 }
+
+/* толық листтиң сүўрети (развёртка ушын). Файлға сақланатуғын есапта сүўрет файлдың ишинде болыўы керек,
+   сонлықтан embedSheet оны алдын ала data: URL ға айландырады. */
+const SHEET = new Map();
+export const sheetURL = p => p.img ? SHEET.get(p.img) || p.img : swatchURL(p);
+export const embedSheet = p => new Promise(res => {
+  if (!p.img || p.img.startsWith('data:') || SHEET.has(p.img)) return res();
+  const im = new Image();
+  im.crossOrigin = 'anonymous';
+  im.onerror = () => res();
+  im.onload = () => {
+    try {
+      const k = Math.min(1, 720 / im.height), cv = canvas(im.width * k, im.height * k);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      SHEET.set(p.img, cv.toDataURL('image/jpeg', 0.8));
+    } catch (e) { /* сүўрет оқылмады: есапта сылтама қалады */ }
+    res();
+  };
+  im.src = p.img;
+});
 
 // slat swatch: darker flute lines, so the picture reads as a fluted panel
 function grooves(cv, p) {
@@ -173,7 +195,7 @@ export function swatchURL(p) {
   if (cache.has(k)) return cache.get(k);
   let url;
   if (p.img) {
-    url = p.img;
+    url = p.sw || p.img;
   } else if (p.type === 'slat') {
     const one = productCanvas(p, 'sw'), cv = canvas(120, 200), g = cv.getContext('2d');
     for (let x = 0; x < 120; x += one.width * 0.5) g.drawImage(one, x, 0, one.width * 0.5, 200);

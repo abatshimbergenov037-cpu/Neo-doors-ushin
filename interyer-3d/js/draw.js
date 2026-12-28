@@ -2,7 +2,7 @@
    1 м = 100 бирлик. Өлшемлер мм де жазылады. */
 import { botAt, zonesOf, mm, fmt, spotGrid } from './calc.js';
 import { PROFS, FILMS } from './data.js';
-import { swatchURL, texSize } from './tex.js';
+import { sheetURL, texSize } from './tex.js';
 
 const K = 100, T = 20;                       // масштаб; дийўал қалыңлығы (см)
 const r1 = v => Math.round(v * 10) / 10;
@@ -140,7 +140,7 @@ export function wallSVG(W, st, R, S, opt = {}) {
   const X = u => ML + u * K, Y = z => MT + (H - z) * K;
   let s = open(0, 0, w, h, `class="elev" data-w="${W.id}"`);
   const pid = z => `pt-${W.id}-${z.i}`;
-  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<pattern id="${pid(z)}" x="${r1(X(z.x0))}" y="${r1(Y(W.z0))}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" patternUnits="userSpaceOnUse"><image href="${swatchURL(z.p)}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" preserveAspectRatio="none"/></pattern>`).join('') + '</defs>';
+  s += '<defs>' + R.zones.filter(z => z.p).map(z => `<pattern id="${pid(z)}" x="${r1(X(z.x0))}" y="${r1(Y(W.z0))}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" patternUnits="userSpaceOnUse"><image href="${sheetURL(z.p)}" width="${r1(texSize(z.p)[0] * K)}" height="${r1(texSize(z.p)[1] * K)}" preserveAspectRatio="none"/></pattern>`).join('') + '</defs>';
   // дийўал
   const base = W.z0;
   if (base > 0) s += `<rect x="${X(0)}" y="${Y(base)}" width="${W.len * K}" height="${base * K}" fill="url(#hat2)" opacity=".5"/>` + txt(X(W.len / 2), Y(base / 2) + 5, `ашық өткел (полдан ${mm(base)})`, { fs: 14, fill: '#666' });

@@ -8,7 +8,9 @@ const E = 1e-6;
 let CUSTOM = [];
 export const setCustom = list => { CUSTOM = Array.isArray(list) ? list : []; };
 export const prod = id => CATALOG.find(p => p.id === id) || CUSTOM.find(p => p.id === id) || null;
-export const priceOf = (S, k) => (S.prices && S.prices[k] != null ? S.prices[k] : (k.startsWith('p:') ? (prod(k.slice(2)) || {}).price : PRICES[k]) || 0);
+export const priceOf = (S, k) => (S.prices && S.prices[k] != null ? S.prices[k] : (k.startsWith('p:') ? brandPrice(S, prod(k.slice(2)) || {}) : PRICES[k]) || 0);
+// TAYHU листлериниң баҳасы бир: «Баҳалар» да бир жерден өзгереди
+const brandPrice = (S, p) => p.brand === 'TAYHU' ? (S.prices && S.prices.tayhu != null ? S.prices.tayhu : PRICES.tayhu) : p.price;
 
 // тепкишек сызығы: u ноқатында панель қай бийикликтен басланады
 export function botAt(W, u) {
