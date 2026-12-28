@@ -1,0 +1,286 @@
+/* Интерьер 3D — бет логикасы: ҳалат, редакторлар, чертёж / 3D / 360° / смета. */
+import { CATALOG, PRICES, PRICE_NAMES, PROFS, FILMS, defaultState, build } from './data.js';
+import { estimate, fixOps, prod, priceOf, fmt, money, zonesOf } from './calc.js';
+import { planSVG, wallSVG, cutSVG } from './draw.js';
+import { swatchURL } from './tex.js';
+import { Scene3D } from './scene.js';
+
+const KEY = 'interyer3d-v2';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const store = {
+  get() { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && v.v === 2 ? v : null; } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* сақлаў жоқ орта */ } }
+};
+let S = store.get() || defaultState(), O, est, scene = null, sceneDirty = true;
+const ui = { stage: 'draw', draw: 'plan', tab: 'walls', sel: 'E3', zoom: 1, pick: null, sure: false, key: '' };
+
+const P_NAMES = {
+  aLen: 'Вестибюль узынлығы', aDep: 'Вестибюль тереңлиги', hA: 'Вестибюль ҳәм кириў бийиклиги', bW: 'Кириў (коридор) ени',
+  entLen: 'Кириў узынлығы (балкаға шекем)', pasLen: 'Төмен өткел узынлығы', hPas: 'Өткел бийиклиги',
+  stLen: 'Тепкишек бөлмеси узынлығы', hSt: 'Тепкишек бөлмеси бийиклиги', stW: 'Тепкишек ени', stH1: 'Майданша бийиклиги', stH2: 'Екинши қабат бийиклиги'
+};
+const OP_NAMES = { win: 'Айна', door: 'Есик', glass: 'Кириў (шийше есик)', open: 'Есик орны (ашық)' };
+const CEIL_COLORS = ['#ffffff', '#f1ead9', '#b9bcc0', '#3a3c40', '#151516', '#3a2420', '#cfe0ee'];
+
+function recalc() { O = build(S); O.walls.forEach(W => fixOps(W, S.walls[W.id])); est = estimate(S, O); }
+function update() { store.set(S); recalc(); sceneDirty = true; renderStage(); renderPane(); }
+function wallOf(id) {
+  if (id[0] === 'X') { const i = +id.slice(1), R = est.extra[i]; if (R) return { W: R.W, R, st: { op: [], z: [{ w: 0, m: S.extra[i].m }] }, extra: i }; id = ui.sel = 'E3'; }
+  const W = O.walls.find(w => w.id === id) || O.walls[0];
+  return { W, R: est.lay[W.id], st: S.walls[W.id] };
+}
+const perOf = W => est.per.find(p => p.W === W);
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ---------------- сақлаў ---------------- */
+async function saveFile(name, blob) {
+  try {
+    if (window.claude && claude.use) { const d = await claude.use('downloads'); await d.save({ filename: name, data: blob }); toast('Сақланды: ' + name); return; }
+  } catch (e) { console.warn(e); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Сақланды: ' + name);
+}
+const fileBase = () => (S.client.name || 'obyekt').trim().toLowerCase().replace(/[^a-z0-9а-яёәғқңөүўҳı]+/gi, '-').replace(/^-|-$/g, '') || 'obyekt';
+
+/* ---------------- сахна (шеп тәреп) ---------------- */
+function seg(id, items, cur, act) { $(id).innerHTML = items.map(([k, t]) => `<button data-a="${act}:${k}" class="${k === cur ? 'on' : ''}">${t}</button>`).join(''); }
+function wallChips() {
+  return O.walls.map(W => `<button data-a="sel:${W.id}" class="chip${ui.sel === W.id ? ' on' : ''}${est.lay[W.id].pieces.length ? ' has' : ''}" title="${esc(W.name)}">${W.n}</button>`).join('')
+    + S.extra.map((x, i) => `<button data-a="sel:X${i}" class="chip${ui.sel === 'X' + i ? ' on' : ''}${x.m ? ' has' : ''}">Қ${i + 1}</button>`).join('');
+}
+function renderStage() {
+  seg('#stageSeg', [['draw', 'Чертёж'], ['3d', '3D'], ['360', '360°']], ui.stage, 'stage');
+  seg('#modeSeg', [['now', 'Ҳәзир'], ['new', 'Кейин']], S.mode, 'mode');
+  $('#night').textContent = S.night ? 'Түн' : 'Күн'; $('#night').classList.toggle('on', !!S.night);
+  $('#cl').textContent = S.client.name || '';
+  const draw = ui.stage === 'draw';
+  $('#draw').hidden = !draw; $('#view').hidden = draw;
+  if (draw) {
+    seg('#drawSeg', [['plan', 'Жоба'], ['wall', 'Дийўал'], ['ceil', 'Потолок'], ['cut', 'Кесиў']], ui.draw, 'draw');
+    $('#drawChips').innerHTML = ui.draw === 'wall' ? wallChips() : ''; $('#drawChips').hidden = ui.draw !== 'wall';
+    let svg = '';
+    if (ui.draw === 'plan') svg = planSVG(O, S, ui.sel);
+    else if (ui.draw === 'ceil') svg = planSVG(O, S, null, { ceil: 1 });
+    else if (ui.draw === 'wall') { const w = wallOf(ui.sel); svg = wallSVG(w.W, w.st, w.R, S, { now: S.mode === 'now' }); }
+    else svg = cutSVG(est) || '<p class="empty">Панель таңланбаған — кесиў картасы бос. «Дийўаллар» бетинде қаплама таңлаң.</p>';
+    const sh = $('#sheet'); sh.innerHTML = svg;
+    const el = sh.querySelector('svg');
+    if (el) { const vb = el.viewBox.baseVal, fitW = sh.clientWidth - 16, fitH = sh.clientHeight - 16, k = Math.min(fitW / vb.width, fitH / vb.height) * ui.zoom; el.style.width = Math.max(120, vb.width * k) + 'px'; el.style.height = Math.max(80, vb.height * k) + 'px'; }
+    const key = ui.draw + (ui.draw === 'wall' ? ui.sel : '') + ui.zoom;
+    if (key !== ui.key) { ui.key = key; sh.scrollLeft = (sh.scrollWidth - sh.clientWidth) / 2; sh.scrollTop = ui.zoom > 1 ? (sh.scrollHeight - sh.clientHeight) / 2 : 0; }
+  } else {
+    if (!scene) { try { scene = new Scene3D($('#gl'), id => { ui.sel = id; ui.tab = 'walls'; scene.select(id); renderPane(); }); scene.setModeLater = true; } catch (e) { console.error(e); $('#gl').innerHTML = '<p class="empty">Бул қурылғыда 3D ашылмады (WebGL жоқ).</p>'; } }
+    if (scene) {
+      if (sceneDirty) { scene.build(O, S); sceneDirty = false; }
+      const mode = ui.stage === '3d' ? 'orbit' : 'in';
+      if (scene.mode !== mode || scene.setModeLater) { scene.setModeLater = false; scene.setMode(mode); }
+      scene.select(ui.sel);
+    }
+    const in360 = ui.stage === '360';
+    $('#zoneBar').hidden = !in360;
+    $('#zoneBar').innerHTML = O.zones.map(z => `<button data-a="zone:${z.id}">${z.name}</button>`).join('') + '<button data-a="up">Потолокқа қараў</button>';
+    $('#hint').textContent = in360 ? 'Сүйреп айналаңызға қараң · полды басып сол жерге өтиң' : 'Сүйреп айландырың · дийўалды басып таңлаң';
+    $('#panoBtn').hidden = !in360;
+  }
+}
+
+/* ---------------- оң тәреп: бетлер ---------------- */
+const num = (k, v, o = {}) => `<input class="in${o.cls ? ' ' + o.cls : ''}" data-k="${k}" data-t="${o.t || 'num'}" inputmode="${o.t === 'int' ? 'numeric' : 'decimal'}" value="${o.t === 'int' ? Math.round(v) : fmt(v, o.d ?? 2)}"${o.min != null ? ` data-min="${o.min}"` : ''}${o.max != null ? ` data-max="${o.max}"` : ''}${o.dis ? ' disabled' : ''}>`;
+const str = (k, v, ph = '') => `<input class="in wide" data-k="${k}" data-t="str" value="${esc(v)}" placeholder="${ph}">`;
+const sel = (k, opts, v) => `<select class="in" data-k="${k}" data-t="str">${opts.map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
+const badge = '<span class="guess" title="Эскизде анық емес, сүўреттен шама менен алынған">шама менен</span>';
+const swatch = p => p ? `<img class="sw" src="${swatchURL(p)}" alt="">` : '<span class="sw none"></span>';
+
+function paneDims() {
+  const rows = Object.keys(P_NAMES).map(k => `<label class="row"><span>${P_NAMES[k]}${S.guess[k] ? ' ' + badge : ''}</span>${num('P.' + k, S.P[k], { min: 0.3, max: 30 })}<i>м</i></label>`).join('');
+  return `<h3>Клиент</h3>
+  <label class="row"><span>Аты / объект</span>${str('client.name', S.client.name)}</label>
+  <label class="row"><span>Телефон</span>${str('client.phone', S.client.phone, '+998 …')}</label>
+  <label class="row"><span>Мәнзил</span>${str('client.addr', S.client.addr)}</label>
+  <h3>Тийкарғы өлшемлер</h3><p class="note">Өлшемди өзгертсеңиз чертёж, 3D ҳәм смета өзи қайта есапланады.</p>${rows}
+  <h3>Тексерип көриң</h3>
+  <ol class="check">
+    <li>Есикли дийўал (Д1): эскиздеги бөлеклер қосындысы 6,43 м, улыўмасы 6,60 м деп жазылған. Айырмасы есиктен кейинги бөлекке қосылды.</li>
+    <li>Көше дийўалы (Д3): витраж ҳәм кириў ени 3,05 м деп оқылды (2,05 болыўы мүмкин).</li>
+    <li>Кириўдеги айна (Д4): 2,20 × 1,40 м деп оқылды.</li>
+    <li>Тепкишек бөлмеси: «4,40 бийик» майданшадан өлшенген деп алынды, сонда улыўма бийиклик 5,80 м.</li>
+    <li>Өткел бийиклиги 2,50, тепкишек ени 1,30, майданша 1,40 м — сүўреттен шама менен.</li>
+    <li>Тепкишек бөлмесиндеги айналардың орны ҳәм өлшеми — шама менен.</li>
+    <li>Эскизде бөлек жазылған 2,70 × 2,10 ҳәм 3,32 × 2,70 дийўаллар «Дийўаллар» бетинде Қ1, Қ2 болып тур.</li>
+  </ol>
+  <button class="btn ghost" data-a="reset">${ui.sure ? 'Исенимлисиз бе? Және бир мәрте басың' : 'Барлығын баслапқы ҳалына қайтарыў'}</button>`;
+}
+
+function paneWalls() {
+  const w = wallOf(ui.sel), { W, R, st } = w, per = perOf(W), zs = R.zones;
+  let h = `<div class="chips">${wallChips()}</div>`;
+  if (w.extra != null) {
+    const x = S.extra[w.extra];
+    h += `<h3>Қ${w.extra + 1} — қосымша дийўал</h3><p class="note">Эскизде бөлек жазылған. Жобада ҳәм 3D де көринбейди, тек есапқа киреди.</p>
+    <label class="row"><span>Аты</span>${str(`extra.${w.extra}.name`, x.name)}</label>
+    <label class="row"><span>Ени</span>${num(`extra.${w.extra}.w`, x.w, { min: 0.2, max: 30 })}<i>м</i></label>
+    <label class="row"><span>Бийиклиги</span>${num(`extra.${w.extra}.h`, x.h, { min: 0.2, max: 12 })}<i>м</i></label>
+    <h3>Қаплама</h3><div class="zone"><button class="mat" data-a="pick:0">${swatch(prod(x.m))}<span>${prod(x.m) ? esc(prod(x.m).name) : 'Панельсиз'}</span></button><button class="x" data-a="delx:${w.extra}" title="Өшириў">×</button></div>`;
+  } else {
+    h += `<h3>Д${W.n} — ${esc(W.name)}</h3>
+    <p class="note">${fmt(W.len)} × ${fmt(W.z1 - W.z0)} м${W.z0 > 0 ? ` (полдан ${fmt(W.z0)} м жоқарыда)` : ''}${W.bot ? ' · тепкишек жабатуғын жери есапқа кирмейди' : ''}</p>
+    <div class="btns"><button class="btn sm" data-a="show:wall">Развёртка</button><button class="btn sm" data-a="show:3d">3D де көрсетиў</button></div>
+    <h3>Қаплама <small>(шептен оңға)</small></h3>`;
+    h += zs.map((z, n) => { const last = n === zs.length - 1; return `<div class="zone"><button class="mat" data-a="pick:${z.i}">${swatch(z.p)}<span>${z.p ? esc(z.p.name) : 'Панельсиз (боялған)'}</span></button>
+      ${last ? `<span class="rest">${fmt(z.x1 - z.x0)} м${zs.length > 1 ? ' (қалғаны)' : ''}</span>` : num(`walls.${W.id}.z.${z.i}.w`, st.z[z.i].w, { min: 0.05, max: W.len }) + '<i>м</i>'}
+      ${zs.length > 1 ? `<button class="x" data-a="delz:${z.i}" title="Бөлимди өшириў">×</button>` : ''}</div>`; }).join('');
+    h += `<div class="btns"><button class="btn sm" data-a="addz">+ Бөлим қосыў</button><button class="btn sm ghost" data-a="all">Усыны барлық дийўалға</button></div>
+    <h3>Айна ҳәм есиклер</h3>`;
+    h += (st.op.length ? '<div class="ophead"><span></span><span>шептен</span><span>ени</span><span>бийик.</span><span>полдан</span><span></span></div>' : '<p class="note">Бул дийўалда проём жоқ.</p>')
+      + st.op.map((o, i) => `<div class="op">${sel(`walls.${W.id}.op.${i}.t`, Object.entries(OP_NAMES), o.t)}${num(`walls.${W.id}.op.${i}.x`, o.x, { min: 0 })}${num(`walls.${W.id}.op.${i}.w`, o.w, { min: 0.2 })}${num(`walls.${W.id}.op.${i}.h`, o.h, { min: 0.2 })}${num(`walls.${W.id}.op.${i}.s`, o.s, { min: 0 })}<button class="x" data-a="delop:${i}" title="Өшириў">×</button>${o.g ? badge : ''}</div>`).join('');
+    h += `<div class="btns"><button class="btn sm" data-a="addop:win">+ Айна</button><button class="btn sm" data-a="addop:door">+ Есик</button></div>`;
+  }
+  h += '<h3>Усы дийўалдың есабы</h3>';
+  if (per) {
+    h += `<table class="t"><tr><td>Таза майдан</td><td>${fmt(per.area)} м²</td></tr>`
+      + per.alone.map(a => `<tr><td>${esc(a.p.name)}</td><td>${a.sheets.length} дана</td></tr>`).join('')
+      + `<tr><td>Қосыўшы профиль</td><td>${fmt(per.jointM, 1)} м</td></tr><tr><td>Шетки профиль</td><td>${fmt(per.edgeM, 1)} м</td></tr>`
+      + (per.cornerM ? `<tr><td>Мүйеш профили (үлеси)</td><td>${fmt(per.cornerM, 1)} м</td></tr>` : '')
+      + `<tr class="sum"><td>Бөлек алғанда</td><td>${money(per.sum)} сум</td></tr></table><p class="note">Материал ҳәм монтаж. Улыўма сметада қалдықлар бирге кесиледи, сонлықтан лист саны азырақ шығыўы мүмкин.</p>`;
+  } else h += '<p class="note">Бул дийўалға панель таңланбаған.</p>';
+  h += `<h3>Профиль реңи</h3><div class="btns">${Object.entries(PROFS).map(([k, [n, c]]) => `<button class="btn sm${S.prof === k ? ' on' : ''}" data-a="prof:${k}"><span class="dot" style="background:${c}"></span>${n}</button>`).join('')}</div>
+  <div class="btns"><button class="btn sm ghost" data-a="addx">+ Қосымша дийўал (өлшеми менен)</button></div>`;
+  return h;
+}
+
+function paneCeil() {
+  return '<p class="note">Қайсы бөлмеге натяжной потолок қойылатуғынын белгилең. Потолок жобасы: Чертёж → Потолок.</p>' + O.zones.map(z => {
+    const c = S.ceil[z.id], k = 'ceil.' + z.id, e = est.ceil.find(q => q.z.id === z.id);
+    return `<div class="card${c.on ? ' on' : ''}"><label class="chk"><input type="checkbox" data-k="${k}.on" data-t="bool"${c.on ? ' checked' : ''}><b>${z.name}</b><small>${fmt(z.w)} × ${fmt(z.d)} м · H ${fmt(z.h)} м</small></label>`
+      + (c.on ? `<label class="row"><span>Полотно</span>${sel(k + '.film', Object.entries(FILMS), c.film)}</label>
+      <div class="row"><span>Реңи</span><div class="colors">${CEIL_COLORS.map(col => `<button data-a="ccolor:${z.id}:${col}" class="${c.color === col ? 'on' : ''}" style="background:${col}" aria-label="${col}"></button>`).join('')}</div></div>
+      <label class="row"><span>Периметр</span>${sel(k + '.perim', [['std', 'Әпиўайы багет'], ['float', 'Парящий (LED лента)']], c.perim)}</label>
+      <label class="row"><span>Светильник</span>${num(k + '.spots', c.spots, { t: 'int', min: 0, max: 60 })}<i>дана</i></label>
+      <label class="chk in2"><input type="checkbox" data-k="${k}.lustre" data-t="int"${c.lustre ? ' checked' : ''}>Люстра</label>
+      <p class="note">Майданы ${fmt(e.a, 1)} м² · периметри ${fmt(e.pm, 1)} м${z.h > 3.5 ? ' · бийик, леса керек' : ''}</p>` : '') + '</div>';
+  }).join('');
+}
+
+function estTable(g, title) {
+  const rows = est.rows.filter(r => r.g === g);
+  if (!rows.length) return '';
+  return `<tr class="grp"><td colspan="4">${title}</td></tr>` + rows.map(r => `<tr><td>${esc(r.name)}${r.note ? ` <small>(${r.note})</small>` : ''}</td><td>${String(r.qty).replace('.', ',')} ${r.unit}</td><td>${money(r.price)}</td><td>${money(r.sum)}</td></tr>`).join('');
+}
+function estHTML() {
+  return `<table class="t est"><tr><th>Аты</th><th>Саны</th><th>Баҳасы</th><th>Суммасы</th></tr>${estTable('w', 'Дийўал панельлери')}${estTable('c', 'Натяжной потолок')}${estTable('h', 'Қосымша')}
+  <tr class="sum"><td colspan="3">Жәми</td><td>${money(est.sub)}</td></tr>${est.disc ? `<tr><td colspan="3">Скидка ${fmt(S.client.disc, 0)} %</td><td>−${money(est.disc)}</td></tr><tr class="sum"><td colspan="3">Төлеўге</td><td>${money(est.total)}</td></tr>` : ''}</table>`;
+}
+function perHTML() {
+  if (!est.per.length) return '';
+  return `<table class="t est"><tr><th>Дийўал</th><th>м²</th><th>Лист</th><th>Бөлек суммасы</th></tr>` + est.per.map(p => `<tr><td>${p.W.extra ? p.W.n : 'Д' + p.W.n} — ${esc(p.W.name)}</td><td>${fmt(p.area, 1)}</td><td>${p.sheets}</td><td>${money(p.sum)}</td></tr>`).join('') + '</table>';
+}
+function paneEst() {
+  const empty = !est.rows.length;
+  return `<div class="total"><span>Улыўма</span><b>${money(est.total)} сум</b></div>
+  ${empty ? '<p class="note">Еле ҳеш нәрсе таңланбаған.</p>' : estHTML()}
+  <label class="row"><span>Скидка</span>${num('client.disc', S.client.disc, { d: 0, min: 0, max: 100 })}<i>%</i></label>
+  <div class="btns"><button class="btn" data-a="save-est">Сметаны файлға сақлаў</button></div>
+  <p class="note">Файлда чертёжлар, ҳәр дийўалдың развёрткасы, кесиў картасы ҳәм смета болады. Оны телефонда яки компьютерде ашып, баспаға шығарыўға болады.</p>
+  <h3>Ҳәр дийўал бөлек</h3>${perHTML() || '<p class="note">Панель таңланған дийўал жоқ.</p>'}
+  <details class="prices"><summary>Баҳалар (сум) — өзиңиздикине өзгертиң</summary>
+  <p class="note">Бул баҳалар мысал ушын қойылған. Өз баҳаларыңызды жазың — смета сол бойынша есапланады.</p>
+  ${CATALOG.map(p => `<label class="row"><span>${swatch(p)} ${esc(p.name)} <small>${fmt(p.w)}×${fmt(p.l)}</small></span>${num('prices.p:' + p.id, priceOf(S, 'p:' + p.id), { t: 'int', min: 0 })}</label>`).join('')}
+  ${Object.keys(PRICE_NAMES).filter(k => k !== 'ccorner').map(k => `<label class="row"><span>${PRICE_NAMES[k]}</span>${num('prices.' + k, priceOf(S, k), { t: 'int', min: 0 })}</label>`).join('')}
+  </details>`;
+}
+
+function renderPane() {
+  $('#tabs').innerHTML = [['dims', 'Өлшемлер'], ['walls', 'Дийўаллар'], ['ceil', 'Потолок'], ['est', 'Смета']].map(([k, t]) => `<button data-a="tab:${k}" class="${ui.tab === k ? 'on' : ''}">${t}</button>`).join('');
+  const open = $('#pane details') && $('#pane details').open;
+  $('#pane').innerHTML = ui.tab === 'dims' ? paneDims() : ui.tab === 'walls' ? paneWalls() : ui.tab === 'ceil' ? paneCeil() : paneEst();
+  if (open && $('#pane details')) $('#pane details').open = true;
+  $('#sumTop').textContent = money(est.total) + ' сум';
+}
+
+/* ---------------- материал таңлаў ---------------- */
+function openPicker(zi) {
+  ui.pick = zi;
+  const item = p => `<button data-a="mat:${p.id}">${swatch(p)}<b>${esc(p.name)}</b><small>${p.code} · ${fmt(p.w)}×${fmt(p.l)} м · ${money(priceOf(S, 'p:' + p.id))}</small></button>`;
+  $('#picker').innerHTML = `<div class="dlg"><header><b>Қапламаны таңлаң</b><button class="x" data-a="closepick">×</button></header>
+    <button class="none" data-a="mat:">Панельсиз — боялған дийўал қалады</button>
+    <h4>Бамбук панель (лист)</h4><div class="grid">${CATALOG.filter(p => p.type === 'panel').map(item).join('')}</div>
+    <h4>Рейка</h4><div class="grid">${CATALOG.filter(p => p.type === 'slat').map(item).join('')}</div></div>`;
+  $('#picker').hidden = false;
+}
+
+/* ---------------- есап файлы ---------------- */
+function reportHTML() {
+  const walls = [...O.walls.map(W => wallOf(W.id)), ...S.extra.map((x, i) => wallOf('X' + i))].filter(w => w.R.pieces.length);
+  const date = new Date().toLocaleDateString('ru-RU');
+  return `<!DOCTYPE html><html lang="kaa"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Смета — ${esc(S.client.name)}</title>
+<style>body{font:14px/1.45 Segoe UI,Roboto,Arial,sans-serif;color:#111;margin:0;padding:18px;max-width:1000px;margin:auto}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 8px;border-bottom:2px solid #c9a24a;padding-bottom:4px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px 8px;text-align:left}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap}.grp td{background:#f3ecd9;font-weight:700;text-align:left}.sum td{font-weight:700;background:#faf6ea}
+svg{width:100%;height:auto;border:1px solid #ddd;margin:6px 0;page-break-inside:avoid}small{color:#555}.pg{page-break-before:always}.meta{color:#444}@media print{body{padding:0}}</style></head><body>
+<h1>${esc(S.client.name || 'Объект')}</h1><div class="meta">${esc(S.client.addr)}${S.client.phone ? ' · ' + esc(S.client.phone) : ''} · ${date}</div>
+<h2>Смета</h2>${estHTML()}<p><small>Баҳалар сумда. Өлшемлер эскиз бойынша; монтаж алдынан орнында қайта өлшеў керек.</small></p>
+<h2>Ҳәр дийўал бөлек</h2>${perHTML()}
+<h2 class="pg">Жоба</h2>${planSVG(O, S, null)}
+<h2 class="pg">Потолок жобасы</h2>${planSVG(O, S, null, { ceil: 1 })}
+${walls.map(w => `<h2 class="pg">${w.W.extra ? w.W.n : 'Д' + w.W.n} — ${esc(w.W.name)}</h2>${wallSVG(w.W, w.st, w.R, S, {})}`).join('')}
+${est.cut.length ? `<h2 class="pg">Кесиў картасы</h2>${cutSVG(est)}` : ''}</body></html>`;
+}
+
+/* ---------------- ҳәрекетлер ---------------- */
+function setPath(path, v) { const ks = path.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; return [o, ks]; }
+document.addEventListener('change', e => {
+  const el = e.target, k = el.dataset.k;
+  if (!k) return;
+  let v;
+  if (el.type === 'checkbox') v = el.dataset.t === 'bool' ? el.checked : el.checked ? 1 : 0;
+  else if (el.dataset.t === 'str') v = el.value;
+  else {
+    v = parseFloat(el.value.replace(/\s/g, '').replace(',', '.'));
+    if (!isFinite(v)) { renderPane(); return; }
+    if (el.dataset.t === 'int') v = Math.round(v);
+    if (el.dataset.min != null) v = Math.max(+el.dataset.min, v);
+    if (el.dataset.max != null) v = Math.min(+el.dataset.max, v);
+  }
+  const [obj, ks] = setPath(k, v);
+  if (ks[0] === 'P') delete S.guess[ks[1]];
+  if (ks[0] === 'walls' && ks[2] === 'op') { delete obj.g; if (ks[4] === 't' && v !== 'win' && obj.s < 0.3) obj.s = 0; }
+  update();
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) { const wn = e.target.closest('.wn'); if (wn) { ui.sel = wn.dataset.w; ui.tab = 'walls'; ui.draw = 'wall'; renderStage(); renderPane(); } if (e.target.id === 'picker') $('#picker').hidden = true; return; }
+  const [a, v, v2] = b.dataset.a.split(':'), w = wallOf(ui.sel);
+  if (a !== 'reset') ui.sure = false;
+  switch (a) {
+    case 'stage': ui.stage = v; renderStage(); break;
+    case 'draw': ui.draw = v; renderStage(); break;
+    case 'tab': ui.tab = v; renderPane(); break;
+    case 'mode': S.mode = v; update(); break;
+    case 'night': S.night = !S.night; update(); break;
+    case 'sel': ui.sel = v; renderStage(); renderPane(); if (scene && ui.stage !== 'draw' && v[0] !== 'X') scene.lookWall(v); break;
+    case 'show': if (v === 'wall') { ui.stage = 'draw'; ui.draw = 'wall'; renderStage(); } else { if (ui.stage === 'draw') ui.stage = '3d'; renderStage(); scene && scene.lookWall(ui.sel); } $('#stage').scrollIntoView({ block: 'start' }); break;
+    case 'zoom': ui.zoom = v === '0' ? 1 : Math.max(0.6, Math.min(6, ui.zoom * (v === '+' ? 1.35 : 1 / 1.35))); renderStage(); break;
+    case 'pick': openPicker(+v); break;
+    case 'closepick': $('#picker').hidden = true; break;
+    case 'mat': if (w.extra != null) S.extra[w.extra].m = v || ''; else w.st.z[ui.pick].m = v || ''; $('#picker').hidden = true; update(); break;
+    case 'addz': { const z = zonesOf(w.W, w.st), l = z[z.length - 1]; w.st.z[w.st.z.length - 1].w = Math.round((l.x1 - l.x0) * 50) / 100; w.st.z.push({ w: 0, m: l.m }); update(); break; }
+    case 'delz': w.st.z.splice(+v, 1); w.st.z[w.st.z.length - 1].w = 0; update(); break;
+    case 'all': O.walls.forEach(W => { S.walls[W.id].z = JSON.parse(JSON.stringify(w.st.z.length === 1 ? w.st.z : [{ w: 0, m: w.st.z[0].m }])); }); update(); toast('Барлық дийўалға қойылды'); break;
+    case 'addop': w.st.op.push(v === 'door' ? { t: 'door', x: Math.max(0, w.W.len / 2 - 0.45), w: 0.9, h: 2.1, s: 0 } : { t: 'win', x: Math.max(0, w.W.len / 2 - 0.6), w: 1.2, h: 1.4, s: 0.9 }); update(); break;
+    case 'delop': w.st.op.splice(+v, 1); update(); break;
+    case 'addx': S.extra.push({ name: 'Қосымша дийўал', w: 3, h: 2.7, m: '' }); ui.sel = 'X' + (S.extra.length - 1); update(); break;
+    case 'delx': S.extra.splice(+v, 1); ui.sel = 'E3'; update(); break;
+    case 'prof': S.prof = v; update(); break;
+    case 'ccolor': S.ceil[v].color = v2; update(); break;
+    case 'reset': if (!ui.sure) { ui.sure = true; renderPane(); } else { ui.sure = false; S = defaultState(); ui.sel = 'E3'; update(); toast('Баслапқы ҳалына қайтарылды'); } break;
+    case 'zone': scene && scene.goZone(v); break;
+    case 'up': scene && scene.lookUp(); break;
+    case 'shot': if (scene) { const blob = await (await fetch(scene.shot())).blob(); saveFile(`${fileBase()}-3d.jpg`, blob); } break;
+    case 'pano': if (scene) { toast('360° сүўрет таярланып атыр…'); await new Promise(r => setTimeout(r, 60)); try { const cv = await scene.pano(4096); cv.toBlob(bl => saveFile(`${fileBase()}-360.jpg`, bl), 'image/jpeg', 0.92); } catch (err) { console.error(err); toast('360° сүўрет шықпады'); } } break;
+    case 'save-est': saveFile(`${fileBase()}-smeta.html`, new Blob([reportHTML()], { type: 'text/html' })); break;
+  }
+});
+addEventListener('resize', () => { if (ui.stage === 'draw') renderStage(); });
+
+recalc(); renderStage(); renderPane();
+window.__app = { get S() { return S; }, get est() { return est; }, get scene() { return scene; }, ui };
