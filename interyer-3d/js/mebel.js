@@ -4,10 +4,12 @@ import * as THREE from '../vendor/three.min.js';
 
 // өлшемлер (метр): w — ени, d — тереңлиги, h — бийиклиги; lo/hi — шеклери; v/i — ноқат ҳәм индекс саны; t — карта өлшеми (0 — ноқат реңи)
 export const SIZE = {
+  console: { w: 2.318, d: 0.494, h: 0.987, lo: [-1.159, 0.0, -0.2472], hi: [1.159, 0.9869, 0.2472], v: 20504, i: 42813, t: 1024 },
   door: { w: 1.04, d: 0.085, h: 2.211, lo: [-0.52, 0.0, -0.0425], hi: [0.52, 2.211, 0.0425], v: 2337, i: 8460, t: 1024 },
   flamp: { w: 0.4, d: 0.4, h: 1.67, lo: [-0.2, 0.0, -0.2], hi: [0.2, 1.67, 0.2], v: 928, i: 2664, t: 512 },
   plant: { w: 0.94, d: 0.937, h: 2.224, lo: [-0.4698, 0.0, -0.4683], hi: [0.4698, 2.2241, 0.4683], v: 15584, i: 71667, t: 0 },
   plant2: { w: 0.585, d: 0.771, h: 1.127, lo: [-0.2924, 0.0, -0.3853], hi: [0.2924, 1.127, 0.3853], v: 12572, i: 59637, t: 0 },
+  shelf: { w: 2.43, d: 0.34, h: 2.215, lo: [-1.2149, 0.0, -0.1699], hi: [1.2149, 2.2148, 0.1699], v: 19167, i: 46332, t: 1536 },
   sofa: { w: 2.527, d: 1.073, h: 0.961, lo: [-1.2633, 0.0, -0.5365], hi: [1.2633, 0.9609, 0.5365], v: 12579, i: 59982, t: 2048 }
 };
 const img = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
@@ -24,6 +26,14 @@ function unpack(b, n, m, hasTex) {
   const P = plane(3, 2), N = new Int8Array(plane(3, 1).buffer), E = hasTex ? plane(2, 2) : plane(4, 1), I = new (n < 65536 ? Uint16Array : Uint32Array)(m), w = I.BYTES_PER_ELEMENT;
   for (let i = 0, hi = -1; i < m; i++) { let c = 0; for (let j = 0; j < w; j++) c += b[at + j * m + i] * 2 ** (8 * j); const v = hi + 1 - c; I[i] = v; if (v > hi) hi = v; }
   return { P, N, E, I };
+}
+
+// ҳақыйқый фотолар (айна сыртындағы көринис, пол): бир мәрте жүкленеди
+const fotos = new Map(), fotoDone = new Map();
+export const fotoReady = src => fotoDone.get(src);
+export function foto(src) {
+  if (!fotos.has(src)) fotos.set(src, img(src).then(i => { fotoDone.set(src, i); return i; }, e => { fotos.delete(src); throw e; }));
+  return fotos.get(src);
 }
 
 const cache = new Map(), done = new Map();

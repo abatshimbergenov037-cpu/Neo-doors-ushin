@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { productCanvas, texCanvas, texSize } from './tex.js';
 import { botAt, spotGrid, wallLayout } from './calc.js';
-import { model, ready } from './mebel.js';
+import { model, ready, foto, fotoReady } from './mebel.js';
 import { PROFS } from './data.js';
 
 const E = 1e-4;
@@ -271,6 +271,14 @@ export class Scene3D {
     const skyM = new THREE.MeshBasicMaterial({ map: ctex(skyC), color: skyK });
     const skyHi = ctex(skyC); skyHi.repeat.set(0.5, 0.4); skyHi.offset.set(0.2, 0.6);
     const skyMH = new THREE.MeshBasicMaterial({ map: skyHi, color: skyK });
+    // ҳақыйқый фото жүкленгенде сызылған сүўреттиң орнына қойылады (айна сырты, пол)
+    const swap = (src, put) => {
+      const i = fotoReady(src), id = this.buildId;
+      if (i) put(i); else foto(src).then(im => { if (this.buildId === id) { put(im); this.inv(); } }, e => console.warn('фото жүкленбеди', src, e));
+    };
+    const fotoK = new THREE.Color('#ffffff').multiplyScalar(night ? 1.1 : 1.55);
+    swap(`foto/sirt-${night ? 'tun' : 'kun'}.jpg`, im => { skyM.map = ctex(im); skyM.color.copy(fotoK); skyM.needsUpdate = true; });
+    swap(`foto/aspan-${night ? 'tun' : 'kun'}.jpg`, im => { skyMH.map = ctex(im); skyMH.color.copy(fotoK); skyMH.needsUpdate = true; });
     const emit = (c, k) => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: c, emissiveIntensity: k, roughness: 0.6 });
     const lampM = emit('#fff1d6', night ? 6 : 3.2), ledM = emit('#ffd9a0', night ? 5 : 2.6);
 
@@ -278,6 +286,7 @@ export class Scene3D {
     const tc = document.createElement('canvas'); tc.width = tc.height = 512;
     { const g = tc.getContext('2d'); g.drawImage(texCanvas({ k: 'marble', c: ['#f0efec', '#c4c5c6', '#dcdcda'], seed: 31, a: 0.6 }, 1.2, 1.2, 512), 0, 0, 512, 512); g.fillStyle = 'rgba(120,120,118,.8)'; for (let i = 0; i < 2; i++) { g.fillRect(i * 256, 0, 2, 512); g.fillRect(0, i * 256, 512, 2); } }
     const floorM = this.floorM = reflective(std('#ffffff', 0.2, 0, { map: ctex(tc, 1 / 1.2, 1 / 1.2), envMapIntensity: 0.3 }), this.pFloor, 0.5, 'floor');
+    swap('foto/pol.jpg', im => { floorM.map = ctex(im, 1 / 2.4, 1 / 2.4); floorM.needsUpdate = true; });   // ҳақыйқый тас плитка фотосы, 2,4 × 2,4 м
     O.zones.forEach(z => {
       const g = new THREE.PlaneGeometry(z.w, z.d); g.rotateX(-Math.PI / 2);
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const px = g.attributes.position.getX(i) + (z.x0 + z.x1) / 2, pz = g.attributes.position.getZ(i) + (z.y0 + z.y1) / 2; uv.setXY(i, px, pz); }
@@ -601,14 +610,24 @@ export class Scene3D {
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 512;
     { const g = sc.getContext('2d'); g.fillStyle = '#1a1512'; g.fillRect(0, 0, 512, 512); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const cols = ['#c0392b', '#f1c40f', '#ecf0f1', '#2980b9', '#27ae60', '#111', '#e67e22', '#8e44ad'];
       for (let r = 0; r < 4; r++) { g.fillStyle = '#e8e2d6'; g.fillRect(0, 118 + r * 128, 512, 8); for (let x = 8; x < 500;) { const w = 18 + rnd() * 26, h = 50 + rnd() * 50; g.fillStyle = cols[(rnd() * cols.length) | 0]; g.fillRect(x, 118 + r * 128 - h, w, h); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x + 3, 118 + r * 128 - h * 0.6, w - 6, h * 0.25); x += w + 5 + rnd() * 10; } } }
-    const shelf = add(box(0.32, 2.0, A.d - 0.7, [std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7)], A.x0 + 0.17, 1.0, (A.y0 + A.y1) / 2));
-    shelf.material[0] = std('#ffffff', 0.6, 0, { map: ctex(sc) });
-    add(box(0.5, 1.05, A.d - 1.2, std('#151515', 0.5), A.x0 + 1.15, 0.525, (A.y0 + A.y1) / 2)); add(box(0.6, 0.04, A.d - 1.1, std('#efefec', 0.3), A.x0 + 1.15, 1.07, (A.y0 + A.y1) / 2));
+    // бар артындағы текше: ҳақыйқый модель; жүкленгенше әпиўайы текше турады
+    this.real(G, 'shelf', { x: A.x0 + 0.2, z: (A.y0 + A.y1) / 2, rot: Math.PI / 2, w: A.d - 0.7, h: 2.1, d: 0.36 }, () => {
+      const shelf = add(box(0.32, 2.0, A.d - 0.7, [std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7), std('#231b16', 0.7)], A.x0 + 0.17, 1.0, (A.y0 + A.y1) / 2));
+      shelf.material[0] = std('#ffffff', 0.6, 0, { map: ctex(sc) });
+      return shelf;
+    });
+    // бар стойкасы: ағаш шпон (TAYHU B-259 фотосы) ҳәм тас үсти — фото жүкленгенше қара / ақ болып турады
+    const barM = std('#151515', 0.5), topM = std('#efefec', 0.3), bid = this.buildId;
+    add(box(0.5, 1.05, A.d - 1.2, barM, A.x0 + 1.15, 0.525, (A.y0 + A.y1) / 2)); add(box(0.6, 0.04, A.d - 1.1, topM, A.x0 + 1.15, 1.07, (A.y0 + A.y1) / 2));
+    const late = (src, put) => { const i = fotoReady(src); if (i) put(i); else foto(src).then(im => { if (this.buildId === bid) { put(im); this.inv(); } }, () => {}); };
+    late('panels/b-259.jpg', im => { barM.map = ctex(im, (A.d - 1.2) / 1.22, 1.05 / 3); barM.color.set('#ffffff'); barM.roughness = 0.32; barM.needsUpdate = true; });
+    late('foto/pol.jpg', im => { topM.map = ctex(im, 0.5, 0.25); topM.roughness = 0.18; topM.needsUpdate = true; });
     realSofa(A.x0 + 2.5, A.y0 + 0.5, 1.6, 0); obst(A.x0 + 1.75, A.y0, A.x0 + 3.25, A.y0 + 0.86);
     obst(A.x0, A.y0, A.x0 + 1.42, A.y1);
     // аяқ кийим текшеси (көше дийўалы қасында)
-    for (let i = 0; i < 3; i++) add(box(2.2, 0.03, 0.36, lightWood, A.x0 + 3.15, 0.2 + i * 0.3, A.y1 - 0.22));
-    for (const x of [-1.1, 0, 1.1]) add(box(0.03, 0.82, 0.36, lightWood, A.x0 + 3.15 + x, 0.41, A.y1 - 0.22));
+    this.real(G, 'console', { x: A.x0 + 3.15, z: A.y1 - 0.25, rot: Math.PI, w: 2.2, h: 0.85, d: 0.44 }, () => [
+      ...[0, 1, 2].map(i => add(box(2.2, 0.03, 0.36, lightWood, A.x0 + 3.15, 0.2 + i * 0.3, A.y1 - 0.22))),
+      ...[-1.1, 0, 1.1].map(x => add(box(0.03, 0.82, 0.36, lightWood, A.x0 + 3.15 + x, 0.41, A.y1 - 0.22)))]);
     obst(A.x0 + 2.05, A.y1 - 0.42, A.x0 + 4.25, A.y1);
     // кириў: айна астында диван, гүл
     realSofa(B.x1 - 0.5, 0.15, 2.0, -Math.PI / 2); obst(B.x1 - 0.95, -0.85, B.x1, 1.15);
