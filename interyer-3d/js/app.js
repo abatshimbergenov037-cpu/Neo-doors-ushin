@@ -97,8 +97,8 @@ function renderStage() {
   $('#cl').textContent = S.client.name || '';
   const draw = ui.stage === 'draw';
   $('#draw').hidden = !draw; $('#view').hidden = draw;
-  $('#penRow').hidden = ui.draw !== 'plan'; $('#penBtn').classList.toggle('on', !!ui.pen); $('#penBtn').setAttribute('aria-pressed', !!ui.pen); $('#penBtn').textContent = ui.pen ? '✓ Сызыў қосылған' : '✎ Дийўал сызыў';
-  $('#penHint').textContent = ui.pen ? 'Жобада бармақ пенен сызың. Питкен соң түймени қайта басың.' : S.add.length ? 'Дийўалды услап жылжытың. Басып таңласаңыз, ушындағы дөңгелектен созасыз.' : 'Қәлеген формадағы дийўалды жобада қол менен сызыў.'; $('#sheet').classList.toggle('pen', !!ui.pen && ui.draw === 'plan');
+  $('#penRow').hidden = ui.draw !== 'plan'; $('#penBtn').classList.toggle('on', !!ui.pen); $('#penBtn').setAttribute('aria-pressed', !!ui.pen); $('#penBtn').textContent = ui.pen ? '✓ Сызыў қосылған' : '✎ Қолдан сызыў';
+  $('#penHint').textContent = ui.pen ? 'Жобада бармақ пенен сызың. Питкен соң түймени қайта басың.' : S.add.length ? 'Дийўалды услап жылжытың. Басып таңласаңыз, ушындағы дөңгелектен созасыз.' : 'Қолдан — қәлеген форманы бармақ пенен сызасыз. Автомат — таяр форманы программа өзи сызады.'; $('#sheet').classList.toggle('pen', !!ui.pen && ui.draw === 'plan');
   if (draw) {
     seg('#drawSeg', [['plan', 'Жоба'], ['wall', 'Дийўал'], ['ceil', 'Потолок'], ['cut', 'Кесиў']], ui.draw, 'draw');
     $('#drawChips').innerHTML = ui.draw === 'wall' ? wallChips() : ''; $('#drawChips').hidden = ui.draw !== 'wall';
@@ -495,6 +495,50 @@ function simplify(pts, eps) {
   sheet.addEventListener('touchstart', e => { if (ui.stage === 'draw' && ui.draw === 'plan' && e.touches.length === 1 && (e.target.closest('.aw, .awp') || (ui.pen && e.target.closest('svg.plan')))) e.preventDefault(); }, { passive: false });
 }
 
+/* ---------------- автомат сызыў: таяр формалар ---------------- */
+// форма ноқатлары (орайға қарата, метр); тәртиби панель сыртқы тәрепке қарайтуғындай алынған
+const SHAPES = {
+  line: ['Туўры дийўал', 'M6 20H48', ['Узынлығы'], (a) => [[-a / 2, 0], [a / 2, 0]]],
+  L: ['Г-форма', 'M10 6V34H46', ['Биринши тәрепи', 'Екинши тәрепи'], (a, b) => [[-b / 2, -a / 2], [-b / 2, a / 2], [b / 2, a / 2]]],
+  U: ['П-форма', 'M46 34V8H8V34', ['Ени', 'Тереңлиги'], (a, b) => [[a / 2, b / 2], [a / 2, -b / 2], [-a / 2, -b / 2], [-a / 2, b / 2]]],
+  box: ['Төртмүйеш (колонна, қуты)', 'M10 8V32H44V8Z', ['Ени', 'Тереңлиги'], (a, b) => [[-a / 2, -b / 2], [-a / 2, b / 2], [a / 2, b / 2], [a / 2, -b / 2], [-a / 2, -b / 2]]],
+  arc: ['Ярым дөңгелек', 'M46 34A19 26 0 0 0 8 34', ['Ени (диаметри)'], (a) => { const n = Math.max(3, Math.min(8, Math.floor(Math.PI * a / 2 / 0.4))); return Array.from({ length: n + 1 }, (_, i) => [Math.cos(Math.PI * i / n) * a / 2, -Math.sin(Math.PI * i / n) * a / 2 + a / 4]); }],
+  split: ['Бөлмени бөлиў (есиги менен)', 'M6 6H48V34H6ZM27 6V16M27 26V34', [], null]
+};
+function renderAuto() {
+  const A = ui.auto, sh = SHAPES[A.kind];
+  $('#wiz').innerHTML = `<div class="dlg wiz auto"><header><b>Автомат сызыў</b><button class="x" data-a="autox" aria-label="Жабыў">×</button></header>
+    <p class="note">Форманы таңлаң, өлшемин жазың — программа дийўалларды өзи сызып, бөлме ортасына қояды. Кейин жобада услап керекли жерге жылжытасыз.</p>
+    <div class="shapes">${Object.entries(SHAPES).map(([k, q]) => `<button data-a="autok:${k}" class="${k === A.kind ? 'on' : ''}"><svg viewBox="0 0 54 40" fill="none" stroke="#e2c373" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="${q[1]}"/></svg>${q[0]}</button>`).join('')}</div>
+    <label class="row"><span>Бөлме</span><select class="in" id="auZone">${O.zones.map(z => `<option value="${z.id}"${z.id === A.zone ? ' selected' : ''}>${esc(z.name)}</option>`).join('')}</select></label>
+    ${sh[2].map((t, i) => `<label class="row"><span>${t}</span><input class="in" id="au${i ? 'B' : 'A'}" inputmode="decimal" value="${fmt(i ? A.b : A.a)}"><i>м</i></label>`).join('')}
+    ${A.kind === 'split' ? '<p class="note">Бөлмениң ортасынан дийўалдан дийўалға шекем дийўал сызылады, ортасына есик қойылады.</p>' : ''}
+    <label class="row"><span>Бийиклиги (бос болса — бөлме бийиклиги)</span><input class="in" id="auH" inputmode="decimal" value="${A.h ? fmt(A.h) : ''}" placeholder="—"><i>м</i></label>
+    <div class="btns"><button class="btn" data-a="autogo">Сызыў</button></div></div>`;
+  $('#wiz').hidden = false;
+}
+function readAuto() {
+  const A = ui.auto, val = id => { const el = $('#' + id); if (!el) return null; let v = parseFloat(el.value.replace(/\s/g, '').replace(',', '.')); if (!isFinite(v) || v <= 0) return null; if (v > 100) v /= 1000; return v; };
+  const a = val('auA'), b = val('auB'), h = val('auH');
+  if (a) A.a = a; if (b) A.b = b; A.h = h || 0; if ($('#auZone')) A.zone = $('#auZone').value;
+}
+function drawAuto() {
+  const A = ui.auto, z = O.zones.find(q => q.id === A.zone) || O.zones[0], cx = (z.x0 + z.x1) / 2, cy = (z.y0 + z.y1) / 2, r2 = v => Math.round(v * 100) / 100;
+  const h = A.h ? Math.max(0.3, Math.min(12, A.h)) : z.h, ids = [];
+  if (A.kind === 'split') {
+    // узын тәрепин екиге бөлетуғын дийўал, ортасында есик
+    const v = z.w >= z.d, id = v ? addWall(r2(cx), z.y0, r2(cx), z.y1, { h }) : addWall(z.x0, r2(cy), z.x1, r2(cy), { h }), len = v ? z.d : z.w;
+    S.walls[id] = { op: len >= 1.5 ? [{ t: 'door', x: +(len / 2 - 0.45).toFixed(2), w: 0.9, h: Math.min(2.1, h), s: 0 }] : [], z: [{ w: 0, m: '' }] }; ids.push(id);
+  } else {
+    const a = Math.max(0.3, Math.min(A.a, 30)), b = Math.max(0.3, Math.min(A.b, 30)), pts = SHAPES[A.kind][3](a, b).map(p => [r2(cx + p[0]), r2(cy + p[1])]);
+    for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) >= 0.3) ids.push(addWall(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], { h }));
+  }
+  if (!ids.length) { toast('Өлшеми жүдә киши'); return; }
+  $('#wiz').hidden = true; $('#wiz').innerHTML = ''; A.h = 0;
+  ui.sel = ids[ids.length - 1]; ui.tab = 'walls'; ui.stage = 'draw'; ui.draw = 'plan'; ui.pen = false; update();
+  toast(ids.length > 1 ? `${ids.length} дийўал сызылды — услап орнына қойың` : 'Дийўал сызылды — услап орнына қойың');
+}
+
 /* ---------------- ҳәрекетлер ---------------- */
 function setPath(path, v) { const ks = path.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; return [o, ks]; }
 document.addEventListener('change', async e => {
@@ -547,7 +591,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');
-  if (!b) { const wn = e.target.closest('.wn'); if (wn) { ui.sel = wn.dataset.w; ui.tab = 'walls'; ui.draw = 'wall'; renderStage(); renderPane(); } if (e.target.id === 'picker') $('#picker').hidden = true; return; }
+  if (!b) { const wn = e.target.closest('.wn'); if (wn) { ui.sel = wn.dataset.w; ui.tab = 'walls'; ui.draw = 'wall'; renderStage(); renderPane(); } if (e.target.id === 'picker') $('#picker').hidden = true; if (e.target.id === 'wiz' && e.target.querySelector('.auto')) { $('#wiz').hidden = true; $('#wiz').innerHTML = ''; } return; }
   const [a, v, v2] = b.dataset.a.split(':'), w = wallOf(ui.sel);
   if (a !== 'reset' && a !== 'delproj') ui.sure = false;
   switch (a) {
@@ -591,6 +635,10 @@ document.addEventListener('click', async e => {
       const z = O.zones.find(q => q.id === (w.extra == null ? w.W.zone : '')) || O.zones[0], len = +Math.min(2, z.w * 0.6).toFixed(2), x0 = +(z.x0 + (z.w - len) / 2).toFixed(2), y0 = +(z.y0 + z.d / 2).toFixed(2);
       ui.sel = addWall(x0, y0, x0 + len, y0); if (ui.stage === 'draw') ui.draw = 'plan'; update(); toast('Дийўал қосылды — жобада услап орнына қойың'); break;
     }
+    case 'auto': ui.auto = ui.auto || { kind: 'line', a: 2, b: 1, h: 0 }; ui.auto.zone = (O.zones.find(q => q.id === (w.extra == null ? w.W.zone : '')) || O.zones[0]).id; renderAuto(); break;
+    case 'autok': readAuto(); ui.auto.kind = v; renderAuto(); break;
+    case 'autogo': readAuto(); drawAuto(); break;
+    case 'autox': $('#wiz').hidden = true; $('#wiz').innerHTML = ''; break;
     case 'pen': ui.pen = !ui.pen; if (ui.pen) { ui.draw = 'plan'; toast('Жобада бармақ пенен дийўалды сызың'); } renderStage(); break;
     case 'delw': S.add.splice(+v, 1); update(); break;
     case 'flipw': S.add[+v].flip = S.add[+v].flip ? '' : '1'; update(); break;

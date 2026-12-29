@@ -195,8 +195,14 @@ select.in { width: auto; max-width: 62%; text-align: left; padding-right: 4px; }
 .aw, .awp, .awp circle { touch-action: none; cursor: grab; }
 .sheet.pen svg { touch-action: none; cursor: crosshair; }
 .sheet.pen { outline: 2px solid #ea580c; outline-offset: -2px; }
-.penrow { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; }
+.penrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 0 10px 8px; }
 .penrow[hidden] { display: none; }
 .penrow span { font-size: 12px; color: var(--mut); line-height: 1.25; }
 .penbtn { flex: none; padding: 8px 14px; border-radius: 20px; background: none; color: var(--gold2); border: 1.5px solid var(--gold); font-weight: 700; font-size: 14px; white-space: nowrap; }
 .penbtn.on { background: #ea580c; border-color: #ea580c; color: #fff; }
+.penrow span { flex: 1 1 180px; }
+.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.shapes button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; background: var(--bg3); border: 1.5px solid transparent; font-size: 12.5px; font-weight: 600; color: var(--tx); text-align: center; }
+.shapes button.on { border-color: var(--gold); background: #3a3320; }
+.shapes svg { width: 54px; height: 40px; }
+.auto select.in { width: auto; max-width: 62%; }
