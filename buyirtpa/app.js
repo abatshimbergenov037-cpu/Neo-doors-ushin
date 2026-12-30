@@ -1215,14 +1215,48 @@ const crdLoad = async () => {
   catch (e) { crdBusy = false; if (e.ib === 'auth') return ibFail(e); CRD.set(k, { at: Date.now(), err: ibMsg(e) }); mounted = ''; return refresh(); }
   crdBusy = false; mounted = ''; refresh();
 };
+/* ---------- iBox-тағы «Должники» бетиндей кесте: Клиент · Баланс · Телефон · Создал · Дата последней оплаты ---------- */
+const MON_RU = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+const dIbox = s => { if (!s) return ''; const d = parseD(s); return String(d.getDate()).padStart(2, '0') + ' ' + MON_RU[d.getMonth()] + ' ' + d.getFullYear(); };
+// iBox сыяқлы сан: «-10 556 632», «-194.17», «-77.4»
+const ibxNum = (n, sign) => { const [a, b] = (Math.round(Math.abs(n) * 100) / 100).toFixed(2).split('.'); return sign + a.replace(/\B(?=(\d{3})+$)/g, '\u00a0') + (+b ? '.' + b.replace(/0$/, '') : ''); };
+const ibxCurs = bal => Object.keys(bal).sort((a, b) => (a === 'USD') - (b === 'USD') || a.localeCompare(b));
+const ibxBal = (bal, sign) => ibxCurs(bal).map(c => `<span class="dtb-bal">${ibxNum(bal[c], sign)}<small>${esc(c || '')}</small></span>`).join('');
+const IBX_IC = {
+  ava: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5 19.5c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6z"/></svg>',
+  act: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5A8 8 0 1 1 12 4"/><path d="M12 8v4.5l3 2"/><path d="M19 2v6M16 5h6"/></svg>',
+  pay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M19 15v6M16 18h6"/></svg>',
+  tg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path fill="#fff" d="M17.4 7.2 5.7 11.7c-.6.2-.6.8 0 1l2.9.9 1.1 3.5c.1.4.6.5.9.2l1.7-1.6 3 2.2c.4.3.9.1 1-.4l1.9-9.4c.1-.7-.3-1.1-.8-.9zM9.4 13.4l5.6-3.6-4.3 4.3-.2 2.1z"/></svg>'
+};
+const ibxSortL = (l, w) => {
+  const k = S.dsort || '', dir = k.endsWith('-') ? -1 : 1, f = k.replace('-', '');
+  if (!f) return l;
+  const v = { name: d => norm(d.name), bal: w, date: d => d.date || d.d0 || '', by: d => norm(d.by || (d.who || []).join(', ')), phone: d => digits(d.phone) }[f];
+  return v ? l.slice().sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; }) : l;
+};
+// o: {all — толық дизим, cred — биз қарызбыз (белгисиз минус ҳәм қызыл рең жоқ), acts — қатар түймелери}
+const ibxTable = (l, o) => {
+  const sign = o.cred ? '' : '-', sum = debtSum(l), th = (k, t, c = '') => { const on = (S.dsort || '').replace('-', '') === k; return `<th${c ? ` class="${c}"` : ''} aria-sort="${on ? (S.dsort.endsWith('-') ? 'descending' : 'ascending') : 'none'}"><button type="button" data-act="dsort" data-v="${k}">${t}${on ? `<i>${S.dsort.endsWith('-') ? '↓' : '↑'}</i>` : ''}</button></th>`; };
+  return `<div class="dtb${o.cred ? ' cred' : ''}"><div class="dtb-scroll"><table>
+    <thead><tr>${th('name', o.cred ? 'Поставщик' : 'Клиент')}${th('bal', 'Баланс')}${th('phone', 'Основной номер телефона')}${th('by', 'Создал')}${th('date', 'Дата последней оплаты')}<th class="dtb-a"><span class="vh">Ҳәрекетлер</span></th></tr></thead>
+    <tbody>${l.map(d => { const v = esc(d.id ?? 'i' + o.all.indexOf(d)), ph = telFmt(d.phone) || d.phone; return `<tr>
+      <td class="dtb-n"><div><span class="dtb-ava">${IBX_IC.ava}</span><span>${o.acts ? `<button type="button" data-act="debtact" data-v="${v}" title="Клиенттиң есап-кесабы (акт сверки)">${esc(d.name)}</button>` : `<b>${esc(d.name)}</b>`}${d.n ? `<small>${d.n} төленбеген сатыў</small>` : ''}</span></div></td>
+      <td class="dtb-b">${ibxBal(d.bal, sign)}</td>
+      <td class="dtb-p">${d.phone ? `<a href="tel:${esc(tel(d.phone) || d.phone)}">${esc(ph)}</a>` : ''}</td>
+      <td class="dtb-u">${esc(d.by || (d.who && d.who.length ? d.who.join(', ') : ''))}</td>
+      <td class="dtb-d">${esc(dIbox(d.date))}</td>
+      <td class="dtb-a">${o.acts ? `<button type="button" class="a1" data-act="debtact" data-v="${v}" title="Есап-кесап (акт сверки)" aria-label="Есап-кесап: ${esc(d.name)}">${IBX_IC.act}</button><button type="button" class="a2" data-act="paydlg" data-v="${v}" title="Төлем қабыллаў" aria-label="Төлем қабыллаў: ${esc(d.name)}">${IBX_IC.pay}</button><button type="button" class="a3" data-act="debtmsg" data-v="${v}" title="Клиентке хабар жазыў" aria-label="Клиентке хабар: ${esc(d.name)}">${IBX_IC.tg}</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td></td><td class="dtb-b">${ibxBal(sum, sign)}</td><td colspan="4"></td></tr></tfoot></table></div>
+    <div class="dtb-foot">Всего - ${l.length}${l.length !== o.all.length ? ` <small>(${o.all.length} ишинен)</small>` : ''}</div></div>`;
+};
 const lCred = () => {
   const d = CRD.get(crdKey());
   if (!d) return '<p class="none"><span class="spin"></span> iBox-тан алынып атыр…</p>';
   if (d.err) return `<div class="card"><p class="bad">${esc(d.err)}</p><div class="row"><button type="button" class="btn dark" data-act="crdreload">Қайта урыныў</button></div></div>`;
   if (!d.list.length) return empty('Қарызымыз жоқ', 'iBox-та биз қарыз болған жеткерип бериўши табылмады.');
-  const l = d.list.filter(x => match(x.name + ' ' + x.phone + ' ' + digits(x.phone), S.dq)).sort((a, b) => debtW(b) - debtW(a));
+  const l = ibxSortL(d.list.filter(x => match(x.name + ' ' + x.phone + ' ' + digits(x.phone), S.dq)), debtW);
   if (!l.length) return '<p class="none">Табылмады.</p>';
-  return `<ul class="dlist two">${l.map(x => `<li><span class="dl-n"><b>${esc(x.name)}</b><small>${x.phone ? `<a href="tel:${esc(tel(x.phone) ? '+' + tel(x.phone) : x.phone)}">${esc(telFmt(x.phone) || x.phone)}</a>` : 'телефоны жоқ'}${x.date ? ' · соңғы төлем ' + esc(dHuman(x.date)) : ''}</small></span><b class="dl-s num">${esc(debtT(x))}</b></li>`).join('')}</ul>`;
+  return ibxTable(l, { all: d.list, cred: true });
 };
 const dSeg = () => `<div class="seg" role="group" aria-label="Қарыз түри">${[['c', 'Бизге қарыз'], ['s', 'Биз қарызбыз']].map(([k, t]) => `<button type="button" class="${S.dside === k ? 'on' : ''}" data-act="dside" data-v="${k}" aria-pressed="${S.dside === k}">${t}</button>`).join('')}</div>`;
 const vCred = head => {
@@ -1230,10 +1264,9 @@ const vCred = head => {
   if (!crdBusy && (!d || Date.now() - d.at > IBD_TTL)) setTimeout(crdLoad, 0);
   return `${head('Жеткерип бериўшилерге бизиң қарызымыз' + (d ? ' · жаңаланды ' + esc(agoT(d.at)) : ''))}<div class="acts"><button type="button" class="btn line" data-act="crdreload"${crdBusy ? ' disabled' : ''}>${crdBusy ? 'Алынып атыр…' : 'Жаңалаў'}</button></div></div>
   <div class="vhead">${dSeg()}</div>
-  ${ok ? `<div class="tiles two"><div class="tile hot"><span>Жәми қарызымыз</span>${tileSum(debtSum(d.list))}</div><div class="tile"><span>Жеткерип бериўши</span><b class="num">${d.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
-    ${ok && d.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Аты ямаса телефоны" autocomplete="off" aria-label="Излеў"></label>` : ''}
+    ${ok ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Поиск" autocomplete="off" aria-label="Излеў"></label>` : ''}
   </div>
   <div id="vlist">${lCred()}</div>
   <p class="foot">Дизим iBox-тағы «Кредиторы» бетинен алынады ҳәм пүткил филиал бойынша көрсетиледи — iBox оны дүкан бойынша бөлмейди. Программа iBox-та бул жерде ҳеш нәрсе өзгертпейди.</p>`;
@@ -1241,16 +1274,14 @@ const vCred = head => {
 const lDebts = () => {
   if (S.dside === 's') return lCred();
   if (!debtOk()) return ibdBusy ? '<p class="none"><span class="spin"></span> iBox-тан қарызлар алынып атыр…</p>' : '';
-  const l = IBD.list.filter(d => match(d.name + ' ' + d.phone + ' ' + digits(d.phone), S.dq)).sort((a, b) => debtW(b) - debtW(a));
   if (!IBD.list.length) return empty('Қарыз жоқ', IBD.wh ? 'iBox-та бул дүканда төленбеген сатыў табылмады.' : 'iBox-та қарызы бар клиент табылмады.');
+  // тәртиби iBox «Должники» бетиндегидей (iBox берген тәртипте); баған атын басса — сол бойынша
+  const l = ibxSortL(IBD.list.filter(d => match(d.name + ' ' + d.phone + ' ' + digits(d.phone) + ' ' + (d.by || ''), S.dq)), debtW);
   if (!l.length) return '<p class="none">Табылмады.</p>';
-  return `<ul class="dlist">${l.map((d, i) => `<li>
-    <span class="dl-n"><button type="button" class="dl-b" data-act="debtact" data-v="${esc(d.id ?? 'i' + i)}" title="Клиенттиң есап-кесабы">${esc(d.name)}</button><small>${d.phone ? `<a href="tel:${esc(tel(d.phone) ? '+' + tel(d.phone) : d.phone)}">${esc(telFmt(d.phone) || d.phone)}</a>` : 'телефоны жоқ'}${d.n ? ' · ' + d.n + ' төленбеген сатыў' + (d.d0 ? ', ' + esc(dHuman(d.d0)) + ' күнинен' : '') + (d.who && d.who.length ? ' · сатқан: ' + esc(d.who.join(', ')) : '') : d.date ? ' · соңғы төлем ' + esc(dHuman(d.date)) : ''}</small></span>
-    <b class="dl-s num">${esc(debtT(d))}</b>
-    <button type="button" class="ib" data-act="debtmsg" data-v="${esc(d.id ?? 'i' + i)}" title="Клиентке еслетпе жазыў" aria-label="Клиентке еслетпе жазыў">${IC.send}</button></li>`).join('')}</ul>`;
+  return ibxTable(l, { all: IBD.list, acts: true });
 };
 const vDebts = () => {
-  const head = sub => `<div class="head"><div><h1>iBox қарызлары</h1><p>${sub}</p></div>`;
+  const head = sub => `<div class="head"><div><h1>${S.dside === 's' ? 'Кредиторы' : 'Должники'}</h1><p>${sub}</p></div>`;
   if (!IB_CAN) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Бул жерде көринбейди', 'iBox-қа тек программаның сайттағы нусқасынан шығыўға болады. Қарызларды көриў ушын сайттағы нусқаны ашың.', `<div class="row"><a class="btn red" href="${SITE}#qarizlar" target="_blank" rel="noopener">Сайттағы нусқаны ашыў</a></div>`)}`;
   if (!IB.token) return head('Клиентлердиң бизге қарызы') + `</div>${empty('Дәслеп iBox-қа кириң', 'iBox-тағы логин ҳәм паролыңыз бенен кирсеңиз, қарызы бар клиентлер усы жерде шығады.', '<div class="row"><button type="button" class="btn red" data-act="iblogin">iBox-қа кириў</button></div>')}`;
   if (S.dside === 's') return vCred(head);
@@ -1263,11 +1294,10 @@ const vDebts = () => {
   ${ibdErr ? `<div class="card"><p class="bad">${esc(ibdErr)}</p>${wh ? '<p class="hint">Дүкан қарызы төленбеген сатыўлардан есапланады, iBox оларды бермеди. Улыўма дизимди көриў ушын төмендеги «Ҳәмме дүкан (общий)» түймесин басың.</p>' : ''}<div class="row"><button type="button" class="btn dark" data-act="ibdebts">Қайта урыныў</button><button type="button" class="btn line" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
   ${whs.length || bar ? `<div class="shopbar"><b>Дүканды таңлаң (iBox складлары: ${whs.length})</b>${sp ? shopChips(debtFil()).replace(/class="chip on"/g, 'class="chip"') : shopChips(debtFil())}${bar}${sp && ok && !fb ? `<small>${sp.auto ? 'iBox-та «' + esc(sp.name) + '» деген ' + SPL_T[sp.t][0].toLowerCase() + ' бар — қарызлар iBox-тағы «Должники» дизиминен усы бойынша алынды. Склад бойынша көриў ушын төменнен «Склад бойынша» дегенди таңлаң.' : 'Қарызлар «' + SPL_T[sp.t][0] + ': ' + esc(sp.name) + '» бойынша алынды.'}</small>` : ''}${!sp && ok && IBD.st && !fb ? `<small>iBox-та төленбеген сатыў: усы складта ${IBD.st.rows - IBD.st.skip}${IBD.st.all !== null ? ', ҳәмме складта ' + IBD.st.all : ''}${whs.length > 1 && IBD.st.all !== null && IBD.st.all === IBD.st.rows && !IBD.st.skip ? ' — iBox складты айырмаған болыўы мүмкин' : ''}</small>` : ''}</div>` : ''}
   ${fb ? `<div class="card note"><p><b>«${esc(whN0)}» бойынша бөлип болмады — улыўма (общий) дизим көрсетилди.</b></p><p class="hint">Дүкан қарызы iBox-тағы сатыўлар («Отгрузки») дизиминен есапланады, ал iBox оны бермеди: ${esc(fb)}</p><div class="row"><button type="button" class="btn dark" data-act="ibdiag">iBox-та не барын көриў</button></div></div>` : ''}
-  ${ok ? `<div class="tiles two"><div class="tile hot"><span>${whN ? 'Усы дүканның қарызы' : 'Жәми қарыз (общий)'}</span>${tileSum(sum)}</div><div class="tile"><span>Қарызы бар клиент</span><b class="num">${IBD.list.length}</b></div></div>` : ''}
   <div class="vhead">
     ${fl.length > 1 ? `<div class="chips" role="group" aria-label="Филиал">${fl.map(f => `<button type="button" class="chip${String(f.id) === String(debtFil()) ? ' on' : ''}" data-act="dfil" data-v="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>` : ''}
     ${shopWhy(debtFil())}
-    ${ok && IBD.list.length > 5 ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Клиент аты ямаса телефоны" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
+    ${ok ? `<label class="search">${IC.search}<input type="search" id="dq" data-q="dq" value="${esc(S.dq)}" placeholder="Поиск" autocomplete="off" aria-label="Қарыздарды излеў"></label>` : ''}
   </div>
   <div id="vlist">${lDebts()}</div>
   ${ok && IBD.sp && 'dc'.includes(IBD.sp.t) && !fb ? `<p class="foot">Бул дизим iBox-тағы «Должники» бетинен, «${SPL_T[IBD.sp.t][0]}: ${esc(IBD.sp.name)}» сүзгиси менен алынды. Программадағы насия ҳәм қалдықлар оған кирмейди.</p>` : ok && IBD.wh && !fb ? `<p class="foot">Дүкан қарызы iBox-тағы усы складтан жиберилген, еле төленбеген сатыўлардан («Отгрузки») есапланады${IBD.checked ? ' ҳәм клиенттиң улыўма қарызынан аспайды' : ''}.${IBD.gone ? ' ' + IBD.gone + ' клиенттиң улыўма қарызы жоқ болғаны ушын дизимге кирмеди.' : ''}${IBD.cut ? ' ' + IBD.cut + ' клиенттиң қарызы алдын ала төлеми есабынан кемейтилди.' : ''} Программадағы насия ҳәм қалдықлар оған кирмейди.</p>${IBD.st ? `<details class="dgd"><summary>Тексериў мағлыўматы</summary><pre class="dgraw">${esc('склад: ' + whN0 + ' (' + IBD.wh + ') · қатар: ' + IBD.st.rows + ' · складлы қатар: ' + IBD.st.withWh + ' · басқа склад: ' + IBD.st.skip + ' · жәми: ' + IBD.st.all + '\nсатқанлар: ' + (Object.entries(IBD.st.who).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0] + ' ' + x[1]).join(', ') || '—') + '\nмайданлар: ' + (IBD.st.keys || []).join(', '))}</pre></details>` : ''}` : ok ? '<p class="foot">Бул дизим iBox-тағы «Должники» бетинен алынады. Программадағы насия ҳәм қалдықлар оған кирмейди — олар «Буйыртпалар → Қарызы бар» дизиминде.</p>' : ''}`;
@@ -2758,7 +2788,9 @@ const ACT = {
   ibdebts: () => ibDebts(),
   dwh: b => { IB.dwh = { ...(IB.dwh || {}), [b.dataset.f]: b.dataset.v }; IB.dsp = { ...(IB.dsp || {}), [b.dataset.f]: { t: '' } }; saveIb(); S.dq = ''; S.slq = ''; S.swhT = false; S.swh = ''; ibdErr = ''; mounted = ''; refresh(); },
   dfil: b => { S.dfil = b.dataset.v; S.dq = ''; ibdErr = ''; mounted = ''; refresh(); },
-  dside: b => { S.dside = b.dataset.v === 's' ? 's' : 'c'; S.dq = ''; mounted = ''; refresh(); },
+  dside: b => { S.dside = b.dataset.v === 's' ? 's' : 'c'; S.dq = ''; S.dsort = ''; mounted = ''; refresh(); },
+  // баған атын басыў: өсиў → кемейиў → iBox тәртиби
+  dsort: b => { const k = b.dataset.v; S.dsort = S.dsort === k ? k + '-' : S.dsort === k + '-' ? '' : k; const l = $('#vlist'); if (l && LIST.qarizlar) l.innerHTML = LIST.qarizlar(); },
   crdreload: () => { CRD.delete(crdKey()); crdLoad(); },
   tdreload: () => { TD = null; tdLoad(); },
   hidereset: () => hideSave(new Set()),

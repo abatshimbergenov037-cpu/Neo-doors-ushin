@@ -297,7 +297,10 @@
       if (sg > 0) pos++; else if (sg < 0) neg++;
       const ph = r.main_phone ?? r.phone ?? r.phone_number ?? (Array.isArray(r.phones) ? r.phones[0] : r.phones) ?? cp.phone;
       const dt = str(r.last_payment_date || r.last_transaction_date || '').match(/^(\d{4}-\d{2}-\d{2})/);
-      raw.push({ id: r.id ?? null, name, phone: str(ph && typeof ph === 'object' ? ph.phone || ph.number : ph), date: dt ? dt[1] : '', bal });
+      // «Создал»: ким жаратқаны — объект ({name}) ямаса текст болып келеди; тек номер келсе көрсетилмейди
+      const cb = r.created_by ?? r.creator ?? r.created_user ?? r.author ?? r.user ?? cp.created_by ?? cp.creator;
+      const by = str(cb && typeof cb === 'object' ? cb.name || cb.full_name || cb.fio || [cb.first_name, cb.last_name].filter(Boolean).join(' ') || cb.login : cb);
+      raw.push({ id: r.id ?? null, name, phone: str(ph && typeof ph === 'object' ? ph.phone || ph.number : ph), date: dt ? dt[1] : '', by: /\D/.test(by) ? by : '', bal });
     }
     const k = neg > pos ? -1 : 1, seen = new Set(), out = [];
     for (const d of raw) {
