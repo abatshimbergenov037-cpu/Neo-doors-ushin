@@ -555,6 +555,23 @@
     return out;
   }
   // pt — таңланған баҳа түриниң аты (бир неше баҳа болса соны аламыз)
+  // товардың iBox-тағы сүўрети (бар болса): толық https адрес ямаса «/…jpg» жол; кишкене нусқасы бар болса — сол
+  const IMG_F = ['thumbnail', 'thumbnail_url', 'thumb', 'image_url', 'photo_url', 'main_image', 'image', 'photo', 'picture', 'images', 'photos', 'files'];
+  const IMG_IN = ['thumbnail', 'thumb', 'small', 'medium', 'preview', 'url', 'path', 'src', 'link', 'original', 'large', 'file'];
+  function imgUrl(v, d) {
+    if (!v || d > 3) return '';
+    if (typeof v === 'string') {
+      const s = v.trim();
+      return s.length < 600 && (/^https?:\/\/[^\s"'<>]+$/i.test(s) || /^\/[^\s"'<>]+\.(jpe?g|png|webp|gif|avif)(\?[^\s"'<>]*)?$/i.test(s)) ? s : '';
+    }
+    if (Array.isArray(v)) { for (const x of v.slice(0, 5)) { const u = imgUrl(x, d + 1); if (u) return u; } return ''; }
+    if (typeof v === 'object') for (const k of IMG_IN) { const u = imgUrl(v[k], d + 1); if (u) return u; }
+    return '';
+  }
+  function imgOf(r) {
+    for (const k of IMG_F) { const u = imgUrl(r[k], 0); if (u) return u; }
+    return '';
+  }
   function fromProducts(rows, cur, pt) {
     const items = [], per = [], whs = [], seen = new Map();
     const cols = { name: 'name', qty: 'stock' };
@@ -583,6 +600,8 @@
       }
       const bc = first(r, ['bar_code', 'barcode', 'barcodes']);
       if (bc) it.barcode = bc.split(', ')[0];
+      const im = imgOf(r);
+      if (im) it.img = im;
       const ps = salePrices(r.sale_price ?? r.sale_prices, cur);
       let p = null;
       if (ps.length) {
