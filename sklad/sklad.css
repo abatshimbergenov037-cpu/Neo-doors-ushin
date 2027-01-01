@@ -605,3 +605,88 @@ a.btn{text-decoration:none}
 .vmute{width:42px;padding:0;justify-content:center}
 .vmute[aria-pressed=false]{color:var(--faint)}
 .sm{font-size:12.5px;margin:0}
+
+/* ---------- сүўретлер («Есиклер», «Барлық товарлар») ---------- */
+.qbar.wv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.qbar.wv .sbtns{grid-column:1/-1;margin-top:0}
+.vmb{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:46px;padding:0 13px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:600;font-size:13.5px;white-space:nowrap
+}
+.vmb .i{width:18px;height:18px;color:var(--red);flex:none}
+.vmb:active{background:#f3efe9}
+.ph{
+  display:grid;place-items:center;flex:none;width:40px;height:56px;border-radius:7px;overflow:hidden;
+  background:#efeae3;color:#cbc1b6
+}
+.ph img{display:block;width:100%;height:100%;object-fit:cover}
+.ph .i{width:18px;height:18px}
+.c-name.wp{display:flex;align-items:center;gap:11px}
+.c-name .nm{display:block;flex:1;min-width:0}
+.list.noph .ph{display:none}
+
+/* сүўретли көринис */
+.list.grid{background:none;border:0;border-radius:0;overflow:visible;box-shadow:none}
+.list.grid .lh{display:none}
+.list.grid #rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.list.grid .none{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.list.grid .sec{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;margin-top:4px}
+.card{
+  display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink)
+}
+.card:hover{border-color:#cfc6bc}
+.cp{position:relative;display:block;aspect-ratio:2/3;background:#efeae3}
+.cp .ph{position:absolute;inset:0;width:auto;height:auto;border-radius:0}
+.cp .ph .i{width:34px;height:34px}
+.cq{
+  position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:2px 9px;border-radius:9px;
+  background:rgba(255,255,255,.95);color:var(--ink);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;
+  box-shadow:0 1px 3px rgba(0,0,0,.18)
+}
+.cq b{font-size:15px}
+.cq.low{background:var(--lowb);color:var(--low)}
+.cq.out{background:var(--outb);color:var(--out)}
+.cp .d{position:absolute;top:8px;right:8px;margin:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.ct{display:flex;flex-direction:column;gap:2px;padding:9px 11px 11px}
+.ct b{
+  font-size:13.5px;font-weight:600;line-height:1.3;overflow:hidden;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical
+}
+.ct small{color:var(--soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct em{font-style:normal;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* товар айнасындағы сүўрет */
+.ph-big{
+  display:grid;place-items:center;width:100%;margin:0 0 10px;padding:0;border:0;border-radius:12px;overflow:hidden;
+  background:#efeae3;color:#cbc1b6;min-height:120px;cursor:zoom-in
+}
+.ph-big img{display:block;max-width:100%;max-height:min(54vh,520px);object-fit:contain}
+.ph-big.zoom{cursor:zoom-out}
+.ph-big.zoom img{width:100%;max-height:none}
+.ph-big .i{width:40px;height:40px}
+.ph-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px}
+.ph-row small{flex:1 1 180px}
+.btn.sm{height:36px;padding:0 12px;font-size:13.5px;border-radius:10px}
+.btn.sm .i{width:17px;height:17px}
+
+/* сүўрет таңлаў */
+.pkn{margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}
+.pkh{margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--soft)}
+.pkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:0 0 6px}
+.pk{
+  display:flex;flex-direction:column;align-items:stretch;padding:0;text-align:left;overflow:hidden;
+  border:2px solid var(--line);border-radius:10px;background:#efeae3;color:var(--ink)
+}
+.pk:hover{border-color:#cfc6bc}
+.pk.on{border-color:var(--red)}
+.pk img,.pk>.i{display:block;width:100%;aspect-ratio:2/3;object-fit:cover}
+.pk>.i{padding:30%;color:#cbc1b6}
+.pk span{padding:4px 6px 5px;background:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+@media (max-width:760px){
+  .vmb span{display:none}
+  .list.grid #rows{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
+  .c-name.wp{align-items:flex-start}
+}
+@media print{.ph,.vmb{display:none}}

@@ -36,6 +36,10 @@
   /* ---------- тиллер ---------- */
   const L = {
     kk: {
+      pic_list: 'Дизим', pic_grid: 'Сүўретли', pic_add: 'Сүўрет қосыў', pic_change: 'Сүўретти өзгертиў', pic_title: 'Сүўрет таңлаў', pic_zoom: 'Сүўретти үлкейтиў',
+      pic_auto: 'Сүўрет каталогтан аты бойынша автомат қойылды. Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
+      pic_sug: 'Атына уқсаслары', pic_all: 'Каталогтағы ҳәмме есиклер', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
+      pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
       search: 'Товар, артикул, категория излеў…', clear: 'Тазалаў',
@@ -234,6 +238,10 @@
       v_e_sr: 'Бул браузер даўысты таный алмайды. Сораўды жазың (клавиатурадағы микрофон да болады) ямаса программаны Chrome (Android) ямаса Safari (iPhone) браузеринде ашың.',
     },
     ru: {
+      pic_list: 'Список', pic_grid: 'С фото', pic_add: 'Добавить фото', pic_change: 'Изменить фото', pic_title: 'Выбор фото', pic_zoom: 'Увеличить фото',
+      pic_auto: 'Фото подобрано из каталога по названию. Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
+      pic_sug: 'Похожие по названию', pic_all: 'Все двери каталога', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
+      pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
       search: 'Поиск: товар, артикул, категория…', clear: 'Очистить',
@@ -468,6 +476,10 @@
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     vol: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
     mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/>',
+    img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
   };
   const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -874,6 +886,68 @@
   // бөлимдеги товарлар (таңланған складта)
   const secOf = it => [esikAll(it) >= 0, lamDg(it) >= 0, !dekOut(it)];
 
+  /* ---------- сүўретлер («Есиклер» ҳәм «Барлық товарлар») ----------
+     Есиклерге каталогтағы сүўрет (../img/thumbs, ../img/doors) аты бойынша автомат қойылады; дурыс болмаса,
+     товар айнасында қолдан таңланады — таңлаў усы қурылмада сақланады (артикул + аты бойынша, склад есапқа алынбайды). */
+  const CATSRC = Array.isArray(window.SkladCatalog) ? window.SkladCatalog : [];
+  const PHOTO = (MODE === 'door' || ALL) && CATSRC.length > 0;
+  const ENT_MAX = 20; // каталогта 1–20 — сыртқы (темир) есиклер, қалғаны — ишки есиклер
+  // атларды салыстырыў: «белый» / «белая» — бир сөз; «уш коз» — «3 коз»; ПГ — глухой, ПО — стекло
+  const PT_ADJ = /(ый|ий|ой|ая|яя|ое|ее|ые|ие)$/;
+  const PT_SYN = new Map([['уш', '3'], ['үш', '3'], ['уч', '3'], ['еки', '2'], ['екы', '2'], ['екі', '2'], ['көз', 'коз'], ['кўз', 'коз'], ['куз', 'коз'], ['глаз', 'коз'],
+    ['пг', 'глух'], ['дг', 'глух'], ['по', 'стекло'], ['до', 'стекло']].map(([k, v]) => [P.fold(k), P.fold(v)]));
+  const PT_GLASS = new RegExp('^(?:' + P.fold('стекл') + '|' + P.fold('остекл') + ')');
+  const ptok = s => P.fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(x => {
+    if (PT_SYN.has(x)) return PT_SYN.get(x);
+    if (PT_GLASS.test(x)) return P.fold('стекло');
+    return x.length >= 5 ? x.replace(PT_ADJ, '') : x;
+  });
+  const PCAT = !PHOTO ? [] : CATSRC.map(([n, name]) => {
+    const tk = ptok(name);
+    // тек саннан туратуғын («93») ямаса жүдә қысқа / улыўма атлар автомат қойылмайды
+    return { n, name, tk, auto: n !== 15 && !tk.every(x => /^\d+$/.test(x)) && (tk.length > 1 || tk[0].length >= 4) };
+  });
+  const pcatN = new Map(PCAT.map(c => [c.n, c]));
+  // есик пе (0 — сыртқы, 1 — ишки; −1 — есик емес: замок, петля, ламинат ҳ.т.б.)
+  const picG = it => { if (it._pg === undefined) { const g = ALL ? esikAll(it) : esikDg(it); it._pg = g === 0 || g === 1 ? g : -1; } return it._pg; };
+  const picKey = it => it._pk || (it._pk = P.fold(it.sku) + '|' + P.fold(it.name));
+  function picAuto(it) {
+    if (it._pa !== undefined) return it._pa;
+    const set = new Set(ptok(it.name)), g = picG(it);
+    let best = 0, n = 0;
+    for (const c of PCAT) {
+      if (!c.auto || (c.n <= ENT_MAX ? g !== 0 : g !== 1) || c.tk.length < best || !c.tk.every(x => set.has(x))) continue;
+      if (c.tk.length > best) { best = c.tk.length; n = c.n; } else n = 0; // еки бирдей сәйкеслик — анық емес
+    }
+    return (it._pa = n);
+  }
+  let PICS = (() => { const v = LS('pics', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
+  const picSrc = n => ({ t: `../img/thumbs/${String(n).padStart(2, '0')}.jpg`, f: `../img/doors/${String(n).padStart(2, '0')}.jpg`, c: n });
+  function photoOf(it) {
+    if (!PHOTO || picG(it) < 0) return null;
+    const r = PICS[picKey(it)];
+    if (r && r.x) return null;
+    if (r && pcatN.has(r.c)) return picSrc(r.c);
+    const n = picAuto(it);
+    return n ? Object.assign(picSrc(n), { auto: true }) : null;
+  }
+  function picSet(it, rec) { // rec: { c: номер } · { x: 1 } суретсиз · null — автоматқа қайтарыў
+    if (rec) PICS[picKey(it)] = rec; else delete PICS[picKey(it)];
+    SS('pics', PICS);
+  }
+  const phHtml = it => {
+    const p = photoOf(it);
+    return `<span class="ph">${p ? `<img class="phi" src="${esc(p.t)}" alt="" loading="lazy" decoding="async">` : ic('img')}</span>`;
+  };
+  S.vm = PHOTO && LS('vm', 'list') === 'grid' ? 'grid' : 'list';
+  // сүўрет ашылмаса: үлкени орнына кишиси, ол да болмаса — белгише
+  document.addEventListener('error', e => {
+    const im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.classList.contains('phi')) return;
+    const fb = im.dataset.fb;
+    if (fb) { delete im.dataset.fb; im.src = fb; } else { im.insertAdjacentHTML('afterend', ic('img')); im.remove(); }
+  }, true);
+
   /* ---------- форматлаў ---------- */
   function fmt(n, d = 2) {
     if (n === null || n === undefined || Number.isNaN(n)) return '';
@@ -1217,10 +1291,12 @@
         <button type="button" id="qx" class="qx" aria-label="${esc(t('clear'))}" ${S.q ? '' : 'hidden'}>${ic('x')}</button>
         ${VO ? `<button type="button" id="qmic" class="qx mic" data-act="voice" aria-label="${esc(t('v_btn'))}" title="${esc(t('v_btn'))}">${ic('mic')}</button>` : ''}
       </label>
+      ${PHOTO ? '<button type="button" class="vmb" id="vmb" data-vm="1"></button>' : ''}
       <div class="sbtns">
         <button type="button" class="sbtn" id="sbL" data-side="L" aria-haspopup="dialog">${ic('box')}<span></span></button>
         <button type="button" class="sbtn" id="sbR" data-side="R" aria-haspopup="dialog">${ic('filter')}<span></span><i class="bd" hidden></i></button>
       </div>`;
+    $('#qbar').classList.toggle('wv', PHOTO);
     $('#bar').innerHTML = `
       <div class="chips">
         ${S.facets.map(f => `<select class="chip" data-f="${f}" aria-label="${esc(t('f_' + f))}"></select>`).join('')}
@@ -1249,6 +1325,12 @@
     }
     for (const b of document.querySelectorAll('#bar [data-st]')) b.setAttribute('aria-pressed', String(b.dataset.st === S.st));
     $('#qx').hidden = !S.q;
+    const vmb = $('#vmb');
+    if (vmb) { // басылғанда өтетуғын көринис жазылады
+      const to = S.vm === 'grid' ? 'list' : 'grid';
+      vmb.innerHTML = ic(to) + `<span>${t('pic_' + to)}</span>`;
+      vmb.setAttribute('aria-pressed', String(S.vm === 'grid'));
+    }
   }
 
   function renderItems() {
@@ -1337,9 +1419,17 @@
     const meta = S.facets.map(f => (it[f] ? `<span class="mt" title="${esc(t('f_' + f))}">${esc(it[f])}</span>` : '<span class="mt nil"></span>')).join('');
     const money = S.money.map(f => `<span class="mn" data-l="${esc(t('sh_' + f))}">${it[f] ? moneyHtml(it[f]) : ''}</span>`).join('');
     return `<div class="row" data-i="${i}" tabindex="0" role="button">` +
-      `<div class="c-name"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</div>` +
+      (PHOTO ? `<div class="c-name wp">${phHtml(it)}<span class="nm"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</span></div>`
+        : `<div class="c-name"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</div>`) +
       `<div class="c-qty ${status(it)}"><span class="q">${fmt(it.qty, 3)}</span><small>${esc(it.unit)}</small>${deltaHtml(it)}</div>` +
       `<div class="c-money">${money}</div><div class="c-meta">${meta}</div></div>`;
+  }
+  /* сүўретли көринис: ҳәр товар — сүўрети, саны, аты ҳәм баҳасы бар карточка */
+  function cardHtml(it, i) {
+    const cs = it.price ? curs(it.price) : [];
+    return `<button type="button" class="card" data-i="${i}"><span class="cp">${phHtml(it)}` +
+      `<span class="cq ${status(it)}"><b>${fmt(it.qty, 3)}</b>${it.unit ? ' ' + esc(it.unit) : ''}</span>${deltaHtml(it)}</span>` +
+      `<span class="ct"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}${cs.length ? `<em>${moneyHtml(it.price)}</em>` : ''}</span></button>`;
   }
 
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) fill(); }, { rootMargin: '1500px 0px' }) : null;
@@ -1358,13 +1448,15 @@
       const c = S.sec, i = S.shown + j, g = c ? c.of(it) : -1;
       const sec = g >= 0 && (i === 0 || c.of(v[i - 1]) !== g)
         ? `<button type="button" class="sec" ${c.attr}="${esc(c.val(g))}"><b>${esc(c.name(g))}</b><i>${fmt(c.n.get(g), 0)}</i></button>` : '';
-      return sec + rowHtml(it, i);
+      return sec + (S.vm === 'grid' ? cardHtml(it, i) : rowHtml(it, i));
     }).join(''));
     S.shown = end;
   }
   function renderList() {
     const list = $('#list');
     list.style.setProperty('--cols', colsTemplate());
+    list.classList.toggle('grid', S.vm === 'grid');
+    list.classList.toggle('noph', S.vm !== 'grid' && !S.view.some(photoOf));
     S.shown = 0;
     list.innerHTML = headRow() + '<div id="rows"></div><div id="sent"></div>';
     if (!S.view.length) {
@@ -1608,7 +1700,7 @@
     const per = whMode() && (!DOOR || ALL) ? S.whMap.get(baseKey(it)) || [] : []; // «Барлық товарлар»да да ҳәр складтағы саны
     const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
       `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
-    openDlg(esc(it.name), `
+    openDlg(esc(it.name), `${PHOTO && picG(it) >= 0 ? photoSection(it) : ''}
       <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
       ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
       ${delta}${whl}
@@ -1616,6 +1708,36 @@
       `<button type="button" class="btn" data-act="copy">${ic('copy')}<span>${t('copy')}</span></button>
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     dlg._copy = `${it.name}${it.sku ? ` (${t('f_sku')}: ${it.sku})` : ''} — ${fmt(qty, 3).replace(/\u00a0/g, ' ')} ${it.unit || ''}`.trim();
+    dlg._it = it; dlg._gone = !!gone;
+  }
+  /* товар айнасындағы үлкен сүўрет ҳәм оны өзгертиў түймеси */
+  function photoSection(it) {
+    const p = photoOf(it);
+    return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.t)}" alt="${esc(it.name)}"></button>` : ''}
+      <div class="ph-row"><button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>`;
+  }
+  function openPicPick(it) {
+    const gone = dlg._gone, p = photoOf(it), set = new Set(ptok(it.name)), g = picG(it);
+    const mine = PCAT.filter(c => (c.n <= ENT_MAX) === (g === 0)); // сыртқы есикке — сыртқылар, ишкиге — ишкилер алдын
+    const sug = mine.map(c => ({ c, s: c.tk.filter(x => set.has(x)).length })).filter(x => x.s)
+      .sort((x, y) => y.s - x.s || x.c.n - y.c.n).slice(0, 12).map(x => x.c);
+    const rest = mine.filter(c => !sug.includes(c)).concat(PCAT.filter(c => !mine.includes(c)));
+    const cell = c => `<button type="button" class="pk${p && p.c === c.n ? ' on' : ''}" data-pick="${c.n}" aria-pressed="${!!(p && p.c === c.n)}"><img class="phi" src="${picSrc(c.n).t}" alt="" loading="lazy" decoding="async"><span>${esc(c.name)}</span></button>`;
+    openDlg(t('pic_title'), `
+      <p class="pkn">${esc(it.name)}</p>
+      ${p ? `<div class="ph-row"><button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button></div>` : ''}
+      <p class="soft">${t('pic_local')}</p>
+      ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.map(cell).join('')}</div>` : ''}
+      ${rest.length ? `<h3 class="pkh">${t('pic_all')}</h3><div class="pkg">${rest.map(cell).join('')}</div>` : ''}`,
+      `<button type="button" class="btn" data-act="picback">${ic('back')}<span>${t('pic_back')}</span></button>`);
+    dlg._it = it; dlg._gone = gone;
+  }
+  function picChoose(it, rec, msg) {
+    const gone = dlg._gone;
+    picSet(it, rec);
+    openItem(it, gone);
+    if (S.data && S.tab === 'items') renderList();
+    toast(esc(t(msg)), 'ok', 1500);
   }
 
   /* ---------- даўыслы излеў ---------- */
@@ -3198,7 +3320,9 @@
     }
     if (d.chf) { S.chf = S.chf === d.chf && d.chf !== 'all' ? 'all' : d.chf; renderChanges(); return; }
     if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
-    if (d.i !== undefined && el.classList.contains('row')) { openItem(S.view[+d.i]); return; }
+    if (d.i !== undefined && (el.classList.contains('row') || el.classList.contains('card'))) { openItem(S.view[+d.i]); return; }
+    if (d.vm) { S.vm = S.vm === 'grid' ? 'list' : 'grid'; SS('vm', S.vm); renderItems(); return; }
+    if (d.pick !== undefined) { if (dlg._it && pcatN.has(+d.pick)) picChoose(dlg._it, { c: +d.pick }, 'pic_saved'); return; }
     if (d.fil !== undefined) { setFilial(d.fil); return; }
     if (d.copyurl) {
       const ok = () => toast(esc(t('ph_copied')), 'ok', 1800);
@@ -3221,6 +3345,10 @@
     if (el.id === 'qx') { S.q = ''; $('#q').value = ''; $('#q').focus(); qRedraw(); return; }
     if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
+      case 'picpick': if (dlg._it) openPicPick(dlg._it); break;
+      case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
+      case 'piczoom': el.classList.toggle('zoom'); break;
+      case 'picnone': if (dlg._it) picChoose(dlg._it, picAuto(dlg._it) ? { x: 1 } : null, 'pic_removed'); break;
       case 'voice': openVoice(); break;
       case 'vmic':
         if (vc.recEnd) vc.recEnd(); // AI: жазыўды тамамлаў — айтылғаны изленеди
