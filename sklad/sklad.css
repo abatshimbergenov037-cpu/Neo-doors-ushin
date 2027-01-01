@@ -637,6 +637,7 @@ a.btn{text-decoration:none}
 }
 .card:hover{border-color:#cfc6bc}
 .cp{position:relative;display:block;aspect-ratio:2/3;background:#efeae3}
+.card.lm .cp{aspect-ratio:1}
 .cp .ph{position:absolute;inset:0;width:auto;height:auto;border-radius:0}
 .cp .ph .i{width:34px;height:34px}
 .cq{
@@ -673,6 +674,8 @@ a.btn{text-decoration:none}
 /* сүўрет таңлаў */
 .pkn{margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}
 .pkh{margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--soft)}
+.srch.pkq{height:42px;margin:0 0 4px}
+.pkg[hidden],.pk[hidden],.pkh[hidden]{display:none}
 .pkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:0 0 6px}
 .pk{
   display:flex;flex-direction:column;align-items:stretch;padding:0;text-align:left;overflow:hidden;
@@ -682,7 +685,7 @@ a.btn{text-decoration:none}
 .pk.on{border-color:var(--red)}
 .pk img,.pk>.i{display:block;width:100%;aspect-ratio:2/3;object-fit:cover}
 .pk>.i{padding:30%;color:#cbc1b6}
-.pk span{padding:4px 6px 5px;background:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pk span{padding:4px 6px 5px;background:#fff;font-size:11.5px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em}
 
 @media (max-width:760px){
   .vmb span{display:none}

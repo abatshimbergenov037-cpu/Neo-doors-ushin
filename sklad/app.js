@@ -38,7 +38,7 @@
     kk: {
       pic_list: 'Дизим', pic_grid: 'Сүўретли', pic_add: 'Сүўрет қосыў', pic_change: 'Сүўретти өзгертиў', pic_title: 'Сүўрет таңлаў', pic_zoom: 'Сүўретти үлкейтиў',
       pic_auto: 'Сүўрет каталогтан аты бойынша автомат қойылды. Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
-      pic_sug: 'Атына уқсаслары', pic_all: 'Каталогтағы ҳәмме есиклер', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
+      pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_m: 'Басқа есиклер (Portika, Zadoor, Волховец)', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
@@ -240,7 +240,7 @@
     ru: {
       pic_list: 'Список', pic_grid: 'С фото', pic_add: 'Добавить фото', pic_change: 'Изменить фото', pic_title: 'Выбор фото', pic_zoom: 'Увеличить фото',
       pic_auto: 'Фото подобрано из каталога по названию. Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
-      pic_sug: 'Похожие по названию', pic_all: 'Все двери каталога', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
+      pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_m: 'Другие двери (Portika, Zadoor, Волховец)', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
@@ -886,11 +886,12 @@
   // бөлимдеги товарлар (таңланған складта)
   const secOf = it => [esikAll(it) >= 0, lamDg(it) >= 0, !dekOut(it)];
 
-  /* ---------- сүўретлер («Есиклер» ҳәм «Барлық товарлар») ----------
-     Есиклерге каталогтағы сүўрет (../img/thumbs, ../img/doors) аты бойынша автомат қойылады; дурыс болмаса,
+  /* ---------- сүўретлер («Есиклер», «Ламинат» ҳәм «Барлық товарлар») ----------
+     Есиклерге Neo Doors каталогындағы (../img/thumbs, ../img/doors), есик ҳәм ламинатқа maff.uz каталогындағы (pic/) сүўрет аты бойынша автомат қойылады; дурыс болмаса,
      товар айнасында қолдан таңланады — таңлаў усы қурылмада сақланады (артикул + аты бойынша, склад есапқа алынбайды). */
   const CATSRC = Array.isArray(window.SkladCatalog) ? window.SkladCatalog : [];
-  const PHOTO = (MODE === 'door' || ALL) && CATSRC.length > 0;
+  const MSRC = Array.isArray(window.SkladPics) ? window.SkladPics : []; // maff.uz каталогы: есиклер ҳәм ламинат
+  const PHOTO = (MODE === 'door' || ALL || MODE === 'lam') && (CATSRC.length > 0 || MSRC.length > 0);
   const ENT_MAX = 20; // каталогта 1–20 — сыртқы (темир) есиклер, қалғаны — ишки есиклер
   // атларды салыстырыў: «белый» / «белая» / «ақ» — бир сөз; «уш коз» — «3 коз»; ПГ — глухой, ПО — стекло;
   // латынша жазылған сөз кирилл менен бирдей («Baget» — «Багет», «Prado» — «Прадо»)
@@ -927,23 +928,99 @@
       const m = c.tk.filter(x => set.has(x)).length;
       if (c.weak && m < Math.min(2, c.tk.length)) continue;
       const s = m * 10 + (m === c.tk.length ? 5 : 0);
-      if (s > bs) { bs = s; n = c.n; }
+      if (s > bs) { bs = s; n = c.n; it._paf = m === c.tk.length; }
     }
     return (it._pa = n);
   }
+
+  /* maff.uz каталогы (pics.js): есик ҳәм ламинат сүўретлери. Товар аты менен салыстырыў: өлшемлер («1,285*0,192», «35х800х2000»,
+     «8мм», «32кл», «8/32») есапқа алынбайды; ҳәр сүўреттиң «гилт» белгиси бар — ламинатта декор номери («EPL179», «1815», «K470»),
+     есикте модель номери («12.2», «K13»), номер жоқ болса — сийрек сөзи («Кассини»). Товар атында гилт ҳәм және кеминде бир сөз
+     сәйкес келсе — сол сүўрет қойылады (бир неше болса — көбирек сәйкес келгени). */
+  const M_DIM = /\d+(?:[.,]\d+)?\s*(?:мм|mm|см|cm|sm|м|m)?\s*[x×х*]\s*\d+(?:[.,]\d+)?(?:\s*(?:мм|mm|см|cm|sm|м|m)?\s*[x×х*]\s*\d+(?:[.,]\d+)?)?\s*(?:мм|mm|см|cm|sm)?/g;
+  const M_UNIT = /^(?:\d{1,2}(?:мм|mm|кл|класс|kl|см|cm)?|мм|mm|кл|класс|[aа][cс]\d|лп)$/;
+  function mtok(s, kind) {
+    let x = String(s == null ? '' : s).toLowerCase().replace(M_DIM, ' ');
+    if (kind === 'l') x = x.replace(/(^|[^\d.,])\d{1,2}\s*\/\s*\d{2}(?![\d.,])/g, '$1 ');
+    x = x.replace(/(\d)[.,](?=\d)/g, '$1_');
+    const out = [];
+    for (let w of x.split(/[^\p{L}\p{N}_]+/u)) {
+      w = w.replace(/^_+|_+$/g, '').replace(/_/g, '.');
+      if (!w) continue;
+      if (kind === 'l' ? M_UNIT.test(w) : /^\d+$/.test(w) && (+w >= 400 || (+w >= 60 && +w <= 100 && +w % 10 === 0))) continue;
+      const f = P.fold(/^[a-z]{4,}$/.test(w) ? ptLat(w) : w);
+      const st = PT_SYN.has(f) ? PT_SYN.get(f) : (PT_STEM.find(([k]) => f.startsWith(k)) || [0, f])[1];
+      if (!out.includes(st)) out.push(st);
+    }
+    return out;
+  }
+  const M_ALIAS = [[/swiss\s*krono/i, ' kronostar кроностар'], [/euro\s*home/i, ' eurohome еврохом еврохоум'], [/egger/i, ' эггер'], [/portika/i, ' портика'], [/волховец/i, ' volhovec']];
+  const MLIB = { d: [], l: [] }, mByImg = new Map(), mKey = { d: new Map(), l: new Map() };
+  if (PHOTO) {
+    for (const r of MSRC) {
+      if (!Array.isArray(r) || !(r[0] > 0) || !MLIB[r[1]]) continue;
+      const e = { i: r[0], k: r[1], name: String(r[2] || ''), lab: String(r[3] || '') };
+      e.nt = mtok(e.name, e.k);
+      const extra = `${e.lab} ${r[4] || ''}`;
+      e.tk = [...new Set(e.nt.concat(mtok(extra + M_ALIAS.filter(([re]) => re.test(extra)).map(x => x[1]).join(''), e.k)))];
+      MLIB[e.k].push(e);
+      if (!mByImg.has(e.i)) mByImg.set(e.i, e);
+    }
+    for (const k of ['d', 'l']) {
+      const df = new Map(), N = MLIB[k].length || 1;
+      for (const e of MLIB[k]) for (const x of e.tk) df.set(x, (df.get(x) || 0) + 1);
+      for (const e of MLIB[k]) {
+        e.w = new Map(e.tk.map(x => [x, Math.log(1 + N / df.get(x))]));
+        const codes = e.nt.filter(x => /\d/.test(x) && (k === 'd' || x.length >= 3));
+        if (k === 'd') e.key = codes[0] || '';
+        else e.key = codes.length ? codes.reduce((b, x) => (df.get(x) < df.get(b) ? x : b)) : '';
+        if (e.key && df.get(e.key) > 12) e.key = '';
+        if (!e.key) { // номерсиз: ең сийрек сөзи
+          const ws = e.nt.filter(x => x.length >= 5 && df.get(x) <= 3);
+          e.key = ws.length ? ws.reduce((b, x) => (df.get(x) < df.get(b) ? x : b)) : '';
+        }
+        if (e.key) { if (!mKey[k].has(e.key)) mKey[k].set(e.key, []); mKey[k].get(e.key).push(e); }
+      }
+    }
+  }
+  // товар түри: 'd' — есик, 'l' — ламинат, '' — басқа (замок, плинтус ҳ.т.б.)
+  const picKind = it => {
+    if (it._pkd === undefined) it._pkd = MODE === 'lam' ? (lamDg(it) === 0 ? 'l' : '') : picG(it) >= 0 ? 'd' : ALL && lamDg(it) === 0 ? 'l' : '';
+    return it._pkd;
+  };
+  const mItemTok = (it, k) => mtok(`${it.name} ${it.brand || ''}`, k);
+  function mScore(e, set) { let s = 0, m = 0; for (const [x, w] of e.w) if (set.has(x)) { s += w; m++; } return { s, m }; }
+  function picAutoM(it) { // maff.uz каталогынан автомат сүўрет (сүўрет номери ямаса 0)
+    if (it._pm !== undefined) return it._pm;
+    const k = picKind(it);
+    let best = 0, bs = 0;
+    if (k && (k === 'l' || picG(it) === 1)) { // каталогтағы есиклер — ишки есиклер
+      const set = new Set(mItemTok(it, k));
+      for (const x of set) for (const e of mKey[k].get(x) || []) {
+        const r = mScore(e, set);
+        if (r.m >= 2 && r.s > bs) { bs = r.s; best = e.i; }
+      }
+    }
+    return (it._pm = best);
+  }
+  const mSrc = i => ({ t: `pic/t/${String(i).padStart(3, '0')}.jpg`, f: `pic/f/${String(i).padStart(3, '0')}.jpg`, m: i });
   let PICS = (() => { const v = LS('pics', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
   const picSrc = n => ({ t: `../img/thumbs/${String(n).padStart(2, '0')}.jpg`, f: `../img/doors/${String(n).padStart(2, '0')}.jpg`, c: n });
   function photoOf(it) {
-    if (!PHOTO || (picG(it) < 0 && !it.img)) return null;
+    const k = PHOTO ? picKind(it) : '';
+    if (!PHOTO || (!k && !it.img)) return null;
     const r = PICS[picKey(it)];
     if (r && r.x) return null;
     if (r && pcatN.has(r.c)) return picSrc(r.c);
-    const n = picAuto(it);
-    if (it.img) { const u = ibImg(it.img); return { t: u, f: u, ib: true, fb: n ? picSrc(n).t : '' }; } // iBox-тағы өз сүўрети
-    return n ? Object.assign(picSrc(n), { auto: true }) : null;
+    if (r && mByImg.has(r.m)) return mSrc(r.m);
+    // автомат: Neo Doors каталогы (дәл сәйкес) → maff.uz каталогы → Neo Doors каталогы (модель бойынша жуўық)
+    const n = k === 'd' ? picAuto(it) : 0, m = n && it._paf ? 0 : picAutoM(it);
+    const au = n && (it._paf || !m) ? picSrc(n) : m ? mSrc(m) : null;
+    if (it.img) { const u = ibImg(it.img); return { t: u, f: u, ib: true, fb: au ? au.t : '' }; } // iBox-тағы өз сүўрети
+    return au ? Object.assign(au, { auto: true }) : null;
   }
   const ibImg = u => (/^https?:/i.test(u) ? u.replace(/^http:/i, 'https:') : 'https://' + (ib.host || DEF_HOST) + u);
-  function picSet(it, rec) { // rec: { c: номер } · { x: 1 } суретсиз · null — автоматқа қайтарыў
+  function picSet(it, rec) { // rec: { c: Neo Doors каталогы номери } · { m: maff.uz сүўрети номери } · { x: 1 } суретсиз · null — автоматқа қайтарыў
     if (rec) PICS[picKey(it)] = rec; else delete PICS[picKey(it)];
     SS('pics', PICS);
   }
@@ -1439,7 +1516,7 @@
   /* сүўретли көринис: ҳәр товар — сүўрети, саны, аты ҳәм баҳасы бар карточка */
   function cardHtml(it, i) {
     const cs = it.price ? curs(it.price) : [];
-    return `<button type="button" class="card" data-i="${i}"><span class="cp">${phHtml(it)}` +
+    return `<button type="button" class="card${picKind(it) === 'l' ? ' lm' : ''}" data-i="${i}"><span class="cp">${phHtml(it)}` +
       `<span class="cq ${status(it)}"><b>${fmt(it.qty, 3)}</b>${it.unit ? ' ' + esc(it.unit) : ''}</span>${deltaHtml(it)}</span>` +
       `<span class="ct"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}${cs.length ? `<em>${moneyHtml(it.price)}</em>` : ''}</span></button>`;
   }
@@ -1712,7 +1789,7 @@
     const per = whMode() && (!DOOR || ALL) ? S.whMap.get(baseKey(it)) || [] : []; // «Барлық товарлар»да да ҳәр складтағы саны
     const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
       `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
-    openDlg(esc(it.name), `${PHOTO && (picG(it) >= 0 || it.img) ? photoSection(it) : ''}
+    openDlg(esc(it.name), `${PHOTO && (picKind(it) || it.img) ? photoSection(it) : ''}
       <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
       ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
       ${delta}${whl}
@@ -1729,20 +1806,43 @@
       <div class="ph-row"><button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>`;
   }
   function openPicPick(it) {
-    const gone = dlg._gone, p = photoOf(it), set = new Set(ptok(it.name)), g = picG(it);
-    const mine = PCAT.filter(c => (c.n <= ENT_MAX) === (g === 0)); // сыртқы есикке — сыртқылар, ишкиге — ишкилер алдын
-    const sug = mine.map(c => ({ c, s: c.tk.filter(x => set.has(x)).length })).filter(x => x.s)
-      .sort((x, y) => y.s - x.s || x.c.n - y.c.n).slice(0, 12).map(x => x.c);
-    const rest = mine.filter(c => !sug.includes(c)).concat(PCAT.filter(c => !mine.includes(c)));
-    const cell = c => `<button type="button" class="pk${p && p.c === c.n ? ' on' : ''}" data-pick="${c.n}" aria-pressed="${!!(p && p.c === c.n)}"><img class="phi" src="${picSrc(c.n).t}" alt="" loading="lazy" decoding="async"><span>${esc(c.name)}</span></button>`;
+    const gone = dlg._gone, p = photoOf(it), k = picKind(it) || 'd', g = picG(it);
+    const cell = (id, src, name, on) => `<button type="button" class="pk${on ? ' on' : ''}" data-pick="${id}" data-n="${esc(name.toLowerCase())}" aria-pressed="${!!on}" title="${esc(name)}"><img class="phi" src="${src}" alt="" loading="lazy" decoding="async"><span>${esc(name)}</span></button>`;
+    const cCell = c => cell('c' + c.n, picSrc(c.n).t, c.name, p && p.c === c.n);
+    const mCell = e => cell('m' + e.i, mSrc(e.i).t, e.name.replace(M_DIM, ' ').replace(/^ЛП\s+/i, '').replace(/\s+/g, ' ').trim(), p && p.m === e.i);
+    // уқсаслары: Neo Doors каталогынан (есиклер) ҳәм maff.uz каталогынан
+    const set = new Set(ptok(it.name)), mset = new Set(mItemTok(it, k));
+    const mine = k === 'd' ? PCAT.filter(c => (c.n <= ENT_MAX) === (g === 0)) : []; // сыртқы есикке — сыртқылар, ишкиге — ишкилер
+    const sugC = mine.map(c => ({ c, s: c.tk.filter(x => set.has(x)).length })).filter(x => x.s)
+      .sort((x, y) => y.s - x.s || x.c.n - y.c.n).slice(0, 8).map(x => x.c);
+    const uniq = [...new Map(MLIB[k].map(e => [e.i, e])).values()]; // бир сүўрет — бир ред
+    const sugM = uniq.map(e => ({ e, r: mScore(e, mset) })).filter(x => x.r.m >= 2 || (x.r.m && mset.has(x.e.key)))
+      .sort((x, y) => y.r.s - x.r.s).slice(0, 12).map(x => x.e);
+    const restC = k === 'd' ? mine.filter(c => !sugC.includes(c)).concat(PCAT.filter(c => !mine.includes(c))) : [];
+    const restM = uniq.filter(e => !sugM.includes(e));
+    const sug = sugC.map(cCell).concat(sugM.map(mCell));
     openDlg(t('pic_title'), `
       <p class="pkn">${esc(it.name)}</p>
       ${p ? `<div class="ph-row"><button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button></div>` : ''}
       <p class="soft">${t('pic_local')}</p>
-      ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.map(cell).join('')}</div>` : ''}
-      ${rest.length ? `<h3 class="pkh">${t('pic_all')}</h3><div class="pkg">${rest.map(cell).join('')}</div>` : ''}`,
+      <label class="srch pkq">${ic('search')}<input id="pkq" type="search" placeholder="${esc(t('pic_q'))}" autocomplete="off" spellcheck="false"></label>
+      ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.join('')}</div>` : ''}
+      ${restC.length ? `<h3 class="pkh">${t('pic_all')}</h3><div class="pkg">${restC.map(cCell).join('')}</div>` : ''}
+      ${restM.length ? `<h3 class="pkh">${t(k === 'l' ? 'pic_all_l' : 'pic_all_m')}</h3><div class="pkg">${restM.map(mCell).join('')}</div>` : ''}
+      <p class="soft" id="pkNone" hidden>${t('nothing')}</p>`,
       `<button type="button" class="btn" data-act="picback">${ic('back')}<span>${t('pic_back')}</span></button>`);
     dlg._it = it; dlg._gone = gone;
+  }
+  function picFilter(q) { // таңлаў айнасындағы излеў: аты бойынша
+    const ws = q.toLowerCase().split(/\s+/).filter(Boolean);
+    let any = false;
+    for (const g of dlg.querySelectorAll('.pkg')) {
+      let n = 0;
+      for (const b of g.children) { const ok = ws.every(w => b.dataset.n.includes(w)); b.hidden = !ok; if (ok) n++; }
+      g.hidden = !n; if (g.previousElementSibling && g.previousElementSibling.classList.contains('pkh')) g.previousElementSibling.hidden = !n;
+      any = any || n > 0;
+    }
+    const none = $('#pkNone'); if (none) none.hidden = any;
   }
   function picChoose(it, rec, msg) {
     const gone = dlg._gone;
@@ -3289,6 +3389,7 @@
   // бөлим / категория / фирма / өлшем таңланса — излеў тазаланады (сол таңлаў көринсин)
   const qOff = () => { if (!S.q) return; S.q = ''; const q = $('#q'); if (q) q.value = ''; };
   document.addEventListener('input', e => {
+    if (e.target.id === 'pkq') { picFilter(e.target.value); return; }
     if (e.target.id === 'q') {
       S.q = e.target.value;
       clearTimeout(qT);
@@ -3334,7 +3435,11 @@
     if (d.ch !== undefined) { const r = S.chRows[+d.ch]; if (r) openItem(r.it, r.gone); return; }
     if (d.i !== undefined && (el.classList.contains('row') || el.classList.contains('card'))) { openItem(S.view[+d.i]); return; }
     if (d.vm) { S.vm = S.vm === 'grid' ? 'list' : 'grid'; SS('vm', S.vm); renderItems(); return; }
-    if (d.pick !== undefined) { if (dlg._it && pcatN.has(+d.pick)) picChoose(dlg._it, { c: +d.pick }, 'pic_saved'); return; }
+    if (d.pick !== undefined) {
+      const n = +d.pick.slice(1), rec = d.pick[0] === 'm' ? (mByImg.has(n) ? { m: n } : null) : pcatN.has(n) ? { c: n } : null;
+      if (dlg._it && rec) picChoose(dlg._it, rec, 'pic_saved');
+      return;
+    }
     if (d.fil !== undefined) { setFilial(d.fil); return; }
     if (d.copyurl) {
       const ok = () => toast(esc(t('ph_copied')), 'ok', 1800);
@@ -3360,7 +3465,7 @@
       case 'picpick': if (dlg._it) openPicPick(dlg._it); break;
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
       case 'piczoom': el.classList.toggle('zoom'); break;
-      case 'picnone': if (dlg._it) picChoose(dlg._it, picAuto(dlg._it) ? { x: 1 } : null, 'pic_removed'); break;
+      case 'picnone': if (dlg._it) { const it = dlg._it; delete PICS[picKey(it)]; picChoose(it, photoOf(it) ? { x: 1 } : null, 'pic_removed'); } break;
       case 'voice': openVoice(); break;
       case 'vmic':
         if (vc.recEnd) vc.recEnd(); // AI: жазыўды тамамлаў — айтылғаны изленеди
