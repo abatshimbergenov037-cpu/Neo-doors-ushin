@@ -37,8 +37,8 @@
   const L = {
     kk: {
       pic_list: 'Дизим', pic_grid: 'Сүўретли', pic_add: 'Сүўрет қосыў', pic_change: 'Сүўретти өзгертиў', pic_title: 'Сүўрет таңлаў', pic_zoom: 'Сүўретти үлкейтиў',
-      pic_auto: 'Сүўрет каталогтан аты бойынша автомат қойылды. Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
-      pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_m: 'Басқа есиклер (Portika, Zadoor, Волховец)', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
+      pic_auto: 'Сүўрет автомат қойылды (есикке — номери бойынша). Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
+      pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
@@ -239,8 +239,8 @@
     },
     ru: {
       pic_list: 'Список', pic_grid: 'С фото', pic_add: 'Добавить фото', pic_change: 'Изменить фото', pic_title: 'Выбор фото', pic_zoom: 'Увеличить фото',
-      pic_auto: 'Фото подобрано из каталога по названию. Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
-      pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_m: 'Другие двери (Portika, Zadoor, Волховец)', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
+      pic_auto: 'Фото подобрано автоматически (двери — по номеру). Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
+      pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
@@ -908,32 +908,38 @@
     const st = PT_STEM.find(([k]) => x.startsWith(k));
     return st ? st[1] : x;
   });
+  // атты белгилерге бөлиў (номер ушын): «12.2» — бир белги; латын ҳәм кирилл уқсас ҳәриплери бирдей (P.fold); «050» = «50»
+  const numSplit = s => String(s == null ? '' : s).toLowerCase().replace(/(\d)[.,](?=\d)/g, '$1_').split(/[^\p{L}\p{N}_]+/u)
+    .map(w => P.fold(w.replace(/^_+|_+$/g, '').replace(/_/g, '.')).replace(/^0+(?=\d\d)/, '')).filter(Boolean);
   const PCAT = !PHOTO ? [] : CATSRC.map(([n, name]) => {
     const tk = ptok(name);
-    // key — модель белгиси (биринши сөз ямаса номер); қысқа ҳәрипли белги («ID», «Nb») жалғыз өзи жеткиликсиз
-    return { n, name, tk, key: tk[0], weak: /^\p{L}{1,3}$/u.test(tk[0]) };
+    // nums — модель номери: атындағы саны бар белгилер («308», «P014», «M-8012» → «8012» ямаса «M8012», «12.2»)
+    const raw = numSplit(name);
+    const nums = raw.map((w, i) => (/\d/.test(w) ? [w, i ? raw[i - 1] + w : '', i + 1 < raw.length ? w + raw[i + 1] : ''].filter(Boolean) : null)).filter(Boolean);
+    return { n, name, tk, nums };
   });
   const pcatN = new Map(PCAT.map(c => [c.n, c]));
   // есик пе (0 — сыртқы, 1 — ишки; −1 — есик емес: замок, петля, ламинат ҳ.т.б.)
   const picG = it => { if (it._pg === undefined) { const g = ALL ? esikAll(it) : esikDg(it); it._pg = g === 0 || g === 1 ? g : -1; } return it._pg; };
   const picKey = it => it._pk || (it._pk = P.fold(it.sku) + '|' + P.fold(it.name));
-  // Автомат сүўрет: атында модель белгиси болса — сол модельдиң сүўрети; реңи ямаса түри де сәйкес келсе — дәл сол,
-  // болмаса усы модельдиң каталогтағы бириншиси (жуўық). Сыртқы есикке — сыртқылар, ишкиге — ишкилер.
+  // Есиклерге автомат сүўрет — тек Neo Doors каталогынан ҳәм тек номер бойынша: каталогтағы модельдиң номери («308», «P014»,
+  // «12.2») товар атында болса — сол модельдиң сүўрети. Номери бирдей бир неше сүўрет болса («308 белый», «308 Мокко») —
+  // сөзлери көбирек сәйкес келгени, болмаса бириншиси. Номерсиз моделлерге (Парма, Шагрин, Астана) сүўрет қолдан таңланады.
+  // Сыртқы есикке — сыртқылар, ишкиге — ишкилер.
   function picAuto(it) {
     if (it._pa !== undefined) return it._pa;
-    const set = new Set(ptok(it.name)), g = picG(it);
-    let bs = 0, n = 0;
+    const g = picG(it), raw = numSplit(it.name), have = new Set(raw), words = new Set(ptok(it.name));
+    raw.forEach((w, i) => { if (i + 1 < raw.length) have.add(w + raw[i + 1]); }); // «MMA 27» — «MMA27», «M 8012» — «M8012»
+    let bs = -1, n = 0;
     for (const c of PCAT) {
-      if ((c.n <= ENT_MAX ? g !== 0 : g !== 1) || !set.has(c.key)) continue;
-      const m = c.tk.filter(x => set.has(x)).length;
-      if (c.weak && m < Math.min(2, c.tk.length)) continue;
-      const s = m * 10 + (m === c.tk.length ? 5 : 0);
-      if (s > bs) { bs = s; n = c.n; it._paf = m === c.tk.length; }
+      if ((c.n <= ENT_MAX ? g !== 0 : g !== 1) || !c.nums.length || !c.nums.every(alt => alt.some(x => have.has(x)))) continue;
+      const s = c.nums.length * 100 + c.tk.filter(x => words.has(x)).length;
+      if (s > bs) { bs = s; n = c.n; }
     }
     return (it._pa = n);
   }
 
-  /* maff.uz каталогы (pics.js): есик ҳәм ламинат сүўретлери. Товар аты менен салыстырыў: өлшемлер («1,285*0,192», «35х800х2000»,
+  /* maff.uz каталогы (pics.js): ламинат сүўретлери (есиклерге тек Neo Doors каталогы қойылады). Товар аты менен салыстырыў: өлшемлер («1,285*0,192», «35х800х2000»,
      «8мм», «32кл», «8/32») есапқа алынбайды; ҳәр сүўреттиң «гилт» белгиси бар — ламинатта декор номери («EPL179», «1815», «K470»),
      есикте модель номери («12.2», «K13»), номер жоқ болса — сийрек сөзи («Кассини»). Товар атында гилт ҳәм және кеминде бир сөз
      сәйкес келсе — сол сүўрет қойылады (бир неше болса — көбирек сәйкес келгени). */
@@ -955,7 +961,7 @@
     return out;
   }
   const M_ALIAS = [[/swiss\s*krono/i, ' kronostar кроностар'], [/euro\s*home/i, ' eurohome еврохом еврохоум'], [/egger/i, ' эггер'], [/portika/i, ' портика'], [/волховец/i, ' volhovec']];
-  const MLIB = { d: [], l: [] }, mByImg = new Map(), mKey = { d: new Map(), l: new Map() };
+  const MLIB = { l: [] }, mByImg = new Map(), mKey = { l: new Map() };
   if (PHOTO) {
     for (const r of MSRC) {
       if (!Array.isArray(r) || !(r[0] > 0) || !MLIB[r[1]]) continue;
@@ -966,7 +972,7 @@
       MLIB[e.k].push(e);
       if (!mByImg.has(e.i)) mByImg.set(e.i, e);
     }
-    for (const k of ['d', 'l']) {
+    for (const k of ['l']) {
       const df = new Map(), N = MLIB[k].length || 1;
       for (const e of MLIB[k]) for (const x of e.tk) df.set(x, (df.get(x) || 0) + 1);
       for (const e of MLIB[k]) {
@@ -994,7 +1000,7 @@
     if (it._pm !== undefined) return it._pm;
     const k = picKind(it);
     let best = 0, bs = 0;
-    if (k && (k === 'l' || picG(it) === 1)) { // каталогтағы есиклер — ишки есиклер
+    if (k === 'l') { // есиклерге maff.uz сүўрети қойылмайды
       const set = new Set(mItemTok(it, k));
       for (const x of set) for (const e of mKey[k].get(x) || []) {
         const r = mScore(e, set);
@@ -1013,9 +1019,9 @@
     if (r && r.x) return null;
     if (r && pcatN.has(r.c)) return picSrc(r.c);
     if (r && mByImg.has(r.m)) return mSrc(r.m);
-    // автомат: Neo Doors каталогы (дәл сәйкес) → maff.uz каталогы → Neo Doors каталогы (модель бойынша жуўық)
-    const n = k === 'd' ? picAuto(it) : 0, m = n && it._paf ? 0 : picAutoM(it);
-    const au = n && (it._paf || !m) ? picSrc(n) : m ? mSrc(m) : null;
+    // автомат: есик — Neo Doors каталогы (номер бойынша), ламинат — maff.uz каталогы (декор номери бойынша)
+    const n = k === 'd' ? picAuto(it) : 0, m = k === 'l' ? picAutoM(it) : 0;
+    const au = n ? picSrc(n) : m ? mSrc(m) : null;
     if (it.img) { const u = ibImg(it.img); return { t: u, f: u, ib: true, fb: au ? au.t : '' }; } // iBox-тағы өз сүўрети
     return au ? Object.assign(au, { auto: true }) : null;
   }
@@ -1815,7 +1821,7 @@
     const mine = k === 'd' ? PCAT.filter(c => (c.n <= ENT_MAX) === (g === 0)) : []; // сыртқы есикке — сыртқылар, ишкиге — ишкилер
     const sugC = mine.map(c => ({ c, s: c.tk.filter(x => set.has(x)).length })).filter(x => x.s)
       .sort((x, y) => y.s - x.s || x.c.n - y.c.n).slice(0, 8).map(x => x.c);
-    const uniq = [...new Map(MLIB[k].map(e => [e.i, e])).values()]; // бир сүўрет — бир ред
+    const uniq = k === 'l' ? [...new Map(MLIB.l.map(e => [e.i, e])).values()] : []; // бир сүўрет — бир ред; есикте тек Neo Doors каталогы
     const sugM = uniq.map(e => ({ e, r: mScore(e, mset) })).filter(x => x.r.m >= 2 || (x.r.m && mset.has(x.e.key)))
       .sort((x, y) => y.r.s - x.r.s).slice(0, 12).map(x => x.e);
     const restC = k === 'd' ? mine.filter(c => !sugC.includes(c)).concat(PCAT.filter(c => !mine.includes(c))) : [];
@@ -1828,7 +1834,7 @@
       <label class="srch pkq">${ic('search')}<input id="pkq" type="search" placeholder="${esc(t('pic_q'))}" autocomplete="off" spellcheck="false"></label>
       ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.join('')}</div>` : ''}
       ${restC.length ? `<h3 class="pkh">${t('pic_all')}</h3><div class="pkg">${restC.map(cCell).join('')}</div>` : ''}
-      ${restM.length ? `<h3 class="pkh">${t(k === 'l' ? 'pic_all_l' : 'pic_all_m')}</h3><div class="pkg">${restM.map(mCell).join('')}</div>` : ''}
+      ${restM.length ? `<h3 class="pkh">${t('pic_all_l')}</h3><div class="pkg">${restM.map(mCell).join('')}</div>` : ''}
       <p class="soft" id="pkNone" hidden>${t('nothing')}</p>`,
       `<button type="button" class="btn" data-act="picback">${ic('back')}<span>${t('pic_back')}</span></button>`);
     dlg._it = it; dlg._gone = gone;
