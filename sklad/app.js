@@ -1133,7 +1133,8 @@
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0'); // 53 бит — 14 белги
   };
   const shHash = key => cyrb(key, 7) + cyrb(key, 1013);
-  const shSrc = (h, ts) => ({ t: `${RAW}t/${h}-${ts}.jpg`, f: `${RAW}p/${h}-${ts}.jpg`, sh: true });
+  const ALT = `https://cdn.jsdelivr.net/gh/${GH.repo}@${GH.br}/`;
+  const shSrc = (h, ts) => ({ t: `${RAW}t/${h}-${ts}.jpg`, f: `${RAW}p/${h}-${ts}.jpg`, fb: `${ALT}t/${h}-${ts}.jpg`, sh: true });
   let shAt = 0;
   let shQ = Promise.resolve();
   function shApply(p) {
@@ -1142,13 +1143,21 @@
     SHP = p; shPutLS('neo.shpics', s);
     if (S.data && S.tab === 'items' && !dlg.open) renderList();
   }
-  const shRaw = () => fetch(`${RAW}index.json?_=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
-    .then(r => (r.ok ? r.json() : null)).then(d => { if (d && typeof d === 'object') shApply(shClean(d.p)); }).catch(() => {});
-  function shLoad() { // улыўма дизимди оқыў: гилтсиз қурылмада — ашық файлдан (5 минутқа дейин кешигеди), ийесинде — API арқалы (дәрриў жаңа)
-    if (!PHOTO || Date.now() - shAt < 60000) return;
+  const shGetJ = (u, h) => fetch(u, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: h || {} }).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  let shVia = ''; // дизим қайсы жол менен оқылды (сазлаў айнасында көринеди)
+  function shRaw() {
+    const m = Math.floor(Date.now() / 60000);
+    const ok = via => d => { if (!d || typeof d !== 'object' || !d.p) throw new Error('bad'); shVia = via; shApply(shClean(d.p)); };
+    return shGetJ(`${RAW}index.json?_=${m}`).then(ok('1'))
+      .catch(() => shGetJ(`https://api.github.com/repos/${GH.repo}/contents/index.json?ref=${GH.br}`, { Accept: 'application/vnd.github.raw+json' }).then(ok('2')))
+      .catch(() => shGetJ(`${ALT}index.json?_=${m}`).then(ok('3')))
+      .catch(() => { shVia = 'x'; });
+  }
+  function shLoad(force) { // улыўма дизимди оқыў: гилтсиз қурылмада — ашық файлдан (5 минутқа дейин кешигеди), ийесинде — API арқалы (дәрриў жаңа)
+    if (!PHOTO || (!force && Date.now() - shAt < 60000)) return;
     shAt = Date.now();
     if (!shTok()) { shRaw(); return; }
-    shQ = shQ.then(() => shIdx()).then(x => shApply(x.p), () => shRaw());
+    shQ = shQ.then(() => shIdx()).then(x => { shVia = '0'; shApply(x.p); }, () => shRaw());
   }
   const shPend = () => [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
   function shAuto() { // ийеси: жиберилмей қалған өз сүўретлери болса, бет ашылғанда өзи жибереди
@@ -1270,7 +1279,7 @@
     openDlg(t('sh_title'), on ? `
       ${shGet('neo.sherr') === null ? `<p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
       <p class="soft">${t('sh_on_note')}</p>` : ''}
-      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })}</p>
+      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })} · v${esc(VER)}${shVia ? '/' + shVia : ''}</p>
       <p class="soft shrow" id="shStat" data-nb="1">${shStatHtml(null, true)}</p>
       <div class="ph-row"><button type="button" class="btn sm" data-act="shresend">${ic('sync')}<span>${t('sh_resend')}</span></button><button type="button" class="btn sm" data-act="shnew">${ic('plug')}<span>${t('sh_new')}</span></button></div>
       <button type="button" class="btn ghost-red" data-act="shoff">${ic('x')}<span>${t('sh_off')}</span></button>` : `
@@ -1280,7 +1289,8 @@
       <span class="inp"><input id="shTok" type="text" name="neo-gh-key" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="ghp_…"></span>
       <p class="sherr" id="shErr" role="alert" hidden></p>
       <button type="button" class="btn red" data-act="shsave">${ic('plug')}<span>${t('sh_save')}</span></button>
-      <p class="soft">${t('sh_note')}</p>`,
+      <p class="soft">${t('sh_note')}</p>
+      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })} · v${esc(VER)}${shVia ? '/' + shVia : ''}</p>`,
       it ? `<button type="button" class="btn" data-act="picback">${ic('back')}<span>${t('pic_back')}</span></button>` : '');
     dlg._it = it; dlg._gone = gone;
   }
@@ -1339,6 +1349,7 @@
   if (PHOTO) {
     setTimeout(shLoad, 0); setTimeout(shCheck, 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
+    setInterval(() => { if (!document.hidden) shLoad(); }, 120000);
   }
   const ownReady = PHOTO && Object.values(PICS).some(r => r && r.o) ? OwnDB.thumbs().then(rows => {
     for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
@@ -2125,7 +2136,7 @@
   /* товар айнасындағы үлкен сүўрет ҳәм оны өзгертиў түймеси */
   function photoSection(it) {
     const p = photoOf(it);
-    return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib ? p.fb : p.own ? '' : p.t)}"${p.own ? ' data-own="1"' : ''} alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
+    return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib || p.sh ? p.fb : p.own ? '' : p.t)}"${p.own ? ' data-own="1"' : ''} alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
       <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>${PICS[picKey(it)] && !PICS[picKey(it)].x && !shTok() ? `<p class="soft shrow"><span>${t('sh_only')}</span> <button type="button" class="lnkb" data-act="shopen">${t('sh_want')}</button></p>` : ''}${shTok() ? `<p class="soft shrow" id="shStat">${shStatHtml(it)}</p>` : ''}`;
   }
   function openPicPick(it) {
@@ -3821,7 +3832,7 @@
       case 'dl': doDl(); break;
       case 'dlhide': try { localStorage.setItem(DLKEY, String(Date.now())); } catch (e) { /* жеке режим */ } renderDl(); break;
       case 'ib': toastEl.className = ''; openConnect(); break;
-      case 'sync': if (dlg.open) dlg.close(); sync(true); break;
+      case 'sync': if (dlg.open) dlg.close(); shLoad(true); sync(true); break;
       case 'ibout': logout(); break;
       case 'paste': if (!SALE) openPaste(); break;
       case 'close': dlg.close(); break;
