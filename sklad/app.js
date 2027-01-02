@@ -3858,5 +3858,10 @@
     render();
     if (linkNew) toast(esc(t('lnk_ok')), 'ok', 5000);
     autoSync();
+    // «…/barliq.html#share» — «Ҳәмме телефонда көрсетиў» айнасын дәрриў ашады (гилт қойыў ушын)
+    if (PHOTO && /^#share$/i.test(location.hash)) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* файлдан ашылған */ }
+      setTimeout(() => { dlg._it = null; openShare(); }, 400);
+    }
   })();
 })();
