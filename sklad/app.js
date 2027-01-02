@@ -46,7 +46,7 @@
       sh_s1: 'GitHub-ты ашың (сайтты жасаған аккаунт пенен кириң).', sh_open: 'GitHub-ты ашыў',
       sh_s2: '«Expiration» дегенде «No expiration» таңлаң, төменде «Generate token» басың.', sh_s3: 'Шыққан гилтти (ghp_…) көширип, усы жерге қойың.',
       sh_save: 'Сақлаў', sh_note: 'Гилт тек усы қурылмада сақланады. Оны ҳеш кимге жибермең ҳәм сатыўшыларға бермең.',
-      sh_bad: 'Бул гилт дурыс емес ямаса толық көширилмеген.', sh_noperm: 'Бул гилт сайт қоймасына жаза алмайды. Сайтты жасаған аккаунттан алың.',
+      sh_bad: 'Бул GitHub гилти емес. Гилт «ghp_» деп басланады — GitHub бетинен көширип, усы жерге қойың.', sh_empty: 'Гилтти усы қатарға қойың (ghp_ деп басланады).', sh_noperm: 'Бул гилт сайт қоймасына жаза алмайды. Сайтты жасаған аккаунттан алың.',
       sh_ok: 'Ҳәмме телефонға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
       sh_auth: 'GitHub гилти ислемей қалды — «Сазлаў»дан жаңасын қойың.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
@@ -258,7 +258,7 @@
       sh_s1: 'Откройте GitHub (войдите в аккаунт, которым создан сайт).', sh_open: 'Открыть GitHub',
       sh_s2: 'В «Expiration» выберите «No expiration», внизу нажмите «Generate token».', sh_s3: 'Скопируйте ключ (ghp_…) и вставьте сюда.',
       sh_save: 'Сохранить', sh_note: 'Ключ хранится только на этом устройстве. Никому его не отправляйте и не давайте продавцам.',
-      sh_bad: 'Ключ неверный или скопирован не полностью.', sh_noperm: 'Этот ключ не может записывать в хранилище сайта. Получите его в аккаунте, которым создан сайт.',
+      sh_bad: 'Это не ключ GitHub. Ключ начинается с «ghp_» — скопируйте его на странице GitHub и вставьте сюда.', sh_empty: 'Вставьте ключ в это поле (начинается с ghp_).', sh_noperm: 'Этот ключ не может записывать в хранилище сайта. Получите его в аккаунте, которым создан сайт.',
       sh_ok: 'Отправлено продавцам', sh_busy: 'Отправка фото… {i}/{n}', sh_err: 'Не удалось отправить продавцам — проверьте интернет и попробуйте ещё раз.',
       sh_auth: 'Ключ GitHub перестал работать — добавьте новый в «Настроить».',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
@@ -1207,7 +1207,7 @@
       <p>${t('sh_lead')}</p>
       <ol class="shst"><li>${t('sh_s1')}<br><a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Neo%20Doors%20sklad%20photos">${ic('out')}<span>${t('sh_open')}</span></a></li>
       <li>${t('sh_s2')}</li><li>${t('sh_s3')}</li></ol>
-      <span class="inp"><input id="shTok" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ghp_…"></span>
+      <span class="inp"><input id="shTok" type="text" name="neo-gh-key" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="ghp_…"></span>
       <p class="sherr" id="shErr" role="alert" hidden></p>
       <button type="button" class="btn red" data-act="shsave">${ic('plug')}<span>${t('sh_save')}</span></button>
       <p class="soft">${t('sh_note')}</p>`,
@@ -1217,7 +1217,7 @@
   async function shSave() {
     const inp = $('#shTok'), er = $('#shErr'), tok = (inp.value || '').trim();
     const fail = k => { er.textContent = t(k); er.hidden = false; };
-    if (!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(tok)) { fail('sh_bad'); inp.focus(); return; }
+    if (!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(tok)) { fail(tok ? 'sh_bad' : 'sh_empty'); inp.value = ''; inp.focus(); return; }
     er.hidden = true; toast(t('busy'), '', 0);
     try {
       const d = await gh('GET', '', null, tok);
