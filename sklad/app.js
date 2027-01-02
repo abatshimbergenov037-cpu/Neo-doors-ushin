@@ -39,6 +39,7 @@
       pic_list: 'Дизим', pic_grid: 'Сүўретли', pic_add: 'Сүўрет қосыў', pic_change: 'Сүўретти өзгертиў', pic_title: 'Сүўрет таңлаў', pic_zoom: 'Сүўретти үлкейтиў',
       pic_auto: 'Сүўрет автомат қойылды (есикке — номери бойынша). Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
       pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
+      pic_own: 'Өз сүўретим', pic_own_l: 'Өз сүўретимди қосыў', pic_bad: 'Бул файлды сүўрет сыпатында ашып болмады.', pic_full: 'Сүўретти сақлап болмады — телефон ядында орын жоқ.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
@@ -241,6 +242,7 @@
       pic_list: 'Список', pic_grid: 'С фото', pic_add: 'Добавить фото', pic_change: 'Изменить фото', pic_title: 'Выбор фото', pic_zoom: 'Увеличить фото',
       pic_auto: 'Фото подобрано автоматически (двери — по номеру). Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
       pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
+      pic_own: 'Своё фото', pic_own_l: 'Добавить своё фото', pic_bad: 'Не удалось открыть этот файл как изображение.', pic_full: 'Не удалось сохранить фото — нет места в памяти телефона.',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
@@ -1012,11 +1014,75 @@
   const mSrc = i => ({ t: `pic/t/${String(i).padStart(3, '0')}.jpg`, f: `pic/f/${String(i).padStart(3, '0')}.jpg`, m: i });
   let PICS = (() => { const v = LS('pics', null); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
   const picSrc = n => ({ t: `../img/thumbs/${String(n).padStart(2, '0')}.jpg`, f: `../img/doors/${String(n).padStart(2, '0')}.jpg`, c: n });
+  /* өз сүўретлери: телефоннан (камера, галерея) қосылған сүўретлер усы қурылмада сақланады — IndexedDB «neo-pics»:
+     «t|гилт» — кишкене сүўрет, «f|гилт» — үлкени (екеўи де data URL). Кишкенелери бет ашылғанда ядқа оқылады. */
+  const OWN = new Map(); // гилт (picKey) → кишкене сүўрет
+  const OwnDB = (() => {
+    let p;
+    const open = () => p || (p = new Promise((ok, no) => {
+      const r = indexedDB.open('neo-pics', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('p');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    }));
+    const run = (mode, fn) => open().then(db => new Promise((ok, no) => {
+      const tx = db.transaction('p', mode), req = fn(tx.objectStore('p'));
+      tx.oncomplete = () => ok(req && req.result);
+      tx.onerror = tx.onabort = () => no(tx.error);
+    }));
+    return {
+      get: k => run('readonly', s => s.get(k)),
+      put: (key, th, full) => run('readwrite', s => { s.put(th, 't|' + key); s.put(full, 'f|' + key); }),
+      del: key => run('readwrite', s => { s.delete('t|' + key); s.delete('f|' + key); }),
+      thumbs: () => open().then(db => new Promise((ok, no) => {
+        const out = [], c = db.transaction('p').objectStore('p').openCursor(IDBKeyRange.bound('t|', 't|\uffff'));
+        c.onsuccess = () => { const x = c.result; if (x) { out.push([String(x.key).slice(2), x.value]); x.continue(); } else ok(out); };
+        c.onerror = () => no(c.error);
+      })),
+    };
+  })();
+  const ownOk = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u);
+  // сүўретти киширейтиў: ең узын тәрепи max пиксельден аспайды, JPEG
+  function shrink(img, max, q) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  }
+  function ownAdd(it, file) {
+    if (!file || !/^image\//.test(file.type || 'image/')) { toast(esc(t('pic_bad')), 'err', 5000); return; }
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      let th, full;
+      try { th = shrink(im, 420, 0.78); full = shrink(im, 1200, 0.84); } catch (e) { th = ''; }
+      URL.revokeObjectURL(url);
+      if (!ownOk(th) || !ownOk(full)) { toast(esc(t('pic_bad')), 'err', 5000); return; }
+      const key = picKey(it);
+      OwnDB.put(key, th, full).then(() => {
+        OWN.set(key, th);
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // браузер өзи өширип жибермесин
+        picChoose(it, { o: Date.now() }, 'pic_saved');
+      }, () => toast(esc(t('pic_full')), 'err', 6000));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); toast(esc(t('pic_bad')), 'err', 5000); };
+    im.src = url;
+  }
+  // товар айнасында: кишкене сүўрет орнына үлкенин қойыў
+  function ownFull(it) {
+    const key = picKey(it), im = dlg.querySelector('img[data-own]');
+    if (!im) return;
+    OwnDB.get('f|' + key).then(u => { if (ownOk(u) && im.isConnected && dlg._it === it) im.src = u; }, () => {});
+  }
+  const ownBtn = (txt, cls) => `<label class="btn ${cls} upl">${ic('up')}<span>${txt}</span><input type="file" class="ownf" accept="image/*" hidden></label>`;
   function photoOf(it) {
-    const k = PHOTO ? picKind(it) : '';
-    if (!PHOTO || (!k && !it.img)) return null;
+    if (!PHOTO) return null;
     const r = PICS[picKey(it)];
     if (r && r.x) return null;
+    if (r && r.o && OWN.has(picKey(it))) { const u = OWN.get(picKey(it)); return { t: u, f: u, own: true }; }
+    const k = picKind(it);
+    if (!k && !it.img) return null;
     if (r && pcatN.has(r.c)) return picSrc(r.c);
     if (r && mByImg.has(r.m)) return mSrc(r.m);
     // автомат: есик — Neo Doors каталогы (номер бойынша), ламинат — maff.uz каталогы (декор номери бойынша)
@@ -1027,7 +1093,9 @@
   }
   const ibImg = u => (/^https?:/i.test(u) ? u.replace(/^http:/i, 'https:') : 'https://' + (ib.host || DEF_HOST) + u);
   function picSet(it, rec) { // rec: { c: Neo Doors каталогы номери } · { m: maff.uz сүўрети номери } · { x: 1 } суретсиз · null — автоматқа қайтарыў
-    if (rec) PICS[picKey(it)] = rec; else delete PICS[picKey(it)];
+    const key = picKey(it);
+    if (!(rec && rec.o) && OWN.has(key)) { OWN.delete(key); OwnDB.del(key).catch(() => {}); } // өз сүўрети енди керек емес
+    if (rec) PICS[key] = rec; else delete PICS[key];
     SS('pics', PICS);
   }
   const phHtml = it => {
@@ -1035,7 +1103,20 @@
     return `<span class="ph">${p ? `<img class="phi" src="${esc(p.t)}"${p.fb ? ` data-fb="${esc(p.fb)}"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ic('img')}</span>`;
   };
   S.vm = PHOTO && LS('vm', 'list') === 'grid' ? 'grid' : 'list';
+  if (PHOTO && Object.values(PICS).some(r => r && r.o)) {
+    OwnDB.thumbs().then(rows => {
+      for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
+      if (OWN.size && S.data && S.tab === 'items') renderList();
+    }, () => {});
+  }
   // сүўрет ашылмаса: үлкени орнына кишиси, ол да болмаса — белгише
+  document.addEventListener('change', e => {
+    const inp = e.target;
+    if (!inp || !inp.classList || !inp.classList.contains('ownf')) return;
+    const f = inp.files && inp.files[0];
+    inp.value = '';
+    if (f && dlg._it) ownAdd(dlg._it, f);
+  });
   document.addEventListener('error', e => {
     const im = e.target;
     if (!im || im.tagName !== 'IMG' || !im.classList.contains('phi')) return;
@@ -1795,7 +1876,7 @@
     const per = whMode() && (!DOOR || ALL) ? S.whMap.get(baseKey(it)) || [] : []; // «Барлық товарлар»да да ҳәр складтағы саны
     const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
       `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
-    openDlg(esc(it.name), `${PHOTO && (picKind(it) || it.img) ? photoSection(it) : ''}
+    openDlg(esc(it.name), `${PHOTO ? photoSection(it) : ''}
       <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
       ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
       ${delta}${whl}
@@ -1804,12 +1885,13 @@
        <button type="button" class="btn red" data-act="close">${t('close')}</button>`);
     dlg._copy = `${it.name}${it.sku ? ` (${t('f_sku')}: ${it.sku})` : ''} — ${fmt(qty, 3).replace(/\u00a0/g, ' ')} ${it.unit || ''}`.trim();
     dlg._it = it; dlg._gone = !!gone;
+    if (PHOTO) ownFull(it);
   }
   /* товар айнасындағы үлкен сүўрет ҳәм оны өзгертиў түймеси */
   function photoSection(it) {
     const p = photoOf(it);
-    return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib ? p.fb : p.t)}" alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
-      <div class="ph-row"><button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>`;
+    return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib ? p.fb : p.own ? '' : p.t)}"${p.own ? ' data-own="1"' : ''} alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
+      <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>`;
   }
   function openPicPick(it) {
     const gone = dlg._gone, p = photoOf(it), k = picKind(it) || 'd', g = picG(it);
@@ -1829,7 +1911,7 @@
     const sug = sugC.map(cCell).concat(sugM.map(mCell));
     openDlg(t('pic_title'), `
       <p class="pkn">${esc(it.name)}</p>
-      ${p ? `<div class="ph-row"><button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button></div>` : ''}
+      <div class="ph-row">${ownBtn(t('pic_own_l'), 'red')}${p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}</div>
       <p class="soft">${t('pic_local')}</p>
       <label class="srch pkq">${ic('search')}<input id="pkq" type="search" placeholder="${esc(t('pic_q'))}" autocomplete="off" spellcheck="false"></label>
       ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.join('')}</div>` : ''}

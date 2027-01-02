@@ -693,3 +693,8 @@ a.btn{text-decoration:none}
   .c-name.wp{align-items:flex-start}
 }
 @media print{.ph,.vmb{display:none}}
+
+/* өз сүўретин қосыў түймеси */
+.btn.upl{cursor:pointer}
+.btn.upl:focus-within{outline:2px solid var(--red);outline-offset:2px}
+.ph-row .btn.red.upl{flex:1 1 100%;justify-content:center}
