@@ -1326,8 +1326,8 @@
     shOpsSave();
     await shFlush();
   }
-  function openShare() {
-    const it = dlg._it, gone = dlg._gone, on = !!shTok();
+  function openShare(form) {
+    const it = dlg._it, gone = dlg._gone, on = !!shTok() && !form;
     openDlg(t('sh_title'), on ? `
       ${shGet('neo.sherr') === null ? `<p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
       <p class="soft">${t('sh_on_note')}</p>` : ''}
@@ -3856,7 +3856,7 @@
       case 'shopen': openShare(); break;
       case 'shsave': shSave(); break;
       case 'shresend': shRun(shPushAll, 'sh_ok', 1800000).then(() => { if (dlg.open && $('#shCnt')) openShare(); }); break;
-      case 'shnew': shPutLS('neo.ghtok', null); shPutLS('neo.sherr', null); openShare(); break;
+      case 'shnew': openShare(true); break;
       case 'shoff': shPutLS('neo.ghtok', null); if (dlg._it) openItem(dlg._it, dlg._gone); else dlg.close(); toast(esc(t('sh_offed')), 'ok', 3000); break;
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
       case 'piczoom': el.classList.toggle('zoom'); break;
