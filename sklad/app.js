@@ -50,6 +50,7 @@
       sh_ok: 'Ҳәмме телефонға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
       sh_auth: 'GitHub гилти ислемей қалды — «Сазлаў»дан жаңасын қойың.',
       sh_noscope: 'Гилт жаза алмай атыр: оны ашқанда «public_repo» белгиси қойылмаған. Жаңа гилт керек — «Гилтти алмастырыў» басып, «GitHub-ты ашыў» түймеси менен ашың (белги өзи қойылады).',
+      sh_wait: 'Еле жиберилмеди — интернет болғанда өзи жибериледи.',
       sh_sending: 'Ҳәмме телефонға жиберилип атыр…', sh_count: 'Ҳәзир ҳәммеге көринетуғын сүўрет ҳәм таңлаўлар: {n}', sh_resend: 'Қайта жибериў', sh_new: 'Гилтти алмастырыў',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
@@ -264,6 +265,7 @@
       sh_ok: 'Отправлено продавцам', sh_busy: 'Отправка фото… {i}/{n}', sh_err: 'Не удалось отправить продавцам — проверьте интернет и попробуйте ещё раз.',
       sh_auth: 'Ключ GitHub перестал работать — добавьте новый в «Настроить».',
       sh_noscope: 'Ключ не может записывать: при создании не отмечено «public_repo». Нужен новый ключ — нажмите «Заменить ключ» и создайте его кнопкой «Открыть GitHub» (отметка поставится сама).',
+      sh_wait: 'Ещё не отправлено — отправится само, когда будет интернет.',
       sh_sending: 'Отправка на все телефоны…', sh_count: 'Сейчас видно всем фото и выборов: {n}', sh_resend: 'Отправить ещё раз', sh_new: 'Заменить ключ',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
@@ -1086,7 +1088,7 @@
         OWN.set(key, th);
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // браузер өзи өширип жибермесин
         picChoose(it, { o: Date.now() }, 'pic_saved');
-        if (shTok()) shRun(() => shUpload(key, th, full).then(([k, ts]) => shCommit(p => shPut(p, k, { o: ts }))), 'sh_ok');
+        if (shTok()) shQueue(key, { o: 1 });
       }, () => toast(esc(t('pic_full')), 'err', 6000));
     };
     im.onerror = () => { URL.revokeObjectURL(url); toast(esc(t('pic_bad')), 'err', 5000); };
@@ -1159,14 +1161,43 @@
     if (!shTok()) { shRaw(); return; }
     shQ = shQ.then(() => shIdx()).then(x => { shVia = '0'; shApply(x.p); }, () => shRaw());
   }
-  const shPend = () => [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
+  // өз сүўрети жиберилмеген: улыўма дизимде жоқ ямаса ондағысы усы қурылмадағыдан ески
+  const shPend = () => [...OWN.keys()].filter(k => { const s = SHP[shHash(k)]; return PICS[k] && PICS[k].o && !(s && s.o && parseInt(s.o, 36) >= PICS[k].o); });
+  let shOps = (() => { try { const o = JSON.parse(shGet('neo.shops') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
+  const shOpsSave = () => shPutLS('neo.shops', Object.keys(shOps).length ? JSON.stringify(shOps) : null);
+  function shQueue(key, r) { // r: { o: 1 } өз сүўрети · { c } · { m } · { x: 1 } · null — алып таслаў
+    shOps[key] = Object.assign(r ? {} : { d: 1 }, r, { n: Date.now() + Math.random() });
+    shOpsSave();
+    shRun(shFlush, 'sh_ok');
+  }
+  async function shFlush() {
+    const snap = Object.keys(shOps).map(k => [k, shOps[k]]), out = [];
+    if (!snap.length) return;
+    let err = null;
+    for (const [k, op] of snap) {
+      if (!op.o) { out.push([k, op, op.d ? null : op.x ? { x: 1 } : op.c ? { c: op.c } : op.m ? { m: op.m } : undefined]); continue; }
+      try {
+        await ownReady;
+        const full = await OwnDB.get('f|' + k), th = OWN.get(k);
+        if (!ownOk(full) || !th || !(PICS[k] && PICS[k].o)) { out.push([k, op, undefined]); continue; } // сүўрет енди жоқ
+        out.push([k, op, { o: (await shUpload(k, th, full))[1] }]);
+      } catch (e) { err = e; break; }
+    }
+    const todo = out.filter(x => x[2] !== undefined);
+    if (todo.length) await shCommit(p => { for (const [k, , r] of todo) shPut(p, k, r); });
+    for (const [k, op] of out) if (shOps[k] && shOps[k].n === op.n) delete shOps[k];
+    shOpsSave();
+    if (err) throw err;
+  }
+  const shRetry = () => { if (shTok() && !shBusy && Object.keys(shOps).length && navigator.onLine !== false) shRun(shFlush, 'sh_ok'); };
   function shAuto() { // ийеси: жиберилмей қалған өз сүўретлери болса, бет ашылғанда өзи жибереди
-    shQ = shQ.then(() => ownReady).then(() => shIdx()).then(x => {
+    shQ = shQ.then(() => Promise.race([ownReady, ghWait(8000)])).then(() => shIdx()).then(x => {
       shApply(x.p);
       // бурын тек «артикул|ат» пенен жазылғанларға «|ат» гилтин қосыў
       const miss = Object.keys(PICS).filter(k => { const h = shHash(k), ha = shAlias(k); return SHP[h] && ha !== h && !SHP[ha]; });
       if (miss.length) shRun(() => shCommit(p => { for (const k of miss) { const r = p[shHash(k)]; if (r && !p[shAlias(k)]) shPut(p, k, r); } }), null);
-      if (shPend().length) shRun(shPushAll, 'sh_ok');
+      if (shPend().length || shGet('neo.shv') !== '79') shRun(() => shPushAll().then(() => shPutLS('neo.shv', '79')), 'sh_ok', 1800000);
+      else shRetry();
     }).catch(() => {});
   }
   const ghWait = ms => new Promise(r => setTimeout(r, ms));
@@ -1177,14 +1208,16 @@
       if (method !== 'GET') { const w = ghLastW + 1100 - Date.now(); if (w > 0) await ghWait(w); }
       let st = 0, ra = 0;
       try {
+        const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), 60000);
         const r = await fetch(`https://api.github.com/repos/${GH.repo}${path}`, {
-          method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+          method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ac ? ac.signal : undefined,
           headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (tok || shTok()), 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}),
           body: body ? JSON.stringify(body) : undefined,
         });
         if (method !== 'GET') ghLastW = Date.now();
         ghScopes = r.headers.get('x-oauth-scopes'); // классикалық гилттиң рухсатлары (жоқ болса — бос қатар)
         const d = await r.json().catch(() => null);
+        clearTimeout(tm);
         if (r.ok) return d;
         st = r.status; ra = +r.headers.get('retry-after') || 0;
         if (st === 403 && (ra || r.headers.get('x-ratelimit-remaining') === '0' || /rate limit|abuse/i.test((d && d.message) || ''))) st = 429; // рухсат емес — шек
@@ -1236,12 +1269,14 @@
     if (shBusy) return `<span>${t('sh_sending')}</span>`;
     const e = shGet('neo.sherr');
     if (e !== null) return `<span class="sherr">${t(shErrKey(e))}</span>${noBtn ? '' : ` <button type="button" class="lnkb" data-act="shopen">${t('sh_set')}</button>`}`;
+    if (it && shOps[picKey(it)]) return `<span class="sherr">${t('sh_wait')}</span>`;
     return it && SHP[shHash(picKey(it))] ? `${ic('eye')}<span>${t('sh_on')}</span>` : '';
   }
   const shStat = () => { const el = dlg.open && $('#shStat'); if (el) el.innerHTML = shStatHtml(dlg._it, el.dataset.nb === '1'); };
-  function shRun(job, okMsg) { // жумыслар гезек пенен орынланады
+  function shRun(job, okMsg, maxMs) { // жумыслар гезек пенен орынланады
     shBusy++; shStat();
-    shQ = shQ.then(job).then(() => { shPutLS('neo.sherr', null); if (okMsg) toast(esc(t(okMsg)), 'ok', 2500); }, shErr).then(() => { shBusy--; shStat(); });
+    const guard = () => Promise.race([Promise.resolve().then(job), new Promise((ok, no) => setTimeout(() => no(Object.assign(new Error('slow'), { st: 0 })), maxMs || 240000))]);
+    shQ = shQ.then(guard).then(() => { shPutLS('neo.sherr', null); if (okMsg) toast(esc(t(okMsg)), 'ok', 2500); }, shErr).then(() => { shBusy--; shStat(); });
     return shQ;
   }
   // гилт бар қурылмада: бет ашылғанда гилттиң жаза алатуғынын тексериў
@@ -1287,13 +1322,16 @@
     } catch (e) { err = e; }
     try { await flush(); } catch (e) { err = err || e; }
     if (err) throw err;
+    for (const k of keys) if (shOps[k] && shOps[k].o) delete shOps[k]; // ҳәзир ғана жиберилди
+    shOpsSave();
+    await shFlush();
   }
   function openShare() {
     const it = dlg._it, gone = dlg._gone, on = !!shTok();
     openDlg(t('sh_title'), on ? `
       ${shGet('neo.sherr') === null ? `<p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
       <p class="soft">${t('sh_on_note')}</p>` : ''}
-      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })} · v${esc(VER)}${shVia ? '/' + shVia : ''}</p>
+      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })} · v${esc(VER)}${shVia ? '/' + shVia : ''}${Object.keys(shOps).length ? ' · ⏳' + Object.keys(shOps).length : ''}</p>
       <p class="soft shrow" id="shStat" data-nb="1">${shStatHtml(null, true)}</p>
       <div class="ph-row"><button type="button" class="btn sm" data-act="shresend">${ic('sync')}<span>${t('sh_resend')}</span></button><button type="button" class="btn sm" data-act="shnew">${ic('plug')}<span>${t('sh_new')}</span></button></div>
       <button type="button" class="btn ghost-red" data-act="shoff">${ic('x')}<span>${t('sh_off')}</span></button>` : `
@@ -1322,7 +1360,7 @@
     shPutLS('neo.ghtok', tok); shPutLS('neo.sherr', null);
     const it = dlg._it, gone = dlg._gone;
     if (it) openItem(it, gone); else dlg.close();
-    shRun(shPushAll, 'sh_ok');
+    shRun(shPushAll, 'sh_ok', 1800000);
   }
   const ownBtn = (txt, cls) => `<label class="btn ${cls} upl">${ic('up')}<span>${txt}</span><input type="file" class="ownf" accept="image/*" hidden></label>`;
   function photoOf(it) {
@@ -1351,7 +1389,7 @@
       const h = shHash(key), r = rec ? (rec.x ? { x: 1 } : rec.c ? { c: rec.c } : rec.m ? { m: rec.m } : null) : null;
       if (r || shOfKey(key) || shForce) {
         shPut(SHP, key, r); // усы қурылмада дәрриў, қоймада — гезек пенен
-        shRun(() => shCommit(p => shPut(p, key, r)), 'sh_ok');
+        shQueue(key, r);
       }
     }
   }
@@ -1363,7 +1401,8 @@
   if (PHOTO) {
     setTimeout(shLoad, 0); setTimeout(shCheck, 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
-    setInterval(() => { if (!document.hidden) shLoad(); }, 120000);
+    setInterval(() => { if (!document.hidden) { shLoad(); shRetry(); } }, 120000);
+    addEventListener('online', () => shRetry());
   }
   const ownReady = PHOTO && Object.values(PICS).some(r => r && r.o) ? OwnDB.thumbs().then(rows => {
     for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
@@ -3816,7 +3855,7 @@
       case 'picpick': if (dlg._it) openPicPick(dlg._it); break;
       case 'shopen': openShare(); break;
       case 'shsave': shSave(); break;
-      case 'shresend': shRun(shPushAll, 'sh_ok').then(() => { if (dlg.open && $('#shCnt')) openShare(); }); break;
+      case 'shresend': shRun(shPushAll, 'sh_ok', 1800000).then(() => { if (dlg.open && $('#shCnt')) openShare(); }); break;
       case 'shnew': shPutLS('neo.ghtok', null); shPutLS('neo.sherr', null); openShare(); break;
       case 'shoff': shPutLS('neo.ghtok', null); if (dlg._it) openItem(dlg._it, dlg._gone); else dlg.close(); toast(esc(t('sh_offed')), 'ok', 3000); break;
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
