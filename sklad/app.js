@@ -1135,40 +1135,62 @@
   const shHash = key => cyrb(key, 7) + cyrb(key, 1013);
   const shSrc = (h, ts) => ({ t: `${RAW}t/${h}-${ts}.jpg`, f: `${RAW}p/${h}-${ts}.jpg`, sh: true });
   let shAt = 0;
-  function shLoad() { // улыўма дизимди оқыў (ҳәр қурылмада, гилтсиз)
+  let shQ = Promise.resolve();
+  function shApply(p) {
+    const s = JSON.stringify(p);
+    if (s === JSON.stringify(SHP)) return;
+    SHP = p; shPutLS('neo.shpics', s);
+    if (S.data && S.tab === 'items' && !dlg.open) renderList();
+  }
+  const shRaw = () => fetch(`${RAW}index.json?_=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(r => (r.ok ? r.json() : null)).then(d => { if (d && typeof d === 'object') shApply(shClean(d.p)); }).catch(() => {});
+  function shLoad() { // улыўма дизимди оқыў: гилтсиз қурылмада — ашық файлдан (5 минутқа дейин кешигеди), ийесинде — API арқалы (дәрриў жаңа)
     if (!PHOTO || Date.now() - shAt < 60000) return;
     shAt = Date.now();
-    fetch(`${RAW}index.json?_=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
-      .then(r => (r.ok ? r.json() : null)).then(d => {
-        if (!d || typeof d !== 'object') return;
-        const p = shClean(d.p), s = JSON.stringify(p);
-        if (s === JSON.stringify(SHP)) return;
-        SHP = p; shPutLS('neo.shpics', s);
-        if (S.data && S.tab === 'items' && !dlg.open) renderList();
-      }).catch(() => {});
+    if (!shTok()) { shRaw(); return; }
+    shQ = shQ.then(() => shIdx()).then(x => shApply(x.p), () => shRaw());
   }
+  const shPend = () => [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
+  function shAuto() { // ийеси: жиберилмей қалған өз сүўретлери болса, бет ашылғанда өзи жибереди
+    shQ = shQ.then(() => ownReady).then(() => shIdx()).then(x => { shApply(x.p); if (shPend().length) shRun(shPushAll, 'sh_ok'); }).catch(() => {});
+  }
+  const ghWait = ms => new Promise(r => setTimeout(r, ms));
+  let ghLastW = 0;
+  // GitHub изли-изинен жазыўларды ўақытша қайтарып жибере береди (409 · шек 403/429 · 5xx): күтип, қайта урынамыз
   async function gh(method, path, body, tok) {
-    let r;
-    try {
-      r = await fetch(`https://api.github.com/repos/${GH.repo}${path}`, {
-        method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (tok || shTok()), 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}),
-        body: body ? JSON.stringify(body) : undefined,
-      });
-    } catch (e) { const er = new Error('gh net'); er.st = 0; throw er; }
-    ghScopes = r.headers.get('x-oauth-scopes'); // классикалық гилттиң рухсатлары (жоқ болса — бос қатар)
-    const d = await r.json().catch(() => null);
-    if (!r.ok) { const er = new Error('gh ' + r.status); er.st = r.status; throw er; }
-    return d;
+    for (let n = 0; ; n++) {
+      if (method !== 'GET') { const w = ghLastW + 1100 - Date.now(); if (w > 0) await ghWait(w); }
+      let st = 0, ra = 0;
+      try {
+        const r = await fetch(`https://api.github.com/repos/${GH.repo}${path}`, {
+          method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+          headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (tok || shTok()), 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}),
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (method !== 'GET') ghLastW = Date.now();
+        ghScopes = r.headers.get('x-oauth-scopes'); // классикалық гилттиң рухсатлары (жоқ болса — бос қатар)
+        const d = await r.json().catch(() => null);
+        if (r.ok) return d;
+        st = r.status; ra = +r.headers.get('retry-after') || 0;
+        if (st === 403 && (ra || r.headers.get('x-ratelimit-remaining') === '0' || /rate limit|abuse/i.test((d && d.message) || ''))) st = 429; // рухсат емес — шек
+      } catch (e) { st = 0; }
+      const soft = st === 429 || st >= 500 || (st === 0 && method !== 'GET') || (st === 409 && !(body && body.sha));
+      if (!soft || n >= 3 || ra > 60) { const er = new Error('gh ' + st); er.st = st; throw er; }
+      await ghWait(ra ? ra * 1000 + 500 : [1500, 4000, 9000][n]);
+    }
   }
   let ghScopes = null;
   // «ghp_» гилти жаза алыўы ушын «public_repo» (ямаса «repo») рухсаты керек; «permissions.push» тек аккаунттың ҳуқықын көрсетеди
   const shScopeOk = tok => !/^ghp_/.test(tok) || ghScopes === null || /(^|,)\s*(repo|public_repo)\s*(,|$)/.test(ghScopes);
   // дизимди өзгертиў: ҳәзиргисин оқып, өзгертип, қайта жазады (басқа қурылма да жазып атырса — қайталайды)
+  async function shIdx() {
+    const d = await gh('GET', `/contents/index.json?ref=${GH.br}`);
+    return { sha: d.sha, p: shClean(JSON.parse(atob(String(d.content || '').replace(/\s+/g, ''))).p) };
+  }
   async function shCommit(mut) {
     for (let i = 0; ; i++) {
       let sha, p = {};
-      try { const d = await gh('GET', `/contents/index.json?ref=${GH.br}`); sha = d.sha; p = shClean(JSON.parse(atob(String(d.content || '').replace(/\s+/g, ''))).p); }
+      try { const x = await shIdx(); sha = x.sha; p = x.p; }
       catch (e) { if (e.st !== 404) throw e; }
       mut(p);
       try {
@@ -1179,7 +1201,6 @@
     }
   }
   const shFile = (path, dataUrl) => gh('PUT', '/contents/' + path, { message: 'photos', content: dataUrl.slice(dataUrl.indexOf(',') + 1), branch: GH.br });
-  let shQ = Promise.resolve();
   const shErrKey = st => (st === '401' ? 'sh_auth' : st === '403' || st === '404' ? 'sh_noscope' : 'sh_err');
   const shErr = e => { // ақырғы қәте сақланады — товар айнасында ҳәм сазлаў айнасында көринип турады
     const st = String((e && e.st) || 0);
@@ -1204,7 +1225,7 @@
   function shCheck() {
     if (!shTok()) return;
     gh('GET', '').then(() => { if (!shScopeOk(shTok())) throw Object.assign(new Error('scope'), { st: 404 }); })
-      .then(() => { if (shGet('neo.sherr') === '401') shPutLS('neo.sherr', null); }, e => {
+      .then(() => { if (shGet('neo.sherr') === '401') shPutLS('neo.sherr', null); shAuto(); }, e => {
         if (!e || !e.st) return; // интернет жоқ — ҳеш нәрсе демеймиз
         shPutLS('neo.sherr', String(e.st));
         if (!dlg.open) toast(`${esc(t(shErrKey(String(e.st))))} <button type="button" class="tl" data-act="shopen">${t('sh_set')}</button>`, 'err act', 0);
@@ -1219,18 +1240,30 @@
   }
   // усы қурылмадағы өз сүўретлериниң ҳәммесин улыўма қоймаға жибериў (гилт биринши рет қойылғанда)
   async function shPushAll() {
-    const keys = [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
-    const done = [];
-    for (let i = 0; i < keys.length; i++) {
-      toast(esc(t('sh_busy', { i: i + 1, n: keys.length })), '', 0);
-      const full = await OwnDB.get('f|' + keys[i]);
-      if (ownOk(full)) done.push(await shUpload(keys[i], OWN.get(keys[i]), full));
-    }
-    const recs = Object.keys(PICS).filter(k => PICS[k] && !PICS[k].o && (PICS[k].c || PICS[k].m || PICS[k].x));
-    if (done.length || recs.length) await shCommit(p => {
-      for (const [h, ts] of done) p[h] = { o: ts };
-      for (const k of recs) p[shHash(k)] = PICS[k].x ? { x: 1 } : PICS[k].c ? { c: PICS[k].c } : { m: PICS[k].m };
-    });
+    try { shApply((await shIdx()).p); } catch (e) { if (e.st !== 404) throw e; }
+    const keys = shPend();
+    let done = [], err = null;
+    let recs = Object.keys(PICS).filter(k => PICS[k] && !PICS[k].o && (PICS[k].c || PICS[k].m || PICS[k].x));
+    const flush = async () => {
+      const d = done.slice(), r = recs;
+      if (!d.length && !r.length) return;
+      await shCommit(p => {
+        for (const [h, ts] of d) p[h] = { o: ts };
+        for (const k of r) if (PICS[k]) p[shHash(k)] = PICS[k].x ? { x: 1 } : PICS[k].c ? { c: PICS[k].c } : { m: PICS[k].m };
+      });
+      done = done.slice(d.length); recs = [];
+    };
+    try {
+      for (let i = 0; i < keys.length; i++) {
+        toast(esc(t('sh_busy', { i: i + 1, n: keys.length })), '', 0);
+        const full = await OwnDB.get('f|' + keys[i]);
+        if (!ownOk(full) || !OWN.has(keys[i])) continue;
+        done.push(await shUpload(keys[i], OWN.get(keys[i]), full));
+        if (done.length >= 4) await flush();
+      }
+    } catch (e) { err = e; }
+    try { await flush(); } catch (e) { err = err || e; }
+    if (err) throw err;
   }
   function openShare() {
     const it = dlg._it, gone = dlg._gone, on = !!shTok();
@@ -1307,12 +1340,10 @@
     setTimeout(shLoad, 0); setTimeout(shCheck, 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
   }
-  if (PHOTO && Object.values(PICS).some(r => r && r.o)) {
-    OwnDB.thumbs().then(rows => {
-      for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
-      if (OWN.size && S.data && S.tab === 'items') renderList();
-    }, () => {});
-  }
+  const ownReady = PHOTO && Object.values(PICS).some(r => r && r.o) ? OwnDB.thumbs().then(rows => {
+    for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
+    if (OWN.size && S.data && S.tab === 'items') renderList();
+  }, () => {}) : Promise.resolve();
   // сүўрет ашылмаса: үлкени орнына кишиси, ол да болмаса — белгише
   document.addEventListener('change', e => {
     const inp = e.target;
