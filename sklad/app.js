@@ -1086,7 +1086,7 @@
         OWN.set(key, th);
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // браузер өзи өширип жибермесин
         picChoose(it, { o: Date.now() }, 'pic_saved');
-        if (shTok()) shRun(() => shUpload(key, th, full).then(([h, ts]) => shCommit(p => { p[h] = { o: ts }; })), 'sh_ok');
+        if (shTok()) shRun(() => shUpload(key, th, full).then(([k, ts]) => shCommit(p => shPut(p, k, { o: ts }))), 'sh_ok');
       }, () => toast(esc(t('pic_full')), 'err', 6000));
     };
     im.onerror = () => { URL.revokeObjectURL(url); toast(esc(t('pic_bad')), 'err', 5000); };
@@ -1117,7 +1117,7 @@
     if (p && typeof p === 'object') for (const h of Object.keys(p)) {
       const r = p[h];
       if (!SH_H.test(h) || !r || typeof r !== 'object') continue;
-      if (typeof r.o === 'string' && SH_T.test(r.o)) out[h] = { o: r.o };
+      if (typeof r.o === 'string' && SH_T.test(r.o)) out[h] = typeof r.h === 'string' && SH_H.test(r.h) ? { o: r.o, h: r.h } : { o: r.o };
       else if (Number.isInteger(r.c) && r.c > 0) out[h] = { c: r.c };
       else if (Number.isInteger(r.m) && r.m > 0) out[h] = { m: r.m };
       else if (r.x) out[h] = { x: 1 };
@@ -1161,7 +1161,13 @@
   }
   const shPend = () => [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
   function shAuto() { // ийеси: жиберилмей қалған өз сүўретлери болса, бет ашылғанда өзи жибереди
-    shQ = shQ.then(() => ownReady).then(() => shIdx()).then(x => { shApply(x.p); if (shPend().length) shRun(shPushAll, 'sh_ok'); }).catch(() => {});
+    shQ = shQ.then(() => ownReady).then(() => shIdx()).then(x => {
+      shApply(x.p);
+      // бурын тек «артикул|ат» пенен жазылғанларға «|ат» гилтин қосыў
+      const miss = Object.keys(PICS).filter(k => { const h = shHash(k), ha = shAlias(k); return SHP[h] && ha !== h && !SHP[ha]; });
+      if (miss.length) shRun(() => shCommit(p => { for (const k of miss) { const r = p[shHash(k)]; if (r && !p[shAlias(k)]) shPut(p, k, r); } }), null);
+      if (shPend().length) shRun(shPushAll, 'sh_ok');
+    }).catch(() => {});
   }
   const ghWait = ms => new Promise(r => setTimeout(r, ms));
   let ghLastW = 0;
@@ -1192,6 +1198,14 @@
   // «ghp_» гилти жаза алыўы ушын «public_repo» (ямаса «repo») рухсаты керек; «permissions.push» тек аккаунттың ҳуқықын көрсетеди
   const shScopeOk = tok => !/^ghp_/.test(tok) || ghScopes === null || /(^|,)\s*(repo|public_repo)\s*(,|$)/.test(ghScopes);
   // дизимди өзгертиў: ҳәзиргисин оқып, өзгертип, қайта жазады (басқа қурылма да жазып атырса — қайталайды)
+  // Айырым қурылмаларда (басқа iBox логини) артикул келмейди — сонлықтан ҳәр жазыў еки гилт пенен сақланады:
+  // «артикул|ат» ҳәм тек «|ат». Файл аты биринши гилттен алынады, екиншисинде ол «h» майданында турады.
+  const shAlias = key => shHash('|' + key.slice(key.indexOf('|') + 1));
+  function shPut(p, key, r) {
+    const h = shHash(key), ha = shAlias(key);
+    if (r) { p[h] = r; if (ha !== h) p[ha] = r.o ? { o: r.o, h } : r; } else { delete p[h]; if (ha !== h) delete p[ha]; }
+  }
+  const shOfKey = key => SHP[shHash(key)] || SHP[shAlias(key)];
   async function shIdx() {
     const d = await gh('GET', `/contents/index.json?ref=${GH.br}`);
     return { sha: d.sha, p: shClean(JSON.parse(atob(String(d.content || '').replace(/\s+/g, ''))).p) };
@@ -1245,7 +1259,7 @@
     const h = shHash(key), ts = Date.now().toString(36);
     await shFile(`t/${h}-${ts}.jpg`, th);
     await shFile(`p/${h}-${ts}.jpg`, full);
-    return [h, ts];
+    return [key, ts];
   }
   // усы қурылмадағы өз сүўретлериниң ҳәммесин улыўма қоймаға жибериў (гилт биринши рет қойылғанда)
   async function shPushAll() {
@@ -1257,8 +1271,8 @@
       const d = done.slice(), r = recs;
       if (!d.length && !r.length) return;
       await shCommit(p => {
-        for (const [h, ts] of d) p[h] = { o: ts };
-        for (const k of r) if (PICS[k]) p[shHash(k)] = PICS[k].x ? { x: 1 } : PICS[k].c ? { c: PICS[k].c } : { m: PICS[k].m };
+        for (const [k, ts] of d) shPut(p, k, { o: ts });
+        for (const k of r) if (PICS[k]) shPut(p, k, PICS[k].x ? { x: 1 } : PICS[k].c ? { c: PICS[k].c } : { m: PICS[k].m });
       });
       done = done.slice(d.length); recs = [];
     };
@@ -1313,10 +1327,10 @@
   const ownBtn = (txt, cls) => `<label class="btn ${cls} upl">${ic('up')}<span>${txt}</span><input type="file" class="ownf" accept="image/*" hidden></label>`;
   function photoOf(it) {
     if (!PHOTO) return null;
-    const key = picKey(it), lr = PICS[key], h = it._hk || (it._hk = shHash(key)), sr = SHP[h];
+    const key = picKey(it), lr = PICS[key], h = it._hk || (it._hk = shHash(key)), sr = SHP[h] || SHP[it._hka || (it._hka = shAlias(key))];
     const r = lr && !(lr.o && !OWN.has(key)) ? lr : sr; // усы қурылмадағы таңлаў, болмаса ийеси қойған улыўма таңлаў
     if (r && r.x) return null;
-    if (r && r.o) { if (r === lr) { const u = OWN.get(key); return { t: u, f: u, own: true }; } return shSrc(h, r.o); }
+    if (r && r.o) { if (r === lr) { const u = OWN.get(key); return { t: u, f: u, own: true }; } return shSrc(r.h || h, r.o); }
     const k = picKind(it);
     if (!k && !it.img) return null;
     if (r && pcatN.has(r.c)) return picSrc(r.c);
@@ -1335,9 +1349,9 @@
     SS('pics', PICS);
     if (shTok() && !(rec && rec.o)) { // ийеси: таңлаў сатыўшыларға да
       const h = shHash(key), r = rec ? (rec.x ? { x: 1 } : rec.c ? { c: rec.c } : rec.m ? { m: rec.m } : null) : null;
-      if (r || SHP[h] || shForce) {
-        if (r) SHP[h] = r; else delete SHP[h]; // усы қурылмада дәрриў, қоймада — гезек пенен
-        shRun(() => shCommit(p => { if (r) p[h] = r; else delete p[h]; }), 'sh_ok');
+      if (r || shOfKey(key) || shForce) {
+        shPut(SHP, key, r); // усы қурылмада дәрриў, қоймада — гезек пенен
+        shRun(() => shCommit(p => shPut(p, key, r)), 'sh_ok');
       }
     }
   }
@@ -3805,8 +3819,8 @@
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
       case 'piczoom': el.classList.toggle('zoom'); break;
       case 'picnone': if (dlg._it) { // автомат сүўрет қалса — «сүўретсиз» деп белгиленеди; ийеси ушын улыўма таңлаў есапқа алынбайды (ол да өзгереди)
-        const it = dlg._it, key = picKey(it), h = shHash(key), had = !!(shTok() && SHP[h]);
-        delete PICS[key]; if (had) delete SHP[h];
+        const it = dlg._it, key = picKey(it), had = !!(shTok() && shOfKey(key));
+        delete PICS[key]; if (had) shPut(SHP, key, null);
         picChoose(it, photoOf(it) ? { x: 1 } : null, 'pic_removed', had);
       } break;
       case 'voice': openVoice(); break;
