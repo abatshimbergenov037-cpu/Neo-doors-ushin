@@ -37,7 +37,7 @@
   const L = {
     kk: {
       pic_list: 'Дизим', pic_grid: 'Сүўретли', pic_add: 'Сүўрет қосыў', pic_change: 'Сүўретти өзгертиў', pic_title: 'Сүўрет таңлаў', pic_zoom: 'Сүўретти үлкейтиў',
-      pic_auto: 'Сүўрет автомат қойылды (есикке — номери бойынша). Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
+      pic_auto: 'Сүўрет автомат қойылды. Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
       pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
       pic_own: 'Өз сүўретим', pic_own_l: 'Өз сүўретимди қосыў', pic_bad: 'Бул файлды сүўрет сыпатында ашып болмады.', pic_full: 'Сүўретти сақлап болмады — телефон ядында орын жоқ.',
       sh_title: 'Сүўретлерди ҳәмме телефонда көрсетиў', sh_want: 'Ҳәмме телефонда көрсетиў', sh_only: 'Ҳәзирше тек усы қурылмада көринеди.', sh_set: 'Сазлаў', sh_on: 'Сүўретлер ҳәмме телефонда көринеди.',
@@ -251,7 +251,7 @@
     },
     ru: {
       pic_list: 'Список', pic_grid: 'С фото', pic_add: 'Добавить фото', pic_change: 'Изменить фото', pic_title: 'Выбор фото', pic_zoom: 'Увеличить фото',
-      pic_auto: 'Фото подобрано автоматически (двери — по номеру). Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
+      pic_auto: 'Фото подобрано автоматически. Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
       pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
       pic_own: 'Своё фото', pic_own_l: 'Добавить своё фото', pic_bad: 'Не удалось открыть этот файл как изображение.', pic_full: 'Не удалось сохранить фото — нет места в памяти телефона.',
       sh_title: 'Показывать фото продавцам', sh_want: 'Показать на всех телефонах', sh_only: 'Пока видно только на этом устройстве.', sh_set: 'Настроить', sh_on: 'Фото видны и продавцам.',
@@ -1851,20 +1851,21 @@
     if (it._d) return `<i class="d ${it._d > 0 ? 'up' : 'dn'}">${it._d > 0 ? '+' : ''}${fmt(it._d, 3)}</i>`;
     return '';
   }
+  const noQty = q => SALE && q === 0;
   function rowHtml(it, i) {
     const meta = S.facets.map(f => (it[f] ? `<span class="mt" title="${esc(t('f_' + f))}">${esc(it[f])}</span>` : '<span class="mt nil"></span>')).join('');
     const money = S.money.map(f => `<span class="mn" data-l="${esc(t('sh_' + f))}">${it[f] ? moneyHtml(it[f]) : ''}</span>`).join('');
     return `<div class="row" data-i="${i}" tabindex="0" role="button">` +
       (PHOTO ? `<div class="c-name wp">${phHtml(it)}<span class="nm"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</span></div>`
         : `<div class="c-name"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}</div>`) +
-      `<div class="c-qty ${status(it)}"><span class="q">${fmt(it.qty, 3)}</span><small>${esc(it.unit)}</small>${deltaHtml(it)}</div>` +
+      (noQty(it.qty) ? '<div class="c-qty"></div>' : `<div class="c-qty ${status(it)}"><span class="q">${fmt(it.qty, 3)}</span><small>${esc(it.unit)}</small>${deltaHtml(it)}</div>`) +
       `<div class="c-money">${money}</div><div class="c-meta">${meta}</div></div>`;
   }
   /* сүўретли көринис: ҳәр товар — сүўрети, саны, аты ҳәм баҳасы бар карточка */
   function cardHtml(it, i) {
     const cs = it.price ? curs(it.price) : [];
     return `<button type="button" class="card${picKind(it) === 'l' ? ' lm' : ''}" data-i="${i}"><span class="cp">${phHtml(it)}` +
-      `<span class="cq ${status(it)}"><b>${fmt(it.qty, 3)}</b>${it.unit ? ' ' + esc(it.unit) : ''}</span>${deltaHtml(it)}</span>` +
+      (noQty(it.qty) ? '' : `<span class="cq ${status(it)}"><b>${fmt(it.qty, 3)}</b>${it.unit ? ' ' + esc(it.unit) : ''}</span>${deltaHtml(it)}`) + '</span>' +
       `<span class="ct"><b>${esc(it.name)}</b>${it.sku ? `<small>${t('f_sku')}: ${esc(it.sku)}</small>` : ''}${cs.length ? `<em>${moneyHtml(it.price)}</em>` : ''}</span></button>`;
   }
 
@@ -2137,7 +2138,7 @@
     const whl = per.length ? `<div class="whl"><h3>${t('wh_by')}</h3>${per.map(x =>
       `<button type="button" class="${x.store === it.store ? 'on' : ''}" data-whgo="${esc(x.store)}"><span>${esc(x.store)}</span><b>${fmt(x.qty, 3)} <small>${esc(x.unit || '')}</small></b></button>`).join('')}</div>` : '';
     openDlg(esc(it.name), `${PHOTO ? photoSection(it) : ''}
-      <div class="big-q ${st}"><b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span><i>${t('st_' + st)}</i></div>
+      <div class="big-q ${st}">${noQty(qty) ? '' : `<b>${fmt(qty, 3)}</b> <span>${esc(it.unit || '')}</span>`}<i>${t('st_' + st)}</i></div>
       ${it.store && whMode() ? `<p class="soft">${t('f_store')}: <b>${esc(it.store)}</b></p>` : ''}
       ${delta}${whl}
       <dl class="kv">${rows.join('')}</dl>`,
