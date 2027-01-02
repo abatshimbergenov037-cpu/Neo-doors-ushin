@@ -698,3 +698,13 @@ a.btn{text-decoration:none}
 .btn.upl{cursor:pointer}
 .btn.upl:focus-within{outline:2px solid var(--red);outline-offset:2px}
 .ph-row .btn.red.upl{flex:1 1 100%;justify-content:center}
+
+/* улыўма сүўретлер (сатыўшыларға көрсетиў) */
+.shrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.shrow .i{width:16px;height:16px;flex:none}
+.shok{display:flex;align-items:center;gap:8px;font-weight:600}
+.shst{margin:0 0 14px;padding-left:20px;display:grid;gap:10px}
+.shst .btn{margin-top:6px;text-decoration:none}
+.lnkb{border:0;background:none;padding:4px 0;color:var(--red);font-weight:600;font-size:inherit;text-decoration:underline;cursor:pointer}
+.sherr{margin:8px 0;color:var(--out);font-weight:500;font-size:14px}
+.shst+.inp{max-width:none;margin-bottom:10px}

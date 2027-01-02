@@ -40,6 +40,15 @@
       pic_auto: 'Сүўрет автомат қойылды (есикке — номери бойынша). Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
       pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
       pic_own: 'Өз сүўретим', pic_own_l: 'Өз сүўретимди қосыў', pic_bad: 'Бул файлды сүўрет сыпатында ашып болмады.', pic_full: 'Сүўретти сақлап болмады — телефон ядында орын жоқ.',
+      sh_title: 'Сүўретлерди сатыўшыларға көрсетиў', sh_want: 'Сатыўшыларға да көрсетиў', sh_set: 'Сазлаў', sh_on: 'Сүўретлер сатыўшыларға да көринеди.',
+      sh_on_note: 'Усы қурылмада қойған сүўретлериңиз ҳәм таңлаўларыңыз сайтқа жазылады. Сатыўшыларда 5 минут ишинде шығады.', sh_off: 'Усы қурылмада өшириў', sh_offed: 'Өширилди — енди сүўретлер тек усы қурылмада сақланады.',
+      sh_lead: 'Сүўретлер сатыўшыларға да көриниўи ушын усы қурылмаға GitHub гилти бир рет қойылады (сайтыңыз GitHub-та тур).',
+      sh_s1: 'GitHub-ты ашың (сайтты жасаған аккаунт пенен кириң).', sh_open: 'GitHub-ты ашыў',
+      sh_s2: '«Expiration» дегенде «No expiration» таңлаң, төменде «Generate token» басың.', sh_s3: 'Шыққан гилтти (ghp_…) көширип, усы жерге қойың.',
+      sh_save: 'Сақлаў', sh_note: 'Гилт тек усы қурылмада сақланады. Оны ҳеш кимге жибермең ҳәм сатыўшыларға бермең.',
+      sh_bad: 'Бул гилт дурыс емес ямаса толық көширилмеген.', sh_noperm: 'Бул гилт сайт қоймасына жаза алмайды. Сайтты жасаған аккаунттан алың.',
+      sh_ok: 'Сатыўшыларға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
+      sh_auth: 'GitHub гилти ислемей қалды — «Сазлаў»дан жаңасын қойың.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
@@ -243,6 +252,15 @@
       pic_auto: 'Фото подобрано автоматически (двери — по номеру). Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
       pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
       pic_own: 'Своё фото', pic_own_l: 'Добавить своё фото', pic_bad: 'Не удалось открыть этот файл как изображение.', pic_full: 'Не удалось сохранить фото — нет места в памяти телефона.',
+      sh_title: 'Показывать фото продавцам', sh_want: 'Показывать и продавцам', sh_set: 'Настроить', sh_on: 'Фото видны и продавцам.',
+      sh_on_note: 'Фото и выбор, сделанные на этом устройстве, записываются на сайт. У продавцов появляются в течение 5 минут.', sh_off: 'Отключить на этом устройстве', sh_offed: 'Отключено — фото снова хранятся только на этом устройстве.',
+      sh_lead: 'Чтобы фото видели и продавцы, на это устройство один раз добавляется ключ GitHub (ваш сайт размещён на GitHub).',
+      sh_s1: 'Откройте GitHub (войдите в аккаунт, которым создан сайт).', sh_open: 'Открыть GitHub',
+      sh_s2: 'В «Expiration» выберите «No expiration», внизу нажмите «Generate token».', sh_s3: 'Скопируйте ключ (ghp_…) и вставьте сюда.',
+      sh_save: 'Сохранить', sh_note: 'Ключ хранится только на этом устройстве. Никому его не отправляйте и не давайте продавцам.',
+      sh_bad: 'Ключ неверный или скопирован не полностью.', sh_noperm: 'Этот ключ не может записывать в хранилище сайта. Получите его в аккаунте, которым создан сайт.',
+      sh_ok: 'Отправлено продавцам', sh_busy: 'Отправка фото… {i}/{n}', sh_err: 'Не удалось отправить продавцам — проверьте интернет и попробуйте ещё раз.',
+      sh_auth: 'Ключ GitHub перестал работать — добавьте новый в «Настроить».',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
@@ -1064,6 +1082,7 @@
         OWN.set(key, th);
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // браузер өзи өширип жибермесин
         picChoose(it, { o: Date.now() }, 'pic_saved');
+        if (shTok()) shRun(() => shUpload(key, th, full).then(([h, ts]) => shCommit(p => { p[h] = { o: ts }; })), 'sh_ok');
       }, () => toast(esc(t('pic_full')), 'err', 6000));
     };
     im.onerror = () => { URL.revokeObjectURL(url); toast(esc(t('pic_bad')), 'err', 5000); };
@@ -1075,12 +1094,148 @@
     if (!im) return;
     OwnDB.get('f|' + key).then(u => { if (ownOk(u) && im.isConnected && dlg._it === it) im.src = u; }, () => {});
   }
+  /* улыўма сүўретлер: ийеси қойған сүўретлер ҳәм таңлаўлар сайттың GitHub қоймасындағы «sklad-photos» шақасына жазылады,
+     сатыўшылар оны сол жерден оқыйды (raw.githubusercontent.com). Жазыў ушын ийесиниң қурылмасында GitHub гилти керек
+     (localStorage «neo.ghtok», тек усы қурылмада; сатыўшы сілтемесине қосылмайды). Товар аты жазылмайды — тек гилттиң хэши.
+       index.json: { v: 1, p: { <хэш>: { o: '<ўақыт>' } | { c: N } | { m: N } | { x: 1 } } }
+       t/<хэш>-<ўақыт>.jpg — кишкене сүўрет, p/<хэш>-<ўақыт>.jpg — үлкени */
+  const GH = (() => {
+    const m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), seg = location.pathname.split('/')[1];
+    return { repo: m && seg ? `${m[1]}/${seg}` : 'abatshimbergenov037-cpu/Neo-doors-ushin', br: 'sklad-photos' };
+  })();
+  const RAW = `https://raw.githubusercontent.com/${GH.repo}/${GH.br}/`;
+  const shGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const shPutLS = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* жеке режим */ } };
+  const shTok = () => shGet('neo.ghtok') || '';
+  const SH_H = /^[0-9a-f]{28}$/, SH_T = /^[0-9a-z]{6,12}$/;
+  function shClean(p) { // тармақтан келген дизимнен тек дурыс жазыўлар алынады
+    const out = {};
+    if (p && typeof p === 'object') for (const h of Object.keys(p)) {
+      const r = p[h];
+      if (!SH_H.test(h) || !r || typeof r !== 'object') continue;
+      if (typeof r.o === 'string' && SH_T.test(r.o)) out[h] = { o: r.o };
+      else if (Number.isInteger(r.c) && r.c > 0) out[h] = { c: r.c };
+      else if (Number.isInteger(r.m) && r.m > 0) out[h] = { m: r.m };
+      else if (r.x) out[h] = { x: 1 };
+    }
+    return out;
+  }
+  let SHP = (() => { try { return shClean(JSON.parse(shGet('neo.shpics') || '{}')); } catch (e) { return {}; } })();
+  const cyrb = (s, seed) => { // тез хэш (53 бит)
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0'); // 53 бит — 14 белги
+  };
+  const shHash = key => cyrb(key, 7) + cyrb(key, 1013);
+  const shSrc = (h, ts) => ({ t: `${RAW}t/${h}-${ts}.jpg`, f: `${RAW}p/${h}-${ts}.jpg`, sh: true });
+  let shAt = 0;
+  function shLoad() { // улыўма дизимди оқыў (ҳәр қурылмада, гилтсиз)
+    if (!PHOTO || Date.now() - shAt < 60000) return;
+    shAt = Date.now();
+    fetch(`${RAW}index.json?_=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(r => (r.ok ? r.json() : null)).then(d => {
+        if (!d || typeof d !== 'object') return;
+        const p = shClean(d.p), s = JSON.stringify(p);
+        if (s === JSON.stringify(SHP)) return;
+        SHP = p; shPutLS('neo.shpics', s);
+        if (S.data && S.tab === 'items' && !dlg.open) renderList();
+      }).catch(() => {});
+  }
+  async function gh(method, path, body, tok) {
+    let r;
+    try {
+      r = await fetch(`https://api.github.com/repos/${GH.repo}${path}`, {
+        method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (tok || shTok()), 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}),
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) { const er = new Error('gh net'); er.st = 0; throw er; }
+    const d = await r.json().catch(() => null);
+    if (!r.ok) { const er = new Error('gh ' + r.status); er.st = r.status; throw er; }
+    return d;
+  }
+  // дизимди өзгертиў: ҳәзиргисин оқып, өзгертип, қайта жазады (басқа қурылма да жазып атырса — қайталайды)
+  async function shCommit(mut) {
+    for (let i = 0; ; i++) {
+      let sha, p = {};
+      try { const d = await gh('GET', `/contents/index.json?ref=${GH.br}`); sha = d.sha; p = shClean(JSON.parse(atob(String(d.content || '').replace(/\s+/g, ''))).p); }
+      catch (e) { if (e.st !== 404) throw e; }
+      mut(p);
+      try {
+        await gh('PUT', '/contents/index.json', { message: 'photos', content: btoa(JSON.stringify({ v: 1, p })), branch: GH.br, sha });
+        SHP = p; shPutLS('neo.shpics', JSON.stringify(p));
+        return;
+      } catch (e) { if ((e.st !== 409 && e.st !== 422) || i >= 2) throw e; }
+    }
+  }
+  const shFile = (path, dataUrl) => gh('PUT', '/contents/' + path, { message: 'photos', content: dataUrl.slice(dataUrl.indexOf(',') + 1), branch: GH.br });
+  let shQ = Promise.resolve();
+  const shErr = e => toast(esc(t(e && (e.st === 401 || e.st === 403) ? 'sh_auth' : 'sh_err')), 'err', 8000);
+  function shRun(job, okMsg) { // жумыслар гезек пенен орынланады
+    shQ = shQ.then(job).then(() => { if (okMsg) toast(esc(t(okMsg)), 'ok', 2500); }, shErr);
+    return shQ;
+  }
+  async function shUpload(key, th, full) {
+    const h = shHash(key), ts = Date.now().toString(36);
+    await shFile(`t/${h}-${ts}.jpg`, th);
+    await shFile(`p/${h}-${ts}.jpg`, full);
+    return [h, ts];
+  }
+  // усы қурылмадағы өз сүўретлериниң ҳәммесин улыўма қоймаға жибериў (гилт биринши рет қойылғанда)
+  async function shPushAll() {
+    const keys = [...OWN.keys()].filter(k => PICS[k] && PICS[k].o && !(SHP[shHash(k)] && SHP[shHash(k)].o));
+    const done = [];
+    for (let i = 0; i < keys.length; i++) {
+      toast(esc(t('sh_busy', { i: i + 1, n: keys.length })), '', 0);
+      const full = await OwnDB.get('f|' + keys[i]);
+      if (ownOk(full)) done.push(await shUpload(keys[i], OWN.get(keys[i]), full));
+    }
+    const recs = Object.keys(PICS).filter(k => PICS[k] && !PICS[k].o && (PICS[k].c || PICS[k].m || PICS[k].x));
+    if (done.length || recs.length) await shCommit(p => {
+      for (const [h, ts] of done) p[h] = { o: ts };
+      for (const k of recs) p[shHash(k)] = PICS[k].x ? { x: 1 } : PICS[k].c ? { c: PICS[k].c } : { m: PICS[k].m };
+    });
+  }
+  function openShare() {
+    const it = dlg._it, gone = dlg._gone, on = !!shTok();
+    openDlg(t('sh_title'), on ? `
+      <p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
+      <p class="soft">${t('sh_on_note')}</p>
+      <button type="button" class="btn ghost-red" data-act="shoff">${ic('x')}<span>${t('sh_off')}</span></button>` : `
+      <p>${t('sh_lead')}</p>
+      <ol class="shst"><li>${t('sh_s1')}<br><a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Neo%20Doors%20sklad%20photos">${ic('out')}<span>${t('sh_open')}</span></a></li>
+      <li>${t('sh_s2')}</li><li>${t('sh_s3')}</li></ol>
+      <span class="inp"><input id="shTok" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ghp_…"></span>
+      <p class="sherr" id="shErr" role="alert" hidden></p>
+      <button type="button" class="btn red" data-act="shsave">${ic('plug')}<span>${t('sh_save')}</span></button>
+      <p class="soft">${t('sh_note')}</p>`,
+      it ? `<button type="button" class="btn" data-act="picback">${ic('back')}<span>${t('pic_back')}</span></button>` : '');
+    dlg._it = it; dlg._gone = gone;
+  }
+  async function shSave() {
+    const inp = $('#shTok'), er = $('#shErr'), tok = (inp.value || '').trim();
+    const fail = k => { er.textContent = t(k); er.hidden = false; };
+    if (!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(tok)) { fail('sh_bad'); inp.focus(); return; }
+    er.hidden = true; toast(t('busy'), '', 0);
+    try {
+      const d = await gh('GET', '', null, tok);
+      if (!d || !d.permissions || !d.permissions.push) { toast('', '', 1); fail('sh_noperm'); return; }
+      await gh('GET', '/branches/' + GH.br, null, tok);
+    } catch (e) { toast('', '', 1); fail(e.st === 401 ? 'sh_bad' : e.st === 404 || e.st === 403 ? 'sh_noperm' : 'sh_err'); return; }
+    shPutLS('neo.ghtok', tok);
+    const it = dlg._it, gone = dlg._gone;
+    if (it) openItem(it, gone); else dlg.close();
+    shRun(shPushAll, 'sh_ok');
+  }
   const ownBtn = (txt, cls) => `<label class="btn ${cls} upl">${ic('up')}<span>${txt}</span><input type="file" class="ownf" accept="image/*" hidden></label>`;
   function photoOf(it) {
     if (!PHOTO) return null;
-    const r = PICS[picKey(it)];
+    const key = picKey(it), lr = PICS[key], h = it._hk || (it._hk = shHash(key)), sr = SHP[h];
+    const r = lr && !(lr.o && !OWN.has(key)) ? lr : sr; // усы қурылмадағы таңлаў, болмаса ийеси қойған улыўма таңлаў
     if (r && r.x) return null;
-    if (r && r.o && OWN.has(picKey(it))) { const u = OWN.get(picKey(it)); return { t: u, f: u, own: true }; }
+    if (r && r.o) { if (r === lr) { const u = OWN.get(key); return { t: u, f: u, own: true }; } return shSrc(h, r.o); }
     const k = picKind(it);
     if (!k && !it.img) return null;
     if (r && pcatN.has(r.c)) return picSrc(r.c);
@@ -1092,17 +1247,28 @@
     return au ? Object.assign(au, { auto: true }) : null;
   }
   const ibImg = u => (/^https?:/i.test(u) ? u.replace(/^http:/i, 'https:') : 'https://' + (ib.host || DEF_HOST) + u);
-  function picSet(it, rec) { // rec: { c: Neo Doors каталогы номери } · { m: maff.uz сүўрети номери } · { x: 1 } суретсиз · null — автоматқа қайтарыў
+  function picSet(it, rec, shForce) { // rec: { c: Neo Doors каталогы номери } · { m: maff.uz сүўрети номери } · { x: 1 } суретсиз · null — автоматқа қайтарыў
     const key = picKey(it);
     if (!(rec && rec.o) && OWN.has(key)) { OWN.delete(key); OwnDB.del(key).catch(() => {}); } // өз сүўрети енди керек емес
     if (rec) PICS[key] = rec; else delete PICS[key];
     SS('pics', PICS);
+    if (shTok() && !(rec && rec.o)) { // ийеси: таңлаў сатыўшыларға да
+      const h = shHash(key), r = rec ? (rec.x ? { x: 1 } : rec.c ? { c: rec.c } : rec.m ? { m: rec.m } : null) : null;
+      if (r || SHP[h] || shForce) {
+        if (r) SHP[h] = r; else delete SHP[h]; // усы қурылмада дәрриў, қоймада — гезек пенен
+        shRun(() => shCommit(p => { if (r) p[h] = r; else delete p[h]; }), 'sh_ok');
+      }
+    }
   }
   const phHtml = it => {
     const p = photoOf(it);
     return `<span class="ph">${p ? `<img class="phi" src="${esc(p.t)}"${p.fb ? ` data-fb="${esc(p.fb)}"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ic('img')}</span>`;
   };
   S.vm = PHOTO && LS('vm', 'list') === 'grid' ? 'grid' : 'list';
+  if (PHOTO) {
+    setTimeout(shLoad, 0);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
+  }
   if (PHOTO && Object.values(PICS).some(r => r && r.o)) {
     OwnDB.thumbs().then(rows => {
       for (const [k, u] of rows) if (ownOk(u)) OWN.set(k, u);
@@ -1912,7 +2078,7 @@
     openDlg(t('pic_title'), `
       <p class="pkn">${esc(it.name)}</p>
       <div class="ph-row">${ownBtn(t('pic_own_l'), 'red')}${p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}</div>
-      <p class="soft">${t('pic_local')}</p>
+      <p class="soft shrow">${shTok() ? `${ic('eye')}<span>${t('sh_on')}</span>` : `<span>${t('pic_local')}</span>`} <button type="button" class="lnkb" data-act="shopen">${t(shTok() ? 'sh_set' : 'sh_want')}</button></p>
       <label class="srch pkq">${ic('search')}<input id="pkq" type="search" placeholder="${esc(t('pic_q'))}" autocomplete="off" spellcheck="false"></label>
       ${sug.length ? `<h3 class="pkh">${t('pic_sug')}</h3><div class="pkg">${sug.join('')}</div>` : ''}
       ${restC.length ? `<h3 class="pkh">${t('pic_all')}</h3><div class="pkg">${restC.map(cCell).join('')}</div>` : ''}
@@ -1932,9 +2098,9 @@
     }
     const none = $('#pkNone'); if (none) none.hidden = any;
   }
-  function picChoose(it, rec, msg) {
+  function picChoose(it, rec, msg, shForce) {
     const gone = dlg._gone;
-    picSet(it, rec);
+    picSet(it, rec, shForce);
     openItem(it, gone);
     if (S.data && S.tab === 'items') renderList();
     toast(esc(t(msg)), 'ok', 1500);
@@ -3551,9 +3717,16 @@
     if (el.id === 'btnInst') { if (MOBILE) doDl(); else openPhone(); return; }
     switch (d.act) {
       case 'picpick': if (dlg._it) openPicPick(dlg._it); break;
+      case 'shopen': openShare(); break;
+      case 'shsave': shSave(); break;
+      case 'shoff': shPutLS('neo.ghtok', null); if (dlg._it) openItem(dlg._it, dlg._gone); else dlg.close(); toast(esc(t('sh_offed')), 'ok', 3000); break;
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
       case 'piczoom': el.classList.toggle('zoom'); break;
-      case 'picnone': if (dlg._it) { const it = dlg._it; delete PICS[picKey(it)]; picChoose(it, photoOf(it) ? { x: 1 } : null, 'pic_removed'); } break;
+      case 'picnone': if (dlg._it) { // автомат сүўрет қалса — «сүўретсиз» деп белгиленеди; ийеси ушын улыўма таңлаў есапқа алынбайды (ол да өзгереди)
+        const it = dlg._it, key = picKey(it), h = shHash(key), had = !!(shTok() && SHP[h]);
+        delete PICS[key]; if (had) delete SHP[h];
+        picChoose(it, photoOf(it) ? { x: 1 } : null, 'pic_removed', had);
+      } break;
       case 'voice': openVoice(); break;
       case 'vmic':
         if (vc.recEnd) vc.recEnd(); // AI: жазыўды тамамлаў — айтылғаны изленеди
