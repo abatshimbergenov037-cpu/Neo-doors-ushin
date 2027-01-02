@@ -1242,7 +1242,7 @@
       <div class="ph-row"><button type="button" class="btn sm" data-act="shresend">${ic('sync')}<span>${t('sh_resend')}</span></button><button type="button" class="btn sm" data-act="shnew">${ic('plug')}<span>${t('sh_new')}</span></button></div>
       <button type="button" class="btn ghost-red" data-act="shoff">${ic('x')}<span>${t('sh_off')}</span></button>` : `
       <p>${t('sh_lead')}</p>
-      <ol class="shst"><li>${t('sh_s1')}<br><a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Neo%20Doors%20sklad%20photos">${ic('out')}<span>${t('sh_open')}</span></a></li>
+      <ol class="shst"><li>${t('sh_s1')}<br><a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Neo%20Doors%20sklad%20${Date.now().toString(36)}">${ic('out')}<span>${t('sh_open')}</span></a></li>
       <li>${t('sh_s2')}</li><li>${t('sh_s3')}</li></ol>
       <span class="inp"><input id="shTok" type="text" name="neo-gh-key" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="ghp_…"></span>
       <p class="sherr" id="shErr" role="alert" hidden></p>
