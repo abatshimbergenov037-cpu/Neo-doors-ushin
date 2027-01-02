@@ -40,14 +40,14 @@
       pic_auto: 'Сүўрет автомат қойылды (есикке — номери бойынша). Дурыс болмаса — өзгертиң.', pic_none: 'Сүўретсиз қалдырыў', pic_back: 'Артқа',
       pic_sug: 'Атына уқсаслары', pic_all: 'Neo Doors каталогы', pic_all_l: 'Ҳәмме ламинатлар', pic_q: 'Атын ямаса номерин жазың…', pic_local: 'Таңлаў усы телефонда (компьютерде) сақланады.',
       pic_own: 'Өз сүўретим', pic_own_l: 'Өз сүўретимди қосыў', pic_bad: 'Бул файлды сүўрет сыпатында ашып болмады.', pic_full: 'Сүўретти сақлап болмады — телефон ядында орын жоқ.',
-      sh_title: 'Сүўретлерди сатыўшыларға көрсетиў', sh_want: 'Сатыўшыларға да көрсетиў', sh_set: 'Сазлаў', sh_on: 'Сүўретлер сатыўшыларға да көринеди.',
+      sh_title: 'Сүўретлерди ҳәмме телефонда көрсетиў', sh_want: 'Ҳәмме телефонда көрсетиў', sh_only: 'Ҳәзирше тек усы қурылмада көринеди.', sh_set: 'Сазлаў', sh_on: 'Сүўретлер ҳәмме телефонда көринеди.',
       sh_on_note: 'Усы қурылмада қойған сүўретлериңиз ҳәм таңлаўларыңыз сайтқа жазылады. Сатыўшыларда 5 минут ишинде шығады.', sh_off: 'Усы қурылмада өшириў', sh_offed: 'Өширилди — енди сүўретлер тек усы қурылмада сақланады.',
-      sh_lead: 'Сүўретлер сатыўшыларға да көриниўи ушын усы қурылмаға GitHub гилти бир рет қойылады (сайтыңыз GitHub-та тур).',
+      sh_lead: 'Сиз қойған сүўретлер ҳәмме телефонда (сатыўшыларда да) бирдей көриниўи ушын усы қурылмаға GitHub гилти бир рет қойылады (сайтыңыз GitHub-та тур).',
       sh_s1: 'GitHub-ты ашың (сайтты жасаған аккаунт пенен кириң).', sh_open: 'GitHub-ты ашыў',
       sh_s2: '«Expiration» дегенде «No expiration» таңлаң, төменде «Generate token» басың.', sh_s3: 'Шыққан гилтти (ghp_…) көширип, усы жерге қойың.',
       sh_save: 'Сақлаў', sh_note: 'Гилт тек усы қурылмада сақланады. Оны ҳеш кимге жибермең ҳәм сатыўшыларға бермең.',
       sh_bad: 'Бул гилт дурыс емес ямаса толық көширилмеген.', sh_noperm: 'Бул гилт сайт қоймасына жаза алмайды. Сайтты жасаған аккаунттан алың.',
-      sh_ok: 'Сатыўшыларға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
+      sh_ok: 'Ҳәмме телефонға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
       sh_auth: 'GitHub гилти ислемей қалды — «Сазлаў»дан жаңасын қойың.',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
@@ -252,7 +252,7 @@
       pic_auto: 'Фото подобрано автоматически (двери — по номеру). Если не то — измените.', pic_none: 'Оставить без фото', pic_back: 'Назад',
       pic_sug: 'Похожие по названию', pic_all: 'Каталог Neo Doors', pic_all_l: 'Весь ламинат', pic_q: 'Название или номер…', pic_local: 'Выбор сохраняется на этом телефоне (компьютере).',
       pic_own: 'Своё фото', pic_own_l: 'Добавить своё фото', pic_bad: 'Не удалось открыть этот файл как изображение.', pic_full: 'Не удалось сохранить фото — нет места в памяти телефона.',
-      sh_title: 'Показывать фото продавцам', sh_want: 'Показывать и продавцам', sh_set: 'Настроить', sh_on: 'Фото видны и продавцам.',
+      sh_title: 'Показывать фото продавцам', sh_want: 'Показать на всех телефонах', sh_only: 'Пока видно только на этом устройстве.', sh_set: 'Настроить', sh_on: 'Фото видны и продавцам.',
       sh_on_note: 'Фото и выбор, сделанные на этом устройстве, записываются на сайт. У продавцов появляются в течение 5 минут.', sh_off: 'Отключить на этом устройстве', sh_offed: 'Отключено — фото снова хранятся только на этом устройстве.',
       sh_lead: 'Чтобы фото видели и продавцы, на это устройство один раз добавляется ключ GitHub (ваш сайт размещён на GitHub).',
       sh_s1: 'Откройте GitHub (войдите в аккаунт, которым создан сайт).', sh_open: 'Открыть GitHub',
@@ -1264,7 +1264,7 @@
     const p = photoOf(it);
     return `<span class="ph">${p ? `<img class="phi" src="${esc(p.t)}"${p.fb ? ` data-fb="${esc(p.fb)}"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ic('img')}</span>`;
   };
-  S.vm = PHOTO && LS('vm', 'list') === 'grid' ? 'grid' : 'list';
+  S.vm = PHOTO && LS('vm', 'grid') === 'grid' ? 'grid' : 'list'; // басланғыш — сүўретли: ҳәмме қурылмада бирдей ашылады
   if (PHOTO) {
     setTimeout(shLoad, 0);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
@@ -2057,7 +2057,7 @@
   function photoSection(it) {
     const p = photoOf(it);
     return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib ? p.fb : p.own ? '' : p.t)}"${p.own ? ' data-own="1"' : ''} alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
-      <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>`;
+      <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>${PICS[picKey(it)] && !PICS[picKey(it)].x && !shTok() ? `<p class="soft shrow"><span>${t('sh_only')}</span> <button type="button" class="lnkb" data-act="shopen">${t('sh_want')}</button></p>` : ''}`;
   }
   function openPicPick(it) {
     const gone = dlg._gone, p = photoOf(it), k = picKind(it) || 'd', g = picG(it);
