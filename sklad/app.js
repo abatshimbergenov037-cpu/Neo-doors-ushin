@@ -49,6 +49,8 @@
       sh_bad: 'Бул GitHub гилти емес. Гилт «ghp_» деп басланады — GitHub бетинен көширип, усы жерге қойың.', sh_empty: 'Гилтти усы қатарға қойың (ghp_ деп басланады).', sh_noperm: 'Бул гилт сайт қоймасына жаза алмайды. Сайтты жасаған аккаунттан алың.',
       sh_ok: 'Ҳәмме телефонға жиберилди', sh_busy: 'Сүўретлер жиберилип атыр… {i}/{n}', sh_err: 'Сатыўшыларға жиберип болмады — интернетти тексерип, қайта қойып көриң.',
       sh_auth: 'GitHub гилти ислемей қалды — «Сазлаў»дан жаңасын қойың.',
+      sh_noscope: 'Гилт жаза алмай атыр: оны ашқанда «public_repo» белгиси қойылмаған. Жаңа гилт керек — «Гилтти алмастырыў» басып, «GitHub-ты ашыў» түймеси менен ашың (белги өзи қойылады).',
+      sh_sending: 'Ҳәмме телефонға жиберилип атыр…', sh_count: 'Ҳәзир ҳәммеге көринетуғын сүўрет ҳәм таңлаўлар: {n}', sh_resend: 'Қайта жибериў', sh_new: 'Гилтти алмастырыў',
       pic_saved: 'Сүўрет қойылды', pic_removed: 'Сүўрет алып тасланды',
       app: 'Склад', load: 'Жаңалаў', settings: 'Сазлаўлар', install: 'Орнатыў',
       tab_items: 'Товарлар', tab_groups: 'Категориялар', tab_changes: 'Өзгерислер',
@@ -261,6 +263,8 @@
       sh_bad: 'Это не ключ GitHub. Ключ начинается с «ghp_» — скопируйте его на странице GitHub и вставьте сюда.', sh_empty: 'Вставьте ключ в это поле (начинается с ghp_).', sh_noperm: 'Этот ключ не может записывать в хранилище сайта. Получите его в аккаунте, которым создан сайт.',
       sh_ok: 'Отправлено продавцам', sh_busy: 'Отправка фото… {i}/{n}', sh_err: 'Не удалось отправить продавцам — проверьте интернет и попробуйте ещё раз.',
       sh_auth: 'Ключ GitHub перестал работать — добавьте новый в «Настроить».',
+      sh_noscope: 'Ключ не может записывать: при создании не отмечено «public_repo». Нужен новый ключ — нажмите «Заменить ключ» и создайте его кнопкой «Открыть GitHub» (отметка поставится сама).',
+      sh_sending: 'Отправка на все телефоны…', sh_count: 'Сейчас видно всем фото и выборов: {n}', sh_resend: 'Отправить ещё раз', sh_new: 'Заменить ключ',
       pic_saved: 'Фото установлено', pic_removed: 'Фото убрано',
       app: 'Склад', load: 'Обновить', settings: 'Настройки', install: 'Установить',
       tab_items: 'Товары', tab_groups: 'Категории', tab_changes: 'Изменения',
@@ -1152,10 +1156,14 @@
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) { const er = new Error('gh net'); er.st = 0; throw er; }
+    ghScopes = r.headers.get('x-oauth-scopes'); // классикалық гилттиң рухсатлары (жоқ болса — бос қатар)
     const d = await r.json().catch(() => null);
     if (!r.ok) { const er = new Error('gh ' + r.status); er.st = r.status; throw er; }
     return d;
   }
+  let ghScopes = null;
+  // «ghp_» гилти жаза алыўы ушын «public_repo» (ямаса «repo») рухсаты керек; «permissions.push» тек аккаунттың ҳуқықын көрсетеди
+  const shScopeOk = tok => !/^ghp_/.test(tok) || ghScopes === null || /(^|,)\s*(repo|public_repo)\s*(,|$)/.test(ghScopes);
   // дизимди өзгертиў: ҳәзиргисин оқып, өзгертип, қайта жазады (басқа қурылма да жазып атырса — қайталайды)
   async function shCommit(mut) {
     for (let i = 0; ; i++) {
@@ -1172,10 +1180,36 @@
   }
   const shFile = (path, dataUrl) => gh('PUT', '/contents/' + path, { message: 'photos', content: dataUrl.slice(dataUrl.indexOf(',') + 1), branch: GH.br });
   let shQ = Promise.resolve();
-  const shErr = e => toast(esc(t(e && (e.st === 401 || e.st === 403) ? 'sh_auth' : 'sh_err')), 'err', 8000);
+  const shErrKey = st => (st === '401' ? 'sh_auth' : st === '403' || st === '404' ? 'sh_noscope' : 'sh_err');
+  const shErr = e => { // ақырғы қәте сақланады — товар айнасында ҳәм сазлаў айнасында көринип турады
+    const st = String((e && e.st) || 0);
+    shPutLS('neo.sherr', st);
+    toast(esc(t(shErrKey(st))), 'err', 8000);
+  };
+  let shBusy = 0;
+  function shStatHtml(it, noBtn) { // ҳалат қатары (гилт бар қурылмада): жиберилип атыр · қәте · жиберилген
+    if (!shTok()) return '';
+    if (shBusy) return `<span>${t('sh_sending')}</span>`;
+    const e = shGet('neo.sherr');
+    if (e !== null) return `<span class="sherr">${t(shErrKey(e))}</span>${noBtn ? '' : ` <button type="button" class="lnkb" data-act="shopen">${t('sh_set')}</button>`}`;
+    return it && SHP[shHash(picKey(it))] ? `${ic('eye')}<span>${t('sh_on')}</span>` : '';
+  }
+  const shStat = () => { const el = dlg.open && $('#shStat'); if (el) el.innerHTML = shStatHtml(dlg._it, el.dataset.nb === '1'); };
   function shRun(job, okMsg) { // жумыслар гезек пенен орынланады
-    shQ = shQ.then(job).then(() => { if (okMsg) toast(esc(t(okMsg)), 'ok', 2500); }, shErr);
+    shBusy++; shStat();
+    shQ = shQ.then(job).then(() => { shPutLS('neo.sherr', null); if (okMsg) toast(esc(t(okMsg)), 'ok', 2500); }, shErr).then(() => { shBusy--; shStat(); });
     return shQ;
+  }
+  // гилт бар қурылмада: бет ашылғанда гилттиң жаза алатуғынын тексериў
+  function shCheck() {
+    if (!shTok()) return;
+    gh('GET', '').then(() => { if (!shScopeOk(shTok())) throw Object.assign(new Error('scope'), { st: 404 }); })
+      .then(() => { if (shGet('neo.sherr') === '401') shPutLS('neo.sherr', null); }, e => {
+        if (!e || !e.st) return; // интернет жоқ — ҳеш нәрсе демеймиз
+        shPutLS('neo.sherr', String(e.st));
+        if (!dlg.open) toast(`${esc(t(shErrKey(String(e.st))))} <button type="button" class="tl" data-act="shopen">${t('sh_set')}</button>`, 'err act', 0);
+        shStat();
+      });
   }
   async function shUpload(key, th, full) {
     const h = shHash(key), ts = Date.now().toString(36);
@@ -1201,8 +1235,11 @@
   function openShare() {
     const it = dlg._it, gone = dlg._gone, on = !!shTok();
     openDlg(t('sh_title'), on ? `
-      <p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
-      <p class="soft">${t('sh_on_note')}</p>
+      ${shGet('neo.sherr') === null ? `<p class="shok">${ic('eye')}<span>${t('sh_on')}</span></p>
+      <p class="soft">${t('sh_on_note')}</p>` : ''}
+      <p class="soft" id="shCnt">${t('sh_count', { n: Object.keys(SHP).length })}</p>
+      <p class="soft shrow" id="shStat" data-nb="1">${shStatHtml(null, true)}</p>
+      <div class="ph-row"><button type="button" class="btn sm" data-act="shresend">${ic('sync')}<span>${t('sh_resend')}</span></button><button type="button" class="btn sm" data-act="shnew">${ic('plug')}<span>${t('sh_new')}</span></button></div>
       <button type="button" class="btn ghost-red" data-act="shoff">${ic('x')}<span>${t('sh_off')}</span></button>` : `
       <p>${t('sh_lead')}</p>
       <ol class="shst"><li>${t('sh_s1')}<br><a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=public_repo&description=Neo%20Doors%20sklad%20photos">${ic('out')}<span>${t('sh_open')}</span></a></li>
@@ -1222,9 +1259,10 @@
     try {
       const d = await gh('GET', '', null, tok);
       if (!d || !d.permissions || !d.permissions.push) { toast('', '', 1); fail('sh_noperm'); return; }
+      if (!shScopeOk(tok)) { toast('', '', 1); fail('sh_noscope'); return; }
       await gh('GET', '/branches/' + GH.br, null, tok);
     } catch (e) { toast('', '', 1); fail(e.st === 401 ? 'sh_bad' : e.st === 404 || e.st === 403 ? 'sh_noperm' : 'sh_err'); return; }
-    shPutLS('neo.ghtok', tok);
+    shPutLS('neo.ghtok', tok); shPutLS('neo.sherr', null);
     const it = dlg._it, gone = dlg._gone;
     if (it) openItem(it, gone); else dlg.close();
     shRun(shPushAll, 'sh_ok');
@@ -1266,7 +1304,7 @@
   };
   S.vm = PHOTO && LS('vm', 'grid') === 'grid' ? 'grid' : 'list'; // басланғыш — сүўретли: ҳәмме қурылмада бирдей ашылады
   if (PHOTO) {
-    setTimeout(shLoad, 0);
+    setTimeout(shLoad, 0); setTimeout(shCheck, 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) shLoad(); });
   }
   if (PHOTO && Object.values(PICS).some(r => r && r.o)) {
@@ -2057,7 +2095,7 @@
   function photoSection(it) {
     const p = photoOf(it);
     return `${p ? `<button type="button" class="ph-big" data-act="piczoom" aria-label="${esc(t('pic_zoom'))}"><img class="phi" src="${esc(p.f)}" data-fb="${esc(p.ib ? p.fb : p.own ? '' : p.t)}"${p.own ? ' data-own="1"' : ''} alt="${esc(it.name)}" referrerpolicy="no-referrer"></button>` : ''}
-      <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>${PICS[picKey(it)] && !PICS[picKey(it)].x && !shTok() ? `<p class="soft shrow"><span>${t('sh_only')}</span> <button type="button" class="lnkb" data-act="shopen">${t('sh_want')}</button></p>` : ''}`;
+      <div class="ph-row">${ownBtn(t('pic_own'), 'sm')}${picKind(it) ? `<button type="button" class="btn sm" data-act="picpick">${ic('img')}<span>${t(p ? 'pic_change' : 'pic_add')}</span></button>` : p ? `<button type="button" class="btn sm" data-act="picnone">${ic('x')}<span>${t('pic_none')}</span></button>` : ''}${p && p.auto ? `<small class="soft">${t('pic_auto')}</small>` : ''}</div>${PICS[picKey(it)] && !PICS[picKey(it)].x && !shTok() ? `<p class="soft shrow"><span>${t('sh_only')}</span> <button type="button" class="lnkb" data-act="shopen">${t('sh_want')}</button></p>` : ''}${shTok() ? `<p class="soft shrow" id="shStat">${shStatHtml(it)}</p>` : ''}`;
   }
   function openPicPick(it) {
     const gone = dlg._gone, p = photoOf(it), k = picKind(it) || 'd', g = picG(it);
@@ -3719,6 +3757,8 @@
       case 'picpick': if (dlg._it) openPicPick(dlg._it); break;
       case 'shopen': openShare(); break;
       case 'shsave': shSave(); break;
+      case 'shresend': shRun(shPushAll, 'sh_ok').then(() => { if (dlg.open && $('#shCnt')) openShare(); }); break;
+      case 'shnew': shPutLS('neo.ghtok', null); shPutLS('neo.sherr', null); openShare(); break;
       case 'shoff': shPutLS('neo.ghtok', null); if (dlg._it) openItem(dlg._it, dlg._gone); else dlg.close(); toast(esc(t('sh_offed')), 'ok', 3000); break;
       case 'picback': if (dlg._it) openItem(dlg._it, dlg._gone); break;
       case 'piczoom': el.classList.toggle('zoom'); break;
