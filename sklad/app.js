@@ -1431,6 +1431,8 @@
 
   /* ---------- мағлыўматты таярлаў ---------- */
   function prepare() {
+    // сатыўшы бетлеринде саны 0 (ямаса кем) товарлар көрсетилмейди; толық дизим «_all»да қалады (салыстырыў ушын), сақланған мағлыўмат өзгермейди
+    if (SALE) { const d = S.data; if (!d._all) d._all = d.items; d.items = d._all.filter(it => it.qty > 0); }
     const items = S.data.items;
     S.prevMap = PV() ? new Map(S.prev.items.map(p => [p.k, p])) : null;
     const wm = whMode(), prevWh = !!(PV() && S.prev.whs);
@@ -2827,7 +2829,7 @@
   }
   const compact = d => ({
     at: d.at, src: d.src, filial: d.filial, reportDate: d.reportDate, whs: d.whs,
-    items: d.items.map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
+    items: (d._all || d.items).map(({ k, name, sku, unit, qty, cat, group, brand, store }) => ({ k, name, sku, unit, qty, cat, group, brand, store })),
   });
   // сатыў нусқасы: өзиндик баҳа сақланбайды. Сатыў баҳасы = «Ожидаемая выручка» (сатыў баҳа түри бойынша) / саны
   function toSale(items, derive = true) {
@@ -3458,7 +3460,7 @@
         saveIb();
         await applyIbox(r, whs);
         if (noPrice) { if (manual || !hadNoPrice) toast(esc(t('pt_none')), 'err', 8000); manual = false; }
-        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && (ANY || dgOf(it) >= 0)).length : n, 0) })) + (PV() ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
+        if (manual) toast(esc(t('ib_ok', { n: fmt(DOOR ? S.data.items.filter(it => whOk(it) && (ANY || dgOf(it) >= 0)).length : SALE ? S.data.items.length : n, 0) })) + (PV() ? ' · ' + esc(t('ok_cmp')) : ''), 'ok');
       } catch (e) { ibFail(e, manual); } finally {
         syncing = null;
         syncUi(false);
